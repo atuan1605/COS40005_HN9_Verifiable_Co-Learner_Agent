@@ -1,3 +1,7 @@
+---
+status: superseded by 0010
+---
+
 # Evidence is the submission's reported test results
 
 Mastery is Bayesian Knowledge Tracing over the evidence ledger, and unlocking a module follows from it, so what counts as a correct observation decides what the student may study. A submission's tests are run in the student's browser under Pyodide, which is also what shows the student their results and keeps the editor responsive without a server round trip. The ledger therefore records the counts the submission reports: tests passed, tests total, and whether all of them passed. The server trusts those numbers; it does not run the tests again before writing the row.

@@ -1,5 +1,5 @@
 ---
-status: accepted
+status: accepted, partly superseded by 0013
 ---
 
 # Lecturers and administrators may review a student's code, conversations and activity
