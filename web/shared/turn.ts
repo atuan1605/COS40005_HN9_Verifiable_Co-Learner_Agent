@@ -134,6 +134,13 @@ export interface RunOutput {
   error: { message: string, line: number } | null
 }
 
+export interface FinishedRun {
+  moduleId: string
+  exerciseId: string
+  outcome: 'completed' | 'error' | 'stopped' | 'failed'
+  errorType: string | null
+}
+
 export interface PracticeTestResult {
   name: string
   passed: boolean

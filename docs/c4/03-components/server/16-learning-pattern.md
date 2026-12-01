@@ -49,20 +49,19 @@ A mistake is a failed Run, a failed Submission or a wrong quiz answer; each coun
 Exercise or question, however many tests or findings the one submission names. A refused submission
 is never a mistake. A passed Submission on the exercise, or a right answer to the question,
 clears the mistakes before it on that target only; other targets keep theirs. A passing Run clears
-nothing. The quiz ledger keeps the first answer only, so the turn records a `quiz_answered` event,
-marked `repeat: true`, whenever a repeat changes the question's answer: that event is the only signal
-that a wrong answer was put right, or a right one undone. A stored answer's own event carries no
-marker and is not counted beside its ledger row. There is no decay
-and no weighting by error kind.
+nothing. The quiz ledger keeps the first answer. A practice answer appends `quiz_answered` activity with
+`repeat: true` and a stable event id. A retry of the first-answer request reuses its ledger row. The
+first answer's activity row contributes no additional count. Error kind and age have no weight.
 
 Mistakes are tallied per target over time (a pass resets the target's count), then summed per module.
 A module with **two or more** unresolved mistakes is a weak spot. Weak spots are sorted by count
-descending then module id; targets within a spot are sorted by kind then id. A run names only its
-exercise, so its module is looked up through the `exercises` the caller passes from the course.
+descending then module id. Targets within a spot are sorted by kind then id. A Run supplies its module
+and exercise ids. For old Run rows with just an exercise id, the calculation uses it if the course
+lists it in a single module.
 
 Every list is sorted (count descending then id, or id ascending), so the output is deterministic
-however the input rows were ordered. At an equal timestamp a mistake sorts before the resolution it
-meets, so the result never depends on row order.
+however the input rows were ordered. Equal timestamps use the source and target order, then activity
+sequence where present. A remaining tie puts a mistake before its resolution.
 
 `gather.ts` (`gatherLearningPattern`) reads the five stores, and the course's exercises, and calls
 `learningPattern`; the turn and the staff review both use it, so both show the same pattern.

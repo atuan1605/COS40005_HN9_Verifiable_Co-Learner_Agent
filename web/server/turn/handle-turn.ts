@@ -347,6 +347,10 @@ async function* turnBody(
     }
     const stepBefore = (await planStateFor(studentId, placement, quizStore, options))?.progress.currentStep
     const marked = await recordQuizAnswer(studentId, placement, store, quizStore, body)
+    if (!marked) {
+      yield { type: 'state', state: await redraw(studentId, placement, standing, store, quizStore, null, options) }
+      return
+    }
     // Only a stored answer feeds the ledger (through the quiz store), so mastery
     // is taken again only then; an invalid or repeat answer leaves it untouched.
     if (marked.stored) {
@@ -357,9 +361,9 @@ async function* turnBody(
     // only record that a wrong answer was put right, or a right one undone. A
     // repeat marks itself so the pattern never counts it beside the stored answer.
     const repeated = !marked.stored
-    const changed = !repeated || marked.correct !== await answeredBefore(
-      options, studentId, placement.module.id, body.questionId, marked.previousCorrect,
-    )
+    const changed = !repeated || (!body.firstAnswer && marked.correct !== await answeredBefore(
+      options, studentId, placement.course.id, placement.module.id, body.questionId, marked.previousCorrect,
+    ))
     if (changed) {
       await options?.activity?.record({
         studentId,
@@ -390,6 +394,11 @@ async function* turnBody(
   }
 
   if (isSubmission(body)) {
+    if (body.attemptId && (body.moduleId !== placement.module.id || body.exerciseId !== placement.exercise.id)) {
+      flags.notice = 'The exercise changed. Open the original exercise to retry this submission.'
+      yield { type: 'state', state: await redraw(studentId, placement, standing, store, quizStore, null, options) }
+      return
+    }
     await adoptPlacement(studentId, store, placement)
     const report = await checkedSubmission(body.code, placement.exercise.tests, options?.sandbox)
     if (report.outcome === 'refused') {
@@ -436,11 +445,6 @@ async function* turnBody(
       testsTotal: results.length,
       ...(body.attemptId ? { submissionAttemptId: body.attemptId } : {}),
     })
-    if (observation.replayed) {
-      standing = standingFor(await refreshEstimate(await ledger.forStudent(studentId), true), placement.module.id)
-      yield { type: 'state', state: await redraw(studentId, placement, standing, store, quizStore, null, options) }
-      return
-    }
     await options?.activity?.record({
       studentId,
       courseId: options?.courseId ?? defaultCourseId,
@@ -450,10 +454,16 @@ async function* turnBody(
         exerciseId: placement.exercise.id,
         testsPassed,
         testsTotal: results.length,
+        ...(body.attemptId ? { eventId: body.attemptId } : {}),
       },
     })
     estimate = await refreshEstimate(await ledger.forStudent(studentId), true)
     standing = standingFor(estimate, placement.module.id)
+    if (observation.replayed) {
+      flags.notice = submissionSummary(results)
+      yield { type: 'state', state: await redraw(studentId, placement, standing, store, quizStore, null, options) }
+      return
+    }
     await store.appendMessage(studentId, placement.module.id, {
       author: 'event',
       approvedMove: null,
@@ -707,7 +717,7 @@ async function recordQuizAnswer(
   store: ConversationStore,
   quizStore: QuizAnswerStore,
   event: QuizAnswerEvent,
-): Promise<{ stored: boolean, correct: boolean, previousCorrect: boolean }> {
+): Promise<{ stored: boolean, correct: boolean, previousCorrect: boolean } | null> {
   const module = placement.module
   const index = canonicalModuleId(event.moduleId) === module.id
     ? module.quiz.findIndex(question => question.id === event.questionId)
@@ -716,7 +726,7 @@ async function recordQuizAnswer(
   // A stray module id, an unknown question or an out-of-range choice marks
   // nothing and leaves the state as it was.
   if (!question || !isChoiceIndex(event.choice)) {
-    return { stored: false, correct: false, previousCorrect: false }
+    return null
   }
   const correct = event.choice === question.correctIndex
   const recorded = await quizStore.record({
@@ -771,6 +781,7 @@ async function recordQuizPractice(
 async function answeredBefore(
   options: TurnOptions | undefined,
   studentId: string,
+  courseId: string,
   moduleId: string,
   questionId: string,
   storedCorrect: boolean,
@@ -778,6 +789,7 @@ async function answeredBefore(
   const rows = await options?.activity?.forStudent(studentId) ?? []
   const latest = rows
     .filter(row => row.type === 'quiz_answered'
+      && row.courseId === courseId
       && row.payload.moduleId === moduleId
       && row.payload.questionId === questionId
       && typeof row.payload.correct === 'boolean')
@@ -1652,6 +1664,8 @@ interface SubmissionEvent {
   code: string
   results: PracticeTestResult[]
   attemptId?: string
+  moduleId?: string
+  exerciseId?: string
 }
 
 const uncheckedSandbox: Sandbox = {
@@ -1753,7 +1767,9 @@ function isSubmission(input: unknown): input is SubmissionEvent {
     && Array.isArray(input.results)
     && input.results.length > 0
     && input.results.every(isPracticeResult)
-    && (!('attemptId' in input) || isLearningEventId(input.attemptId))
+    && (!('attemptId' in input) || (isLearningEventId(input.attemptId)
+      && 'moduleId' in input && typeof input.moduleId === 'string'
+      && 'exerciseId' in input && typeof input.exerciseId === 'string'))
 }
 
 function isPracticeResult(input: unknown): input is PracticeTestResult {
@@ -1785,6 +1801,7 @@ interface QuizAnswerEvent {
   moduleId: string
   questionId: string
   choice: number
+  firstAnswer?: true
   practiceEventId?: string
 }
 
@@ -1801,6 +1818,7 @@ function isQuizAnswer(input: unknown): input is QuizAnswerEvent {
     && input.questionId.length > 0
     && 'choice' in input
     && typeof input.choice === 'number'
+    && (!('firstAnswer' in input) || (input.firstAnswer === true && !('practiceEventId' in input)))
     && (!('practiceEventId' in input) || isLearningEventId(input.practiceEventId))
 }
 

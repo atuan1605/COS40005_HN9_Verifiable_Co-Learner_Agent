@@ -13,7 +13,7 @@ export function createSupabaseActivityLog(options: { url: string, secretKey: str
         event_type: event.type,
         payload: activityPayload(event.payload),
       })
-      if (result.error?.code === '23505' && result.error.message.includes('activity_log_learning_attempt_unique')) return
+      if (result.error?.code === '23505' && result.error.message.includes('activity_log_learning_event_unique')) return
       if (result.error) throw new Error(result.error.message)
     },
     async forStudent(studentId) {

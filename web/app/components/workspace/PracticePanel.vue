@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { CurrentExercise, ExerciseChoice, PracticeTestResult } from '#shared/turn'
+import type { CurrentExercise, ExerciseChoice, FinishedRun, PracticeTestResult } from '#shared/turn'
 import { createDraftStore, draftAfterSwitch } from '~/drafts/store'
 import { RunStopped, type PythonRunner, type RunResult, type TestReport } from '~/python/runner'
 import BusySpinner from '../BusySpinner.vue'
@@ -7,6 +7,7 @@ import InlineText from './InlineText.vue'
 import PythonEditor from './PythonEditor.vue'
 
 const props = defineProps<{
+  moduleId: string
   exercise: CurrentExercise
   exercises: readonly ExerciseChoice[]
   studentId: string
@@ -22,7 +23,7 @@ const emit = defineEmits<{
   selectExercise: [exerciseId: string]
   draft: [code: string]
   run: [result: RunResult | null]
-  runFinished: [run: { exerciseId: string, outcome: 'completed' | 'error' | 'stopped' | 'failed', errorType: string | null }]
+  runFinished: [run: FinishedRun]
   pasted: [characters: number]
   active: []
   running: [running: boolean]
@@ -30,6 +31,7 @@ const emit = defineEmits<{
 }>()
 
 const drafts = createDraftStore(localStorage, props.studentId)
+const moduleId = props.moduleId
 const draft = ref(drafts.read(props.exercise.id) ?? props.exercise.starterCode)
 const status = ref<'idle' | 'loading' | 'running' | 'checking' | 'stopped' | 'failed'>('idle')
 const outcome = ref<RunResult | null>(null)
@@ -69,10 +71,10 @@ function pythonErrorKind(message: string): string | null {
 
 function finishRun(
   exerciseId: string,
-  outcome: 'completed' | 'error' | 'stopped' | 'failed',
+  outcome: FinishedRun['outcome'],
   errorType: string | null = null,
 ) {
-  emit('runFinished', { exerciseId, outcome, errorType })
+  emit('runFinished', { moduleId, exerciseId, outcome, errorType })
 }
 
 watch(() => props.exercise.id, (next, previous) => {
