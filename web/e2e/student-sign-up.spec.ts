@@ -32,10 +32,10 @@ for (const width of widths) {
       await expectNoSidewaysScroll(page)
     })
 
-    test('refuses an address outside the student domain and sends no code', async ({ page }) => {
-      const outsider = `outsider-${Date.now()}@example.com`
+    test('refuses a malformed address and sends no code', async ({ page }) => {
+      const outsider = `outsider-${Date.now()}@nodot`
       await askForSignUpCode(page, outsider)
-      await expect(page.getByRole('alert')).toContainText('Use your Swinburne student email, which ends in @student.swin.edu.au.')
+      await expect(page.getByRole('alert')).toContainText('Enter a valid email address, like name@example.com.')
       await expect(page.getByLabel('6-digit code')).toHaveCount(0)
       await page.waitForTimeout(1500)
       expect(await messagesTo(outsider)).toHaveLength(0)
@@ -110,7 +110,7 @@ for (const width of widths) {
 async function askForSignUpCode(page: Page, email: string) {
   await page.goto('/sign-up')
   await waitForApp(page)
-  await page.getByLabel('Student email').fill(email)
+  await page.getByLabel('Email', { exact: true }).fill(email)
   await page.getByLabel('Name').fill(studentName)
   await page.getByLabel('Campus').selectOption('Da Nang')
   await page.getByLabel('Password', { exact: true }).fill('long-enough-1')

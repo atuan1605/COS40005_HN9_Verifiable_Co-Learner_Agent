@@ -89,7 +89,7 @@ test('places the course roadmap in a strip above two columns on a tablet', async
   expect(panels!.conversation.y + panels!.conversation.height).toBeGreaterThanOrEqual(viewport!.height - 2)
   expect(panels!.map.scrollWidth).toBeGreaterThan(panels!.map.clientWidth)
 
-  await expect(page.getByRole('heading', { name: 'Course roadmap', exact: true })).toBeVisible()
+  await expect(page.getByRole('complementary', { name: 'Course roadmap' }).getByRole('heading').first()).toBeVisible()
   await expect(page.getByRole('region', { name: 'Working area', exact: true })).toBeVisible()
   await expect(conversation(page)).toBeVisible()
 })
@@ -252,7 +252,7 @@ async function expectPhoneTopBar(page: Page) {
 }
 
 async function expectOnlyPanel(page: Page, panel: 'roadmap' | 'working' | 'conversation') {
-  const map = page.getByRole('heading', { name: 'Course roadmap', exact: true })
+  const map = page.getByRole('complementary', { name: 'Course roadmap' }).getByRole('heading').first()
   const working = page.getByRole('region', { name: 'Working area', exact: true })
   const talk = conversation(page)
   if (panel === 'roadmap') await expect(map).toBeVisible()
@@ -273,7 +273,7 @@ async function expectOnlyPanel(page: Page, panel: 'roadmap' | 'working' | 'conve
 }
 
 async function courseRoadmapBox(page: Page) {
-  return page.getByRole('heading', { name: 'Course roadmap', exact: true }).evaluate((element) => {
+  return page.getByRole('complementary', { name: 'Course roadmap' }).getByRole('heading').first().evaluate((element) => {
     const aside = element.closest('aside')
     if (!aside) return null
     const box = aside.getBoundingClientRect()
@@ -337,7 +337,7 @@ interface PanelBox {
 }
 
 async function panelBoxes(page: Page) {
-  const map = await page.getByRole('heading', { name: 'Course roadmap', exact: true }).evaluate((element) => {
+  const map = await page.getByRole('complementary', { name: 'Course roadmap' }).getByRole('heading').first().evaluate((element) => {
     const aside = element.closest('aside')
     if (!aside) return null
     const box = aside.getBoundingClientRect()

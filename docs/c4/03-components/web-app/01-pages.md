@@ -196,7 +196,7 @@ flowchart LR
 
 - `index.vue`: `StudySuggestionToast`, `ConversationPanel`, `CourseRoadmap`, `MindmapNotes`, `MindmapCanvas`, `WorkingArea`, `shared/turn` (type), `shared/student-id`, `drafts/store`, `workspace/layout`, `activity/record`.
 - `sign-in.vue`: `shared/student-id`, `sign-in/intro`, `activity/record`.
-- `sign-up.vue`: `shared/student-email`, `shared/campus`, `activity/record`.
+- `sign-up.vue`: `shared/sign-up-email`, `shared/campus`, `activity/record`.
 - `home.vue`: `shared/student-id`.
 - `review/[studentNumber].vue`: `CourseProgressSection`, `CoLearnerRunsTable`, `ConversationList`, `LearningPlanCard`, `LatestActivityTable`, `shared/staff-review` (type), `shared/learning-pattern` (`MistakeTarget`, `targetLabel`), `staff/landing`, `staff/time-text`. `CourseProgressSection` imports `shared/staff-review` (type); `LearningPlanCard` imports `shared/staff-review` (types) and `staff/time-text`; `LatestActivityTable` imports `shared/staff-review` (type), `review/activity-pages` and `staff/time-text`. `review/conversation.vue` (each message anchored as `#message-<id>`): `ChatMarkdown`, `workspace/message-style`, `workspace/conversation-dates`, `shared/turn` (`agentNames`), `shared/staff-review` (type).
 - `profile.vue`: `StudentResponse` (type) from `server/student`.

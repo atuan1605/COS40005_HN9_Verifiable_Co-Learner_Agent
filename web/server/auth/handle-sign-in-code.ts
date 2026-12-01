@@ -1,4 +1,4 @@
-import { isStudentEmail, studentEmailRule } from '../../shared/student-email'
+import { isSignUpEmail, signUpEmailRule } from '../../shared/sign-up-email'
 
 export class SignInCodeError extends Error {
   readonly statusCode = 400
@@ -15,13 +15,13 @@ export interface SignInCodeRequest {
   sendCode: (email: string) => Promise<void>
 }
 
-// An address outside the student domain is refused before any code is sent, so
+// A malformed address is refused before any code is sent, so
 // no one waits for an email that will never arrive.
 export async function handleSignInCode(request: SignInCodeRequest): Promise<void> {
   const email = typeof request.body === 'object' && request.body !== null && 'email' in request.body && typeof request.body.email === 'string'
     ? request.body.email.trim().toLowerCase()
     : null
   if (email === null) throw new SignInCodeError('The email is missing.')
-  if (!isStudentEmail(email)) throw new SignInCodeError(studentEmailRule)
+  if (!isSignUpEmail(email)) throw new SignInCodeError(signUpEmailRule)
   await request.sendCode(email)
 }

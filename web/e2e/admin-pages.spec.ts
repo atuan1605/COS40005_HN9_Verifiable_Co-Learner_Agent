@@ -130,7 +130,7 @@ test('tells a student both admin pages are for the administrator', async ({ page
   await page.getByLabel('Email').fill(demoAccounts[0].email)
   await page.getByLabel('Password').fill(demoAccounts[0].password)
   await page.getByRole('button', { name: 'Sign in', exact: true }).click()
-  await expect(page.getByRole('heading', { name: 'Course roadmap', exact: true })).toBeVisible({ timeout: 60_000 })
+  await expect(page.getByRole('complementary', { name: 'Course roadmap' }).getByRole('heading').first()).toBeVisible({ timeout: 60_000 })
 
   for (const path of ['/admin', '/admin/settings']) {
     await page.goto(path)

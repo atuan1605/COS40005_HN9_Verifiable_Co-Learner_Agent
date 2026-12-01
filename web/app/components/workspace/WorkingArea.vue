@@ -84,10 +84,8 @@ watch(() => props.mode, (mode) => {
     >
       <div class="mx-auto flex w-full max-w-[656px] flex-wrap items-center justify-between gap-3 md:gap-4">
       <div class="flex min-w-0 flex-1 flex-col gap-0.5 max-md:basis-full">
-        <p class="flex items-center gap-2 font-mono text-[11px] leading-[16.5px] tracking-[0.55px] text-ink-400 uppercase">
-          Working area
+        <p v-if="floating" class="hidden items-center gap-2 font-mono text-[11px] leading-[16.5px] tracking-[0.55px] text-ink-400 uppercase lg:flex">
           <span
-            v-if="floating"
             class="hidden rounded-[4px] bg-ink-100 px-1.5 py-0.5 font-sans text-[10px] leading-[15px] font-medium tracking-[0.25px] text-ink-600 lg:inline"
           >ACTIVE</span>
         </p>
