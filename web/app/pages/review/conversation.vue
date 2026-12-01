@@ -74,7 +74,8 @@ const rows = computed(() => {
               <span class="h-px flex-1 bg-ink-200" aria-hidden="true" />
             </li>
             <li
-              class="flex w-full"
+              :id="`message-${row.id}`"
+              class="flex w-full scroll-mt-4"
               :class="row.author === 'event' ? 'justify-center' : row.author === 'student' ? 'justify-end' : 'justify-start'"
               :data-author="row.author"
             >

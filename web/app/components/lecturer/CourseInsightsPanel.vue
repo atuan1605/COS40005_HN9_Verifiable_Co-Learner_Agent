@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import type { LecturerCourse } from '#shared/lecturer'
+import CommonMistakes from '~/components/lecturer/CommonMistakes.vue'
 import CoursePath from '~/components/lecturer/CoursePath.vue'
 import ProgressGroupsPie from '~/components/lecturer/ProgressGroupsPie.vue'
 import StudentFilters from '~/components/lecturer/StudentFilters.vue'
@@ -69,6 +70,7 @@ const views = computed(() => props.courses.map((course) => {
           </div>
         </div>
       </template>
+      <CommonMistakes v-if="course.students.length" :course="course" />
     </article>
   </section>
 </template>

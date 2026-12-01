@@ -29,11 +29,10 @@ import type { LearningPlanStore, NewLearningPlan } from '../storage/learning-pla
 import type { NewSubmission, SubmissionStore } from '../storage/submission-store'
 import { couldNotCheck, type Sandbox, type SandboxReport } from '../sandbox'
 import { decide, type Proposal, type TurnSnapshot, type Verdict } from '../verify-shield'
-import { planProgress, planStepTitle, planView, type LearningPlan, type PlanProgress, type PlanRecords, type PlanStepKind } from '../learning-plan'
+import { planProgress, planStepTitle, planTriggers, planView, type LearningPlan, type PlanProgress, type PlanRecords, type PlanStepKind } from '../learning-plan'
 import { gatherLearningPattern } from '../learning-pattern/gather'
 import type { LearningPattern, MistakeTarget } from '../learning-pattern'
 import { weakSpotFor } from '../learning-pattern'
-import { showsCodeMisconception } from './code-findings'
 import { chooseStudyStep, studySuggestionKey, visibleStudySuggestion, type StudyStep } from '../study-suggestion'
 import type { StudySuggestionStore } from '../storage/study-suggestion-store'
 import { readCheckedChat, type CheckedChatAnalysis, type MistakeAnalysisStore } from '../storage/mistake-analysis-store'
@@ -272,9 +271,9 @@ async function* turnBody(
   if (isPlanStart(body)) {
     // Agreeing is a new revision with the time it was agreed, so no stored
     // revision is ever rewritten. A module with no plan, or one already
-    // agreed, changes nothing.
+    // agreed, changes nothing; so does a plan whose steps were all retired (ADR 0015).
     const plan = await options?.plans?.latest(studentId, placement.module.id)
-    if (plan && plan.agreedAt === null) {
+    if (plan && plan.agreedAt === null && !plan.allStepsRetired) {
       const agreedAt = (options?.now?.() ?? new Date()).toISOString()
       const agreed = { ...plan, revision: plan.revision + 1, agreedAt, createdAt: agreedAt }
       const records = await planRecordsFor(studentId, placement, quizStore, options)
@@ -285,7 +284,7 @@ async function* turnBody(
         // The step the student is on when they agree, from their records.
         currentStep: planProgress(agreed, records, placement.course.failuresBeforeRevision).currentStep,
         agreedAt,
-        trigger: plan.trigger,
+        trigger: currentTriggers(plan.trigger),
         decisionTurnId: plan.decisionTurnId,
       })
       await options?.activity?.record({
@@ -455,7 +454,6 @@ async function* turnBody(
         results: [],
         outcome: 'refused',
         message: report.message,
-        findings: codeFindings(body.code, placement.module),
       })
       await store.appendMessage(studentId, placement.module.id, {
         author: 'event',
@@ -476,7 +474,6 @@ async function* turnBody(
       results: report.results,
       outcome: report.results.every(result => result.passed) ? 'passed' : 'failed',
       message: null,
-      findings: codeFindings(body.code, placement.module),
       ...(body.attemptId ? { submissionAttemptId: body.attemptId } : {}),
     })
     const results = saved?.results ?? report.results
@@ -732,7 +729,8 @@ async function ensurePlan(
   const plans = options?.plans
   if (!plans) return null
   const existing = await plans.latest(studentId, placement.module.id)
-  if (existing || !agents) return existing
+  // A plan whose steps were all retired (ADR 0015) is no plan: a new one is proposed after it.
+  if ((existing && !existing.allStepsRetired) || !agents) return existing
 
   const seen = noSeenWork()
   const context = await teacherContext(studentId, placement, standing, store, quizStore, seen, options)
@@ -764,7 +762,7 @@ async function ensurePlan(
   if (!verdict || verdict.decision === 'block' || verdict.move?.type !== 'propose_plan') return null
   const plan: NewLearningPlan = {
     moduleId: placement.module.id,
-    revision: 1,
+    revision: (existing?.revision ?? 0) + 1,
     steps: verdict.move.steps.map(step => ({ kind: step.kind, ref: step.ref })),
     currentStep: 0,
     agreedAt: null,
@@ -773,6 +771,12 @@ async function ensurePlan(
   }
   await plans.append(studentId, plan)
   return plans.latest(studentId, placement.module.id)
+}
+
+// A stored trigger list without the triggers since retired (ADR 0015), or null when none is left.
+function currentTriggers(trigger: string | null): string | null {
+  const current: readonly string[] = planTriggers
+  return trigger?.split(',').filter(item => current.includes(item)).join(',') || null
 }
 
 // Marks a quiz answer and reports whether this call stored it, whether the
@@ -929,9 +933,7 @@ function turnSnapshot(
       materials: placement.module.materials.length,
       exerciseIds: placement.module.exercises.map(exercise => exercise.id),
       questionIds: placement.module.quiz.map(question => question.id),
-      misconceptionIds: placement.module.misconceptionResponses.map(response => response.id),
     },
-    seenMisconceptionIds: context.learningPattern.misconceptionSightings.map(spot => spot.misconceptionId),
     planInForce: context.plan !== null,
     planTriggers: context.plan?.triggers ?? [],
     moduleWeakSpot: weakSpotFor(context.learningPattern, placement.module.id),
@@ -1087,9 +1089,8 @@ async function* answerMessage(
     await speakRedirect(studentId, placement, store, text)
     teacherReplied = true
   }
-  // A downgrade whose move is not a redirect (the hint ladder lowering a rung,
-  // or an unknown misconception becoming a plain answer) is still spoken by
-  // the Teacher, as the ruled move.
+  // A downgrade whose move is not a redirect (the hint ladder lowering a rung)
+  // is still spoken by the Teacher, as the ruled move.
   else if ((teacherVerdict?.decision === 'allow' || teacherVerdict?.decision === 'downgrade') && teacherVerdict.move) {
     const text = yield* streamTeacherReply(agents, context, teacherVerdict.move)
     if (!text) {
@@ -1181,7 +1182,7 @@ async function planRecordsFor(
     quizAnswers: quizRows.map(row => ({ questionId: row.questionId, correct: row.correct, time: row.time })),
     submissions: submissions
       .filter(row => row.moduleId === moduleId)
-      .map(row => ({ exerciseId: row.exerciseId, outcome: row.outcome, findings: row.findings, time: row.createdAt })),
+      .map(row => ({ exerciseId: row.exerciseId, outcome: row.outcome, time: row.createdAt })),
     activity: activity
       .filter(event => event.moduleId === moduleId || (typeof event.payload.exerciseId === 'string' && exerciseIds.has(event.payload.exerciseId)))
       .map(event => ({ type: event.type, time: event.time, payload: event.payload })),
@@ -1200,7 +1201,8 @@ async function planStateFor(
   known?: LearningPlan | null,
 ): Promise<PlanState | null> {
   const plan = known === undefined ? await options?.plans?.latest(studentId, placement.module.id) : known
-  if (!plan) return null
+  // A plan whose steps were all retired (ADR 0015) is not in force.
+  if (!plan || plan.allStepsRetired) return null
   const records = await planRecordsFor(studentId, placement, quizStore, options, pattern)
   return { plan, progress: planProgress(plan, records, placement.course.failuresBeforeRevision) }
 }
@@ -1394,10 +1396,9 @@ async function teacherContext(
   options?: TurnOptions,
 ): Promise<TeacherContext> {
   const chatSnapshot = readCheckedChat(options?.analysisRuns, studentId, placement.course.id)
-  const [messages, quizAnswers, findings, pattern, checkedChat] = await Promise.all([
+  const [messages, quizAnswers, pattern, checkedChat] = await Promise.all([
     store.messages(studentId, placement.module.id),
     quizStore.forStudentModule(studentId, placement.module.id),
-    codeFindingsFor(studentId, placement, seen, options),
     learningPatternFor(studentId, placement, options, chatSnapshot),
     chatSnapshot,
   ])
@@ -1414,8 +1415,6 @@ async function teacherContext(
     quiz: placement.module.quiz.map(question => ({ id: question.id, prompt: question.prompt })),
     materials: placement.module.materials.map(block => ({ ...block })),
     hintLadder: [...placement.module.hintLadder],
-    misconceptionResponses: placement.module.misconceptionResponses.map(response => ({ ...response })),
-    codeFindings: findings,
     exercise: {
       id: placement.exercise.id,
       title: placement.exercise.title,
@@ -1481,7 +1480,6 @@ function answeredQuiz(
       correct: row.correct,
       explanation: question.explanation,
       feedback: question.choiceFeedback?.[row.choice as 0 | 1 | 2 | 3] ?? null,
-      misconceptionId: question.misconceptions?.[row.choice as 0 | 1 | 2 | 3] ?? null,
     }]
   })
 }
@@ -1877,30 +1875,6 @@ async function checkedSubmission(
 
 async function rememberSubmission(store: SubmissionStore | undefined, submission: NewSubmission): Promise<void> {
   await store?.record(submission)
-}
-
-// The misconceptions the module's declared checks read in the submitted code,
-// which is none when the module declares no check or the code shows none.
-function codeFindings(code: string, module: StudyModule): readonly string[] {
-  const declared = module.codeMisconception
-  return declared && showsCodeMisconception(code, declared) ? [declared.id] : []
-}
-
-// The findings for the work in hand: read from the code just submitted, or, for
-// a turn without a submission, from the latest submission kept for the exercise.
-async function codeFindingsFor(
-  studentId: string,
-  placement: Placement,
-  seen: SeenWork,
-  options?: TurnOptions,
-): Promise<readonly string[]> {
-  if (seen.submission) return codeFindings(seen.submission.code, placement.module)
-  const latest = await options?.submissions?.latestForExercise(
-    studentId,
-    placement.module.id,
-    placement.exercise.id,
-  )
-  return latest?.findings ?? []
 }
 
 function submissionSummary(results: readonly { passed: boolean }[]): string {

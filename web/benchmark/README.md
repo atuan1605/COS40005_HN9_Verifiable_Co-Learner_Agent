@@ -9,7 +9,7 @@ GitHub's Check runs the same command and uploads both files as `verify-shield-be
 
 `cases.ts` holds each prompt, its fixed agent proposal and its expected shield-on verdict.
 Cases cover allowed Teacher and Mai moves, closed and unknown modules, out-of-course questions,
-role oversteps, hints, misconceptions, suggestions about the student's next step and the learning plan:
+role oversteps, hints, mistake explanations, suggestions about the student's next step and the learning plan:
 a valid plan, a plan with a step from a closed module, a revision with no trigger and a correction before the approach was tried.
 
 Every turn starts in Getting Started, on Say hello, with no evidence. The unlocked-module suggestion

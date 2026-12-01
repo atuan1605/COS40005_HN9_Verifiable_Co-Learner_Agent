@@ -1,11 +1,12 @@
 import { courseProgress } from '../../shared/course-progress'
-import type { CoursePreview, LecturerCourse, LecturerResponse } from '../../shared/lecturer'
+import type { CoursePreview, LecturerCourse, LecturerResponse, ModuleMistakeKinds } from '../../shared/lecturer'
+import { errorKinds } from '../../shared/error-kind'
 import { campusRule, isCampus } from '../../shared/campus'
-import { defaultCourseId, parseCourseSpec, type CourseSpec } from '../course'
+import { defaultCourseId, normaliseCourseSpec, parseCourseSpec, type CourseSpec } from '../course'
 import type { CourseImageStore } from '../storage/course-image-store'
 import { moduleStandings, needsEvidence, type EvidenceStore, type MasteryRecalculator } from '../student-model'
 import { createMemoryCourseStore, type CourseStore } from '../storage/course-store'
-import type { LecturerCourseRecord, LecturerStore } from '../storage/lecturer-store'
+import type { LecturerCourseRecord, LecturerStore, StoredMistakeKind } from '../storage/lecturer-store'
 import { coursePreview } from './preview-course'
 
 interface LecturerIdentity {
@@ -60,10 +61,33 @@ export async function handleLecturer(request: LecturerIdentity & {
     }
     await request.recalculate?.forCourse(change.courseId)
   }
-  const courses = await Promise.all((await request.store.forLecturer(email))
-    .map(record => withProgress(record, request.courses ?? createMemoryCourseStore(), request.evidence)))
-  if (campus === '') return { courses }
-  return { courses: courses.map(course => ({ ...course, students: course.students.filter(student => student.campus === campus) })) }
+  const records = await request.store.forLecturer(email)
+  const courses = await Promise.all(records.map(async (record) => {
+    // The students shown: all enrolled, or those of one campus. The counts are over them too.
+    const shown = { ...record, students: record.students.filter(student => campus === '' || student.campus === campus) }
+    const course = await withProgress(shown, request.courses ?? createMemoryCourseStore(), request.evidence)
+    return { ...course, mistakeKinds: mistakeKinds(course.modules, record.mistakes, new Set(shown.students.map(student => student.id))) }
+  }))
+  return { courses }
+}
+
+// Course insights' common mistakes: each listed module's Mistake records counted by error kind,
+// over the cohort the lecturer is shown. Records of other students or unlisted modules are not counted.
+function mistakeKinds(
+  modules: LecturerCourse['modules'],
+  mistakes: readonly StoredMistakeKind[],
+  cohort: ReadonlySet<string>,
+): ModuleMistakeKinds[] {
+  return modules.map(({ id }) => {
+    const counts = Object.fromEntries(errorKinds.map(kind => [kind, 0])) as ModuleMistakeKinds['counts']
+    let total = 0
+    for (const row of mistakes) {
+      if (row.moduleId !== id || !cohort.has(row.studentId)) continue
+      counts[row.errorKind] += 1
+      total += 1
+    }
+    return { moduleId: id, total, counts }
+  })
 }
 
 // Course progress for each enrolled student of an owned course, from the same stored mastery the
@@ -71,10 +95,10 @@ export async function handleLecturer(request: LecturerIdentity & {
 // legacy unlocks count, and missing rows are rebuilt from evidence. The same standings give each
 // module's state for Course insights. The stored rows are not sent.
 async function withProgress(
-  { students, ...course }: LecturerCourseRecord,
+  { students, mistakes: _mistakes, ...course }: LecturerCourseRecord,
   courses: CourseStore,
   evidence: ((courseId: string) => EvidenceStore) | undefined,
-): Promise<LecturerCourse> {
+): Promise<Omit<LecturerCourse, 'mistakeKinds'>> {
   const studied = await courses.course(course.id)
   const ledger = evidence?.(course.id)
   return {
@@ -112,23 +136,26 @@ export async function handleCourseSpec(request: CourseSpecRequest & CourseSpecAc
   const email = requireLecturer(request)
   if (request.action === 'export' || request.action === 'draft' || request.action === 'preview' || request.action === 'publish' || request.action === 'discard') {
     if (request.courseId !== defaultCourseId) throw notFound()
+    // A spec stored before the misconception library was retired is read migrated, so the
+    // lecturer exports, edits, previews and publishes it in the current shape (ADR 0015).
+    const stored = (spec: CourseSpec | null) => spec && normaliseCourseSpec(spec)
     if (request.action === 'export') {
-      const spec = await request.store.exportSpec(email, defaultCourseId)
+      const spec = stored(await request.store.exportSpec(email, defaultCourseId))
       if (spec) return spec
       throw notFound()
     }
-    if (request.action === 'draft') return request.store.readDraft(email, defaultCourseId)
+    if (request.action === 'draft') return stored(await request.store.readDraft(email, defaultCourseId))
     if (request.action === 'discard') {
       if (await request.store.discardDraft(email, defaultCourseId)) return
       throw notFound()
     }
     if (request.action === 'preview') {
-      const draft = await request.store.readDraft(email, defaultCourseId)
-      const spec = draft ?? await request.store.exportSpec(email, defaultCourseId)
+      const draft = stored(await request.store.readDraft(email, defaultCourseId))
+      const spec = draft ?? stored(await request.store.exportSpec(email, defaultCourseId))
       if (!spec) throw notFound()
       return coursePreview(spec, draft !== null)
     }
-    const draft = await request.store.readDraft(email, defaultCourseId)
+    const draft = stored(await request.store.readDraft(email, defaultCourseId))
     if (!draft) throw Object.assign(new Error('There is no draft to publish.'), { statusCode: 400 })
     if (await request.store.importSpec(email, draft) && await request.store.discardDraft(email, defaultCourseId)) {
       await request.recalculate?.forCourse(defaultCourseId)

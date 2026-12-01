@@ -47,7 +47,6 @@ export async function gatherLearningPattern(
       moduleId: row.moduleId,
       exerciseId: row.exerciseId,
       outcome: row.outcome,
-      findings: row.findings,
     })),
     quizAnswers,
     chatMistakes,
@@ -58,28 +57,17 @@ export async function gatherLearningPattern(
   })
 }
 
-// Every quiz answer in the course, with the misconception its choice names, if
-// any. A right answer clears an earlier wrong one; a wrong one with no
-// misconception named still counts as a mistake on its question.
+// Every quiz answer in the course. A wrong one counts as a mistake on its
+// question; a right one clears the earlier wrong ones.
 async function quizAnswersInCourse(
   studentId: string,
   course: Pick<Course, 'studyModules'>,
   quizStore: QuizAnswerStore | undefined,
-): Promise<{ time: string, moduleId: string, questionId: string, correct: boolean, misconceptionId: string | null }[]> {
+): Promise<{ time: string, moduleId: string, questionId: string, correct: boolean }[]> {
   if (!quizStore) return []
   const answers = await Promise.all(course.studyModules.map(async (module) => {
     const rows = await quizStore.forStudentModule(studentId, module.id)
-    return rows.map((row) => {
-      const question = module.quiz.find(item => item.id === row.questionId)
-      const misconceptionId = question?.misconceptions?.[row.choice as 0 | 1 | 2 | 3] ?? null
-      return {
-        time: row.time,
-        moduleId: module.id,
-        questionId: row.questionId,
-        correct: row.correct,
-        misconceptionId,
-      }
-    })
+    return rows.map(row => ({ time: row.time, moduleId: module.id, questionId: row.questionId, correct: row.correct }))
   }))
   return answers.flat()
 }

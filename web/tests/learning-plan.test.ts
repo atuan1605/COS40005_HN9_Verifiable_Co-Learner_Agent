@@ -5,7 +5,6 @@ const module: PlanModule = {
   materials: [{ kind: 'text' }],
   quiz: [{ id: 'running-total', prompt: 'Where should you set a running total to zero?' }],
   exercises: [{ id: 'sum_of_a_list', title: 'Sum of a list' }],
-  misconceptionResponses: [{ id: 'accumulator_reset_inside_loop', response: 'The total resets inside the loop.' }],
 }
 
 function plan(overrides: Partial<LearningPlan> = {}): LearningPlan {
@@ -37,11 +36,6 @@ describe('planStepTitle', () => {
 
   it('names an exercise by its title', () => {
     expect(planStepTitle({ kind: 'exercise', ref: 'sum_of_a_list' }, module)).toBe('Practise: Sum of a list')
-  })
-
-  it('names a misconception by the course response', () => {
-    expect(planStepTitle({ kind: 'misconception', ref: 'accumulator_reset_inside_loop' }, module))
-      .toBe('Work on: The total resets inside the loop.')
   })
 
   it('names the review step for the module the student is on', () => {

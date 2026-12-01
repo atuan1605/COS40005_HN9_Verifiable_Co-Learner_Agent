@@ -1,6 +1,7 @@
 import type { Campus } from './campus'
 import type { CourseProgress } from './course-progress'
 import type { MistakeTarget } from './learning-pattern'
+import type { MistakeAnalysis } from './mistake-analysis'
 import type { ModuleState, PracticeTestResult } from './turn'
 
 // What the staff review page shows about one student. Staff read it; a student
@@ -109,7 +110,6 @@ export interface ReviewWeakSpot {
 // student sees only the weak spots, in plain words.
 export interface ReviewLearningPattern {
   weakSpots: readonly ReviewWeakSpot[]
-  misconceptionSightings: readonly { misconceptionId: string, count: number, lastSeen: string }[]
   recurringErrors: readonly { kind: string, count: number }[]
   exerciseAttempts: readonly { exerciseId: string, attempts: number, passed: boolean }[]
   hintRungs: readonly { moduleId: string, rungs: readonly number[] }[]
@@ -131,6 +131,56 @@ export interface ReviewMastery {
   modules: ReviewModuleMastery[]
 }
 
+// Where a Mistake record's evidence sits on the review: a Submission on the page, an activity
+// event of the Run or Quiz answer, or the student's message in a module's conversation.
+export type ReviewMistakeEvidence =
+  | { kind: 'submission', submissionId: string }
+  | { kind: 'event', eventId: number }
+  | { kind: 'message', moduleId: string, messageId: string }
+
+// One checked Mistake record (ADR 0014) as staff read it. It is the Co-learner's observation,
+// not a verdict, and never changes mastery.
+export interface ReviewMistakeRecord {
+  id: string
+  source: 'submission' | 'run' | 'quiz_answer' | 'student_message'
+  moduleId: string
+  // The module's name; its id when the course no longer has it.
+  moduleName: string
+  exerciseId: string | null
+  questionId: string | null
+  errorKind: MistakeAnalysis['mistakes'][number]['errorKind']
+  observation: string
+  confidence: MistakeAnalysis['mistakes'][number]['confidence']
+  time: string
+  // Null when the reference does not lead to this student's own work in the reviewed course.
+  evidence: ReviewMistakeEvidence | null
+}
+
+// One Co-learner run's log entry (ADR 0014) as staff read it. It holds the stage timings, the
+// tokens, the outcome and the checked analysis; never the prompt, the student's code or message.
+export interface ReviewCoLearnerRun {
+  turnId: string
+  source: ReviewMistakeRecord['source']
+  moduleId: string
+  // The module's name; its id when the course no longer has it.
+  moduleName: string
+  exerciseId: string | null
+  questionId: string | null
+  startedAt: string
+  // How long the model call took, and the VerifyShield check after it.
+  modelMs: number
+  verificationMs: number
+  // Null when the provider reported no count.
+  tokens: { input: number | null, output: number | null }
+  // `timeout`: no analysis came in time. `blocked`: the VerifyShield or the analysis's shape refused it.
+  outcome: 'ok' | 'timeout' | 'blocked'
+  verdict: 'allow' | 'trim' | 'block' | null
+  // The analysis as checked; null unless the outcome is `ok`.
+  analysis: MistakeAnalysis | null
+  // Null when the reference does not lead to this student's own work in the reviewed course.
+  evidence: ReviewMistakeEvidence | null
+}
+
 export interface StaffReview {
   student: ReviewedStudent
   courseId: string
@@ -142,6 +192,10 @@ export interface StaffReview {
   signals: ReviewSignal[]
   plans: ReviewPlan[]
   learningPattern: ReviewLearningPattern
+  // The checked Mistake records, newest first.
+  mistakeRecords: ReviewMistakeRecord[]
+  // The Co-learner's run log for the student, newest first.
+  coLearnerRuns: ReviewCoLearnerRun[]
   // For the owning lecturer only; an administrator's review has none (ADR 0013).
   mastery?: ReviewMastery
 }

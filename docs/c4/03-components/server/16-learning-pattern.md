@@ -4,7 +4,7 @@
 
 `web/server/learning-pattern/index.ts`, the student's learning pattern: where their work says they
 struggle and how they study. The single entry point `learningPattern(records)` is a pure function of
-the student's records in one course: evidence, submissions with their detector findings, every quiz
+the student's records in one course: evidence, submissions, every quiz
 answer, checked student-message analysis, the activity log, the decision log, and the course's exercises. The
 same records always give the same pattern. It is computed when needed, never stored, and it never
 writes anything and never moves mastery or an unlock. Part of [server/00-overview.md](00-overview.md).
@@ -41,7 +41,6 @@ Runs and quiz practice requests carry event ids. Submission and evidence rows sh
 | Part | Shape | Read from |
 |---|---|---|
 | Weak spots | Module id, unresolved mistakes, the exercise or question targets still carrying one, last seen | Failed Runs, failed Submissions, wrong Quiz answers and checked student-message analysis. A passing Submission or right Quiz answer clears earlier mistakes on its target. |
-| Misconceptions seen | Misconception id, times seen, last seen | Each finding kept with a submission, and each wrong quiz answer that names a misconception |
 | Recurring errors | Error kind, count | `run_finished` events (the error name, else the outcome) and failed submissions |
 | Attempts to pass | Exercise id, attempts, passed? | Submission evidence rows up to the first pass; rows after it are practice, not attempts |
 | Hint rungs used | Module id, the rungs climbed | The decision log's ruled moves matching `hint_level_N`, per decision's turn module |
@@ -74,19 +73,19 @@ sequence where present. A remaining tie puts a mistake before its resolution.
 
 - The Teacher's context carries the whole pattern; the Teacher's propose prompt has a `Learning
   pattern` section naming each weak spot (module, unresolved count, last seen, and the exercise or
-  question each sits on), the misconceptions seen, the recurring errors, the attempts per exercise,
+  question each sits on), the recurring errors, the attempts per exercise,
   the hint rungs per module and the seconds on materials per module. The Deskmate's context never
   carries it.
-- The VerifyShield's snapshot carries the misconception ids the pattern has seen
-  (`seenMisconceptionIds`), so a plan's misconception step may revisit one of those and nothing else,
-  and whether the placed module is a weak spot (`moduleWeakSpot`), so a plan may review that module's
-  mistakes.
+- The VerifyShield's snapshot carries whether the placed module is a weak spot (`moduleWeakSpot`), so
+  a plan may review that module's mistakes.
 - The plan reads the same weak spots: while the module is a weak spot and the plan's latest revision
   does not review it, `planProgress` raises the `repeated_mistakes` trigger, and a `review_mistakes`
   step counts done only once the module is no longer a weak spot. See
   [learning plan](17-learning-plan.md).
 - Every decision the turn records carries the turn's module id and the pattern snapshot the Teacher
-  saw (`module_id` and `learning_pattern` on `decisions`), for audit against the hash chain.
+  saw (`module_id` and `learning_pattern` on `decisions`), for audit against the hash chain. A
+  snapshot recorded before [ADR 0015](../../../adr/0015-a-mistake-is-a-mistake-and-the-misconception-library-is-retired.md)
+  also lists misconception sightings; it is still read, without them.
 - The student sees the weak spots, in plain words: for each weak spot, the module's name, the count
   of unresolved mistakes and the title or prompt of each exercise or question they sit on, on the
   state as `weakSpots`. They also see the passed exercises with their attempts, on the state as
@@ -103,7 +102,7 @@ to it. A store the turn was not given contributes nothing.
 - Type-only importers: `agents/contexts.ts` (`LearningPattern` on `TeacherContext`),
   `storage/decision-log.ts` and `storage/supabase-decision-log.ts` (the snapshot on `DecisionRecord`).
 - Tests: `learning-pattern.test.ts` (the pure function: determinism under reordered input, the
-  mistake sources, duplicates, the threshold, same-target resolution, no decay, misconceptions,
+  mistake sources, duplicates, the threshold, same-target resolution, no decay,
   recurring errors, attempts, rungs, materials seconds) and `learning-pattern-turn.test.ts` (the
   pattern reaches the Teacher's prompt and the decisions, Mai never sees it, the student sees plain
   words with a count, mastery is untouched).

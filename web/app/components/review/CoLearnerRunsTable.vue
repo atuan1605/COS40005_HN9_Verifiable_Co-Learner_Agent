@@ -1,0 +1,92 @@
+<script setup lang="ts">
+import type { ReviewCoLearnerRun } from '#shared/staff-review'
+import { runFailed, runSourceText, runStatusText, tokensText } from '~/staff/co-learner-run-text'
+import { timeText } from '~/staff/time-text'
+
+// The Co-learner's run log for the reviewed student: what each run cost, how long each stage took,
+// how it ended and the analysis as checked. It holds no prompt, code or message.
+defineProps<{ runs: readonly ReviewCoLearnerRun[], studentNumber: string }>()
+const emit = defineEmits<{ showEvent: [eventId: number] }>()
+
+function target(run: ReviewCoLearnerRun): string {
+  return run.exerciseId ?? (run.questionId ? `question ${run.questionId}` : '')
+}
+</script>
+
+<template>
+  <section aria-labelledby="co-learner-runs-heading" class="flex flex-col gap-3" data-testid="review-co-learner-runs">
+    <h2 id="co-learner-runs-heading" class="text-base font-semibold text-highlighted">
+      Co-learner runs
+    </h2>
+    <p class="max-w-prose text-sm text-muted">
+      Each time the Co-learner analysed failed work: the time each stage took, the tokens it used, how it ended and the analysis as the VerifyShield checked it. Prompts, code and messages are not kept here.
+    </p>
+    <p v-if="!runs.length" class="text-sm text-muted">
+      No Co-learner runs yet.
+    </p>
+    <div v-else class="overflow-x-auto rounded-lg border border-default bg-default shadow-xs">
+      <table class="w-full text-left text-sm">
+        <thead class="border-b border-default bg-muted text-xs font-semibold tracking-wide text-muted uppercase">
+          <tr>
+            <th scope="col" class="px-3 py-2">When</th>
+            <th scope="col" class="px-3 py-2">Source</th>
+            <th scope="col" class="px-3 py-2">Module · exercise or question</th>
+            <th scope="col" class="px-3 py-2">Outcome</th>
+            <th scope="col" class="px-3 py-2">Model · check</th>
+            <th scope="col" class="px-3 py-2">Tokens</th>
+            <th scope="col" class="px-3 py-2">Checked analysis</th>
+            <th scope="col" class="px-3 py-2">Evidence</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr v-for="run in runs" :key="run.turnId" class="border-b border-default align-top last:border-b-0">
+            <td class="px-3 py-2 text-xs whitespace-nowrap text-muted">
+              <time :datetime="run.startedAt">{{ timeText(run.startedAt) }}</time>
+            </td>
+            <td class="px-3 py-2 whitespace-nowrap text-default">{{ runSourceText(run.source) }}</td>
+            <td class="px-3 py-2 text-default">
+              {{ run.moduleName }}
+              <span class="block font-mono text-xs text-muted">{{ target(run) }}</span>
+            </td>
+            <td class="px-3 py-2" :class="runFailed(run) ? 'text-rose-700' : 'text-default'">{{ runStatusText(run) }}</td>
+            <td class="px-3 py-2 font-mono text-xs whitespace-nowrap text-default">{{ run.modelMs }} ms · {{ run.verificationMs }} ms</td>
+            <td class="px-3 py-2 font-mono text-xs whitespace-nowrap text-default">{{ tokensText(run.tokens) }}</td>
+            <td class="px-3 py-2 text-default">
+              <template v-if="run.analysis">
+                <ul class="flex flex-col gap-1">
+                  <li v-for="(mistake, index) in run.analysis.mistakes" :key="index" class="[overflow-wrap:anywhere]">
+                    {{ mistake.observation }}
+                    <span class="font-mono text-xs text-muted">({{ mistake.errorKind }}, {{ mistake.confidence }})</span>
+                  </li>
+                </ul>
+                <p class="mt-1 text-xs text-muted">
+                  Pattern {{ run.analysis.pattern ?? 'none' }} · focus {{ run.analysis.suggestedFocus }}
+                </p>
+              </template>
+              <span v-else class="text-muted">None</span>
+            </td>
+            <td class="px-3 py-2 text-xs whitespace-nowrap">
+              <a
+                v-if="run.evidence?.kind === 'submission'"
+                :href="`#submission-${run.evidence.submissionId}`"
+                class="font-medium text-brand-700 underline underline-offset-4"
+              >Open</a>
+              <a
+                v-else-if="run.evidence?.kind === 'event'"
+                :href="`#event-${run.evidence.eventId}`"
+                class="font-medium text-brand-700 underline underline-offset-4"
+                @click.exact.prevent="emit('showEvent', run.evidence.eventId)"
+              >Open</a>
+              <NuxtLink
+                v-else-if="run.evidence?.kind === 'message'"
+                :to="`/review/${studentNumber}/conversations/${run.evidence.moduleId}#message-${run.evidence.messageId}`"
+                class="font-medium text-brand-700 underline underline-offset-4"
+              >Open</NuxtLink>
+              <span v-else class="text-muted">Not available</span>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+</template>

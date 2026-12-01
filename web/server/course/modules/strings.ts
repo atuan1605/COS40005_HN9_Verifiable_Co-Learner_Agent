@@ -74,7 +74,7 @@ export const stringsModule: ModuleContent = {
       ],
       correctIndex: 0,
       explanation: 'String indexing starts at zero. word[0] selects c, and word[1] selects a.',
-      misconceptions: { 1: 'index_starts_at_one' },
+      choiceFeedback: { 1: 'The first character is at index 0, not 1. word[1] is the second character.' },
     },
     {
       id: 'insert-value',
@@ -106,11 +106,4 @@ export const stringsModule: ModuleContent = {
     'word.upper() returns a new string in capitals and leaves word itself unchanged.',
     'An f-string looks like f"Hello, {name}". The braces drop the value in.',
   ],
-  misconceptionResponses: [
-    {
-      id: 'index_starts_at_one',
-      response: 'The first character is at index 0, not 1. word[1] is the second character.',
-    },
-  ],
-  codeMisconception: { id: 'index_starts_at_one', checks: ['index_from_one'] },
 }

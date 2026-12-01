@@ -1,9 +1,10 @@
 import { z } from 'zod'
+import { errorKinds } from './error-kind'
 
 export const mistakeAnalysisSchema = z.strictObject({
   mistakes: z.array(z.strictObject({
     evidenceRef: z.string().min(1).max(128),
-    errorKind: z.enum(['syntax', 'runtime', 'logic', 'concept', 'strategy', 'slip']),
+    errorKind: z.enum(errorKinds),
     observation: z.string().trim().min(1).max(240),
     confidence: z.enum(['low', 'medium', 'high']),
   })).min(1).max(3),

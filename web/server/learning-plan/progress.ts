@@ -12,7 +12,6 @@ export interface PlanRecords {
   submissions: readonly {
     exerciseId: string
     outcome: 'passed' | 'failed' | 'refused'
-    findings: readonly string[]
     time: string
   }[]
   // The activity events of the module: approaches written and runs.
@@ -25,7 +24,8 @@ export interface PlanRecords {
 }
 
 // What may make the Teacher revise the plan.
-export type PlanTrigger = 'failed_submissions' | 'wrong_quiz_answer' | 'misconception' | 'step_done' | 'repeated_mistakes'
+export const planTriggers = ['failed_submissions', 'wrong_quiz_answer', 'step_done', 'repeated_mistakes'] as const
+export type PlanTrigger = (typeof planTriggers)[number]
 
 export interface PlanProgress {
   // Whether each step is done.
@@ -69,9 +69,7 @@ export function planProgress(plan: LearningPlan, records: PlanRecords, failureLi
     if (step.kind === 'quiz') return records.quizAnswers.some(answer => answer.questionId === step.ref && answer.correct)
     if (step.kind === 'exercise') return records.submissions.some(item => item.exerciseId === step.ref && item.outcome === 'passed')
     if (step.kind === 'approach') return approachOn(step.ref).length > 0
-    if (step.kind === 'try') return attemptsOn(step.ref, Math.max(agreedFrom, ...approachOn(step.ref)))
-    return records.submissions.some(item =>
-      item.outcome === 'passed' && afterRevision(item.time) && !item.findings.includes(step.ref))
+    return attemptsOn(step.ref, Math.max(agreedFrom, ...approachOn(step.ref)))
   })
   const firstOpen = done.indexOf(false)
   const currentStep = firstOpen === -1 ? done.length : firstOpen
@@ -84,7 +82,6 @@ export function planProgress(plan: LearningPlan, records: PlanRecords, failureLi
   const triggers: PlanTrigger[] = []
   if ([...failures.values()].some(count => count >= failureLimit)) triggers.push('failed_submissions')
   if (records.quizAnswers.some(answer => !answer.correct && afterRevision(answer.time))) triggers.push('wrong_quiz_answer')
-  if (recent.some(item => item.outcome !== 'refused' && item.findings.length > 0)) triggers.push('misconception')
   if (currentStep > plan.currentStep) triggers.push('step_done')
   // A weak spot is the module's state, not one timed event, so it raises the
   // trigger until a revision adds the review step that answers it.

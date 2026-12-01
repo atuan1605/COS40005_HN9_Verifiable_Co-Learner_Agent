@@ -1,4 +1,5 @@
-import type { LecturerCourse, LecturerStudent } from '#shared/lecturer'
+import type { LecturerCourse, LecturerStudent, ModuleMistakeKinds } from '#shared/lecturer'
+import { errorKinds, type ErrorKind } from '#shared/error-kind'
 import { moduleStateOf } from './course-overview'
 import { currentModule, noModuleOpen } from './student-filters'
 
@@ -75,4 +76,29 @@ export function pageNumbers(page: number, pageCount: number): (number | null)[] 
   if (pageCount <= allListed) return every
   const kept = every.filter(number => number === 1 || number === pageCount || Math.abs(number - page) <= 1)
   return kept.flatMap((number, index) => index && number - kept[index - 1]! > 1 ? [null, number] : [number])
+}
+
+const errorKindLabels: Record<ErrorKind, string> = {
+  syntax: 'Syntax', runtime: 'Runtime', logic: 'Logic', concept: 'Concept', strategy: 'Strategy', slip: 'Slip',
+}
+
+// One module's common mistakes: its Mistake records by error kind, most common first, leaving out
+// kinds with none. With no module chosen, or one the course no longer lists, the module with the
+// most records shows (the earlier when equal), so a course with none starts on its first module. A course listing no modules has none to show.
+export function moduleMistakes(modules: LecturerCourse['modules'], kinds: readonly ModuleMistakeKinds[], chosen: string | null) {
+  const listed = modules.map(({ id, name }, index) => ({
+    module: { id, name, number: index + 1 },
+    counts: kinds.find(item => item.moduleId === id),
+  }))
+  const busiest = listed.reduce<typeof listed[number] | undefined>(
+    (best, item) => !best || (item.counts?.total ?? 0) > (best.counts?.total ?? 0) ? item : best, undefined)
+  const shown = listed.find(item => item.module.id === chosen) ?? busiest
+  return {
+    module: shown?.module ?? null,
+    total: shown?.counts?.total ?? 0,
+    kinds: errorKinds
+      .map(kind => ({ kind, label: errorKindLabels[kind], count: shown?.counts?.counts[kind] ?? 0 }))
+      .filter(item => item.count > 0)
+      .sort((left, right) => right.count - left.count),
+  }
 }

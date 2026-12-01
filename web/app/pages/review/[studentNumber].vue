@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import type { MistakeTarget } from '#shared/learning-pattern'
 import { targetLabel } from '#shared/learning-pattern'
-import type { StaffReview } from '#shared/staff-review'
+import type { ReviewMistakeRecord, StaffReview } from '#shared/staff-review'
+import CoLearnerRunsTable from '~/components/review/CoLearnerRunsTable.vue'
 import ConversationList from '~/components/review/ConversationList.vue'
 import CourseProgressSection from '~/components/review/CourseProgressSection.vue'
 import LatestActivityTable from '~/components/review/LatestActivityTable.vue'
@@ -41,6 +42,18 @@ function duration(seconds: number): string {
 
 function targetText(targets: readonly MistakeTarget[]): string {
   return targets.map(targetLabel).join(', ')
+}
+
+// Each source's name, and the words of the link to its evidence.
+const mistakeSources: Record<ReviewMistakeRecord['source'], { name: string, link: string }> = {
+  submission: { name: 'Submission', link: 'Open the submission' },
+  run: { name: 'Run', link: 'Open the run' },
+  quiz_answer: { name: 'Quiz answer', link: 'Open the answer' },
+  student_message: { name: 'Chat message', link: 'Open the message' },
+}
+
+function mistakeTarget(record: ReviewMistakeRecord): string {
+  return record.exerciseId ?? (record.questionId ? `question ${record.questionId}` : '')
 }
 
 const outcomes: Record<string, string> = { passed: 'Passed', failed: 'Failed', refused: 'Not checked' }
@@ -174,15 +187,6 @@ const activityTable = useTemplateRef<InstanceType<typeof LatestActivityTable>>('
               </ul>
             </div>
             <div class="rounded-lg border border-default bg-default p-3 text-sm shadow-xs">
-              <h3 class="mb-2 border-b border-default pb-1.5 text-xs font-semibold tracking-wide text-highlighted uppercase">Misconceptions seen</h3>
-              <p v-if="!data.learningPattern.misconceptionSightings.length" class="text-muted">None seen.</p>
-              <ul v-else class="mt-1">
-                <li v-for="spot in data.learningPattern.misconceptionSightings" :key="spot.misconceptionId">
-                  {{ spot.misconceptionId }} · {{ spot.count }}× · last {{ timeText(spot.lastSeen) }}
-                </li>
-              </ul>
-            </div>
-            <div class="rounded-lg border border-default bg-default p-3 text-sm shadow-xs">
               <h3 class="mb-2 border-b border-default pb-1.5 text-xs font-semibold tracking-wide text-highlighted uppercase">Recurring errors</h3>
               <p v-if="!data.learningPattern.recurringErrors.length" class="text-muted">None seen.</p>
               <ul v-else class="mt-1">
@@ -215,6 +219,69 @@ const activityTable = useTemplateRef<InstanceType<typeof LatestActivityTable>>('
           </div>
         </section>
 
+        <section aria-labelledby="mistakes-heading" class="flex flex-col gap-3" data-testid="review-mistakes">
+          <h2 id="mistakes-heading" class="text-base font-semibold text-highlighted">
+            Mistake records
+          </h2>
+          <p class="max-w-prose text-sm text-muted">
+            The Co-learner's checked observations of failed work. They are a model's reading, not a finding, and never change mastery.
+          </p>
+          <p v-if="!data.mistakeRecords.length" class="text-sm text-muted">
+            No Mistake records yet.
+          </p>
+          <div v-else class="overflow-x-auto rounded-lg border border-default bg-default shadow-xs">
+            <table class="w-full text-left text-sm">
+              <thead class="border-b border-default bg-muted text-xs font-semibold tracking-wide text-muted uppercase">
+                <tr>
+                  <th scope="col" class="px-3 py-2">When</th>
+                  <th scope="col" class="px-3 py-2">Source</th>
+                  <th scope="col" class="px-3 py-2">Module · exercise or question</th>
+                  <th scope="col" class="px-3 py-2">Observation</th>
+                  <th scope="col" class="px-3 py-2">Kind</th>
+                  <th scope="col" class="px-3 py-2">Confidence</th>
+                  <th scope="col" class="px-3 py-2">Evidence</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr v-for="record in data.mistakeRecords" :key="record.id" class="border-b border-default align-top last:border-b-0">
+                  <td class="px-3 py-2 text-xs whitespace-nowrap text-muted">
+                    <time :datetime="record.time">{{ timeText(record.time) }}</time>
+                  </td>
+                  <td class="px-3 py-2 whitespace-nowrap text-default">{{ mistakeSources[record.source].name }}</td>
+                  <td class="px-3 py-2 text-default">
+                    {{ record.moduleName }}
+                    <span class="block font-mono text-xs text-muted">{{ mistakeTarget(record) }}</span>
+                  </td>
+                  <td class="px-3 py-2 text-default [overflow-wrap:anywhere]">{{ record.observation }}</td>
+                  <td class="px-3 py-2 font-mono text-xs text-muted">{{ record.errorKind }}</td>
+                  <td class="px-3 py-2 text-default">{{ record.confidence }}</td>
+                  <td class="px-3 py-2 text-xs whitespace-nowrap">
+                    <a
+                      v-if="record.evidence?.kind === 'submission'"
+                      :href="`#submission-${record.evidence.submissionId}`"
+                      class="font-medium text-brand-700 underline underline-offset-4"
+                    >{{ mistakeSources[record.source].link }}</a>
+                    <a
+                      v-else-if="record.evidence?.kind === 'event'"
+                      :href="`#event-${record.evidence.eventId}`"
+                      @click.exact.prevent="activityTable?.show(record.evidence.eventId)"
+                      class="font-medium text-brand-700 underline underline-offset-4"
+                    >{{ mistakeSources[record.source].link }}</a>
+                    <NuxtLink
+                      v-else-if="record.evidence?.kind === 'message'"
+                      :to="`/review/${studentNumber}/conversations/${record.evidence.moduleId}#message-${record.evidence.messageId}`"
+                      class="font-medium text-brand-700 underline underline-offset-4"
+                    >{{ mistakeSources[record.source].link }}</NuxtLink>
+                    <span v-else class="text-muted">Not available</span>
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        <CoLearnerRunsTable :runs="data.coLearnerRuns" :student-number="studentNumber" @show-event="activityTable?.show($event)" />
+
         <section aria-labelledby="submissions-heading" class="flex flex-col gap-3">
           <h2 id="submissions-heading" class="text-base font-semibold text-highlighted">
             Submissions
@@ -224,8 +291,9 @@ const activityTable = useTemplateRef<InstanceType<typeof LatestActivityTable>>('
           </p>
           <article
             v-for="submission in data.submissions"
+            :id="`submission-${submission.id}`"
             :key="submission.id"
-            class="rounded-lg border border-default bg-default p-3 shadow-xs"
+            class="scroll-mt-4 rounded-lg border border-default bg-default p-3 shadow-xs"
           >
             <p class="flex flex-wrap items-baseline gap-x-3 text-sm">
               <strong class="text-highlighted">{{ outcomes[submission.outcome] }}</strong>

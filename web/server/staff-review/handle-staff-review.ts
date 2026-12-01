@@ -9,6 +9,8 @@ import { planStepTitle, type LearningPlan } from '../learning-plan'
 import type { CourseStore } from '../storage/course-store'
 import { conversationSummaries } from './conversation-summaries'
 import { reviewAccess, type ReviewAccessRequest } from './review-access'
+import { reviewCoLearnerRuns } from './review-co-learner-runs'
+import { linkedEventIds, reviewMistakes } from './review-mistakes'
 import { reviewSignals } from './review-signals'
 
 // The most recent activity the page lists. The signals are worked out from all of it.
@@ -29,14 +31,19 @@ export async function handleStaffReview(request: StaffReviewRequest): Promise<St
   await request.accessLog.record({ actorEmail: email, actorRole, studentId: student.id, courseId, opened: 'student_review' })
 
   const course = await request.courses.course(courseId)
-  const [events, submissions, conversations, plans, learningPattern] = await Promise.all([
+  const [events, submissions, conversations, plans, learningPattern, storedMistakes, storedRuns] = await Promise.all([
     request.store.activity(student.id, courseId),
     request.store.submissions(student.id, courseId),
     request.store.conversations(student.id, courseId),
     request.store.learningPlans(student.id, courseId),
     gatherLearningPattern(request.patternSources(courseId), student.id, course),
+    request.store.mistakeRecords(student.id, courseId),
+    request.store.coLearnerRuns(student.id, courseId),
   ])
   const signals = reviewSignals(events)
+  const work = { submissions, events, conversations }
+  const mistakeRecords = reviewMistakes(storedMistakes, work, course)
+  const coLearnerRuns = reviewCoLearnerRuns(storedRuns, work, course)
   // Mastery is read for the owning lecturer only; an administrator who does not own the course never sees it (ADR 0013).
   const mastery = ownsCourse
     ? { mastery: await reviewMastery(request, student.id, courseId, course) }
@@ -44,12 +51,14 @@ export async function handleStaffReview(request: StaffReviewRequest): Promise<St
   return {
     student: { displayName: student.displayName, studentNumber: student.studentNumber, campus: student.campus, email: student.email },
     courseId,
-    activity: listedActivity(events, signals.flatMap(signal => signal.eventIds)),
+    activity: listedActivity(events, [...signals.flatMap(signal => signal.eventIds), ...linkedEventIds([...mistakeRecords, ...coLearnerRuns])]),
     submissions,
     conversations: conversationSummaries(conversations, course),
     signals,
     plans: reviewPlans(plans, course),
     learningPattern,
+    mistakeRecords,
+    coLearnerRuns,
     ...mastery,
   }
 }

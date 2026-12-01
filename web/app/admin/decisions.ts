@@ -4,6 +4,7 @@
 import type { Campus } from '#shared/campus'
 import type { ModelSettingsView } from '#shared/model-settings'
 import type { StaffAccessEntry } from '#shared/staff-review'
+import type { CoLearnerRunOverview } from '#shared/co-learner-run-log'
 import { agentNames, maxToolSteps, type AddressedAgent, type RuleCheck, type ToolCallRecord } from '#shared/turn'
 
 export type RuleCheckView = RuleCheck
@@ -55,6 +56,7 @@ export interface AdminPayload {
   chain: 'verified' | 'broken'
   students: AdminStudentView[]
   staffAccess: StaffAccessEntry[]
+  coLearnerRuns: CoLearnerRunOverview
 }
 
 // The reason code stays the stored value; this is the only place it is worded.

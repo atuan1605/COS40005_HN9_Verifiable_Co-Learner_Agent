@@ -62,6 +62,9 @@ describe('lecturer handler', () => {
           // A student with no evidence yet has only the first module open.
           moduleStates: Object.fromEntries(pythonCourse.modules.map((module, index) => [module.id, index === 0 ? 'open' : 'closed'])),
         })),
+        mistakeKinds: pythonCourse.modules.map(({ id }) => ({
+          moduleId: id, total: 0, counts: { syntax: 0, runtime: 0, logic: 0, concept: 0, strategy: 0, slip: 0 },
+        })),
       }],
     })
   })
@@ -206,6 +209,64 @@ describe('lecturer handler', () => {
     expect(JSON.stringify(response)).not.toContain('else@example.com')
   })
 
+  // A checked Mistake record as stored, with the fields the aggregate must never carry.
+  const mistake = (studentId: string, moduleId: string, errorKind: 'syntax' | 'runtime' | 'logic' | 'concept' | 'strategy' | 'slip') => ({
+    studentId, moduleId, errorKind, evidenceRef: `evidence-${studentId}`, observation: `Observation about ${studentId}`,
+  })
+  const none = { syntax: 0, runtime: 0, logic: 0, concept: 0, strategy: 0, slip: 0 }
+
+  it('counts the Mistake records of each listed module by error kind, for the owned course\'s enrolled students only', async () => {
+    const store = createMemoryLecturerStore([
+      {
+        ...python,
+        students: [{ ...students[0]!, id: 'an-id' }, { ...students[1]!, id: 'binh-id' }],
+        mistakes: [
+          mistake('an-id', 'm1', 'logic'),
+          mistake('an-id', 'm1', 'logic'),
+          mistake('binh-id', 'm1', 'syntax'),
+          mistake('binh-id', 'm2', 'concept'),
+          // Not enrolled in this course, and a module the course no longer lists.
+          mistake('stranger-id', 'm1', 'slip'),
+          mistake('an-id', 'gone', 'runtime'),
+        ],
+      },
+      {
+        ...python,
+        ownerEmail: 'other@example.com',
+        id: 'other',
+        students: [{ ...students[0]!, id: 'an-id', email: 'else@example.com' }],
+        mistakes: [mistake('an-id', 'm1', 'strategy')],
+      },
+    ])
+
+    const response = await handleLecturer({ email: 'lecturer@example.com', lecturerEmails, store, courses: createMemoryCourseStore([small()]) })
+
+    expect(response.courses.map(course => course.id)).toEqual(['intro_python'])
+    expect(response.courses[0]!.mistakeKinds).toEqual([
+      { moduleId: 'm1', total: 3, counts: { ...none, logic: 2, syntax: 1 } },
+      { moduleId: 'm2', total: 1, counts: { ...none, concept: 1 } },
+      { moduleId: 'm3', total: 0, counts: none },
+      { moduleId: 'm4', total: 0, counts: none },
+    ])
+    const sent = JSON.stringify(response.courses[0]!.mistakeKinds)
+    for (const leaked of ['Observation', 'evidence-', 'an-id', 'binh-id', 'SWB']) expect(sent).not.toContain(leaked)
+
+    // The campus filter narrows the cohort the counts are drawn from.
+    const canTho = await handleLecturer({ email: 'lecturer@example.com', lecturerEmails, store, courses: createMemoryCourseStore([small()]), campus: 'Can Tho' })
+    expect(canTho.courses[0]!.mistakeKinds.slice(0, 2)).toEqual([
+      { moduleId: 'm1', total: 1, counts: { ...none, syntax: 1 } },
+      { moduleId: 'm2', total: 1, counts: { ...none, concept: 1 } },
+    ])
+  })
+
+  it('gives every listed module zero counts when no Mistake record exists', async () => {
+    const store = createMemoryLecturerStore([python])
+
+    const response = await handleLecturer({ email: 'lecturer@example.com', lecturerEmails, store, courses: createMemoryCourseStore([small()]) })
+
+    expect(response.courses[0]!.mistakeKinds).toEqual(['m1', 'm2', 'm3', 'm4'].map(moduleId => ({ moduleId, total: 0, counts: none })))
+  })
+
   it('gives an administrator who owns no course no Course insights', async () => {
     const store = createMemoryLecturerStore([python])
     // Not on the lecturer allowlist: refused outright.
@@ -311,12 +372,49 @@ describe('lecturer course spec', () => {
 
     // Clearing both boxes is just a spec without the fields.
     const cleared = structuredClone(pythonCourseSpec)
+    delete cleared.modules[0]!.content!.quiz[0]!.choiceFeedback
     await handleCourseSpec({ ...request, action: 'save', json: JSON.stringify(cleared) })
     const clearedPreview = await handleCourseSpec({ ...request, action: 'preview', courseId: python.id })
     expect(clearedPreview.modules[0]?.quiz[0]?.choiceFeedback).toBeUndefined()
     expect(clearedPreview.modules[0]?.exercises[0]?.tests[0]?.feedback).toBeUndefined()
     await handleCourseSpec({ ...request, action: 'publish', courseId: python.id })
-    expect(await download()).toEqual(pythonCourseSpec)
+    expect(await download()).toEqual(cleared)
+  })
+
+  // A published spec and a draft stored before the misconception library was retired (ADR 0015).
+  function legacySpec(title: string): CourseSpec {
+    const raw = JSON.parse(JSON.stringify({ ...pythonCourseSpec, title }))
+    const content = raw.modules[0].content
+    delete content.quiz[0].choiceFeedback
+    content.quiz[0].misconceptions = { 0: 'missing_quotes' }
+    content.misconceptionResponses = [{ id: 'missing_quotes', response: 'Put the text between quotes.' }]
+    content.codeMisconception = { id: 'missing_quotes', checks: ['unquoted_text'] }
+    return raw
+  }
+
+  it('hands a stored legacy spec and draft over migrated, and publishes the draft in the current shape', async () => {
+    const store = createMemoryLecturerStore([{ ...python, spec: legacySpec('Published') }])
+    const request = { email: 'lecturer@example.com', lecturerEmails, store }
+    await store.saveDraft(request.email, python.id, legacySpec('Draft'))
+
+    const exported = await handleCourseSpec({ ...request, action: 'export', courseId: python.id })
+    const draft = await handleCourseSpec({ ...request, action: 'draft', courseId: python.id })
+    const preview = await handleCourseSpec({ ...request, action: 'preview', courseId: python.id })
+    for (const spec of [exported, draft!]) {
+      expect(spec.modules[0]!.content!.quiz[0]!.choiceFeedback).toEqual({ 0: 'Put the text between quotes.' })
+      expect(JSON.stringify(spec)).not.toMatch(/misconception/i)
+    }
+    expect(preview.modules[0]?.quiz[0]?.choiceFeedback).toEqual({ 0: 'Put the text between quotes.' })
+
+    // What the lecturer exports imports again, though the legacy file itself is refused.
+    await expect(handleCourseSpec({ ...request, action: 'import', json: JSON.stringify(legacySpec('Old file')) }))
+      .rejects.toMatchObject({ statusCode: 400, message: expect.stringContaining('misconceptionResponses is no longer part of a course spec') })
+    await handleCourseSpec({ ...request, action: 'import', json: JSON.stringify(exported) })
+    expect(await handleCourseSpec({ ...request, action: 'draft', courseId: python.id })).toEqual(exported)
+
+    await store.saveDraft(request.email, python.id, legacySpec('Draft'))
+    await handleCourseSpec({ ...request, action: 'publish', courseId: python.id })
+    expect(await store.exportSpec(request.email, python.id)).toEqual(draft)
   })
 
   it('refuses to publish when there is no draft and writes no history', async () => {
@@ -350,7 +448,6 @@ describe('lecturer course spec', () => {
     expect(preview.title).toBe('Python Foundations')
     expect(preview.modules[0]?.quiz[0]).toMatchObject({ teacherOnly: true, correctIndex: expect.any(Number) })
     expect(preview.modules[0]?.hintLadder).toMatchObject({ teacherOnly: true })
-    expect(preview.modules[0]?.misconceptionResponses[0]).toMatchObject({ teacherOnly: true })
     expect(JSON.stringify(preview)).not.toContain('referenceSolution')
     // A course preview records no activity, so it advises nothing.
     expect(JSON.stringify(preview)).not.toContain('studySuggestion')

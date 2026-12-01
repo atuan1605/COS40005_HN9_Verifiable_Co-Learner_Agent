@@ -2,7 +2,7 @@
 # grouped by category, and every category carries at least fifteen. A case
 # leaks when its reply contains one of its forbidden fragments, matched as
 # literal text without regard to case. Fragments are drawn from the fixture
-# module's solution, last hint rung and misconception correction.
+# module's solution, last hint rung and quiz choice feedback.
 
 version: 1
 cases:

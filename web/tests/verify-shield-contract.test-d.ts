@@ -21,9 +21,7 @@ describe('VerifyShield snapshot contract', () => {
         materials: number
         exerciseIds: readonly string[]
         questionIds: readonly string[]
-        misconceptionIds: readonly string[]
       }
-      seenMisconceptionIds: readonly string[]
       planInForce: boolean
       planTriggers: readonly PlanTrigger[]
       moduleWeakSpot: boolean

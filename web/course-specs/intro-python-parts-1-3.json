@@ -1,0 +1,1261 @@
+{
+  "specVersion": 2,
+  "courseId": "intro_python",
+  "title": "Introduction to Programming with Python",
+  "masteryThreshold": 0.9,
+  "parts": [
+    "Getting started",
+    "Control flow",
+    "Functions and data"
+  ],
+  "modules": [
+    {
+      "id": "getting_started",
+      "name": "Getting Started with Programming and Python",
+      "part": "Getting started",
+      "summary": "What programming is, a first program with print(), and comments",
+      "keywords": [
+        "Getting Started with Programming and Python"
+      ],
+      "content": {
+        "materials": [
+          {
+            "type": "text",
+            "markdown": "## A first program\n\nA program is a list of steps the computer follows, one line after another. `print()` shows text on the screen. The text you show sits inside quotes, so `print(\"Hello\")` displays Hello, while `print(Hello)` asks Python for a name it does not know."
+          },
+          {
+            "type": "code",
+            "code": "# A first program\nprint(\"Hello, world\")\nprint(\"A program runs line by line\")"
+          },
+          {
+            "type": "text",
+            "markdown": "## Comments are notes for people\n\nA comment begins with `#`. Python skips the rest of that line, so comments explain code to a reader. A `#` inside quotes is part of the text instead. You can see both kinds above and below."
+          },
+          {
+            "type": "code",
+            "code": "print(\"Hello\")  # Show a greeting\n# print(\"Not run\")\nprint(\"# This is text\")"
+          },
+          {
+            "type": "text",
+            "markdown": "**Key point.** Quotes make text literal, and a comment starts with `#` outside quotes."
+          }
+        ],
+        "exercises": [
+          {
+            "id": "say_hello",
+            "title": "Say hello",
+            "statement": "Write hello(name) so it returns a greeting: Hello, then a space, then the name. Put a comment above the return that says what the function does.",
+            "starterCode": "def hello(name):\n    pass\n",
+            "tests": [
+              {
+                "name": "greeting for An",
+                "expression": "hello(\"An\")",
+                "expected": "Hello, An",
+                "feedback": "Build the greeting from the word Hello, a space and the name."
+              },
+              {
+                "name": "greeting for Mai",
+                "expression": "hello(\"Mai\")",
+                "expected": "Hello, Mai",
+                "feedback": "Join the pieces with + and return the result."
+              },
+              {
+                "name": "greeting for world",
+                "expression": "hello(\"world\")",
+                "expected": "Hello, world",
+                "feedback": "Return the text, do not print it."
+              }
+            ],
+            "referenceSolution": "def hello(name):\n    # Greet the person by name\n    return \"Hello, \" + name"
+          },
+          {
+            "id": "join_words",
+            "title": "Join two words",
+            "statement": "Write join_words(first, second) so it returns the two words with a space between them.",
+            "starterCode": "def join_words(first, second):\n    pass\n",
+            "tests": [
+              {
+                "name": "hello and a name",
+                "expression": "join_words(\"Hello\", \"An\")",
+                "expected": "Hello An",
+                "feedback": "A space is text too: \" \"."
+              },
+              {
+                "name": "two words",
+                "expression": "join_words(\"Python\", \"program\")",
+                "expected": "Python program",
+                "feedback": "Put the space between the two words, not at the end."
+              },
+              {
+                "name": "a short start",
+                "expression": "join_words(\"Good\", \"start\")",
+                "expected": "Good start",
+                "feedback": "Return one string that holds both words."
+              }
+            ],
+            "referenceSolution": "def join_words(first, second):\n    return first + \" \" + second"
+          },
+          {
+            "id": "sign_the_program",
+            "title": "Sign the program",
+            "statement": "Write sign_off(name) so it returns the name followed by \" wrote this program\".",
+            "starterCode": "def sign_off(name):\n    pass\n",
+            "tests": [
+              {
+                "name": "signed by An",
+                "expression": "sign_off(\"An\")",
+                "expected": "An wrote this program",
+                "feedback": "Start from the name and add the rest of the sentence."
+              },
+              {
+                "name": "signed by Mai",
+                "expression": "sign_off(\"Mai\")",
+                "expected": "Mai wrote this program",
+                "feedback": "Keep the space before wrote."
+              },
+              {
+                "name": "signed by Lee",
+                "expression": "sign_off(\"Lee\")",
+                "expected": "Lee wrote this program",
+                "feedback": "Return the sentence, not a print."
+              }
+            ],
+            "referenceSolution": "def sign_off(name):\n    return name + \" wrote this program\""
+          }
+        ],
+        "quiz": [
+          {
+            "id": "print-text",
+            "prompt": "Which line displays the literal word Hello?",
+            "choices": [
+              "print(Hello)",
+              "print(\"Hello\")",
+              "# print(\"Hello\")",
+              "print(\"#Hello\")"
+            ],
+            "correctIndex": 1,
+            "explanation": "Quotes make Hello literal text. print() displays that text.",
+            "choiceFeedback": {
+              "0": "Without quotes, Python looks for a name called Hello and finds none.",
+              "2": "A leading # turns the whole line into a comment, so nothing is displayed.",
+              "3": "This displays #Hello, with the # as part of the text."
+            }
+          },
+          {
+            "id": "comment-line",
+            "prompt": "Which line is a comment Python skips?",
+            "choices": [
+              "print(\"# Note\")",
+              "print(\"A note\")",
+              "\"Note for a reader\"",
+              "# Note for a reader"
+            ],
+            "correctIndex": 3,
+            "explanation": "A line beginning with # is a comment. A # inside quotes is part of the text.",
+            "choiceFeedback": {
+              "0": "The # is inside quotes, so it is text that gets displayed.",
+              "1": "This is a print call that displays a note.",
+              "2": "This is a string by itself, not a comment."
+            }
+          },
+          {
+            "id": "program-steps",
+            "prompt": "What is a program?",
+            "choices": [
+              "A list of steps for a computer",
+              "A list of notes for a reader",
+              "A list of words to display",
+              "A list of names for commands"
+            ],
+            "correctIndex": 0,
+            "explanation": "A program gives the computer steps to follow. It can include notes or display text, but those are only parts of a program.",
+            "choiceFeedback": {
+              "1": "Notes help a reader, but the computer runs the steps.",
+              "2": "Displaying text is one thing a step can do, not the whole program.",
+              "3": "Names are used inside steps, but the program is the steps themselves."
+            }
+          }
+        ],
+        "hintLadder": [
+          "Text you want to show or return sits between quotes, like \"Hello\".",
+          "Join two pieces of text with +. A space is text as well: \" \".",
+          "Return the text you built. A comment starts with # and does not change what is returned."
+        ]
+      }
+    },
+    {
+      "id": "variables",
+      "name": "Variables, Data Types, and Input",
+      "part": "Getting started",
+      "summary": "Variables, types, converting input, and arithmetic operators",
+      "keywords": [
+        "Variables, Data Types, and Input"
+      ],
+      "content": {
+        "materials": [
+          {
+            "type": "text",
+            "markdown": "## Names for values\n\nA variable is a name for a value. The name lets you use the value later without writing it again. A value has a type: a whole number is an `int`, a decimal number is a `float`, text is a `str`, and the two truth values are the `bool` values True and False."
+          },
+          {
+            "type": "code",
+            "code": "age = 17\nname = \"An\"\nprice = 4.5\nprint(age, name, price)"
+          },
+          {
+            "type": "text",
+            "markdown": "## Reading input\n\n`input()` reads one line you type and always returns text. `int()` turns that text into a whole number and `float()` turns it into a decimal number. Convert before you calculate, or Python joins text to a number and complains."
+          },
+          {
+            "type": "code",
+            "code": "years = int(input(\"Years of study: \"))\nprint(years + 1)"
+          },
+          {
+            "type": "text",
+            "markdown": "**Key point.** `input()` gives you text. Use `int()` or `float()` before arithmetic."
+          }
+        ],
+        "exercises": [
+          {
+            "id": "total_cost",
+            "title": "Total cost",
+            "statement": "Write total_cost(price, count) so it returns the price multiplied by the count.",
+            "starterCode": "def total_cost(price, count):\n    pass\n",
+            "tests": [
+              {
+                "name": "four at three",
+                "expression": "total_cost(4, 3)",
+                "expected": "12",
+                "feedback": "Multiply the price by the count."
+              },
+              {
+                "name": "one item",
+                "expression": "total_cost(10, 1)",
+                "expected": "10",
+                "feedback": "One item costs its price once."
+              },
+              {
+                "name": "nothing to buy",
+                "expression": "total_cost(0, 5)",
+                "expected": "0",
+                "feedback": "Return the product, not a printed line."
+              }
+            ],
+            "referenceSolution": "def total_cost(price, count):\n    return price * count"
+          },
+          {
+            "id": "whole_number",
+            "title": "Whole number",
+            "statement": "Write whole_number(text) so it returns the text as a whole number. \"12\" becomes 12.",
+            "starterCode": "def whole_number(text):\n    pass\n",
+            "tests": [
+              {
+                "name": "twelve",
+                "expression": "whole_number(\"12\")",
+                "expected": "12",
+                "feedback": "int() turns text into a whole number."
+              },
+              {
+                "name": "zero",
+                "expression": "whole_number(\"0\")",
+                "expected": "0",
+                "feedback": "Return the converted value."
+              },
+              {
+                "name": "seven",
+                "expression": "whole_number(\"7\")",
+                "expected": "7",
+                "feedback": "Do not add the number to anything yet, just convert it."
+              }
+            ],
+            "referenceSolution": "def whole_number(text):\n    return int(text)"
+          },
+          {
+            "id": "old_enough",
+            "title": "Old enough",
+            "statement": "Write old_enough(age) so it returns True when the age is 18 or more, and False otherwise.",
+            "starterCode": "def old_enough(age):\n    pass\n",
+            "tests": [
+              {
+                "name": "eighteen",
+                "expression": "old_enough(18)",
+                "expected": "True",
+                "feedback": "Use >= so 18 itself counts."
+              },
+              {
+                "name": "seventeen",
+                "expression": "old_enough(17)",
+                "expected": "False",
+                "feedback": "Return the comparison itself, not a string."
+              },
+              {
+                "name": "forty",
+                "expression": "old_enough(40)",
+                "expected": "True",
+                "feedback": "age >= 18 is always True or False."
+              }
+            ],
+            "referenceSolution": "def old_enough(age):\n    return age >= 18"
+          }
+        ],
+        "quiz": [
+          {
+            "id": "input-arithmetic",
+            "prompt": "Which expression reads any whole-number age you type and adds one to it?",
+            "choices": [
+              "input() + 1",
+              "input() + \"1\"",
+              "int(input()) + 1",
+              "int(\"1\") + 1"
+            ],
+            "correctIndex": 2,
+            "explanation": "input() returns text. Convert it with int() before adding one.",
+            "choiceFeedback": {
+              "0": "Adding a number to text fails, so convert first.",
+              "1": "Joining \"1\" to the typed text gives text such as 171, not a sum.",
+              "3": "This ignores what you type and always gives 2."
+            }
+          },
+          {
+            "id": "value-type",
+            "prompt": "Which type represents a decimal number like 2.5?",
+            "choices": [
+              "int",
+              "float",
+              "str",
+              "bool"
+            ],
+            "correctIndex": 1,
+            "explanation": "A float represents a decimal number. An int represents a whole number.",
+            "choiceFeedback": {
+              "0": "An int holds whole numbers only.",
+              "2": "A str holds text, such as the characters 2.5.",
+              "3": "A bool holds only True and False."
+            }
+          },
+          {
+            "id": "variable-name",
+            "prompt": "In `years = int(\"2\")`, what does `years` name?",
+            "choices": [
+              "The text \"2\"",
+              "The function int",
+              "The type str",
+              "The whole number 2"
+            ],
+            "correctIndex": 3,
+            "explanation": "int() converts the text into the whole number 2, and years names that value.",
+            "choiceFeedback": {
+              "0": "int() has already converted the text before the name is bound.",
+              "1": "int is the function. years names the value it returns.",
+              "2": "str is the type of the text before conversion."
+            }
+          }
+        ],
+        "hintLadder": [
+          "Give the result a name if you want, then return that name. price * count is the total.",
+          "int(text) turns the characters \"12\" into the number 12.",
+          "age >= 18 is True or False. Return that comparison."
+        ]
+      }
+    },
+    {
+      "id": "arithmetic",
+      "name": "Arithmetic and Integer Operations",
+      "part": "Getting started",
+      "summary": "Operators, precedence, float division, floor division, and the remainder",
+      "keywords": [
+        "Arithmetic and Integer Operations"
+      ],
+      "content": {
+        "materials": [
+          {
+            "type": "text",
+            "markdown": "## Numbers and operators\n\nPython does arithmetic with `+`, `-`, `*` and `/`. Multiplication and division happen before addition and subtraction, so `3 + 4 * 2` is 11. Parentheses change the order: `(3 + 4) * 2` is 14."
+          },
+          {
+            "type": "code",
+            "code": "total = 3 + 4 * 2\nprint(total)\nprint((3 + 4) * 2)"
+          },
+          {
+            "type": "text",
+            "markdown": "## Division and what is left over\n\n`/` always gives a decimal number, even when it divides evenly. `//` is floor division and throws away the fraction, so `7 // 2` is 3. `%` gives the remainder, so `7 % 2` is 1 and `40 % 10` is 0."
+          },
+          {
+            "type": "code",
+            "code": "print(7 / 2)\nprint(7 // 2)\nprint(7 % 2)\nprint(40 % 10)"
+          },
+          {
+            "type": "text",
+            "markdown": "**Key point.** `/` gives a float, `//` gives a whole number, and `%` gives what is left over."
+          }
+        ],
+        "exercises": [
+          {
+            "id": "hours_in_seconds",
+            "title": "Hours in seconds",
+            "statement": "Write hours_in_seconds(hours) so it returns how many seconds are in that many hours.",
+            "starterCode": "def hours_in_seconds(hours):\n    pass\n",
+            "tests": [
+              {
+                "name": "one hour",
+                "expression": "hours_in_seconds(1)",
+                "expected": "3600",
+                "feedback": "One hour has 60 minutes and every minute has 60 seconds."
+              },
+              {
+                "name": "two hours",
+                "expression": "hours_in_seconds(2)",
+                "expected": "7200",
+                "feedback": "Multiply the hours by 3600."
+              },
+              {
+                "name": "no hours",
+                "expression": "hours_in_seconds(0)",
+                "expected": "0",
+                "feedback": "Return the product, not a printed line."
+              }
+            ],
+            "referenceSolution": "def hours_in_seconds(hours):\n    return hours * 60 * 60"
+          },
+          {
+            "id": "last_digit",
+            "title": "Last digit",
+            "statement": "Write last_digit(number) so it returns the last digit of a whole number.",
+            "starterCode": "def last_digit(number):\n    pass\n",
+            "tests": [
+              {
+                "name": "three",
+                "expression": "last_digit(123)",
+                "expected": "3",
+                "feedback": "The remainder after dividing by 10 is the last digit."
+              },
+              {
+                "name": "zero",
+                "expression": "last_digit(40)",
+                "expected": "0",
+                "feedback": "40 divides evenly by 10, so nothing is left over."
+              },
+              {
+                "name": "seven",
+                "expression": "last_digit(7)",
+                "expected": "7",
+                "feedback": "A single digit is already the remainder."
+              }
+            ],
+            "referenceSolution": "def last_digit(number):\n    return number % 10"
+          },
+          {
+            "id": "average_of",
+            "title": "Average of two",
+            "statement": "Write average_of(first, second) so it returns the decimal average of the two numbers.",
+            "starterCode": "def average_of(first, second):\n    pass\n",
+            "tests": [
+              {
+                "name": "three from two and four",
+                "expression": "average_of(2, 4)",
+                "expected": "3.0",
+                "feedback": "Add the numbers, then divide by 2."
+              },
+              {
+                "name": "one and a half",
+                "expression": "average_of(1, 2)",
+                "expected": "1.5",
+                "feedback": "Use / so the result can be a decimal."
+              },
+              {
+                "name": "ten",
+                "expression": "average_of(10, 10)",
+                "expected": "10.0",
+                "feedback": "/ gives a float even when it divides evenly."
+              }
+            ],
+            "referenceSolution": "def average_of(first, second):\n    return (first + second) / 2"
+          }
+        ],
+        "quiz": [
+          {
+            "id": "division-result",
+            "prompt": "What does `7 / 2` evaluate to?",
+            "choices": [
+              "3.5",
+              "3",
+              "4",
+              "3 remainder 1"
+            ],
+            "correctIndex": 0,
+            "explanation": "The / operator divides and keeps the decimal part, so 7 / 2 is 3.5.",
+            "choiceFeedback": {
+              "1": "3 is what // gives. / keeps the decimal part.",
+              "2": "Nothing is rounded up here.",
+              "3": "Python returns a number, not a written remainder."
+            }
+          },
+          {
+            "id": "floor-division-result",
+            "prompt": "What does `7 // 2` evaluate to?",
+            "choices": [
+              "3",
+              "3.5",
+              "4",
+              "1"
+            ],
+            "correctIndex": 0,
+            "explanation": "// is floor division. It throws away the fraction and gives 3.",
+            "choiceFeedback": {
+              "1": "That is what / gives. // throws the fraction away.",
+              "2": "Floor division rounds down, not up.",
+              "3": "1 is what 7 % 2 gives, the remainder."
+            }
+          },
+          {
+            "id": "remainder-result",
+            "prompt": "What does `40 % 10` evaluate to?",
+            "choices": [
+              "4",
+              "0",
+              "10",
+              "40"
+            ],
+            "correctIndex": 1,
+            "explanation": "40 divides evenly by 10, so the remainder is 0.",
+            "choiceFeedback": {
+              "0": "4 is 40 // 10, the result of division, not the remainder.",
+              "2": "The remainder is always smaller than the number you divide by.",
+              "3": "40 is the original number."
+            }
+          }
+        ],
+        "hintLadder": [
+          "Pick the operator that matches the job: * for a product, % for what is left over, / for an average.",
+          "The last digit is the remainder after dividing by 10, so use % 10.",
+          "Add first, then divide. Parentheses make the order clear: (first + second) / 2."
+        ]
+      }
+    },
+    {
+      "id": "conditionals",
+      "name": "Conditional Statements",
+      "part": "Getting started",
+      "summary": "if, elif and else, comparisons, and combining conditions",
+      "keywords": [
+        "Conditional Statements"
+      ],
+      "content": {
+        "materials": [
+          {
+            "type": "text",
+            "markdown": "## Choosing a path\n\n`if`, `elif` and `else` choose which steps run. Python checks the conditions from top to bottom and runs only the first branch that is true. A comparison such as `score >= 50` gives True or False."
+          },
+          {
+            "type": "code",
+            "code": "if score >= 50:\n    print(\"pass\")\nelse:\n    print(\"try again\")"
+          },
+          {
+            "type": "text",
+            "markdown": "## Combining conditions\n\n`and` is true when both sides are true, `or` when at least one is, and `not` reverses a truth value. Parentheses make a long condition easier to read. A conditional can also sit inside another branch, and that is called nesting."
+          },
+          {
+            "type": "code",
+            "code": "if age >= 18 and has_ticket:\n    print(\"enter\")\nif not submitted:\n    print(\"missing\")"
+          },
+          {
+            "type": "text",
+            "markdown": "**Key point.** Only the first true branch runs. The others are skipped."
+          }
+        ],
+        "exercises": [
+          {
+            "id": "sign_of",
+            "title": "Sign of a number",
+            "statement": "Write sign_of(number) so it returns \"positive\", \"negative\", or \"zero\".",
+            "starterCode": "def sign_of(number):\n    pass\n",
+            "tests": [
+              {
+                "name": "positive",
+                "expression": "sign_of(3)",
+                "expected": "positive",
+                "feedback": "Check the greater-than-zero case first."
+              },
+              {
+                "name": "negative",
+                "expression": "sign_of(-2)",
+                "expected": "negative",
+                "feedback": "A second check can catch values below zero."
+              },
+              {
+                "name": "zero",
+                "expression": "sign_of(0)",
+                "expected": "zero",
+                "feedback": "Return zero when neither earlier case matched."
+              }
+            ],
+            "referenceSolution": "def sign_of(number):\n    if number > 0:\n        return \"positive\"\n    if number < 0:\n        return \"negative\"\n    return \"zero\""
+          },
+          {
+            "id": "ticket",
+            "title": "Ticket",
+            "statement": "Write ticket(age) so it returns \"child\" under 12, \"student\" from 12 to 17, and \"adult\" from 18.",
+            "starterCode": "def ticket(age):\n    pass\n",
+            "tests": [
+              {
+                "name": "child",
+                "expression": "ticket(10)",
+                "expected": "child",
+                "feedback": "Start with the youngest group."
+              },
+              {
+                "name": "student",
+                "expression": "ticket(15)",
+                "expected": "student",
+                "feedback": "Once younger ages have returned, the next check can be simpler."
+              },
+              {
+                "name": "adult",
+                "expression": "ticket(30)",
+                "expected": "adult",
+                "feedback": "Anyone left over is an adult."
+              }
+            ],
+            "referenceSolution": "def ticket(age):\n    if age < 12:\n        return \"child\"\n    if age < 18:\n        return \"student\"\n    return \"adult\""
+          },
+          {
+            "id": "marked_result",
+            "title": "Marked result",
+            "statement": "Write result(score, submitted) so it returns \"missing\" when submitted is false, \"pass\" when the score is 50 or more, and \"fail\" otherwise.",
+            "starterCode": "def result(score, submitted):\n    pass\n",
+            "tests": [
+              {
+                "name": "a pass",
+                "expression": "result(80, True)",
+                "expected": "pass",
+                "feedback": "Check the missing paper first, then the score."
+              },
+              {
+                "name": "a fail",
+                "expression": "result(40, True)",
+                "expected": "fail",
+                "feedback": "A score below 50 fails."
+              },
+              {
+                "name": "not submitted",
+                "expression": "result(90, False)",
+                "expected": "missing",
+                "feedback": "A missing paper is never a pass, whatever the score."
+              }
+            ],
+            "referenceSolution": "def result(score, submitted):\n    if not submitted:\n        return \"missing\"\n    if score >= 50:\n        return \"pass\"\n    return \"fail\""
+          }
+        ],
+        "quiz": [
+          {
+            "id": "branch-order",
+            "prompt": "An `if` condition and the following `elif` condition would both be true. Which branches run?",
+            "choices": [
+              "Only the elif branch",
+              "Only the else branch",
+              "Both the if and elif branches",
+              "Only the if branch"
+            ],
+            "correctIndex": 3,
+            "explanation": "Python runs the first matching branch and skips the rest of the chain.",
+            "choiceFeedback": {
+              "0": "The elif is only reached when the if was false.",
+              "1": "else runs only when no earlier condition matched.",
+              "2": "Once one branch runs, the rest of the chain is skipped."
+            }
+          },
+          {
+            "id": "else-branch",
+            "prompt": "When does the `else` branch of an `if` and `elif` chain run?",
+            "choices": [
+              "When no earlier condition is true",
+              "When all earlier conditions are true",
+              "When the first condition is true",
+              "When only the last condition is true"
+            ],
+            "correctIndex": 0,
+            "explanation": "The else branch is the fallback when none of the earlier conditions is true.",
+            "choiceFeedback": {
+              "1": "If an earlier condition is true, its branch runs and else is skipped.",
+              "2": "A true first condition means else is not reached.",
+              "3": "else has no condition of its own."
+            }
+          },
+          {
+            "id": "nested-condition",
+            "prompt": "What makes a conditional nested?",
+            "choices": [
+              "It follows another conditional",
+              "It has more than one branch",
+              "It sits inside another branch",
+              "It uses more than one condition"
+            ],
+            "correctIndex": 2,
+            "explanation": "A conditional is nested when it appears inside a branch of another conditional.",
+            "choiceFeedback": {
+              "0": "Two conditionals in a row are separate, not nested.",
+              "1": "Any if can have several branches.",
+              "3": "and and or combine conditions without nesting."
+            }
+          }
+        ],
+        "hintLadder": [
+          "Check the cases from top to bottom. Return as soon as one case matches.",
+          "age < 12 is the child case. The next check can be age < 18, because 11 has already returned.",
+          "if not submitted comes before the score check, or a missing paper could be marked as a pass."
+        ]
+      }
+    },
+    {
+      "id": "loops",
+      "name": "Loops and Repetition",
+      "part": "Control flow",
+      "summary": "for and while loops, range(), break and continue, and running totals",
+      "keywords": [
+        "Loops and Repetition"
+      ],
+      "content": {
+        "materials": [
+          {
+            "type": "text",
+            "markdown": "## Repeating steps\n\nA `for` loop walks through a collection and repeats its body once per item. `range(n)` builds the numbers from 0 up to n - 1, so `range(3)` gives 0, 1 and 2. A `while` loop repeats while its condition stays true, and stops when the condition becomes false."
+          },
+          {
+            "type": "code",
+            "code": "for number in range(3):\n    print(number)\ncount = 0\nwhile count < 2:\n    print(\"again\")\n    count = count + 1"
+          },
+          {
+            "type": "text",
+            "markdown": "## Leaving a loop early\n\n`break` leaves the loop entirely. `continue` skips the rest of the current pass and moves to the next one. Both only affect the loop they sit in."
+          },
+          {
+            "type": "code",
+            "code": "for number in [1, 2, 3, 4]:\n    if number == 3:\n        break\n    print(number)"
+          },
+          {
+            "type": "text",
+            "markdown": "## A running total\n\nA total needs a variable that survives every pass of the loop, so create it before the loop starts. If it is created inside the loop, each pass starts again from zero and forgets every earlier number."
+          },
+          {
+            "type": "code",
+            "code": "# Create the total before the loop\ns = 0\nfor x in ds:\n    s = s + x"
+          },
+          {
+            "type": "text",
+            "markdown": "**Key point.** Look at where `s = 0` is. If it were inside the loop, the total would forget the numbers before it."
+          }
+        ],
+        "exercises": [
+          {
+            "id": "sum_of_a_list",
+            "title": "Sum of a list",
+            "statement": "Add up every number in a list. Use a `for` loop, and create the total before the loop so it survives every pass.",
+            "starterCode": "def total(ds):\n    pass\n",
+            "tests": [
+              {
+                "name": "three numbers",
+                "expression": "total([1, 2, 3])",
+                "expected": "6",
+                "feedback": "Add each number to the same total."
+              },
+              {
+                "name": "one number",
+                "expression": "total([10])",
+                "expected": "10",
+                "feedback": "One pass should leave the total at 10."
+              },
+              {
+                "name": "empty list",
+                "expression": "total([])",
+                "expected": "0",
+                "feedback": "With no items, the total stays at zero."
+              }
+            ],
+            "referenceSolution": "def total(ds):\n    s = 0\n    for x in ds:\n        s = s + x\n    return s"
+          },
+          {
+            "id": "count_the_even_numbers",
+            "title": "Count the even numbers",
+            "statement": "Count how many numbers in a list are even. Use a `for` loop.",
+            "starterCode": "def count_even(ds):\n    pass\n",
+            "tests": [
+              {
+                "name": "two evens",
+                "expression": "count_even([1, 2, 3, 4])",
+                "expected": "2",
+                "feedback": "A number is even when its remainder after dividing by 2 is zero."
+              },
+              {
+                "name": "all even",
+                "expression": "count_even([2, 4, 6])",
+                "expected": "3",
+                "feedback": "Count each even number once."
+              },
+              {
+                "name": "none even",
+                "expression": "count_even([1, 3, 5])",
+                "expected": "0",
+                "feedback": "Start the count at zero before the loop."
+              }
+            ],
+            "referenceSolution": "def count_even(ds):\n    n = 0\n    for x in ds:\n        if x % 2 == 0:\n            n = n + 1\n    return n"
+          },
+          {
+            "id": "count_the_items",
+            "title": "Count the items",
+            "statement": "Count how many items are in a list. Use a `for` loop, and start the count at zero before the loop.",
+            "starterCode": "def count_items(ds):\n    pass\n",
+            "tests": [
+              {
+                "name": "three items",
+                "expression": "count_items([1, 2, 3])",
+                "expected": "3",
+                "feedback": "Add one on every pass."
+              },
+              {
+                "name": "one item",
+                "expression": "count_items([10])",
+                "expected": "1",
+                "feedback": "One pass adds one."
+              },
+              {
+                "name": "empty list",
+                "expression": "count_items([])",
+                "expected": "0",
+                "feedback": "With no passes, the count stays at zero."
+              }
+            ],
+            "referenceSolution": "def count_items(ds):\n    n = 0\n    for _ in ds:\n        n = n + 1\n    return n"
+          }
+        ],
+        "quiz": [
+          {
+            "id": "running-total",
+            "prompt": "Where should you set a running total to zero so it remembers every number you add?",
+            "choices": [
+              "At the start of every pass",
+              "Once before the loop starts",
+              "At the end of every pass",
+              "Once after the loop ends"
+            ],
+            "correctIndex": 1,
+            "explanation": "Setting the total to zero before the loop lets each pass build on the previous total.",
+            "choiceFeedback": {
+              "0": "A total set inside the loop forgets every earlier pass.",
+              "2": "Clearing the total at the end of a pass throws work away.",
+              "3": "A total created after the loop never received the numbers."
+            }
+          },
+          {
+            "id": "skip-pass",
+            "prompt": "Which keyword skips the rest of the current pass and goes to the next one?",
+            "choices": [
+              "break",
+              "while",
+              "for",
+              "continue"
+            ],
+            "correctIndex": 3,
+            "explanation": "continue skips the rest of the current pass. break exits the loop entirely.",
+            "choiceFeedback": {
+              "0": "break leaves the loop, it does not continue it.",
+              "1": "while starts a loop, it does not control a pass.",
+              "2": "for starts a loop, it does not control a pass."
+            }
+          },
+          {
+            "id": "while-condition",
+            "prompt": "What does `while` check before starting each pass?",
+            "choices": [
+              "Whether its condition stays true",
+              "Whether its condition stays false",
+              "Whether it finishes its first pass",
+              "Whether it has a loop inside it"
+            ],
+            "correctIndex": 0,
+            "explanation": "A while loop repeats while its condition is true. When the condition becomes false, it stops.",
+            "choiceFeedback": {
+              "1": "It repeats while the condition is true, not false.",
+              "2": "It checks the condition before every pass, including the first.",
+              "3": "Nesting does not decide whether the loop runs."
+            }
+          }
+        ],
+        "hintLadder": [
+          "A running total has to be created before the loop. A variable created inside the loop starts again on every pass.",
+          "Add each number to that same total. Do not set the total back to zero inside the loop.",
+          "When the loop finishes, return the total. It should hold every number you added."
+        ]
+      }
+    },
+    {
+      "id": "strings",
+      "name": "Working with Strings",
+      "part": "Functions and data",
+      "summary": "Indexing, slicing, string methods, and f-strings",
+      "keywords": [
+        "Working with Strings"
+      ],
+      "content": {
+        "materials": [
+          {
+            "type": "text",
+            "markdown": "## Text, piece by piece\n\nA string is text. Indexing picks one character, and the first character is at 0. Slicing takes a stretch of the text between two positions. Methods such as `upper`, `split`, `replace` and `strip` return a new string and leave the original unchanged."
+          },
+          {
+            "type": "code",
+            "code": "word = \"Python\"\nprint(word[0])\nprint(word[1:4])\nprint(word.upper())"
+          },
+          {
+            "type": "text",
+            "markdown": "## Dropping values into text\n\nAn f-string starts with `f` before the opening quote. Braces inside the text mark where a value goes, so `f\"Hello, {name}\"` puts the value of `name` after the comma. Without the `f`, the braces stay as ordinary characters."
+          },
+          {
+            "type": "code",
+            "code": "name = \"An\"\nprint(f\"Hello, {name}\")\nprint(\"Hello, {name}\")"
+          },
+          {
+            "type": "text",
+            "markdown": "**Key point.** The first character is at index 0, not 1."
+          }
+        ],
+        "exercises": [
+          {
+            "id": "first_character",
+            "title": "First character",
+            "statement": "Write first_character(word) so it returns the first character of the word.",
+            "starterCode": "def first_character(word):\n    pass\n",
+            "tests": [
+              {
+                "name": "python",
+                "expression": "first_character(\"Python\")",
+                "expected": "P",
+                "feedback": "Index 0 is the first character."
+              },
+              {
+                "name": "an",
+                "expression": "first_character(\"An\")",
+                "expected": "A",
+                "feedback": "Do not use index 1, that is the second character."
+              },
+              {
+                "name": "hi",
+                "expression": "first_character(\"Hi\")",
+                "expected": "H",
+                "feedback": "Return the character, not the whole word."
+              }
+            ],
+            "referenceSolution": "def first_character(word):\n    return word[0]"
+          },
+          {
+            "id": "shout",
+            "title": "Shout",
+            "statement": "Write shout(word) so it returns the word in uppercase.",
+            "starterCode": "def shout(word):\n    pass\n",
+            "tests": [
+              {
+                "name": "hello",
+                "expression": "shout(\"hello\")",
+                "expected": "HELLO",
+                "feedback": "The upper method returns a new string."
+              },
+              {
+                "name": "python",
+                "expression": "shout(\"Python\")",
+                "expected": "PYTHON",
+                "feedback": "Every letter becomes a capital."
+              },
+              {
+                "name": "ok",
+                "expression": "shout(\"ok\")",
+                "expected": "OK",
+                "feedback": "Return the new string."
+              }
+            ],
+            "referenceSolution": "def shout(word):\n    return word.upper()"
+          },
+          {
+            "id": "greeting",
+            "title": "Greeting",
+            "statement": "Write greeting(name) so it returns Hello, then a space, then the name. Use an f-string.",
+            "starterCode": "def greeting(name):\n    pass\n",
+            "tests": [
+              {
+                "name": "an",
+                "expression": "greeting(\"An\")",
+                "expected": "Hello, An",
+                "feedback": "Put the name inside braces in an f-string."
+              },
+              {
+                "name": "mai",
+                "expression": "greeting(\"Mai\")",
+                "expected": "Hello, Mai",
+                "feedback": "The f prefix makes the braces insert a value."
+              },
+              {
+                "name": "lee",
+                "expression": "greeting(\"Lee\")",
+                "expected": "Hello, Lee",
+                "feedback": "Return the built text."
+              }
+            ],
+            "referenceSolution": "def greeting(name):\n    return f\"Hello, {name}\""
+          }
+        ],
+        "quiz": [
+          {
+            "id": "first-index",
+            "prompt": "Which expression selects the first character of `word = \"cat\"`?",
+            "choices": [
+              "word[0]",
+              "word[1]",
+              "word[2]",
+              "word[3]"
+            ],
+            "correctIndex": 0,
+            "explanation": "String indexing starts at zero. word[0] selects c, and word[1] selects a.",
+            "choiceFeedback": {
+              "1": "Index 1 is the second character, a.",
+              "2": "Index 2 is the last character, t.",
+              "3": "Index 3 is past the end of the string."
+            }
+          },
+          {
+            "id": "insert-value",
+            "prompt": "Which expression inserts the value of `name` after Hello?",
+            "choices": [
+              "\"Hello, {name}\"",
+              "f\"Hello, name\"",
+              "f\"Hello, {name}\"",
+              "\"Hello, name\""
+            ],
+            "correctIndex": 2,
+            "explanation": "The f prefix makes this an f-string. The braces tell Python to insert the value of name.",
+            "choiceFeedback": {
+              "0": "Without the f prefix, the braces are ordinary characters.",
+              "1": "Without braces, Python inserts the word name rather than its value.",
+              "3": "The text stays exactly as written."
+            }
+          },
+          {
+            "id": "slice-text",
+            "prompt": "Which operation is designed to take a stretch of characters from a string?",
+            "choices": [
+              "Indexing the string",
+              "Slicing the string",
+              "Uppercasing the string",
+              "Stripping the string"
+            ],
+            "correctIndex": 1,
+            "explanation": "Slicing selects a stretch of text. Indexing selects one character.",
+            "choiceFeedback": {
+              "0": "Indexing selects a single character.",
+              "2": "Uppercasing changes case, it does not select part of the text.",
+              "3": "Stripping removes spaces from the ends."
+            }
+          }
+        ],
+        "hintLadder": [
+          "word[0] is the first character. Counting starts at 0.",
+          "word.upper() returns a new string in capitals and leaves word itself unchanged.",
+          "An f-string looks like f\"Hello, {name}\". The braces drop the value in."
+        ]
+      }
+    },
+    {
+      "id": "functions",
+      "name": "Functions and Return Values",
+      "part": "Functions and data",
+      "summary": "Defining functions, parameters, return values, and local names",
+      "keywords": [
+        "Functions and Return Values"
+      ],
+      "content": {
+        "materials": [
+          {
+            "type": "text",
+            "markdown": "## Your own commands\n\nA function is a named block of steps you can run whenever you need it. `def` starts the definition, the name comes next, and the names in the parentheses are parameters that receive values. A call runs the function with arguments and gives back whatever the function returns."
+          },
+          {
+            "type": "code",
+            "code": "def greet(name):\n    return \"Hello, \" + name\n\nmessage = greet(\"An\")\nprint(message)"
+          },
+          {
+            "type": "text",
+            "markdown": "## Return or print?\n\n`return` sends a value back to the caller so it can be stored or used in another expression. `print()` only displays text and gives back nothing useful. A function with no `return` gives back `None`."
+          },
+          {
+            "type": "code",
+            "code": "def area(width, height):\n    return width * height\n\ntotal = area(3, 4) + 1\nprint(total)"
+          },
+          {
+            "type": "text",
+            "markdown": "## Names inside a function\n\nA variable created inside a function belongs to that call. The name does not leak into the rest of the program, and a new call starts fresh."
+          }
+        ],
+        "exercises": [
+          {
+            "id": "doubled",
+            "title": "Doubled",
+            "statement": "Write double(number) so it returns the number multiplied by two.",
+            "starterCode": "def double(number):\n    pass\n",
+            "tests": [
+              {
+                "name": "four becomes eight",
+                "expression": "double(4)",
+                "expected": "8",
+                "feedback": "Multiply the parameter by 2."
+              },
+              {
+                "name": "zero stays zero",
+                "expression": "double(0)",
+                "expected": "0",
+                "feedback": "The function should work for every number."
+              },
+              {
+                "name": "negative numbers double too",
+                "expression": "double(-3)",
+                "expected": "-6",
+                "feedback": "Return the product, not a printed line."
+              }
+            ],
+            "referenceSolution": "def double(number):\n    return number * 2"
+          },
+          {
+            "id": "welcome_message",
+            "title": "Welcome message",
+            "statement": "Write welcome(name) so it returns \"Welcome, \" then the name, then an exclamation mark.",
+            "starterCode": "def welcome(name):\n    pass\n",
+            "tests": [
+              {
+                "name": "welcome An",
+                "expression": "welcome(\"An\")",
+                "expected": "Welcome, An!",
+                "feedback": "Build the sentence from text and the parameter."
+              },
+              {
+                "name": "welcome Mai",
+                "expression": "welcome(\"Mai\")",
+                "expected": "Welcome, Mai!",
+                "feedback": "Keep the comma, the space and the exclamation mark."
+              },
+              {
+                "name": "welcome Lee",
+                "expression": "welcome(\"Lee\")",
+                "expected": "Welcome, Lee!",
+                "feedback": "Return the text so the caller can use it."
+              }
+            ],
+            "referenceSolution": "def welcome(name):\n    return \"Welcome, \" + name + \"!\""
+          },
+          {
+            "id": "is_long",
+            "title": "Is the word long?",
+            "statement": "Write is_long(word) so it returns True when the word has more than five characters, and False otherwise. Use len().",
+            "starterCode": "def is_long(word):\n    pass\n",
+            "tests": [
+              {
+                "name": "elephant",
+                "expression": "is_long(\"elephant\")",
+                "expected": "True",
+                "feedback": "len() counts the characters in the word."
+              },
+              {
+                "name": "cat",
+                "expression": "is_long(\"cat\")",
+                "expected": "False",
+                "feedback": "Compare the length with five."
+              },
+              {
+                "name": "exactly five",
+                "expression": "is_long(\"abcde\")",
+                "expected": "False",
+                "feedback": "More than five means five itself is not long."
+              }
+            ],
+            "referenceSolution": "def is_long(word):\n    return len(word) > 5"
+          }
+        ],
+        "quiz": [
+          {
+            "id": "return-effect",
+            "prompt": "What does `return` do inside a function?",
+            "choices": [
+              "Sends a value back to the caller",
+              "Displays a value on the screen",
+              "Starts the function again",
+              "Creates a new variable"
+            ],
+            "correctIndex": 0,
+            "explanation": "return hands a value back to the code that called the function.",
+            "choiceFeedback": {
+              "1": "print() displays text. return hands a value back.",
+              "2": "Calling the function again is a separate call.",
+              "3": "return describes a value, it does not name one."
+            }
+          },
+          {
+            "id": "use-return-value",
+            "prompt": "`def double(n): return n * 2`. Which line stores 10?",
+            "choices": [
+              "double(5)",
+              "result = double(5)",
+              "print double(5)",
+              "double = 5"
+            ],
+            "correctIndex": 1,
+            "explanation": "The call gives back a value, and the assignment stores it in result.",
+            "choiceFeedback": {
+              "0": "The call computes the value but nothing keeps it.",
+              "2": "This syntax is not valid Python.",
+              "3": "This names the number 5 and loses the function."
+            }
+          },
+          {
+            "id": "no-return",
+            "prompt": "What does a function give back when it has no `return`?",
+            "choices": [
+              "0",
+              "False",
+              "None",
+              "an empty string"
+            ],
+            "correctIndex": 2,
+            "explanation": "Without a return, Python gives back None.",
+            "choiceFeedback": {
+              "0": "0 is a number a function could return, but no return means None.",
+              "1": "False is a truth value, not the missing return.",
+              "3": "An empty string is a string, not the missing return."
+            }
+          }
+        ],
+        "hintLadder": [
+          "The parameter holds the argument. Use it inside the function body.",
+          "return hands a value back. print only displays it, so return the value you built.",
+          "For a comparison, return the comparison itself, such as len(word) > 5."
+        ]
+      }
+    }
+  ],
+  "outOfCourseKeywords": [
+    "classes",
+    "inheritance",
+    "polymorphism",
+    "algorithm complexity",
+    "stacks",
+    "queues",
+    "linked lists",
+    "trees",
+    "graphs",
+    "hand-written sorting and searching",
+    "decorators",
+    "generators",
+    "async",
+    "multithreading",
+    "numpy",
+    "pandas",
+    "matplotlib",
+    "flask",
+    "django",
+    "machine learning"
+  ]
+}

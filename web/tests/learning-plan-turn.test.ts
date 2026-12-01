@@ -25,7 +25,7 @@ function scripted() {
   return createConfiguredAgents({ provider: 'fake', apiKey: '', baseUrl: '', modelName: '' })
 }
 
-const reviewTitle = planStepTitle({ kind: 'review_mistakes', ref: '' }, { materials: [], quiz: [], exercises: [], misconceptionResponses: [] })
+const reviewTitle = planStepTitle({ kind: 'review_mistakes', ref: '' }, { materials: [], quiz: [], exercises: [] })
 
 function submit(code: string, conversation = store(), options: Parameters<typeof handleTurn>[3] = {}) {
   return handleTurn({
