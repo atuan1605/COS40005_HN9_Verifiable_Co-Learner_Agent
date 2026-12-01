@@ -1,6 +1,7 @@
 import type { TurnTools } from '../agent-tools'
 import type { DeskmateContext, TeacherContext } from './contexts'
 import type { Move } from './moves'
+import type { CoLearner } from './co-learner'
 
 // `Tools` is what an agent may call before it proposes; an agent with none takes no second argument.
 export interface Agent<Context, Tools = void> {
@@ -22,6 +23,7 @@ export interface Teacher extends Agent<TeacherContext, TurnTools> {
 export interface Agents {
   teacher: Teacher
   deskmate: Agent<DeskmateContext>
+  coLearner?: CoLearner
 }
 
 // What the scripted agents in fake-agents.ts record about each call.

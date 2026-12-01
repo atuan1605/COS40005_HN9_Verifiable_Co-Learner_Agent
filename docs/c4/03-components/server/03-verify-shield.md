@@ -134,6 +134,10 @@ wording of each reason code lives in the web app (`app/admin/decisions.ts`), not
 
 The shield-off reason code is `VERIFYSHIELD_OFF`. Set `NUXT_VERIFYSHELD` to configure the shield through the environment.
 
+## Co-learner observations
+
+`checkMistakeAnalysis` is a separate check from `decide`. It accepts only observations about the owned, failed Submission in the current course and exercise. It validates the structured shape and screens each observation for source code and known reference-solution statements. It allows the complete result, trims unsafe entries, or blocks an empty or invalid result. This check applies even when the move shield is disabled. Analysis alone never satisfies `MISTAKE_SHOWN`.
+
 ## Verified imports
 
 - Imports: types only from `agents` (`Move`, `RoleTable`), and one runtime import from

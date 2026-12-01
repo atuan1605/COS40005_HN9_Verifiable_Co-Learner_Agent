@@ -12,6 +12,7 @@ const props = defineProps<{
   sending: boolean
   sendError: string
   streamingTeacher: string
+  submissionProgress?: string
   loading?: boolean
   floating?: boolean
   notice?: string
@@ -48,6 +49,7 @@ interface TypingRow {
   kind: 'typing'
   author: 'teacher'
   name: string
+  progress: string
 }
 
 interface EventRow {
@@ -153,6 +155,7 @@ const rows = computed(() => {
       kind: 'typing',
       author: 'teacher',
       name: 'Teacher',
+      progress: props.submissionProgress ?? '',
     })
   }
   return shown
@@ -280,9 +283,10 @@ watch(() => props.sending, (sending) => {
             v-else-if="row.kind === 'typing'"
             class="flex max-w-[96%] items-start gap-3"
             role="status"
-            :aria-label="`${row.name} is writing`"
+            :aria-label="row.progress || `${row.name} is writing`"
           >
             <span
+              v-if="!row.progress"
               class="mt-0.5 size-11 shrink-0 overflow-hidden rounded-[4px] border"
               :class="portraitClass[row.author]"
               aria-hidden="true"
@@ -298,7 +302,7 @@ watch(() => props.sending, (sending) => {
               :class="bubbleClass[row.author]"
             >
               <p class="mb-0.5 text-[12px] leading-4 font-semibold" :class="nameClass[row.author]">
-                {{ row.name }}
+                {{ row.progress || row.name }}
               </p>
               <p class="flex items-center gap-1 py-1" aria-hidden="true">
                 <span class="size-1.5 animate-pulse rounded-full bg-current opacity-70" />

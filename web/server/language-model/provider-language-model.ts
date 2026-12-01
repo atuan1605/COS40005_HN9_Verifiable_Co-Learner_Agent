@@ -32,6 +32,31 @@ export function createProviderLanguageModel(model: ProviderModel): LanguageModel
   // choose. Once refused, this model lets its provider choose.
   let toolChoice: 'required' | 'auto' = 'required'
   return {
+    async analyse(instructions, prompt, schema, signal) {
+      try {
+        const result = await generateText({
+          model,
+          instructions: `${instructions} ${proposalShape(schema)}`,
+          prompt,
+          output: Output.object({ schema }),
+          abortSignal: signal,
+          maxOutputTokens: 2048,
+          maxRetries: 0,
+        })
+        return {
+          output: result.output,
+          tokens: { input: result.totalUsage.inputTokens ?? null, output: result.totalUsage.outputTokens ?? null },
+        }
+      }
+      catch (error) {
+        if (NoObjectGeneratedError.isInstance(error)) {
+          return { output: null, tokens: { input: error.usage?.inputTokens ?? null, output: error.usage?.outputTokens ?? null } }
+        }
+        if (NoOutputGeneratedError.isInstance(error)) return { output: null, tokens: { input: null, output: null } }
+        throw error
+      }
+    },
+
     async proposeMove<Proposal>(instructions: string, prompt: string, schema: ProposalSchema<Proposal>): Promise<Proposal | null> {
       const ask = async () => {
         const { output } = await generateText({

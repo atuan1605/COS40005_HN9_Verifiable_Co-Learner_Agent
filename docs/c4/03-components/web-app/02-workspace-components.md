@@ -97,6 +97,8 @@ flowchart LR
 | `MaterialVideo.vue` | A YouTube or Vimeo address is an embedded player. Any other address is a link with the video's title. |
 | `InlineText.vue` | Shows backtick spans as inline code. It has its own small parser; it does not use `chat-markdown.ts`. |
 
+`ConversationPanel.vue` shows `Running tests…` and `Co-learner is talking to Teacher…` from the Submission stream before the Teacher's writing indicator. `WorkingArea.vue` also shows those progress messages beside Practice on phones. The state or stream error clears the progress messages.
+
 ## Verified imports
 
 - As drawn. `MindmapNotes.vue` imports only the `NoteColour` type from `shared/mindmap`. `CourseRoadmap.vue` and `ConversationPanel.vue` import only types from `shared/turn` (and `ChatMarkdown`); `CourseRoadmap.vue` also imports `ProgressPanel.vue`, which imports only the `ProgressView` type from `shared/turn`.

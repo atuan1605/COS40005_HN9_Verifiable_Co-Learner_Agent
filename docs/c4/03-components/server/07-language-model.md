@@ -68,6 +68,8 @@ flowchart LR
 | `model-choice.ts` | `resolveModelChoice`: `real`, `fake`, or an error naming the blank field. Reads neither the environment nor the network, except that a caller can mark the call as production. In production a real address other than `https://api.deepseek.com` is refused. Also holds the `ModelSettings` and `ModelChoice` types and `approvedModelAddress`. |
 | `index.ts` | The interface: `LanguageModel`, `ProposalSchema`, `createRealLanguageModel`, `createFakeLanguageModel` and its script types, `testConnection`, `UnusableSettingsError` and the report types, `resolveModelChoice`, `modelAddressLocked`, `approvedModelAddress`, `ModelSettings`, `ModelChoice`. |
 
+The Co-learner uses `LanguageModel.analyse`, which sends the caller's JSON schema, makes one request with provider retries disabled and receives the turn's abort signal. It returns the structured output with reported input and output tokens. When invalid output carries usage metadata the adapter retains the counts and discards the invalid output.
+
 ## Verified imports
 
 - Runtime: as in the diagram. `language-model.ts` has only a type import (`zod`). Nothing here imports from `agents`.

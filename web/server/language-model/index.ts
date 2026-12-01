@@ -5,7 +5,7 @@
 // answer to the same interface, `resolveModelChoice` reads the saved settings, and `testConnection`
 // asks a provider the two questions the administrator can check by hand.
 // The provider calls stay behind this file.
-export type { LanguageModel, ModelTool, ProposalSchema, ToolLoop, ToolLoopEnd, ToolLoopResult } from './language-model'
+export type { LanguageModel, ModelTokenUsage, ModelTool, ProposalSchema, StructuredModelResult, ToolLoop, ToolLoopEnd, ToolLoopResult } from './language-model'
 export { approvedModelAddress, modelAddressLocked, resolveModelChoice } from './model-choice'
 export type { ModelChoice, ModelSettings } from './model-choice'
 export { createRealLanguageModel } from './real-language-model'

@@ -17,6 +17,7 @@ import { createSupabaseUnlockStore } from '../storage/supabase-unlock-store'
 import { verifyShieldForTurn } from '../verify-shield'
 import { createSupabaseActivityLog } from '../storage/supabase-activity-log'
 import { createSupabaseSubmissionStore } from '../storage/supabase-submission-store'
+import { createSupabaseMistakeAnalysisStore } from '../storage/supabase-mistake-analysis-store'
 import { createSubmissionSandbox } from '../sandbox'
 import { currentCodeVersion } from '../code-version'
 import { handleTurn, streamTurn, UnknownExerciseError } from '../turn/handle-turn'
@@ -71,6 +72,7 @@ export default defineEventHandler(async (event) => {
     courseId,
     activity: createSupabaseActivityLog(connection),
     submissions: createSupabaseSubmissionStore(studentData),
+    analysisRuns: createSupabaseMistakeAnalysisStore(connection),
     plans: createSupabaseLearningPlanStore(studentData),
     studySuggestions: createSupabaseStudySuggestionStore(studentData),
     sandbox: createSubmissionSandbox({

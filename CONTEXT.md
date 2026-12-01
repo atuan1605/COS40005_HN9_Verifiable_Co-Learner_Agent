@@ -29,6 +29,9 @@ _Avoid_: tutor, assistant, bot, instructor
 **Former assistant**:
 Mai, the former Deskmate agent. Conversations saved while Mai was active still show her messages with the label “(former assistant)”.
 
+**Co-learner**:
+The diagnostic step that examines a verified failure and sends a short checked analysis to the Teacher. The Teacher chooses the move and speaks to the student. The Co-learner has no student-facing reply.
+
 **Administrator**:
 The person who reviews what the VerifyShield decided, switches it on or off, and chooses the language model. Also sees every student by name, student number and email, and is the only person who can change a student number or a student's campus, or delete one student and every record of theirs (including the staff access entries about them). No one can edit a single row of a ledger. May open any student's records for review (see **Staff review**) and reads the **Staff access log**, which only an administrator can read. Never sees a student's mastery. Does not manage courses: that is the lecturer.
 _Avoid_: product owner, admin, assessor
@@ -106,6 +109,12 @@ _Avoid_: bug, error, mistake
 **Weak spot**:
 A module in which two or more of its failures are still unresolved. A failure is a failed Run, a failed Submission or a wrong Quiz answer on that module's exercises or questions; one that no later pass on the same exercise, and no right answer to the same question, has cleared counts once, however many failed tests or diagnoses the one submission names, and a refused submission never counts. It is read from all the student's records rather than the turn just taken, so it is not a turn-scoped **Mistake**; it is per module, where a **Misconception** is per idea. The student sees it in plain words with its count, and the Teacher's prompt names the exercise or question each unresolved failure sits on. It is worked out from the records each time; it never changes mastery or an unlock.
 _Avoid_: weakness, gap
+
+**Mistake analysis**:
+Up to three brief, evidence-linked observations for the Teacher, with an optional pattern and a suggested focus. VerifyShield checks the reference and screens each observation before the analysis can reach the Teacher or the run log. Analysis does not change mastery.
+
+**Mistake record**:
+One observation accepted for a specific piece of evidence, with a kind and confidence. Several observations can describe the same failure. The failure still counts once toward a weak spot.
 
 **Hint ladder**:
 The three hints of a module, from gentlest (1) to most direct (3). The teacher agent gives one rung at a time, may repeat a rung already given, never skips ahead to a rung beyond the next one, and never goes past rung 3; no rung is the finished solution.

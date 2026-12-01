@@ -1,4 +1,5 @@
 import type { ExerciseCheck, ModuleMaterials, ModuleState, PracticeTestResult, RunOutput } from '../../shared/turn'
+import type { MistakeAnalysis } from '../../shared/mistake-analysis'
 import type { LearningPattern } from '../learning-pattern'
 import type { PlanStepKind, PlanTrigger } from '../learning-plan'
 
@@ -27,6 +28,7 @@ export interface AnsweredQuizResult {
 export type DeskmateQuizResult = Omit<AnsweredQuizResult, 'explanation' | 'feedback'>
 
 export interface TeacherContext {
+  mistakeAnalysis?: MistakeAnalysis
   materials: ModuleMaterials
   hintLadder: readonly string[]
   misconceptionResponses: readonly { id: string, response: string }[]

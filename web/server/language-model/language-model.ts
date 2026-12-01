@@ -29,10 +29,23 @@ export interface ToolLoopResult<Proposal> {
   ended: ToolLoopEnd
 }
 
+export interface ModelTokenUsage {
+  input: number | null
+  output: number | null
+}
+
+export interface StructuredModelResult {
+  output: unknown
+  tokens: ModelTokenUsage
+}
+
 // What a language model can do, with no idea who is asking or which moves exist. `instructions` says
 // how to behave and `prompt` says what is in front of it; the agents component writes both, and
 // supplies the proposal schema.
 export interface LanguageModel {
+  // A single bounded structured call. Provider failures and invalid output are
+  // handled by the workflow that asked for it.
+  analyse?: (instructions: string, prompt: string, schema: z.ZodType, signal: AbortSignal) => Promise<StructuredModelResult>
   // One proposal that parses against `schema`, or null when the model chooses to stay quiet.
   // A reply that does not parse is asked for once more; rejects when the second does not parse
   // either, or at once when the call itself fails.

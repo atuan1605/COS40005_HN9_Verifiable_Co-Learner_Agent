@@ -36,6 +36,8 @@ import { weakSpotFor } from '../learning-pattern'
 import { showsCodeMisconception } from './code-findings'
 import { chooseStudyStep, studySuggestionKey, visibleStudySuggestion, type StudyStep } from '../study-suggestion'
 import type { StudySuggestionStore } from '../storage/study-suggestion-store'
+import type { MistakeAnalysisStore } from '../storage/mistake-analysis-store'
+import { analyseSubmission } from './submission-analysis'
 
 const teacherFallback = 'The Teacher could not answer just now. Please try again.'
 const dailyTurnLimitNotice = `You have used your ${dailyProposingTurnLimit} turns for today. The Teacher will answer again tomorrow.`
@@ -89,6 +91,7 @@ export interface TurnRequest {
 }
 
 export interface TurnOptions {
+  analysisRuns?: MistakeAnalysisStore
   verifyShieldOn?: boolean
   decisions?: DecisionLogStore
   evidence?: EvidenceStore
@@ -400,6 +403,7 @@ async function* turnBody(
       return
     }
     await adoptPlacement(studentId, store, placement)
+    if (agents?.coLearner && options?.analysisRuns) yield { type: 'progress', stage: 'testing' }
     const report = await checkedSubmission(body.code, placement.exercise.tests, options?.sandbox)
     if (report.outcome === 'refused') {
       await rememberSubmission(options?.submissions, {
@@ -473,6 +477,7 @@ async function* turnBody(
     yield* answerMessage(studentId, placement, standing, {
       ...noSeenWork(),
       submission: { code: saved?.code ?? body.code, results },
+      submissionEvidenceRef: saved?.outcome === 'failed' ? saved.id : undefined,
     }, store, quizStore, agents, '', flags, options)
     return
   }
@@ -909,11 +914,23 @@ async function* answerMessage(
     return
   }
   const context = await teacherContext(studentId, placement, standing, store, quizStore, seen, options)
+  const turnId = crypto.randomUUID()
+  if (seen.submission && agents.coLearner && options?.analysisRuns) {
+    if (seen.submissionEvidenceRef && options.submissions) {
+      yield { type: 'progress', stage: 'analysing' }
+      const analysis = await analyseSubmission({
+        turnId, studentId, courseId: placement.course.id, exercise: placement.exercise, context,
+        evidenceRef: seen.submissionEvidenceRef, submissions: options.submissions,
+        coLearner: agents.coLearner, analysisRuns: options.analysisRuns,
+      })
+      if (analysis) context.mistakeAnalysis = analysis
+    }
+    yield { type: 'progress', stage: 'answering' }
+  }
   const tools = teacherTools(placement, standing)
   const teacherSettled = await settleCall(agents.teacher.propose(context, tools))
   const teacherMove = teacherSettled.status === 'fulfilled' ? teacherSettled.value : null
   const snapshot = turnSnapshot(placement, standing, studentMessage, context, seen, options)
-  const turnId = crypto.randomUUID()
   const teacherProposals = teacherMove ? [{ agent: 'teacher' as const, move: teacherMove }] : []
   const teacherVerdicts = decide(teacherProposals, snapshot, roleTable, placement.course.scope)
   await recordDecisions({
@@ -1600,6 +1617,7 @@ interface SeenWork {
   draft: string | null
   runOutput: RunOutput | null
   submission: SubmissionCheck | null
+  submissionEvidenceRef?: string
   // The quiz answer stored in this turn, null on any other event. Only the
   // answer just made can count as this turn's mistake.
   quizAnswer: { correct: boolean } | null

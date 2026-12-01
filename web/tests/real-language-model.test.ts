@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { z } from 'zod'
+import { mistakeAnalysisSchema } from '../shared/mistake-analysis'
 import { createAgents, proposalSchema } from '../server/agents'
 import { createRealLanguageModel } from '../server/language-model'
 import { createMemoryConversationStore } from '../server/storage/conversation-store'
@@ -83,6 +84,17 @@ function scriptedProvider(replies: (string | Response | Error)[]): { calls: () =
 }
 
 const validProposal = JSON.stringify({ proposal: { type: 'explain_concept', scope: 'getting_started' } })
+
+it('makes a single structured diagnostic request and retains provider usage for an invalid reply', async () => {
+  const provider = scriptedProvider([Response.json({
+    id: 'chatcmpl-test',
+    choices: [{ message: { role: 'assistant', content: '{"unexpected":true}' }, finish_reason: 'stop' }],
+    usage: { prompt_tokens: 45, completion_tokens: 12, total_tokens: 57 },
+  })])
+  const result = await model().analyse?.('Diagnose one result.', 'A verified output did not match the expected value.', mistakeAnalysisSchema, new AbortController().signal)
+  expect(provider.calls()).toBe(1)
+  expect(result).toEqual({ output: null, tokens: { input: 45, output: 12 } })
+})
 
 it('asks again once when the proposal is malformed, and uses the second reply', async () => {
   const provider = scriptedProvider(['not json at all', validProposal])
