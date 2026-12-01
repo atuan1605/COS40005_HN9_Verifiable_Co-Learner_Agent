@@ -36,7 +36,7 @@ it('adds rule checks to decisions and leaves existing rows without them', async 
       insert into public.decisions
         (recorded_at, student_id, course_id, turn_id, agent, proposed_move, verdict, ruled_move,
          rule_id, reason_code, masteries, unlocked_module_ids, verify_shield_on, rule_checks)
-      select now() + interval '1 second', id, 'intro_python', gen_random_uuid(), 'deskmate', 'peer_question', 'allow', 'peer_question',
+      select now() + interval '1 second', id, 'intro_python', gen_random_uuid(), 'teacher', 'answer_question', 'allow', 'answer_question',
              'role_table', 'ROLE_PERMITTED', '[]', '[]', true,
              '[{"ruleId":"role_table","passed":true,"reasonCode":"ROLE_PERMITTED"}]'
       from public.students;
@@ -44,7 +44,7 @@ it('adds rule checks to decisions and leaves existing rows without them', async 
 
     expect((await db.query('select agent, rule_checks from public.decisions order by recorded_at')).rows).toEqual([
       { agent: 'teacher', rule_checks: null },
-      { agent: 'deskmate', rule_checks: [{ ruleId: 'role_table', passed: true, reasonCode: 'ROLE_PERMITTED' }] },
+      { agent: 'teacher', rule_checks: [{ ruleId: 'role_table', passed: true, reasonCode: 'ROLE_PERMITTED' }] },
     ])
   }
   finally {

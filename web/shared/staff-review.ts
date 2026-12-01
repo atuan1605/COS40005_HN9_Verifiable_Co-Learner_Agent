@@ -36,7 +36,7 @@ export interface ReviewSubmission {
 export interface ReviewMessage {
   id: string
   sequence: number
-  author: 'student' | 'teacher' | 'deskmate' | 'event'
+  author: 'student' | 'teacher' | 'event'
   text: string
   exerciseId: string
   time: string | null

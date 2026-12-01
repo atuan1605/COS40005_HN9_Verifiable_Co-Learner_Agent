@@ -36,7 +36,7 @@ flowchart LR
   pages -->|"drafts/store, workspace/layout,<br/>sign-in/intro, activity/record,<br/>staff/landing, staff/time-text,<br/>review/activity-pages,<br/>lecturer/course-insights,<br/>lecturer/course-overview,<br/>lecturer/student-filters,<br/>workspace/message-style,<br/>workspace/conversation-dates"| helpers
   pages -->|"studentIdFromAuth,<br/>sessionStudentId"| shared
   pages ==>|"auto-registered"| home
-  pages ==>|"/turn, /api/student, /api/admin,<br/>/api/admin/security-suite,<br/>/api/admin/security-run, /api/lecturer,<br/>/course-outline"| server
+  pages ==>|"/turn, /api/student, /api/admin,<br/>/api/admin/security-suite,<br/>/api/admin/security-run, /api/lecturer"| server
   ws -->|"drafts/store, mindmap/arrangement,<br/>workspace/chat-markdown,<br/>workspace/message-style,<br/>workspace/conversation-dates"| helpers
   ws -->|"videoEmbed"| shared
   ws -->|"python/runner, dynamic<br/>python/browser-runner"| py

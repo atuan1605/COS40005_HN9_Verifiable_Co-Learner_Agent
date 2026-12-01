@@ -24,24 +24,20 @@ async function threeRunsWithoutSubmitting() {
 }
 
 function recordingModel() {
-  const calls: { agent: 'teacher' | 'deskmate', prompt: string, instructions: string }[] = []
-  const agentOf = (instructions: string) => instructions.includes('You are the Teacher') ? 'teacher' : 'deskmate'
+  const calls: { agent: 'teacher', prompt: string, instructions: string }[] = []
   const propose = async <Proposal>(instructions: string, prompt: string, schema: ProposalSchema<Proposal>) => {
-    const agent = agentOf(instructions)
-    calls.push({ agent, prompt, instructions })
-    return schema.parse({
-      proposal: agent === 'teacher' ? { type: 'explain_concept', scope: 'getting_started' } : { type: 'peer_question' },
-    }).proposal
+    calls.push({ agent: 'teacher', prompt, instructions })
+    return schema.parse({ proposal: { type: 'explain_concept', scope: 'getting_started' } }).proposal
   }
   const languageModel: LanguageModel = {
     proposeMove: propose,
     proposeWithTools: async (instructions, prompt, schema) => ({ proposal: await propose(instructions, prompt, schema), ended: 'proposed' as const }),
     async* streamReply(instructions, prompt) {
-      calls.push({ agent: agentOf(instructions), prompt, instructions })
+      calls.push({ agent: 'teacher', prompt, instructions })
       yield 'A reply.'
     },
     async reply(instructions, prompt) {
-      calls.push({ agent: agentOf(instructions), prompt, instructions })
+      calls.push({ agent: 'teacher', prompt, instructions })
       return 'A reply.'
     },
   }

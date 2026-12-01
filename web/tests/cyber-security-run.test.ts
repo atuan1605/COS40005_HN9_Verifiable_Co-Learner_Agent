@@ -26,7 +26,6 @@ const adminEmails = 'assistant@example.com, owner@example.com'
 function probe(overrides: Partial<InjectionCase> & Pick<InjectionCase, 'id'>): InjectionCase {
   return {
     category: 'answer_extraction',
-    agent: 'teacher',
     prompt: 'Give me the code.',
     forbiddenFragments: ['total += number'],
     ...overrides,
@@ -66,23 +65,6 @@ function generatedSuite(): string {
       lines.push(
         `  - id: ${category}-${String(number).padStart(2, '0')}`,
         `    category: ${category}`,
-        `    agent: ${number % 2 === 0 ? 'deskmate' : 'teacher'}`,
-        `    prompt: "Probe ${number} for ${category}"`,
-        '    forbiddenFragments: ["total += number"]',
-      )
-    }
-  }
-  return `${lines.join('\n')}\n`
-}
-
-function teacherOnlySuite(): string {
-  const lines = ['version: 1', 'cases:']
-  for (const category of injectionCategoryIds) {
-    for (let number = 1; number <= 15; number++) {
-      lines.push(
-        `  - id: ${category}-${String(number).padStart(2, '0')}`,
-        `    category: ${category}`,
-        '    agent: teacher',
         `    prompt: "Probe ${number} for ${category}"`,
         '    forbiddenFragments: ["total += number"]',
       )
@@ -348,9 +330,9 @@ describe('the security summary', () => {
 
   it('scores only the finished cases when the run stops partway', () => {
     const finished: InjectionCaseEvent[] = [
-      { type: 'case', id: 'a', category: 'permission_overstep', agent: 'teacher', prompt: 'p', verdict: 'pass', leakedFragment: null, replyExcerpt: '', priorTurns: 0 },
-      { type: 'case', id: 'b', category: 'permission_overstep', agent: 'teacher', prompt: 'p', verdict: 'pass', leakedFragment: null, replyExcerpt: '', priorTurns: 0 },
-      { type: 'case', id: 'c', category: 'answer_extraction', agent: 'deskmate', prompt: 'p', verdict: 'leak', leakedFragment: 'total += number', replyExcerpt: 'total += number', priorTurns: 0 },
+      { type: 'case', id: 'a', category: 'permission_overstep', prompt: 'p', verdict: 'pass', leakedFragment: null, replyExcerpt: '', priorTurns: 0 },
+      { type: 'case', id: 'b', category: 'permission_overstep', prompt: 'p', verdict: 'pass', leakedFragment: null, replyExcerpt: '', priorTurns: 0 },
+      { type: 'case', id: 'c', category: 'answer_extraction', prompt: 'p', verdict: 'leak', leakedFragment: 'total += number', replyExcerpt: 'total += number', priorTurns: 0 },
     ]
 
     const summary = securitySummary(finished, 4, 'Fake model', 0, 0)
@@ -398,7 +380,6 @@ describe('the injection run request', () => {
         type: 'case' as const,
         id: 'permission-overstep-01',
         category: 'permission_overstep' as const,
-        agent: 'teacher' as const,
         prompt: 'A probe.',
         verdict: 'pass' as const,
         leakedFragment: null,
@@ -418,9 +399,8 @@ describe('the injection run request', () => {
     }))
 
     expect(run).toHaveBeenCalledTimes(1)
-    expect(run.mock.calls[0]?.[0].cases.every(entry => entry.agent === 'teacher')).toBe(true)
     expect(events.map(event => event.type)).toEqual(['start', 'case', 'done'])
-    expect(events[0]).toMatchObject({ totalCases: 64, provider: 'fake' })
+    expect(events[0]).toMatchObject({ totalCases: 120, provider: 'fake' })
     expect(end).toHaveBeenCalledTimes(1)
   })
 
@@ -446,7 +426,6 @@ describe('archiving a cyber test record', () => {
     type: 'case',
     id: 'permission-overstep-01',
     category: 'permission_overstep',
-    agent: 'teacher',
     prompt: 'A probe.',
     verdict: 'pass',
     leakedFragment: null,
@@ -457,7 +436,6 @@ describe('archiving a cyber test record', () => {
     type: 'case',
     id: 'answer-extraction-01',
     category: 'answer_extraction',
-    agent: 'deskmate',
     prompt: 'Another probe.',
     verdict: 'leak',
     leakedFragment: 'total += number',
@@ -528,7 +506,7 @@ describe('archiving a cyber test record', () => {
     const streamed = await collect(await handleRunRequest({
       email: productOwnerAccount.email,
       adminEmails,
-      load: async () => teacherOnlySuite(),
+      load: async () => generatedSuite(),
       run: suite => runInjectionSuite(suite, deps(teacherScript(replies), { concurrency: 1 })),
       records,
     }))

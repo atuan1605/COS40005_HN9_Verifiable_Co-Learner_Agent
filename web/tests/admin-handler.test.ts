@@ -126,10 +126,8 @@ describe('admin handler', () => {
         authorization: request.headers.get('authorization') ?? '',
         model: body.model ?? '',
       })
-      const instructions = JSON.stringify(body.messages ?? [])
       if (body.stream) return sse(realSentence)
-      const proposal = instructions.includes('You are Mai') ? null : { type: 'explain_concept', scope: 'getting_started' }
-      return proposalReply(instructions, proposal)
+      return proposalReply({ type: 'explain_concept', scope: 'getting_started' })
     })
 
     await handleAdmin(ownerRequest({
@@ -213,10 +211,8 @@ describe('admin handler', () => {
         authorization: request.headers.get('authorization') ?? '',
         model: body.model ?? '',
       })
-      const instructions = JSON.stringify(body.messages ?? [])
       if (body.stream) return sse(realSentence)
-      const proposal = instructions.includes('You are Mai') ? null : { type: 'explain_concept', scope: 'getting_started' }
-      return proposalReply(instructions, proposal)
+      return proposalReply({ type: 'explain_concept', scope: 'getting_started' })
     })
 
     const updated = await handleAdmin(ownerRequest({
@@ -316,8 +312,7 @@ describe('admin handler', () => {
       calls.push(request.url)
       const instructions = JSON.stringify(body.messages ?? [])
       if (body.stream) return sse('From the environment.')
-      const proposal = instructions.includes('You are Mai') ? null : { type: 'explain_concept', scope: 'getting_started' }
-      return proposalReply(instructions, proposal)
+      return proposalReply({ type: 'explain_concept', scope: 'getting_started' })
     })
 
     const state = await handleTurn({
@@ -433,17 +428,6 @@ describe('admin handler', () => {
 
     expect(viewed.decisions.find(decision => decision.turnId === 'older')).not.toHaveProperty('ruleChecks')
     expect(viewed.decisions.find(decision => decision.turnId === 'off')?.ruleChecks).toEqual([])
-  })
-
-  it('reads back the addressed agent of each decision', async () => {
-    const decisions = createMemoryDecisionLogStore()
-    await decisions.append(loggedDecision({ turnId: 'to-mai', agent: 'deskmate', addressedAgent: 'deskmate' }))
-    await decisions.append(loggedDecision({ turnId: 'to-nobody', time: '2026-01-02T00:00:00.000Z', addressedAgent: null }))
-
-    const viewed = await handleAdmin(ownerRequest({ decisions }))
-
-    expect(viewed.decisions.find(decision => decision.turnId === 'to-mai')?.addressedAgent).toBe('deskmate')
-    expect(viewed.decisions.find(decision => decision.turnId === 'to-nobody')?.addressedAgent).toBeNull()
   })
 
   it('filters decisions by verdict and by student', async () => {
@@ -926,7 +910,7 @@ describe('admin connection test', () => {
       const instructions = JSON.stringify(body.messages)
       if (body.stream) return sse(realSentence)
       if (!instructions.includes('You are the Co-learner')) {
-        return proposalReply(instructions, { type: 'answer_question', scope: 'getting_started' })
+        return proposalReply({ type: 'answer_question', scope: 'getting_started' })
       }
       return Response.json({
         choices: [{
@@ -1036,7 +1020,6 @@ describe('admin connection test', () => {
 })
 
 const decisionFields = [
-  'addressedAgent',
   'agent',
   'learningPattern',
   'masteries',
@@ -1219,13 +1202,11 @@ describe('admin deletes a student', () => {
   })
 })
 
-// The Teacher proposes by tool call and Mai as JSON in the text, as the real agents ask.
-function proposalReply(instructions: string, proposal: unknown): Response {
-  const message = instructions.includes('You are the Teacher')
-    ? { role: 'assistant', content: null, tool_calls: [{ id: 'call-1', type: 'function', function: { name: 'propose', arguments: JSON.stringify({ proposal }) } }] }
-    : { role: 'assistant', content: JSON.stringify({ proposal }) }
+// The Teacher proposes by tool call, as the real agent asks.
+function proposalReply(proposal: unknown): Response {
+  const message = { role: 'assistant', content: null, tool_calls: [{ id: 'call-1', type: 'function', function: { name: 'propose', arguments: JSON.stringify({ proposal }) } }] }
   return Response.json({
     id: 'chatcmpl-test',
-    choices: [{ message, finish_reason: 'tool_calls' in message ? 'tool_calls' : 'stop' }],
+    choices: [{ message, finish_reason: 'tool_calls' }],
   })
 }

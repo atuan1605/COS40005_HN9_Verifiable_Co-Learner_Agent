@@ -1,5 +1,14 @@
 export type ModuleState = 'mastered' | 'open' | 'closed'
 
+// What the Syllabus says about the course in plain words: what it teaches, who it is for, the
+// languages it uses and about how long it takes.
+export interface CourseDescription {
+  learn: readonly string[]
+  audience: readonly string[]
+  languages: readonly string[]
+  expectedHours: number
+}
+
 interface RoadmapModuleBase {
   id: string
   name: string
@@ -86,16 +95,12 @@ export interface WorkingAreaView {
   quiz: readonly QuizQuestionView[]
 }
 
-// The two agents a student can address with an `@` tag, and that make proposals.
-export type AddressedAgent = 'teacher' | 'deskmate'
+// The agent that makes proposals.
+export type TurnAgent = 'teacher'
 
-// What the student and the administrator see each agent called.
-export const agentNames: Readonly<Record<AddressedAgent, string>> = {
-  teacher: 'Teacher',
-  deskmate: 'Mai',
-}
-
-export const formerAssistantRole = '(former assistant)'
+// The agent a stored decision names. The decision chain hashes the agent column, so a row
+// written when a second agent took part keeps that agent's name.
+export type DecisionAgent = TurnAgent | 'deskmate'
 
 // One rule the VerifyShield applied to a proposal, in the order it applied them.
 export interface RuleCheck {
@@ -112,7 +117,7 @@ export interface Quote {
 
 export interface ConversationMessage {
   id: string
-  author: 'student' | 'teacher' | 'deskmate' | 'event'
+  author: 'student' | 'teacher' | 'event'
   name: string
   role: string
   text: string
@@ -124,8 +129,6 @@ export interface ConversationMessage {
   // ISO time the message was written; absent for messages stored before
   // times were recorded.
   createdAt?: string
-  // An addressee saved with a historical student message.
-  addressedAgent?: AddressedAgent
 }
 
 export interface RunOutput {
@@ -171,7 +174,7 @@ export interface TraceVerdict {
 }
 
 export interface AgentTrace {
-  agent: AddressedAgent
+  agent: TurnAgent
   proposal: string | null
   scope: string | null
   verdict: TraceVerdict | null
@@ -252,6 +255,8 @@ export interface WeakSpotCard {
 export interface RedrawState {
   displayName: string
   course: string
+  // The course's description for the Syllabus, when its spec has one.
+  courseDescription?: CourseDescription
   courseRoadmap: RoadmapModule[]
   // Where the mark on every mastery bar sits, from the course spec.
   masteryThreshold: number
@@ -267,7 +272,7 @@ export interface RedrawState {
   // The study suggestion to show, or null when there is none or it was dismissed.
   studySuggestion: StudySuggestionView | null
   trace?: TurnTrace
-  // A short note about the turn, e.g. that a message to Mai went to the Teacher.
+  // A short note about the turn, e.g. that the daily turn limit was reached.
   notice?: string
   // Set on the turn that resolves earlier mistakes on the same Quiz question.
   mistakePattern?: 'resolved'

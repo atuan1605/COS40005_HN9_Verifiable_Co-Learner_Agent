@@ -3,6 +3,24 @@
   "courseId": "intro_python",
   "title": "Introduction to Programming with Python",
   "masteryThreshold": 0.9,
+  "description": {
+    "learn": [
+      "Write and run your first Python programs with print(), variables and input()",
+      "Make decisions with if, elif and else, and repeat work with while and for loops",
+      "Work with strings, write your own functions and use return values",
+      "Store and change data in lists, dictionaries and tuples",
+      "Find and fix mistakes by reading error messages and tracing your code"
+    ],
+    "audience": [
+      "First-year students with no programming experience",
+      "Anyone who wants a first course in programming"
+    ],
+    "languages": [
+      "Python 3 for all code and exercises",
+      "English for the materials, the Teacher and the Co-learner"
+    ],
+    "expectedHours": 30
+  },
   "parts": [
     "Part 1: First programs",
     "Part 2: Choices and loops",

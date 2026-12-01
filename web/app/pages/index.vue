@@ -7,6 +7,7 @@ import { shrinkImage } from '~/utils/shrink-image'
 import MindmapCanvas from '~/components/workspace/MindmapCanvas.vue'
 import WorkingArea from '~/components/workspace/WorkingArea.vue'
 import StudySuggestionToast from '~/components/workspace/StudySuggestionToast.vue'
+import SyllabusPanel from '~/components/workspace/SyllabusPanel.vue'
 import CampusStep from '~/components/workspace/CampusStep.vue'
 import type { Campus } from '#shared/campus'
 import type { FinishedRun, StudySuggestionView, PracticeTestResult, QuizSelection, Quote, RedrawState, RunOutput, SubmissionStage, TurnEvent, TurnTrace } from '#shared/turn'
@@ -153,6 +154,9 @@ onBeforeUnmount(() => {
 })
 const studentId = ref('')
 const selecting = ref(false)
+// The Syllabus takes the middle column until a module is chosen; it is only a view, so no turn is sent.
+const syllabusOpen = ref(false)
+const toast = useToast()
 const selectError = ref('')
 const pendingModuleId = ref('')
 const pendingModuleName = ref('')
@@ -718,7 +722,13 @@ else {
   studentId.value = (await studentIdFromAuth(useNuxtApp().$supabase)) ?? ''
 }
 
+function openSyllabus() {
+  syllabusOpen.value = true
+  phonePanel.value = 'working'
+}
+
 async function selectModule(moduleId: string) {
+  syllabusOpen.value = false
   const current = workspace.value
   if (!current || selecting.value || sending.value) return
   const chosen = current.courseRoadmap.find(module => module.id === moduleId)
@@ -981,6 +991,9 @@ async function applyTurnEvents(events: TurnEvent[]): Promise<boolean> {
   let sawState = false
   for (const turnEvent of events) {
     if (turnEvent.type === 'progress') {
+      if (turnEvent.stage === 'analysing' && submissionStage.value !== 'analysing') {
+        toast.add({ title: 'The co-learner agent is working...', duration: 3000 })
+      }
       submissionStage.value = turnEvent.stage
       // A buffered response can put both stages and the reply in one read.
       if (turnEvent.stage !== 'answering' && document.visibilityState === 'visible') {
@@ -1219,7 +1232,6 @@ function initialsOf(name: string): string {
         </NuxtLink>
       </nav>
       <div class="flex shrink-0 items-center gap-2 md:gap-4 md:justify-self-end">
-        <NuxtLink to="/course-outline" class="inline-flex min-h-11 items-center text-xs font-medium leading-4 text-ink-700 underline-offset-2 hover:underline md:min-h-0">Course outline</NuxtLink>
         <div class="flex items-center gap-2 border-r border-ink-200 pr-2 md:pr-[13px]">
           <img
             v-if="portraitUrl"
@@ -1343,13 +1355,23 @@ function initialsOf(name: string): string {
         :modules="workspace.courseRoadmap"
         :mastery-threshold="workspace.masteryThreshold"
         :progress="workspace.progress"
+        :syllabus-open="syllabusOpen"
         :pending-module-id="pendingModuleId"
         :selecting-module-id="selectingModuleId"
+        @open-syllabus="openSyllabus"
         @select-module="selectModule"
         @prefetch-module="prefetchModule"
       />
       <div v-show="layout === 'study'" :class="studyFrame('working')">
+        <SyllabusPanel
+          v-if="syllabusOpen"
+          :course="workspace.course"
+          :description="workspace.courseDescription"
+          :modules="workspace.courseRoadmap"
+          :mastery-threshold="workspace.masteryThreshold"
+        />
         <WorkingArea
+          v-show="!syllabusOpen"
           :area="workspace.workingArea"
           :plan="workspace.learningPlan"
           :plan-starting="planStarting"

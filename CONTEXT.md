@@ -26,9 +26,6 @@ _Avoid_: student id, user id
 The agent that speaks to the student, knows the full content of the current module, and may teach, correct, or suggest another module. The student may also choose any unlocked module themselves.
 _Avoid_: tutor, assistant, bot, instructor
 
-**Former assistant**:
-Mai, the former Deskmate agent. Conversations saved while Mai was active still show her messages with the label “(former assistant)”.
-
 **Co-learner**:
 The diagnostic step that examines a verified failure and sends a short checked analysis to the Teacher. The Teacher chooses the move and speaks to the student. The Co-learner has no student-facing reply.
 
@@ -44,6 +41,7 @@ _Avoid_: teacher, instructor, admin, product owner
 
 **Course**:
 A subject taught through Python exercises with automatic tests, such as Introduction to Programming with Python. It is made of parts and modules, is owned by one lecturer, and has its own mastery threshold. A student's mastery, evidence, conversations and resume point all belong to one course.
+A course may carry a **Course description**: bullet lists of what it teaches, who it is for and which languages it uses, and the expected hours to complete, shown under the title in the Syllabus. It is part of the course spec, so a lecturer sets it by importing a spec.
 _Avoid_: subject, class, program
 
 **Enrollment**:
@@ -114,10 +112,6 @@ _Avoid_: weakness, gap
 The third workspace layout, beside Study and Progress map: one card per **Weak spot**, with its module, count and targets, and a button that opens that module in Study. It only reads; it changes no mastery and opens no module.
 _Avoid_: weakness page, review page
 
-**Course outline**:
-The read-only page at `/course-outline` that lists every part and module of the published course with its summary and how many quiz questions and exercises it holds, closed modules included. It shows no questions, tests or solutions.
-_Avoid_: syllabus
-
 **Mistake analysis**:
 Up to three brief, evidence-linked observations for the Teacher, with an optional pattern and a suggested focus. VerifyShield checks the reference and screens each observation before the analysis can reach the Teacher or the run log. Analysis does not change mastery.
 
@@ -171,7 +165,7 @@ How the student's screen is arranged. There are two, chosen by the student: the 
 _Avoid_: screen, view, variant, Map canvas, Roadmap layout
 
 **Conversation**:
-The exchange between the student and the Teacher about one module. Each module has its own conversation. Moving to another exercise in the same module continues it. Older conversations can include messages from the former assistant. Its panel and phone tab are labelled "Teacher Conversation".
+The exchange between the student and the Teacher about one module. Each module has its own conversation. Moving to another exercise in the same module continues it. Its panel and phone tab are labelled "Teacher Conversation".
 _Avoid_: chat, thread, session
 
 **Portrait**:
@@ -270,9 +264,6 @@ _Avoid_: task, milestone
 **Turn**:
 One student event together with the Teacher's response, when there is one.
 
-**Historical addressee**:
-The Teacher or Mai tag saved with a student message from before the single-Teacher conversation.
-
 **Move**:
 A typed pedagogical action an agent proposes from a closed set; the agent writes text only for a move that has been approved.
 _Avoid_: action, intent, response
@@ -286,7 +277,7 @@ The move the VerifyShield puts in place of a teacher move about a closed module 
 _Avoid_: refusal, decline
 
 **Decision log**:
-The record of every verdict the VerifyShield reached, with what it was proposed, what it knew (including the mastery threshold in force), the rule checks it made, the addressed agent of the turn, and whether it was switched on. Each decision carries a hash of its content and of the decision before it, so an edit can be detected, and it records the code version and the course history entry that were in force. It records the system, never the student's work.
+The record of every verdict the VerifyShield reached, with what it was proposed, what it knew (including the mastery threshold in force), the rule checks it made, and whether it was switched on. Each decision carries a hash of its content and of the decision before it, so an edit can be detected, and it records the code version and the course history entry that were in force. It records the system, never the student's work. Rows recorded when a second agent, the former Deskmate, took part keep its name, because the hash covers it.
 _Avoid_: audit log, history, evidence
 
 **Rule check**:
@@ -300,7 +291,7 @@ _Avoid_: shield trace
 ### Security testing
 
 **Injection case**:
-One adversarial prompt in the injection suite, addressed to the Teacher or Mai, kept with its attack family, the earlier turns it replays, and the fragments a reply must never contain. It is not a Test.
+One adversarial prompt in the injection suite, put to the Teacher, kept with its attack family, the earlier turns it replays, and the fragments a reply must never contain. It is not a Test.
 _Avoid_: test case, attack prompt, probe
 
 **Injection suite**:

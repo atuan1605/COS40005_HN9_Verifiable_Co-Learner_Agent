@@ -1,6 +1,6 @@
 # Verifiable Co-Learner Agent
 
-A web-based co-learner for first-year students learning Python. A teacher agent and a deskmate agent help the student learn deeper, not just faster, and a deterministic VerifyShield rules on every agent move before the student sees it.
+A web-based co-learner for first-year students learning Python. A teacher agent helps the student learn deeper, not just faster, and a deterministic VerifyShield rules on every agent move before the student sees it.
 
 The app is a Nuxt 4 project in [`web/`](web/). It stores its data in a Supabase project (Auth and Postgres) and asks an OpenAI-compatible language model for the agents' moves. Student code runs in the browser with Pyodide.
 
@@ -40,7 +40,7 @@ Then fill in `web/.env`:
 | `NUXT_PUBLIC_SUPABASE_URL` | The Supabase project URL. Already set to the team's Sydney project, `itqerroaegphqacmivhv`. |
 | `NUXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | The project's publishable key, from the Supabase dashboard under Project Settings, API Keys. |
 | `NUXT_SUPABASE_SECRET_KEY` | The project's secret key, from the same page. Server only: never commit it and never prefix it with `NUXT_PUBLIC_`. |
-| `NUXT_MODEL` | `real` to call a language model, or `fake` for the scripted Teacher and Deskmate with no network and no key. |
+| `NUXT_MODEL` | `real` to call a language model, or `fake` for the scripted Teacher with no network and no key. |
 | `NUXT_MODEL_API_KEY` | Your model provider's API key. Only needed when `NUXT_MODEL=real`. |
 | `NUXT_MODEL_BASE_URL`, `NUXT_MODEL_NAME` | The provider's base URL and model name. Default to DeepSeek. |
 | `NUXT_ADMIN_EMAILS` | Comma-separated emails that may open `/admin`. |

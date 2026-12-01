@@ -24,7 +24,7 @@ Components are ordered the way a request travels through them (server) or the wa
 | File | Component | One line |
 |---|---|---|
 | [00-overview.md](03-components/server/00-overview.md) | All server components | How the server components call each other |
-| [01-routes.md](03-components/server/01-routes.md) | routes | HTTP endpoints: `/turn`, `/api/student`, `/api/admin`, the security suite and run, `/course-outline` |
+| [01-routes.md](03-components/server/01-routes.md) | routes | HTTP endpoints: `/turn`, `/api/student`, `/api/admin`, the security suite and run |
 | [02-turn.md](03-components/server/02-turn.md) | turn | Runs one turn from request to screen state |
 | [03-verify-shield.md](03-components/server/03-verify-shield.md) | verify-shield | VerifyShield: allow, block or downgrade each move, and the on/off switch |
 | [04-course.md](03-components/server/04-course.md) | course | Course modules, study content, roadmap |

@@ -68,9 +68,7 @@ export async function resetDemoAccounts() {
   // again from what is left of the ledger. Recorded unlocks are permanent (ADR 0005) and stay.
   const masteries = await admin.from('module_masteries').delete().in('student_id', ids)
   if (masteries.error) throw new Error(masteries.error.message)
-  // Each rehearsal starts with Mai switched on, and with the day's 60 turns unused.
-  const deskmate = await admin.from('deskmate_settings').delete().in('student_id', ids)
-  if (deskmate.error) throw new Error(deskmate.error.message)
+  // Each rehearsal starts with the day's 60 turns unused.
   const allowance = await admin.from('daily_turn_allowances').delete().in('student_id', ids)
   // The same suite can run against the shared database before the migration lands.
   if (allowance.error && allowance.error.code !== 'PGRST205') throw new Error(allowance.error.message)

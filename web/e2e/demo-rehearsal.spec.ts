@@ -129,7 +129,6 @@ test('rehearses the supervisor demo as An', async ({ page }) => {
     await expect(label(teacher)).toContainText('Teacher')
     await expect(label(teacher)).toContainText('Explanation')
     await expect(label(teacher)).not.toContainText('Instructor')
-    await expect(conversation(page).locator('[data-portrait="deskmate"]')).toHaveCount(0)
     expect(await background(teacher.locator('article'))).not.toBe('rgba(0, 0, 0, 0)')
 
     // Each speaker's message carries that speaker's own portrait, on the

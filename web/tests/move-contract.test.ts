@@ -13,14 +13,13 @@ function parses(proposal: unknown): boolean {
 
 // A language model that replies with fixed JSON per agent and holds it to the schema it is given,
 // as the real one does.
-function replyingModel(replies: { teacher: unknown, deskmate: unknown }): LanguageModel & { calls: string[] } {
+function replyingModel(replies: { teacher: unknown }): LanguageModel & { calls: string[] } {
   const calls: string[] = []
   return {
     calls,
     async proposeMove(instructions, _prompt, schema) {
       calls.push(instructions)
-      const reply = instructions.includes('You are the Teacher') ? replies.teacher : replies.deskmate
-      return schema.parse({ proposal: reply }).proposal
+      return schema.parse({ proposal: replies.teacher }).proposal
     },
     async proposeWithTools(instructions, prompt, schema) {
       return { proposal: await this.proposeMove(instructions, prompt, schema), ended: 'proposed' }
@@ -67,24 +66,22 @@ describe('the move contract', () => {
   })
 
   it('lists only the Teacher\'s allowed moves in the turn prompt', async () => {
-    const model = replyingModel({ teacher: null, deskmate: null })
+    const model = replyingModel({ teacher: null })
     await handleTurn({
       sessionStudentId: student,
       body: { event: 'message', text: 'How does a for loop work?' },
     }, createMemoryConversationStore({ [student]: 'An' }), createAgents(model))
 
     const teacher = model.calls.find(call => call.includes('You are the Teacher'))
-    const deskmate = model.calls.find(call => call.includes('Deskmate'))
     const allowed = (instructions: string | undefined) => instructions?.match(/You may propose (?:only )?([^.]*)\./)?.[1]
       ?.split(/,? or |, /)
 
     expect(allowed(teacher)).toEqual(roleTable.teacher.filter(move => move !== 'propose_plan'))
-    expect(deskmate).toBeUndefined()
     expect(teacher).not.toContain('reveal_answer')
   })
 
   it('asks the Teacher for a plan only in its own plan instructions', async () => {
-    const model = replyingModel({ teacher: null, deskmate: null })
+    const model = replyingModel({ teacher: null })
     await handleTurn({
       sessionStudentId: student,
       body: { event: 'message', text: 'How does a for loop work?' },

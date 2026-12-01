@@ -10,7 +10,7 @@ export interface SubmissionCheck {
 
 // One answered quiz question, as the Teacher sees it. Only answered questions
 // become results, so an unanswered question's correct choice never reaches a
-// prompt. The Deskmate sees the same result without the explanation.
+// prompt.
 export interface AnsweredQuizResult {
   prompt: string
   // The choice the student picked, 0 to 3.
@@ -24,8 +24,6 @@ export interface AnsweredQuizResult {
   // The lecturer's feedback on the choice the student picked, when they wrote any.
   feedback: string | null
 }
-
-export type DeskmateQuizResult = Omit<AnsweredQuizResult, 'explanation' | 'feedback' | 'chosenAnswer'>
 
 export interface TeacherContext {
   mistakeAnalysis?: MistakeAnalysis
@@ -50,7 +48,7 @@ export interface TeacherContext {
   runOutput: RunOutput | null
   submission: SubmissionCheck | null
   conversation: readonly {
-    author: 'student' | 'teacher' | 'deskmate' | 'event'
+    author: 'student' | 'teacher' | 'event'
     text: string
     approvedMove: string | null
   }[]
@@ -64,11 +62,11 @@ export interface TeacherContext {
   }[]
   answeredQuiz: readonly AnsweredQuizResult[]
   // Where the student's work says they struggle and how they study, computed from
-  // their records in this course. The Deskmate's context never carries it.
+  // their records in this course.
   learningPattern: LearningPattern
   // The plan in force for the module, how far the student's records say it has
   // got, and what happened since its last revision; null when there is none.
-  // The Deskmate's context never carries it.
+  //
   plan: {
     revision: number
     agreed: boolean
@@ -87,15 +85,6 @@ export interface TeacherContext {
   } | null
   // The one next step the fixed rules chose from the student's activity log, in the words the
   // student sees, and the module it names; null when no situation is true. The Teacher must not
-  // advise the opposite. The Deskmate's context never carries it.
+  // advise the opposite.
   studySuggestion: { sentence: string, moduleId: string } | null
-}
-
-export interface DeskmateContext {
-  exerciseStatement: string
-  draft: string | null
-  runOutput: RunOutput | null
-  submission: SubmissionCheck | null
-  conversation: TeacherContext['conversation']
-  answeredQuiz: readonly DeskmateQuizResult[]
 }

@@ -22,7 +22,7 @@ Every colour class comes from these palettes:
   - `bg-self text-on-self`: the student's own chat bubble.
   - `bg-feature text-on-feature`, with `text-feature-muted`, `text-feature-accent` and `border-feature-line`: navy highlight blocks.
   - `roadmap-line`: connector strokes and locked-node borders on the roadmap canvas.
-- **Status colours** stay Tailwind's: `emerald` (mastered, success), `amber` (the Deskmate), `rose`/`red` (errors), `sky` and `purple` (code highlighting, decoration).
+- **Status colours** stay Tailwind's: `emerald` (mastered, success), `amber` (the Co-learner, warnings), `rose`/`red` (errors), `sky` and `purple` (code highlighting, decoration).
 - **Nuxt UI semantics** (`bg-default`, `text-muted`, `border-default`, `text-highlighted`, …) are pinned to the same ink steps, so they mix freely with the classes above.
 
 Write new UI with these names. `slate-*`, `indigo-*`, `white`, `black` and raw hex values were all migrated away. Reintroducing them splits the palette.

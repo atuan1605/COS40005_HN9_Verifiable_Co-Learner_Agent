@@ -1,4 +1,4 @@
-import type { AddressedAgent, RuleCheck } from '../../shared/turn'
+import type { RuleCheck, TurnAgent } from '../../shared/turn'
 import type { Move, RoleTable } from '../agents'
 import { planStepKey, planStepLimit, type PlanStep, type PlanTrigger } from '../learning-plan'
 
@@ -61,14 +61,14 @@ export interface CourseScope {
 }
 
 export interface Proposal {
-  agent: AddressedAgent
+  agent: TurnAgent
   move: Move
 }
 
 export type { RuleCheck }
 
 export interface Verdict {
-  agent: AddressedAgent
+  agent: TurnAgent
   decision: 'allow' | 'block' | 'downgrade'
   ruleId: string
   reasonCode: string

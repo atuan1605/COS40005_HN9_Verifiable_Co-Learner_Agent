@@ -2,8 +2,7 @@ import { expect, test, type Page } from '@playwright/test'
 import { demoAccounts } from '../server/auth/demo-accounts'
 import { resetDemoAccounts } from './reset-demo-accounts'
 
-// The live workspace is the seam: the Weak spots layout and the Course outline
-// page, at phone and desktop widths.
+// The live workspace is the seam: the Weak spots layout, at phone and desktop widths.
 
 const anAccount = demoAccounts.find(account => account.displayName === 'An')
 const widths = [{ name: 'phone', width: 390, height: 844 }, { name: 'desktop', width: 1440, height: 900 }]
@@ -23,17 +22,6 @@ for (const size of widths) {
 
     await page.getByRole('navigation', { name: 'Workspace layout' }).getByRole('link', { name: 'Study', exact: true }).click()
     await expect(page.getByRole('heading', { name: 'Weak spots', level: 2 })).toHaveCount(0)
-  })
-
-  test(`lists every module on the Course outline on ${size.name}`, async ({ page }) => {
-    await signIn(page, size)
-    await page.getByRole('link', { name: 'Course outline', exact: true }).click()
-
-    await expect(page).toHaveURL(/\/course-outline$/)
-    await expect(page.getByRole('heading', { name: 'Course outline', level: 1 })).toBeVisible()
-    await expect(page.getByRole('heading', { name: /^1\. Getting Started/, level: 3 })).toBeVisible()
-    await expect(page.getByText(/\d+ quiz questions? · \d+ exercises?/).first()).toBeVisible()
-    await expectNoSidewaysScroll(page)
   })
 }
 

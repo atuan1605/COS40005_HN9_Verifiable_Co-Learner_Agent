@@ -3,7 +3,7 @@ import { proposalSchema } from '../server/agents'
 import { createFakeLanguageModel } from '../server/language-model'
 
 // The model underneath the agents, scripted rather than called. The scripted agents stand in for the
-// Teacher and Mai themselves; this stands in for the language model, so a tool-call conversation and
+// Teacher itself; this stands in for the language model, so a tool-call conversation and
 // its step cap can be rehearsed with no provider and no key.
 
 const instructions = 'Propose one move.'

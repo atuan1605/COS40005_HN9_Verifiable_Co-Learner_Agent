@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { addressedText, agentText, codeVersionText, courseHistoryText, drawerChecks, toolCallsView, type DecisionView } from '~/admin/decisions'
+import { agentText, codeVersionText, courseHistoryText, drawerChecks, toolCallsView, type DecisionView } from '~/admin/decisions'
 
 // How the VerifyShield reached one verdict. It reads only the decision already
 // loaded in the table, so opening it makes no request. A native modal dialog
@@ -166,12 +166,6 @@ function moveText(move: string | null, scope: string | null): string {
           </dt>
           <dd class="[overflow-wrap:anywhere]">
             {{ moveText(decision.ruledMove, decision.ruledScope) }}
-          </dd>
-          <dt class="text-muted">
-            Addressed
-          </dt>
-          <dd data-addressed-agent>
-            {{ addressedText(decision.addressedAgent) }}
           </dd>
         </dl>
       </section>

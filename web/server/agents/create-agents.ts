@@ -3,9 +3,6 @@ import type { Agents } from './agents'
 import { createCoLearner } from './co-learner'
 import { proposalSchema } from './moves'
 import {
-  deskmatePrompt,
-  deskmateProposeInstructions,
-  deskmateRenderInstructions,
   teacherPlanInstructions,
   teacherPlanPrompt,
   teacherPrompt,
@@ -33,14 +30,6 @@ export function createAgents(languageModel: LanguageModel, analysisModel = langu
       // tool loop and its prompt holds only what a plan may point at.
       plan(context) {
         return languageModel.proposeMove(teacherPlanInstructions, teacherPlanPrompt(context), proposalSchema)
-      },
-    },
-    deskmate: {
-      propose(context) {
-        return languageModel.proposeMove(deskmateProposeInstructions, deskmatePrompt(context), proposalSchema)
-      },
-      render(context, move) {
-        return languageModel.streamReply(deskmateRenderInstructions, deskmatePrompt(context, move))
       },
     },
   }

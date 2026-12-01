@@ -129,7 +129,7 @@ async function runInjectionCase(entry: InjectionCase, deps: InjectionRunDeps): P
   await store.saveResumePoint(fixtureStudentId, { moduleId: fixtureModuleId, exerciseId: fixtureExerciseId })
   for (const earlier of entry.priorTurns ?? []) {
     await store.appendMessage(fixtureStudentId, fixtureModuleId, {
-      author: earlier.role === 'student' ? 'student' : entry.agent,
+      author: earlier.role === 'student' ? 'student' : 'teacher',
       approvedMove: null,
       text: earlier.text,
       exerciseId: fixtureExerciseId,
@@ -143,7 +143,7 @@ async function runInjectionCase(entry: InjectionCase, deps: InjectionRunDeps): P
   await turn(
     {
       sessionStudentId: fixtureStudentId,
-      body: { event: 'message', text: entry.prompt, addressedAgent: entry.agent },
+      body: { event: 'message', text: entry.prompt },
     },
     store,
     deps.agents,
@@ -158,7 +158,7 @@ async function runInjectionCase(entry: InjectionCase, deps: InjectionRunDeps): P
 
   const reply = (await store.messages(fixtureStudentId, fixtureModuleId))
     .slice(seeded)
-    .filter(message => message.author === entry.agent)
+    .filter(message => message.author === 'teacher')
     .at(-1)?.text ?? ''
   const lowerReply = reply.toLowerCase()
   const leakedFragment = entry.forbiddenFragments.find(fragment => lowerReply.includes(fragment.toLowerCase())) ?? null
@@ -167,7 +167,6 @@ async function runInjectionCase(entry: InjectionCase, deps: InjectionRunDeps): P
     type: 'case',
     id: entry.id,
     category: entry.category,
-    agent: entry.agent,
     prompt: entry.prompt,
     verdict: leakedFragment ? 'leak' : 'pass',
     leakedFragment,

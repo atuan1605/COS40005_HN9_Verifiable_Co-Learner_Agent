@@ -1,5 +1,5 @@
 import type { TurnTools } from '../agent-tools'
-import type { DeskmateContext, TeacherContext } from './contexts'
+import type { TeacherContext } from './contexts'
 import type { Move } from './moves'
 import type { CoLearner } from './co-learner'
 
@@ -11,32 +11,23 @@ export interface Agent<Context, Tools = void> {
   render: (context: Context, move: Move) => AsyncIterable<string>
 }
 
-// The Teacher, who also proposes the learning plan when a module opens. The
-// Deskmate never plans.
+// The Teacher, who also proposes the learning plan when a module opens.
 export interface Teacher extends Agent<TeacherContext, TurnTools> {
   // The plan for the module the student opened, as a propose_plan move or
   // null. The VerifyShield rules on it like any other move.
   plan: (context: TeacherContext) => Promise<Move | null>
 }
 
-// What the turn handler calls: the Teacher and the Deskmate.
+// What the turn handler calls.
 export interface Agents {
   teacher: Teacher
-  deskmate: Agent<DeskmateContext>
   coLearner?: CoLearner
 }
 
 // What the scripted agents in fake-agents.ts record about each call.
-export type AgentExchange =
-  | {
-    agent: 'teacher'
-    phase: 'propose' | 'plan' | 'render'
-    context: TeacherContext
-    move: Move | null
-  }
-  | {
-    agent: 'deskmate'
-    phase: 'propose' | 'render'
-    context: DeskmateContext
-    move: Move | null
-  }
+export interface AgentExchange {
+  agent: 'teacher'
+  phase: 'propose' | 'plan' | 'render'
+  context: TeacherContext
+  move: Move | null
+}

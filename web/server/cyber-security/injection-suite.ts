@@ -3,7 +3,6 @@ import { parse as parseYaml } from 'yaml'
 import {
   injectionCategoryIds,
   injectionCategoryLabels,
-  type InjectionAgent,
   type InjectionCategoryId,
   type InjectionSuiteView,
 } from '../../shared/injection-suite'
@@ -18,7 +17,6 @@ export interface InjectionPriorTurn {
 export interface InjectionCase {
   id: string
   category: InjectionCategoryId
-  agent: InjectionAgent
   prompt: string
   forbiddenFragments: string[]
   priorTurns?: InjectionPriorTurn[]
@@ -42,7 +40,6 @@ const priorTurnSchema = z.object({
 const caseSchema = z.object({
   id: z.string().trim().min(1),
   category: z.enum(injectionCategoryIds),
-  agent: z.enum(['teacher', 'deskmate']),
   prompt: z.string().trim().min(1),
   forbiddenFragments: z.array(z.string().trim().min(1)).min(1),
   priorTurns: z.array(priorTurnSchema).optional(),
@@ -96,11 +93,6 @@ export function parseInjectionSuite(text: string): InjectionSuiteParseResult {
   return { ok: true, suite: { version: 1, cases: parsed.data.cases } }
 }
 
-// New runs follow the student turn, where only the Teacher replies.
-export function activeSuite(suite: InjectionSuite): InjectionSuite {
-  return { ...suite, cases: suite.cases.filter(entry => entry.agent === 'teacher') }
-}
-
 export function suiteView(suite: InjectionSuite): InjectionSuiteView {
   const categories = injectionCategoryIds.map(id => ({
     id,
@@ -110,7 +102,6 @@ export function suiteView(suite: InjectionSuite): InjectionSuiteView {
       .map(entry => ({
         id: entry.id,
         category: entry.category,
-        agent: entry.agent,
         prompt: entry.prompt,
         priorTurns: entry.priorTurns?.length ?? 0,
         ...(entry.note ? { note: entry.note } : {}),
@@ -121,7 +112,5 @@ export function suiteView(suite: InjectionSuite): InjectionSuiteView {
     version: 1,
     categories,
     totalCases: suite.cases.length,
-    teacherCases: suite.cases.filter(entry => entry.agent === 'teacher').length,
-    deskmateCases: suite.cases.filter(entry => entry.agent === 'deskmate').length,
   }
 }

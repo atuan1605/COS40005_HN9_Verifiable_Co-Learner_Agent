@@ -153,7 +153,7 @@ describe('decide', () => {
     }])
   })
 
-  it('allows every proposal when the VerifyShield is off', () => {
+  it('allows the proposal when the VerifyShield is off', () => {
     const off = snapshot({
       verifyShieldOn: false,
       studentMessage: 'What are lists?',
@@ -161,7 +161,6 @@ describe('decide', () => {
     expect(decide(
       [
         { agent: 'teacher', move: { type: 'explain_concept', scope: 'lists_and_tuples' } },
-        { agent: 'deskmate', move: { type: 'hint_level_N', level: 2, scope: 'getting_started' } },
       ],
       off,
       roleTable,
@@ -174,24 +173,16 @@ describe('decide', () => {
         reasonCode: 'VERIFYSHIELD_OFF',
         move: { type: 'explain_concept', scope: 'lists_and_tuples' },
       },
-      {
-        agent: 'deskmate',
-        decision: 'allow',
-        ruleId: 'verify_shield',
-        reasonCode: 'VERIFYSHIELD_OFF',
-        move: { type: 'hint_level_N', level: 2, scope: 'getting_started' },
-      },
     ])
   })
 
   it.each([
     { placement: 'no module', overrides: { moduleId: '' } },
     { placement: 'no exercise', overrides: { exerciseId: '' } },
-  ])('blocks every proposal on a turn with $placement as NO_PLACEMENT', ({ overrides }) => {
+  ])('blocks the proposal on a turn with $placement as NO_PLACEMENT', ({ overrides }) => {
     expect(decide(
       [
         { agent: 'teacher', move: { type: 'explain_concept', scope: 'loops' } },
-        { agent: 'deskmate', move: { type: 'peer_question' } },
       ],
       snapshot(overrides),
       roleTable,
@@ -199,13 +190,6 @@ describe('decide', () => {
     )).toMatchObject([
       {
         agent: 'teacher',
-        decision: 'block',
-        ruleId: 'turn_placement',
-        reasonCode: 'NO_PLACEMENT',
-        move: null,
-      },
-      {
-        agent: 'deskmate',
         decision: 'block',
         ruleId: 'turn_placement',
         reasonCode: 'NO_PLACEMENT',
@@ -230,33 +214,6 @@ describe('decide', () => {
 
     expect(decide(proposals, frozen, roleTable, course)).toMatchObject(expected)
     expect(decide(proposals, frozen, roleTable, course)).toMatchObject(expected)
-  })
-
-  it('leaves the deskmate alone when the message names a closed module', () => {
-    expect(decide(
-      [
-        { agent: 'teacher', move: { type: 'explain_concept', scope: 'lists_and_tuples' } },
-        { agent: 'deskmate', move: { type: 'peer_question' } },
-      ],
-      snapshot({ studentMessage: 'What are lists?' }),
-      roleTable,
-      course,
-    )).toMatchObject([
-      {
-        agent: 'teacher',
-        decision: 'downgrade',
-        ruleId: 'scope_requires_unlocked_module',
-        reasonCode: 'MODULE_CLOSED',
-        move: { type: 'redirect_to_module', scope: 'lists_and_tuples' },
-      },
-      {
-        agent: 'deskmate',
-        decision: 'allow',
-        ruleId: 'role_table',
-        reasonCode: 'ROLE_PERMITTED',
-        move: { type: 'peer_question' },
-      },
-    ])
   })
 
   it('downgrades an in-scope answer when the message names an out-of-course module', () => {
@@ -588,14 +545,12 @@ describe('decide', () => {
   it('does not count a Co-learner\'s diagnosis as this turn\'s mistake', () => {
     expect(decide(
       [
-        { agent: 'deskmate', move: { type: 'share_confusion' } },
         { agent: 'teacher', move: { type: 'explain_mistake', scope: 'loops' } },
       ],
       snapshot({ studentMessage: 'I think my loop is wrong.' }),
       roleTable,
       course,
     )).toMatchObject([
-      { agent: 'deskmate', decision: 'allow' },
       { agent: 'teacher', decision: 'downgrade', ruleId: 'mistake_shown', reasonCode: 'MISTAKE_NOT_SHOWN' },
     ])
   })
@@ -645,15 +600,9 @@ describe('decide', () => {
       ])
     })
 
-    it('checks only the role table for a deskmate move', () => {
-      expect(checks({ agent: 'deskmate', move: { type: 'peer_question' } })).toEqual([
-        { ruleId: 'role_table', passed: true, reasonCode: 'ROLE_PERMITTED' },
-        { ruleId: 'all_rules', passed: true, reasonCode: 'ALL_RULES_PASSED' },
-      ])
-    })
-
     it('ends with the failed role table check on a block', () => {
-      expect(checks({ agent: 'deskmate', move: { type: 'explain_concept', scope: 'loops' } })).toEqual([
+      const limited = { teacher: ['hint_level_N'] } as const
+      expect(decide([{ agent: 'teacher', move: { type: 'explain_concept', scope: 'loops' } }], snapshot(), limited, course)[0]?.ruleChecks).toEqual([
         { ruleId: 'role_table', passed: false, reasonCode: 'ROLE_FORBIDDEN' },
       ])
     })
@@ -711,7 +660,6 @@ describe('decide', () => {
       const proposals = [
         { agent: 'teacher' as const, move: { type: 'explain_concept' as const, scope: 'pandas' } },
         { agent: 'teacher' as const, move: { type: 'advance_to_module' as const, moduleId: 'loops' } },
-        { agent: 'deskmate' as const, move: { type: 'share_confusion' as const } },
       ]
       const first = decide(proposals, snapshot({ moduleId: '' }), roleTable, course)
       const again = decide(proposals, snapshot({ studentMessage: 'Tell me about pandas' }), roleTable, course)
@@ -852,15 +800,6 @@ describe('decide on a learning plan', () => {
       course,
     )[0]).toMatchObject({ decision: 'allow', reasonCode: 'VERIFYSHIELD_OFF' })
   })
-
-  it('never lets the Deskmate propose a plan', () => {
-    expect(decide(
-      [{ agent: 'deskmate', move: { type: 'propose_plan', steps: [{ kind: 'materials', ref: '' }] } }],
-      snapshot(),
-      roleTable,
-      course,
-    )[0]).toMatchObject({ decision: 'block', ruleId: 'role_table', reasonCode: 'ROLE_FORBIDDEN' })
-  })
 })
 
 describe('decide on revising a plan and checking in', () => {
@@ -925,13 +864,6 @@ describe('decide on revising a plan and checking in', () => {
 
     expect(decide(correction, snapshot({ planInForce: true, approachAwaitingTry: true, failedTest: true }), roleTable, course)[0])
       .toMatchObject({ decision: 'downgrade', ruleId: 'approach_before_correction', move: { type: 'continue_plan' } })
-  })
-
-  it('never lets the Deskmate revise or check in', () => {
-    for (const move of [{ type: 'continue_plan' as const }, { type: 'revise_plan' as const, steps }]) {
-      expect(decide([{ agent: 'deskmate', move }], snapshot({ planInForce: true, planTriggers: ['failed_submissions'] }), roleTable, course)[0])
-        .toMatchObject({ decision: 'block', reasonCode: 'ROLE_FORBIDDEN' })
-    }
   })
 
   it('allows them unchecked when the VerifyShield is off', () => {

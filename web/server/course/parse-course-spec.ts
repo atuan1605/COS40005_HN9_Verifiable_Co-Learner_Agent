@@ -44,6 +44,12 @@ const courseSpec = z.strictObject({
   title: z.string().min(1),
   masteryThreshold: z.number().min(0.5).max(0.99),
   failuresBeforeRevision: z.int().min(1).max(10).optional(),
+  description: z.strictObject({
+    learn: z.array(z.string().min(1)).min(1),
+    audience: z.array(z.string().min(1)).min(1),
+    languages: z.array(z.string().min(1)).min(1),
+    expectedHours: z.number().positive().max(1000),
+  }).optional(),
   parts: z.array(z.string()),
   modules: z.array(z.strictObject({
     id: z.string().min(1),

@@ -2,7 +2,7 @@ import { createClient, type SupabaseClient } from '@supabase/supabase-js'
 import type { Quote } from '../../shared/turn'
 import type { ConversationStore, MessageAuthor, ResumePoint, StoredMessage } from './conversation-store'
 
-const messageColumns = 'id, sequence, author, approved_move, text, exercise_id, created_at, addressed_agent, quote'
+const messageColumns = 'id, sequence, author, approved_move, text, exercise_id, created_at, quote'
 
 // Scoped to one course: it reads and writes only that course's rows.
 // The conversation is read through `reader`, the signed-in student's own client,
@@ -112,7 +112,6 @@ export function createSupabaseConversationStore(options: {
         approved_move: message.approvedMove,
         text: message.text,
         exercise_id: message.exerciseId,
-        addressed_agent: message.addressedAgent ?? null,
         quote: message.quote ?? null,
       }
       const messages = supabase.from('messages')
@@ -148,7 +147,6 @@ function presentRow(row: {
   text: string
   exercise_id: string
   created_at: string | null
-  addressed_agent: string | null
   quote: unknown
 }): StoredMessage {
   return {
@@ -159,7 +157,6 @@ function presentRow(row: {
     text: row.text,
     exerciseId: row.exercise_id,
     createdAt: row.created_at === null ? null : new Date(row.created_at).toISOString(),
-    addressedAgent: row.addressed_agent === 'teacher' || row.addressed_agent === 'deskmate' ? row.addressed_agent : null,
     quote: quoteOf(row.quote),
   }
 }
@@ -173,7 +170,7 @@ function quoteOf(value: unknown): Quote | null {
 }
 
 function authorOf(author: string): MessageAuthor {
-  if (author === 'student' || author === 'teacher' || author === 'deskmate' || author === 'event') {
+  if (author === 'student' || author === 'teacher' || author === 'event') {
     return author
   }
   throw new Error('Stored message has an unknown author.')

@@ -4,8 +4,8 @@ import { createAgentTools, type TurnTools } from '../agent-tools'
 import { moveKey, roleTable, submissionCheckForResult, type Agents, type AnsweredQuizResult, type Move, type SubmissionCheck, type TeacherContext } from '../agents'
 import { canonicalModuleId, defaultCourseId, presentedRoadmap, redirectText, roadmapForStanding, studyModule, type Course, type Exercise, type StudyModule } from '../course'
 import { createMemoryCourseStore, type CourseStore } from '../storage/course-store'
-import type { AddressedAgent, ConversationStore, ResumePoint, StoredMessage } from '../storage/conversation-store'
-import { formerAssistantRole, isRunErrorType, isRunOutcome } from '../../shared/turn'
+import type { ConversationStore, ResumePoint, StoredMessage } from '../storage/conversation-store'
+import { isRunErrorType, isRunOutcome, type TurnAgent } from '../../shared/turn'
 import { createMemoryQuizAnswerStore, type QuizAnswerRow, type QuizAnswerStore } from '../storage/quiz-answer-store'
 import {
   createMemoryEvidenceStore,
@@ -46,7 +46,6 @@ const quizReviewFallback = 'Read the question again and compare what your chosen
 type TurnState = Omit<RedrawState, 'notice'>
 type InnerEvent = Exclude<TurnEvent, { type: 'state' }> | { type: 'state', state: TurnState }
 
-// Who takes part in an agent turn, and the agent the student addressed (for the decision log).
 interface TurnFlags {
   notice: string | null
   mistakePattern?: 'resolved'
@@ -1289,7 +1288,7 @@ async function recordDecisions({
   if (!decisions) return
   const time = new Date().toISOString()
   // What every decision of the turn shares; each outcome adds only how it ended.
-  const decision = (agent: AddressedAgent, ending: DecisionEnding): DecisionRecord => ({
+  const decision = (agent: TurnAgent, ending: DecisionEnding): DecisionRecord => ({
     time,
     studentId,
     turnId,
@@ -1299,7 +1298,6 @@ async function recordDecisions({
     unlockedModuleIds: [...snapshot.unlockedModuleIds],
     verifyShieldOn: snapshot.verifyShieldOn,
     masteryThreshold,
-    addressedAgent: null,
     ...(agent === 'teacher' && teacherTools ? { toolTrace: teacherTools.trace.map(call => ({ ...call })) } : {}),
     ...(codeVersion === undefined && courseHistoryId === undefined
       ? {}
@@ -1672,6 +1670,7 @@ function composeState(
   return {
     displayName,
     course: placement.course.title,
+    courseDescription: placement.course.description,
     courseRoadmap: presentedRoadmap(placement.course, standing),
     masteryThreshold: placement.course.masteryThreshold,
     weakSpots: weakSpotTexts(weakSpotCards),
@@ -1728,7 +1727,6 @@ function presentMessage(message: StoredMessage, displayName: string): Conversati
       : {
           student: { name: displayName, role: 'Student' },
           teacher: { name: 'Teacher', role: 'Teacher' },
-          deskmate: { name: 'Mai', role: formerAssistantRole },
           event: { name: 'Exercise', role: 'Marker' },
         }[message.author]
 
@@ -1743,7 +1741,6 @@ function presentMessage(message: StoredMessage, displayName: string): Conversati
     openInLearn: message.author === 'teacher'
       && (message.approvedMove === 'explain_concept' || message.approvedMove === 'answer_question'),
     ...(message.createdAt ? { createdAt: message.createdAt } : {}),
-    ...(message.addressedAgent ? { addressedAgent: message.addressedAgent } : {}),
     ...(message.quote ? { quote: message.quote } : {}),
   }
 }

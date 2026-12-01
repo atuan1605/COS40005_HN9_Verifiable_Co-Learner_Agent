@@ -38,7 +38,7 @@ the numbering from A7.
 
 - A8.1 Index each module's lesson text, examples and exercises (vector index in Supabase, e.g. pgvector).
 - A8.2 Retrieve only from modules the student has open.
-- A8.3 Ground Teacher and Mai replies in the retrieved passages.
+- A8.3 Ground Teacher replies in the retrieved passages.
 - A8.4 VerifyShield checks that every retrieved source belongs to an open module.
 - R14 Research: chunking, embedding model choice and how to measure retrieval quality.
 

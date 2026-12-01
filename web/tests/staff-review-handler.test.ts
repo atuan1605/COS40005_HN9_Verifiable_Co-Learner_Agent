@@ -174,7 +174,7 @@ const talked: MemoryStaffReviewData['conversations'] = {
   'an-id': [
     { moduleId: 'variables', messages: [said(1, 'student', 'what is a name', '2026-11-18T09:00:00Z')] },
     { moduleId: 'loops', messages: [
-      said(3, 'deskmate', 'try a for loop', '2026-11-19T09:02:00Z'),
+      said(3, 'teacher', 'Try a for loop', '2026-11-19T09:02:00Z'),
       said(1, 'student', 'I am stuck', '2026-11-19T09:00:00Z'),
       said(2, 'teacher', 'Where?', '2026-11-19T09:01:00Z'),
       said(4, 'event', '3 of 3 tests passed', null),
@@ -212,7 +212,7 @@ describe('one conversation of a student', () => {
     expect(conversation.messages.map(message => [message.author, message.text])).toEqual([
       ['student', 'I am stuck'],
       ['teacher', 'Where?'],
-      ['deskmate', 'try a for loop'],
+      ['teacher', 'Try a for loop'],
       ['event', '3 of 3 tests passed'],
     ])
   })

@@ -1,4 +1,4 @@
-// The small slice of Markdown a teacher or deskmate reply uses: paragraphs,
+// The small slice of Markdown a teacher reply uses: paragraphs,
 // inline code, bold, italic, bullet and numbered lists, and fenced code. It
 // produces a tree, never HTML, so a reply cannot inject markup. Every rule
 // degrades to plain text while a reply is still streaming in, so a half-typed

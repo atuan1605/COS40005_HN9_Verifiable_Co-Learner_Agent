@@ -25,7 +25,6 @@ test('keeps the desktop IDE unchanged at 1440 × 900', async ({ page }) => {
   await expect(page.locator('header').getByText('Student', { exact: true })).toBeVisible()
   await expect(page.locator('header span:not([aria-hidden="true"])').filter({ hasText: /^An$/ })).toBeVisible()
   await expect(page.getByText('These materials belong to this module alone.', { exact: true })).toBeVisible()
-  await expect(page.getByText('Teacher + Deskmate', { exact: true })).toHaveCount(0)
   await expectNoDocumentScroll(page)
 
   const header = page.locator('main > header')
@@ -51,8 +50,6 @@ test('keeps the desktop IDE unchanged at 1440 × 900', async ({ page }) => {
   const composer = page.getByRole('textbox', { name: 'Message' })
   await expect(composer).toHaveCSS('font-size', '12px')
   await expect(composer).toHaveCSS('height', '34px')
-
-  await expect(page.getByRole('switch', { name: 'Deskmate' })).toHaveCount(0)
 
   const ideLink = await page.getByRole('link', { name: 'Study', exact: true }).boundingBox()
   expect(ideLink).not.toBeNull()

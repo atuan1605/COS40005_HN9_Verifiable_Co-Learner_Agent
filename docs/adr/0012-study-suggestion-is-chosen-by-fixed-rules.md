@@ -16,4 +16,4 @@ The log is not evidence (ADR 0002 and ADR 0010 stand: only the sandbox result of
 
 ## Consequences
 
-The twelve situations and their priority live in `web/server/study-suggestion/`; changing one is a code change with a test through the turn handler. A step's sentence is shown to the student and given to the Teacher word for word. Mai never hears it. A course preview, and a lecturer or administrator surface, show none.
+The twelve situations and their priority live in `web/server/study-suggestion/`; changing one is a code change with a test through the turn handler. A step's sentence is shown to the student and given to the Teacher word for word. A course preview, and a lecturer or administrator surface, show none.
