@@ -14,6 +14,7 @@ export interface ConnectionCheck {
 export interface ConnectionReport {
   reply: ConnectionCheck
   toolCall: ConnectionCheck
+  coLearner?: ConnectionCheck
 }
 
 // The settings do not describe a call that can be made: the provider is the fake one, or a field a
@@ -30,6 +31,7 @@ export class UnusableSettingsError extends Error {
 // the provider is exercised the way the Teacher will exercise it, but it names no move: this
 // component does not know which moves exist, and a connection check must not depend on them.
 const probeSchema: ProposalSchema<'checked' | 'none'> = z.object({ proposal: z.enum(['checked', 'none']).nullable() })
+const analysisProbe = z.object({ status: z.literal('ok') })
 
 const probePrompt = 'This is a connection check, not a lesson.'
 
@@ -38,9 +40,10 @@ const probePrompt = 'This is a connection check, not a lesson.'
 // one and not the other. Nothing is saved here and nothing is retried.
 export async function testConnection(settings: ModelSettings, options?: { production?: boolean }): Promise<ConnectionReport> {
   const choice = realChoice(settings, options)
+  const coLearner = settings.mode === 'perAgent' ? realChoice(settings, { ...options, role: 'coLearner' }) : null
   const model = createRealLanguageModel({ apiKey: choice.apiKey, baseUrl: choice.baseUrl, model: choice.model })
 
-  return {
+  const report: ConnectionReport = {
     reply: await check(async () => (await model.reply('Answer with one short sentence and nothing else.', probePrompt)).trim() !== '', choice.apiKey),
     // One step is all a tool call needs, so a model that will not call one fails here rather than
     // spending a cap's worth of calls on the administrator's bill.
@@ -54,11 +57,20 @@ export async function testConnection(settings: ModelSettings, options?: { produc
       return true
     }, choice.apiKey),
   }
+  if (coLearner) {
+    const analysisModel = createRealLanguageModel(coLearner)
+    report.coLearner = await check(async () => {
+      const result = await analysisModel.analyse?.('Return a JSON object with status set to "ok".', probePrompt, analysisProbe, AbortSignal.timeout(5_000))
+      if (!analysisProbe.safeParse(result?.output).success) throw new Error('The model did not return the expected structured response.')
+      return true
+    }, coLearner.apiKey)
+  }
+  return report
 }
 
 // A fake provider has nothing to reach, and a real one needs every field: both are answered before a
 // call is made, so the administrator is told what to fix instead of watching two timeouts.
-function realChoice(settings: ModelSettings, options?: { production?: boolean }): Extract<ModelChoice, { kind: 'real' }> {
+function realChoice(settings: ModelSettings, options?: Parameters<typeof resolveModelChoice>[1]): Extract<ModelChoice, { kind: 'real' }> {
   let choice
   try {
     choice = resolveModelChoice(settings, options)

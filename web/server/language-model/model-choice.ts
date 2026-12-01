@@ -1,9 +1,16 @@
+import type { ModelMode } from '../../shared/model-settings'
+
 export interface ModelSettings {
   provider: string
   apiKey: string
   baseUrl: string
   modelName: string
+  mode?: ModelMode
+  teacherModelName?: string
+  coLearnerModelName?: string
 }
+
+type ModelRole = 'teacher' | 'coLearner'
 
 export type ModelChoice =
   | { kind: 'fake' }
@@ -26,7 +33,7 @@ export function modelAddressLocked(override?: boolean): boolean {
 // resolveModelChoice reads neither the environment nor the network. The caller
 // says whether this is production. In production the real address has to be
 // the approved one; development may name another host.
-export function resolveModelChoice(settings: ModelSettings, options?: { production?: boolean }): ModelChoice {
+export function resolveModelChoice(settings: ModelSettings, options?: { production?: boolean, role?: ModelRole }): ModelChoice {
   const provider = settings.provider.trim().toLowerCase() || 'real'
 
   if (provider === 'fake') return { kind: 'fake' }
@@ -40,11 +47,18 @@ export function resolveModelChoice(settings: ModelSettings, options?: { producti
       kind: 'real',
       apiKey: required(settings.apiKey, 'API key'),
       baseUrl: address,
-      model: required(settings.modelName, 'model name'),
+      model: modelNameFor(settings, options?.role ?? 'teacher'),
     }
   }
 
   throw new Error(`The model provider is "${provider}": name one of ${providers.join(', ')}.`)
+}
+
+function modelNameFor(settings: ModelSettings, role: ModelRole): string {
+  if (settings.mode !== 'perAgent') return required(settings.modelName, 'model name')
+  return role === 'teacher'
+    ? required(settings.teacherModelName ?? '', 'Teacher model name')
+    : required(settings.coLearnerModelName ?? '', 'Co-learner model name')
 }
 
 // A real model cannot be called without these, and a value carrying stray

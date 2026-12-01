@@ -2,6 +2,7 @@
 // verdict drawer turns a decision's rule checks into plain English.
 
 import type { Campus } from '#shared/campus'
+import type { ModelMode } from '#shared/model-settings'
 import type { StaffAccessEntry } from '#shared/staff-review'
 import { agentNames, maxToolSteps, type AddressedAgent, type RuleCheck, type ToolCallRecord } from '#shared/turn'
 
@@ -44,6 +45,9 @@ export interface ModelSettingsView {
   apiKeyMask: string
   baseUrl: string
   modelName: string
+  mode: ModelMode
+  teacherModelName?: string
+  coLearnerModelName?: string
   saved: boolean
 }
 
@@ -58,6 +62,7 @@ export interface ConnectionCheckView {
 export interface ConnectionReportView {
   reply: ConnectionCheckView
   toolCall: ConnectionCheckView
+  coLearner?: ConnectionCheckView
 }
 
 export interface AdminStudentView {

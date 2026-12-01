@@ -4,7 +4,9 @@ status: accepted
 
 # The Co-learner diagnoses and the Teacher teaches
 
-The Co-learner makes one structured model call after a sandbox-checked failed Submission, a failed editor Run or a wrong Quiz answer. A Submission supplies the exercise statement, submitted code, failed checks and matching lecturer feedback. A Run supplies the exercise and its observed error. A Quiz answer supplies the question, chosen option and any feedback the lecturer authored for that choice. The shared configured model has a five-second deadline. The stream reports analysis before the Teacher responds, with a testing stage for a Submission. Successful results skip analysis.
+The Co-learner makes one structured model call after a sandbox-checked failed Submission, a failed editor Run or a wrong Quiz answer. A Submission supplies the exercise statement, submitted code, failed checks and matching lecturer feedback. A Run supplies the exercise and its observed error. A Quiz answer supplies the question, chosen option and any feedback the lecturer authored for that choice. The Co-learner has a five-second deadline. The stream reports analysis before the Teacher responds, with a testing stage for a Submission. Successful results skip analysis.
+
+Both roles use the shared model by default. Administrators can save separate model names after the Teacher passes the reply and tool-call probes and the Co-learner passes the structured-response probe. Both roles use the provider, key and approved production address from the same settings row.
 
 VerifyShield checks the reference against the student's failed Submission or diagnostic activity for the current target. It accepts or trims up to three short observations and screens their text for solution disclosure. Reference solutions stay on the server. Invalid, blocked or timed-out analysis leaves the Teacher with the original result and any lecturer feedback. The Teacher chooses its own move. An editor Run supplies no failed test for the explanation rule. The verified mistake rule and mastery use the evidence described in ADR 0010 and ADR 0008.
 

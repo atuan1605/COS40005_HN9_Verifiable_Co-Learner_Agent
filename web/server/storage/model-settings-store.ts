@@ -12,12 +12,7 @@ export function createMemoryModelSettingsStore(initial: ModelSettings | null = n
       return current === null ? null : { ...current }
     },
     async save(settings) {
-      current = {
-        provider: settings.provider,
-        apiKey: settings.apiKey,
-        baseUrl: settings.baseUrl,
-        modelName: settings.modelName,
-      }
+      current = { ...settings }
     },
   }
 }
