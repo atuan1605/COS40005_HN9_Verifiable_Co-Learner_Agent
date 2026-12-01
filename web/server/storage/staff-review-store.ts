@@ -2,6 +2,7 @@ import type { LearningPlan } from '../learning-plan'
 import type { StoredMastery } from '../student-model'
 import type {
   ReviewedStudent,
+  ReviewCoLearnerRun,
   ReviewEvent,
   ReviewMessage,
   ReviewMistakeRecord,
@@ -28,6 +29,11 @@ export interface StoredMistakeRecord extends Pick<ReviewMistakeRecord,
   recordedAt: string
 }
 
+// A row of `co_learner_runs` as stored: its reference is still unchecked against what the review may show.
+export interface StoredCoLearnerRun extends Omit<ReviewCoLearnerRun, 'moduleName' | 'evidence'> {
+  evidenceRef: string
+}
+
 export interface StaffReviewStore {
   studentByNumber: (studentNumber: string) => Promise<StaffReviewStudent | null>
   // The course this lecturer owns that the student is enrolled in, or null.
@@ -47,6 +53,8 @@ export interface StaffReviewStore {
   unlocks: (studentId: string, courseId: string) => Promise<string[]>
   // The student's checked Mistake records in the course, newest first (ADR 0014).
   mistakeRecords: (studentId: string, courseId: string) => Promise<StoredMistakeRecord[]>
+  // The Co-learner's run log for the student in the course, newest first (ADR 0014).
+  coLearnerRuns: (studentId: string, courseId: string) => Promise<StoredCoLearnerRun[]>
 }
 
 export interface MemoryStaffReviewData {
@@ -60,6 +68,7 @@ export interface MemoryStaffReviewData {
   masteries?: Readonly<Record<string, readonly StoredMastery[]>>
   unlocks?: Readonly<Record<string, readonly string[]>>
   mistakeRecords?: Readonly<Record<string, readonly StoredMistakeRecord[]>>
+  coLearnerRuns?: Readonly<Record<string, readonly StoredCoLearnerRun[]>>
 }
 
 export function createMemoryStaffReviewStore(data: MemoryStaffReviewData): StaffReviewStore {
@@ -91,6 +100,11 @@ export function createMemoryStaffReviewStore(data: MemoryStaffReviewData): Staff
       return (data.mistakeRecords?.[studentId] ?? [])
         .map(record => ({ ...record }))
         .sort((left, right) => right.recordedAt.localeCompare(left.recordedAt) || right.id.localeCompare(left.id))
+    },
+    async coLearnerRuns(studentId) {
+      return (data.coLearnerRuns?.[studentId] ?? [])
+        .map(run => ({ ...run, tokens: { ...run.tokens } }))
+        .sort((left, right) => right.startedAt.localeCompare(left.startedAt) || right.turnId.localeCompare(left.turnId))
     },
     async hasConversation(studentId, _courseId, moduleId) {
       return (data.conversations?.[studentId] ?? []).some(conversation => conversation.moduleId === moduleId)

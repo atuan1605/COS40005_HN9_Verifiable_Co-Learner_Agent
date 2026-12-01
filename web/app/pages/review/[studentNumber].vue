@@ -2,6 +2,7 @@
 import type { MistakeTarget } from '#shared/learning-pattern'
 import { targetLabel } from '#shared/learning-pattern'
 import type { ReviewMistakeRecord, StaffReview } from '#shared/staff-review'
+import CoLearnerRunsTable from '~/components/review/CoLearnerRunsTable.vue'
 import ConversationList from '~/components/review/ConversationList.vue'
 import CourseProgressSection from '~/components/review/CourseProgressSection.vue'
 import LatestActivityTable from '~/components/review/LatestActivityTable.vue'
@@ -287,6 +288,8 @@ const activityTable = useTemplateRef<InstanceType<typeof LatestActivityTable>>('
             </table>
           </div>
         </section>
+
+        <CoLearnerRunsTable :runs="data.coLearnerRuns" :student-number="studentNumber" @show-event="activityTable?.show($event)" />
 
         <section aria-labelledby="submissions-heading" class="flex flex-col gap-3">
           <h2 id="submissions-heading" class="text-base font-semibold text-highlighted">

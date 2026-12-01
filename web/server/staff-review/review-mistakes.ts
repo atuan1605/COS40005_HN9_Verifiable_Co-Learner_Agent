@@ -28,7 +28,11 @@ export function reviewMistakes(records: readonly StoredMistakeRecord[], work: Re
   }))
 }
 
-function evidenceOf(record: StoredMistakeRecord, work: ReviewedWork): ReviewMistakeEvidence | null {
+// What a stored reference names: the source, its target and the reference itself.
+export type EvidenceReference = Pick<StoredMistakeRecord, 'source' | 'moduleId' | 'exerciseId' | 'questionId' | 'evidenceRef'>
+
+// Where the reference leads in the student's own work; null when it leads nowhere in it.
+export function evidenceOf(record: EvidenceReference, work: ReviewedWork): ReviewMistakeEvidence | null {
   if (record.source === 'submission') {
     const submission = work.submissions.find(candidate => candidate.id === record.evidenceRef
       && candidate.moduleId === record.moduleId && candidate.exerciseId === record.exerciseId)
@@ -49,7 +53,7 @@ function evidenceOf(record: StoredMistakeRecord, work: ReviewedWork): ReviewMist
   return event ? { kind: 'event', eventId: event.id } : null
 }
 
-// The activity events the records link to, so the activity list keeps each one.
-export function linkedEventIds(records: readonly ReviewMistakeRecord[]): number[] {
+// The activity events the records or runs link to, so the activity list keeps each one.
+export function linkedEventIds(records: readonly Pick<ReviewMistakeRecord, 'evidence'>[]): number[] {
   return records.flatMap(record => record.evidence?.kind === 'event' ? [record.evidence.eventId] : [])
 }

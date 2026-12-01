@@ -116,6 +116,10 @@ Up to three brief, evidence-linked observations for the Teacher, with an optiona
 **Mistake record**:
 One accepted observation linked to its original Submission, activity event or student message, with a kind and confidence. Several observations can describe the same failure. The failure still counts once toward a weak spot.
 
+**Co-learner run log**:
+One entry per Co-learner run: its source and target, how long the model call and the VerifyShield check took, the tokens used, whether it ended `ok`, timed out or was blocked, and the checked analysis. It keeps no prompt, student code or message. Staff read one student's runs on the **Staff review**, which writes the **Staff access log**; the administrator also sees the latest runs of every student for cost and failures, with no student named and no analysis.
+_Avoid_: trace, transcript
+
 **Hint ladder**:
 The three hints of a module, from gentlest (1) to most direct (3). The teacher agent gives one rung at a time, may repeat a rung already given, never skips ahead to a rung beyond the next one, and never goes past rung 3; no rung is the finished solution.
 _Avoid_: hint list, hint level

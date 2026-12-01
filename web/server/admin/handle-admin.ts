@@ -6,6 +6,8 @@ import type { CourseStore } from '../storage/course-store'
 import { moduleName } from '../course'
 import type { AdminStudent, StudentDirectoryStore } from '../storage/student-directory'
 import type { StaffAccessEntry } from '../../shared/staff-review'
+import type { CoLearnerRunOverview, CoLearnerRunTotals } from '../../shared/co-learner-run-log'
+import type { CoLearnerRunLog, CoLearnerRunLogRow } from '../storage/co-learner-run-log'
 import { verifyShieldEnabled, type VerifyShieldStore } from '../verify-shield'
 import { campusRule, isCampus, type Campus } from '../../shared/campus'
 import { isStudentNumber, studentNumberRule } from '../../shared/student-number'
@@ -74,7 +76,9 @@ export interface AdminRequest {
   students?: StudentDirectoryStore
   // Who opened which student's records. Only an administrator reads it (ADR 0009).
   accessLog?: StaffAccessLog
-  // Names the module of each conversation the access log says was opened.
+  // The Co-learner's runs across every student, for cost and failures (ADR 0014).
+  coLearnerRuns?: CoLearnerRunLog
+  // Names the module of each conversation the access log says was opened, and of each run.
   courses?: CourseStore
   // Set by tests. A production server leaves it unset and the address stays locked.
   production?: boolean
@@ -90,6 +94,8 @@ export interface AdminResponse {
   students: AdminStudent[]
   // The newest staff openings of a student's records; only the access log page asks for them.
   staffAccess: StaffAccessEntry[]
+  // The newest Co-learner runs and their totals; only the Co-learner page asks for them.
+  coLearnerRuns: CoLearnerRunOverview
 }
 
 // The answer to a role check: reaching it at all means the caller is an administrator.
@@ -184,6 +190,37 @@ export async function handleAdmin(request: AdminRequest): Promise<AdminResponse>
     staffAccess: wantsStaffAccess(request.body) && request.accessLog
       ? await withModuleNames(await request.accessLog.list(staffAccessShown), request.courses)
       : [],
+    coLearnerRuns: wantsCoLearnerRuns(request.body) && request.coLearnerRuns
+      ? await runOverview(await request.coLearnerRuns.latest(coLearnerRunsShown), request.courses)
+      : { runs: [], totals: runTotals([]) },
+  }
+}
+
+function wantsCoLearnerRuns(body: unknown): boolean {
+  return typeof body === 'object' && body !== null && 'event' in body && body.event === 'coLearnerRuns'
+}
+
+const coLearnerRunsShown = 200
+
+// Each run with its module's name, and the totals over them. No student and no analysis is read:
+// those are on the student's review, which writes the staff access log.
+async function runOverview(rows: CoLearnerRunLogRow[], courses: CourseStore | undefined): Promise<CoLearnerRunOverview> {
+  const courseIds = [...new Set(rows.map(row => row.courseId))]
+  const studied = courses ? await Promise.all(courseIds.map(id => courses.course(id))) : []
+  return {
+    runs: rows.map(row => ({ ...row, moduleName: moduleName(studied.find(course => course.id === row.courseId), row.moduleId) })),
+    totals: runTotals(rows),
+  }
+}
+
+function runTotals(rows: readonly CoLearnerRunLogRow[]): CoLearnerRunTotals {
+  return {
+    runs: rows.length,
+    ok: rows.filter(row => row.outcome === 'ok').length,
+    timeout: rows.filter(row => row.outcome === 'timeout').length,
+    blocked: rows.filter(row => row.outcome === 'blocked').length,
+    inputTokens: rows.reduce((sum, row) => sum + (row.tokens.input ?? 0), 0),
+    outputTokens: rows.reduce((sum, row) => sum + (row.tokens.output ?? 0), 0),
   }
 }
 
