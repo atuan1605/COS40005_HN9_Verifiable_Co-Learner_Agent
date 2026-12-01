@@ -611,7 +611,14 @@ function withCurrentModule(state: RedrawState, moduleId: string): RedrawState {
   }
 }
 
-function showWorkspace(state: RedrawState) {
+// Every state the page shows comes through here, so this is the one place that
+// fills in weak-spot cards a server from before the Weak spots layout did not send.
+function withWeakSpotCards(state: RedrawState): RedrawState {
+  return Array.isArray(state.weakSpotCards) ? state : { ...state, weakSpotCards: [] }
+}
+
+function showWorkspace(incoming: RedrawState) {
+  const state = withWeakSpotCards(incoming)
   if (workspace.value?.workingArea.moduleId !== state.workingArea.moduleId) pendingQuizPractice = null
   if (workspace.value?.workingArea.moduleId !== state.workingArea.moduleId
     || workspace.value?.workingArea.exercise.id !== state.workingArea.exercise.id) pendingSubmission = null
@@ -1232,7 +1239,7 @@ function initialsOf(name: string): string {
     <WeakSpotsBoard
       v-if="layout === 'weak-spots'"
       class="min-h-0 min-w-0 flex-1"
-      :cards="workspace.weakSpotCards ?? []"
+      :cards="workspace.weakSpotCards"
       :selecting-module-id="selectingModuleId"
       @open-module="openWeakSpotModule"
     />

@@ -144,6 +144,28 @@ describe('the learning pattern in the turn', () => {
     }])
   })
 
+  it.each([
+    { event: 'open' },
+    { event: 'select_module', moduleId: 'getting_started' },
+    { event: 'select_exercise', exerciseId: 'join_words' },
+    { event: 'message', text: 'What is a program?' },
+  ])('carries the weak-spot cards, matching the sentences, on a $event turn', async (body) => {
+    const submissions = createMemorySubmissionStore()
+    const conversation = store()
+    await submit(misquoted, conversation, { submissions })
+    await submit(misquoted, conversation, { submissions })
+
+    const state = await handleTurn({ sessionStudentId: student, body }, conversation, teacher(), {
+      evidence: createMemoryEvidenceStore(),
+      submissions,
+    })
+
+    expect(state.weakSpotCards).toEqual([expect.objectContaining({ moduleId: 'getting_started', count: 2 })])
+    expect(state.weakSpots).toEqual([
+      'In Getting Started with Programming and Python: 2 mistakes still open, on the exercise "Say hello".',
+    ])
+  })
+
   it('shows no weak spots when the work shows none', async () => {
     const state = await submit(correct)
 
