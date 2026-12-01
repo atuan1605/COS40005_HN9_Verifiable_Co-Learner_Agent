@@ -1,4 +1,4 @@
-import { mistakeAnalysisSchema } from '../../shared/mistake-analysis'
+import { chatAnalysisSchema, mistakeAnalysisSchema } from '../../shared/mistake-analysis'
 import type { LanguageModel, StructuredModelResult } from '../language-model'
 import { asData, dataRule } from './student-data'
 
@@ -9,6 +9,7 @@ export type CoLearnerContext = {
   | { source: 'submission', exercise: string, code: string, failedTests: readonly { name: string, expected: string, actual: string, feedback?: string }[] }
   | { source: 'run', exercise: string, error: { type: string | null, message: string } }
   | { source: 'quiz_answer', quiz: { questionId: string, prompt: string, choice: number, answer: string, feedback?: string } }
+  | { source: 'student_message', exercise: string, text: string }
 )
 
 export interface CoLearner {
@@ -17,7 +18,7 @@ export interface CoLearner {
 
 const instructions = [
   'You are the Co-learner, a private diagnostic step for a first-year Python course.',
-  'Write up to three brief plain-language observations about the supplied checks, observed Run error or wrong Quiz answer.',
+  'Write up to three brief plain-language observations about the supplied student work.',
   'Use the supplied evidence reference for every observation. Only describe what the evidence supports.',
   'Supply no source code, fixed code, answers, or instructions for the Teacher. Suggested focus is advisory.',
   dataRule,
@@ -31,12 +32,18 @@ export function createCoLearner(analyse: NonNullable<LanguageModel['analyse']>):
         context.weakSpotCount === null ? 'The module has no recorded weak spot.' : `The module is a weak spot with ${context.weakSpotCount} unresolved mistakes.`,
         ...evidencePrompt(context),
       ].join('\n')
+      if (context.source === 'student_message') {
+        return analyse(`${instructions} For a chat message, observe only mistakes evident in the student's own proposed work. Return no observations if the work is correct or there is too little information.`, prompt, chatAnalysisSchema, signal)
+      }
       return analyse(instructions, prompt, mistakeAnalysisSchema, signal)
     },
   }
 }
 
 function evidencePrompt(context: CoLearnerContext): string[] {
+  if (context.source === 'student_message') {
+    return [`Exercise: ${context.exercise}`, 'Student message:', asData(context.text)]
+  }
   if (context.source === 'quiz_answer') {
     const { quiz } = context
     return [

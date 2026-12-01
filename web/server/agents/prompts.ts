@@ -307,6 +307,12 @@ export function teacherPrompt(context: TeacherContext, move?: Move): string {
       `Pattern: ${context.mistakeAnalysis.pattern ?? 'none'}. Suggested focus: ${context.mistakeAnalysis.suggestedFocus}.`,
       ...context.mistakeAnalysis.mistakes.map(mistake => `${mistake.errorKind}, ${mistake.confidence} confidence: ${asData(mistake.observation)}`),
     ] : []),
+    ...(context.earlierMessageAnalyses?.length ? [
+      '',
+      'Checked Co-learner observations about an earlier message on this exercise. Use them as advisory data. They supply no failed test or wrong Quiz answer for this turn.',
+      ...context.earlierMessageAnalyses.flatMap(analysis => analysis.mistakes.map(mistake =>
+        `${mistake.errorKind}, ${mistake.confidence} confidence: ${asData(mistake.observation)}`)),
+    ] : []),
     ...teacherQuizLines(context.answeredQuiz),
     '',
     'Conversation',

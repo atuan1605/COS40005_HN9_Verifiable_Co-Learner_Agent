@@ -31,14 +31,17 @@ export interface NewMessage {
   exerciseId: string
   addressedAgent?: AddressedAgent | null
   quote?: Quote | null
+  clientMessageId?: string
 }
+
+type AppendedMessage = StoredMessage & { replayed?: true, recordedAt?: string }
 
 export interface ConversationStore {
   displayName: (studentId: string) => Promise<string>
   resumePoint: (studentId: string) => Promise<ResumePoint | null>
   saveResumePoint: (studentId: string, point: ResumePoint) => Promise<void>
   messages: (studentId: string, moduleId: string) => Promise<StoredMessage[]>
-  appendMessage: (studentId: string, moduleId: string, message: NewMessage) => Promise<StoredMessage>
+  appendMessage: (studentId: string, moduleId: string, message: NewMessage) => Promise<AppendedMessage>
 }
 
 export function createMemoryConversationStore(
@@ -46,6 +49,7 @@ export function createMemoryConversationStore(
 ): ConversationStore {
   const resumePoints = new Map<string, ResumePoint>()
   const conversations = new Map<string, StoredMessage[]>()
+  const requestedMessages = new Map<string, StoredMessage>()
 
   function key(studentId: string, moduleId: string) {
     return `${studentId}\0${moduleId}`
@@ -68,7 +72,11 @@ export function createMemoryConversationStore(
       return (conversations.get(key(studentId, moduleId)) ?? []).map(message => ({ ...message }))
     },
     async appendMessage(studentId, moduleId, message) {
-      const stored = conversations.get(key(studentId, moduleId)) ?? []
+      const conversation = key(studentId, moduleId)
+      const request = message.clientMessageId ? `${conversation}\0${message.clientMessageId}` : null
+      const existing = request ? requestedMessages.get(request) : undefined
+      if (existing) return { ...existing, replayed: true }
+      const stored = conversations.get(conversation) ?? []
       const appended: StoredMessage = {
         id: crypto.randomUUID(),
         sequence: stored.length + 1,
@@ -81,7 +89,8 @@ export function createMemoryConversationStore(
         quote: message.quote ?? null,
       }
       stored.push(appended)
-      conversations.set(key(studentId, moduleId), stored)
+      conversations.set(conversation, stored)
+      if (request) requestedMessages.set(request, appended)
       return { ...appended }
     },
   }

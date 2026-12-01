@@ -86,7 +86,7 @@ flowchart LR
 
 ## Co-learner
 
-`co-learner.ts` builds the single structured request for the current evidence. A Submission supplies checked failures and matching lecturer feedback. A Run supplies its observed error. A Quiz answer supplies the chosen answer and optional feedback for that choice. Student-authored fields use the same data delimiters as the Teacher prompts. The Teacher receives checked observations as advisory data in its propose and render prompts. The diagnostic step has no render method and no tools.
+`co-learner.ts` builds a single structured request. A Submission supplies checked failures and lecturer feedback. A Run supplies its observed error. A Quiz answer supplies the chosen answer and its feedback. Background analysis supplies the student's own message and can return zero observations when the work is correct or unclear. Student-authored fields use the same data delimiters as the Teacher prompts. Approved observations reach the Teacher as advisory data.
 
 ## Verified imports
 

@@ -36,8 +36,8 @@ import { weakSpotFor } from '../learning-pattern'
 import { showsCodeMisconception } from './code-findings'
 import { chooseStudyStep, studySuggestionKey, visibleStudySuggestion, type StudyStep } from '../study-suggestion'
 import type { StudySuggestionStore } from '../storage/study-suggestion-store'
-import type { MistakeAnalysisStore } from '../storage/mistake-analysis-store'
-import { analyseTurnEvidence, recordDiagnosticActivity, type ActivityAnalysis } from './mistake-analysis'
+import { readCheckedChat, type CheckedChatAnalysis, type MistakeAnalysisStore } from '../storage/mistake-analysis-store'
+import { analyseTurnEvidence, chatWork, recordDiagnosticActivity, type ActivityAnalysis, type ChatAnalysis } from './mistake-analysis'
 
 const teacherFallback = 'The Teacher could not answer just now. Please try again.'
 const dailyTurnLimitNotice = `You have used your ${dailyProposingTurnLimit} turns for today. The Teacher will answer again tomorrow.`
@@ -95,6 +95,7 @@ export interface TurnRequest {
 
 export interface TurnOptions {
   analysisRuns?: MistakeAnalysisStore
+  deferAfterReply?: (work: () => Promise<void>) => void
   verifyShieldOn?: boolean
   decisions?: DecisionLogStore
   evidence?: EvidenceStore
@@ -541,21 +542,35 @@ async function* turnBody(
 
   if (isMessage(body)) {
     if (!agents) throw new Error('The agents have no language model.')
+    if ((body.moduleId && body.moduleId !== placement.module.id) || (body.exerciseId && body.exerciseId !== placement.exercise.id)) {
+      flags.notice = 'Open the original exercise to retry this message.'
+      yield { type: 'state', state: await redraw(studentId, placement, standing, store, quizStore, null, options) }
+      return
+    }
     await adoptPlacement(studentId, store, placement)
     const quote = messageQuote(body)
     const text = body.text.trim()
-    await store.appendMessage(studentId, placement.module.id, {
+    const message = await store.appendMessage(studentId, placement.module.id, {
       author: 'student',
       approvedMove: null,
       text,
       exerciseId: placement.exercise.id,
       quote,
+      ...(body.clientMessageId ? { clientMessageId: body.clientMessageId } : {}),
     })
+    if (message.replayed) {
+      yield { type: 'state', state: await redraw(studentId, placement, standing, store, quizStore, null, options) }
+      return
+    }
+    // The message is already committed. A lost activity insert should not
+    // strand its reply or make a retry of the request run it again.
     await options?.activity?.record({
       studentId,
       courseId: options.courseId ?? defaultCourseId,
       type: 'message_sent',
       payload: { moduleId: placement.module.id, hasQuote: quote !== null },
+    }).catch(() => {
+      console.error('Could not record the message activity.')
     })
     // While the agreed plan asks for the student's approach, their next message is it.
     const asking = await planStateFor(studentId, placement, quizStore, options)
@@ -572,6 +587,14 @@ async function* turnBody(
       ...noSeenWork(),
       draft: messageDraft(body),
       runOutput: messageRun(body),
+      chatAnalysis: message.createdAt && chatWork(message.text.slice(0, 4_096)) ? {
+        message: {
+          source: 'student_message', id: message.id, studentId, courseId: placement.course.id,
+          moduleId: placement.module.id, exerciseId: placement.exercise.id,
+        },
+        time: message.recordedAt ?? message.createdAt,
+        text: message.text.slice(0, 4_096),
+      } : undefined,
     }, store, quizStore, agents, quote ? `${quote.text}\n${text}` : text, flags, options)
     return
   }
@@ -1035,6 +1058,7 @@ async function* answerMessage(
 
   const quizAnswer = seen.quizAnswer
   const quizQuestion = quizAnswer && placement.module.quiz.find(item => item.id === quizAnswer.questionId)
+  let teacherReplied = false
   if (analysisUnavailable && (!teacherVerdict?.move || teacherVerdict.decision === 'block')) {
     if (teacherSettled.status === 'rejected') logModelFailure('teacher propose', teacherSettled.reason)
     const failedIndex = seen.submission?.results.findIndex(test => !test.passed) ?? -1
@@ -1061,6 +1085,7 @@ async function* answerMessage(
     const text = redirectText(placement.course, teacherVerdict.move.scope, snapshot.moduleId)
     yield { type: 'text', author: 'teacher', delta: text }
     await speakRedirect(studentId, placement, store, text)
+    teacherReplied = true
   }
   // A downgrade whose move is not a redirect (the hint ladder lowering a rung,
   // or an unknown misconception becoming a plain answer) is still spoken by
@@ -1077,11 +1102,25 @@ async function* answerMessage(
         text,
         exerciseId: placement.exercise.id,
       })
+      teacherReplied = true
     }
   }
 
   const trace = verifyShieldTrace(teacherMove, teacherVerdict, snapshot)
-  yield { type: 'state', state: await redrawWithTrace(studentId, placement, standing, store, quizStore, null, trace, options, context.learningPattern) }
+  const state = await redrawWithTrace(studentId, placement, standing, store, quizStore, null, trace, options, context.learningPattern)
+  const { chatAnalysis } = seen
+  const { coLearner } = agents
+  const analysisRuns = options?.analysisRuns
+  if (teacherReplied && chatAnalysis && coLearner && analysisRuns) {
+    const { moduleId, learningPattern } = context
+    options?.deferAfterReply?.(async () => {
+      await analyseTurnEvidence({
+        turnId, studentId, courseId: placement.course.id, exercise: placement.exercise,
+        context: { moduleId, learningPattern }, evidence: chatAnalysis, coLearner, analysisRuns,
+      })
+    })
+  }
+  yield { type: 'state', state }
 }
 
 // Writes the revision a ruled revise_plan asks for, as a new row that keeps what
@@ -1354,13 +1393,22 @@ async function teacherContext(
   seen: SeenWork,
   options?: TurnOptions,
 ): Promise<TeacherContext> {
-  const [messages, quizAnswers, findings, pattern] = await Promise.all([
+  const chatSnapshot = readCheckedChat(options?.analysisRuns, studentId, placement.course.id)
+  const [messages, quizAnswers, findings, pattern, checkedChat] = await Promise.all([
     store.messages(studentId, placement.module.id),
     quizStore.forStudentModule(studentId, placement.module.id),
     codeFindingsFor(studentId, placement, seen, options),
-    learningPatternFor(studentId, placement, options),
+    learningPatternFor(studentId, placement, options, chatSnapshot),
+    chatSnapshot,
   ])
+  const earlierMessageAnalyses = checkedChat
+    .filter(record => record.moduleId === placement.module.id && record.exerciseId === placement.exercise.id
+      && record.evidenceRef !== seen.chatAnalysis?.message.id)
+    .sort((left, right) => Date.parse(right.checkedAt) - Date.parse(left.checkedAt) || right.checkedAt.localeCompare(left.checkedAt))
+    .slice(0, 3)
+    .map(record => record.analysis)
   return {
+    ...(earlierMessageAnalyses.length ? { earlierMessageAnalyses } : {}),
     moduleId: placement.module.id,
     exercises: placement.module.exercises.map(exercise => ({ id: exercise.id, title: exercise.title })),
     quiz: placement.module.quiz.map(question => ({ id: question.id, prompt: question.prompt })),
@@ -1580,8 +1628,13 @@ function joinList(items: readonly string[]): string {
 // The learning pattern for one student in the turn's course: a pure read of the
 // student's records through the stores, nothing written. A store that is absent
 // contributes nothing.
-async function learningPatternFor(studentId: string, placement: Placement, options?: TurnOptions): Promise<LearningPattern> {
-  return gatherLearningPattern(options ?? {}, studentId, placement.course)
+function learningPatternFor(
+  studentId: string,
+  placement: Placement,
+  options?: TurnOptions,
+  checkedChat?: Promise<CheckedChatAnalysis[]>,
+): Promise<LearningPattern> {
+  return gatherLearningPattern(options ?? {}, studentId, placement.course, checkedChat)
 }
 
 // The exercises the student has passed, with the verified attempts each took:
@@ -1724,6 +1777,7 @@ interface SeenWork {
   submission: SubmissionCheck | null
   submissionEvidenceRef?: string
   activityAnalysis?: ActivityAnalysis
+  chatAnalysis?: ChatAnalysis
   // The quiz answer stored in this turn, null on any other event. Only the
   // answer just made can count as this turn's mistake.
   quizAnswer: { correct: boolean, questionId: string, choice: number } | null
@@ -1738,6 +1792,9 @@ function noSeenWork(): SeenWork {
 interface MessageEvent {
   event: 'message'
   text: string
+  clientMessageId?: string
+  moduleId?: string
+  exerciseId?: string
   draft?: unknown
   run?: unknown
   quote?: unknown
@@ -1918,6 +1975,9 @@ function isMessage(input: unknown): input is MessageEvent {
     && 'text' in input
     && typeof input.text === 'string'
     && input.text.trim().length > 0
+    && (!('clientMessageId' in input) || isLearningEventId(input.clientMessageId))
+    && (!('moduleId' in input) || typeof input.moduleId === 'string')
+    && (!('exerciseId' in input) || typeof input.exerciseId === 'string')
 }
 
 interface RunFinishedEvent {

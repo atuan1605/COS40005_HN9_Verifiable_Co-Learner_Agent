@@ -2,6 +2,8 @@ import { createClient, type SupabaseClient } from '@supabase/supabase-js'
 import type { Quote } from '../../shared/turn'
 import type { ConversationStore, MessageAuthor, ResumePoint, StoredMessage } from './conversation-store'
 
+const messageColumns = 'id, sequence, author, approved_move, text, exercise_id, created_at, addressed_agent, quote'
+
 // Scoped to one course: it reads and writes only that course's rows.
 // The conversation is read through `reader`, the signed-in student's own client,
 // so row level security returns nothing of any other student (#231).
@@ -96,7 +98,7 @@ export function createSupabaseConversationStore(options: {
 
       const result = await reader
         .from('messages')
-        .select('id, sequence, author, approved_move, text, exercise_id, created_at, addressed_agent, quote')
+        .select(messageColumns)
         .eq('conversation_id', conversation.data.id)
         .order('sequence', { ascending: true })
       if (result.error) throw new Error(result.error.message)
@@ -104,21 +106,36 @@ export function createSupabaseConversationStore(options: {
     },
     async appendMessage(studentId, moduleId, message) {
       const id = await conversationId(studentId, moduleId)
-      const result = await supabase
-        .from('messages')
-        .insert({
-          conversation_id: id,
-          author: message.author,
-          approved_move: message.approvedMove,
-          text: message.text,
-          exercise_id: message.exerciseId,
-          addressed_agent: message.addressedAgent ?? null,
-          quote: message.quote ?? null,
-        })
-        .select('id, sequence, author, approved_move, text, exercise_id, created_at, addressed_agent, quote')
-        .single()
+      const row = {
+        conversation_id: id,
+        author: message.author,
+        approved_move: message.approvedMove,
+        text: message.text,
+        exercise_id: message.exerciseId,
+        addressed_agent: message.addressedAgent ?? null,
+        quote: message.quote ?? null,
+      }
+      const messages = supabase.from('messages')
+      const insert = message.clientMessageId
+        ? messages.upsert({ ...row, client_message_id: message.clientMessageId }, {
+            onConflict: 'conversation_id,client_message_id', ignoreDuplicates: true,
+          })
+        : messages.insert(row)
+      const result = await insert.select(messageColumns).maybeSingle()
       if (result.error) throw new Error(result.error.message)
-      return presentRow(result.data)
+      if (result.data) {
+        const saved = presentRow(result.data)
+        // The Learning pattern orders diagnostic records against Submissions
+        // at database precision, while the conversation view uses ISO millis.
+        return saved.author === 'student' && result.data.created_at
+          ? { ...saved, recordedAt: result.data.created_at }
+          : saved
+      }
+      if (!message.clientMessageId) throw new Error('Could not store the message.')
+      const prior = await supabase.from('messages').select(messageColumns)
+        .eq('conversation_id', id).eq('client_message_id', message.clientMessageId).single()
+      if (prior.error) throw new Error(prior.error.message)
+      return { ...presentRow(prior.data), replayed: true }
     },
   }
 }

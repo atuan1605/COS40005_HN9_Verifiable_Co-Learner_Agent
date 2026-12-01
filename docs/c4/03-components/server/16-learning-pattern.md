@@ -5,7 +5,7 @@
 `web/server/learning-pattern/index.ts`, the student's learning pattern: where their work says they
 struggle and how they study. The single entry point `learningPattern(records)` is a pure function of
 the student's records in one course: evidence, submissions with their detector findings, every quiz
-answer, the activity log, the decision log, and the course's exercises so a run finds its module. The
+answer, checked student-message analysis, the activity log, the decision log, and the course's exercises. The
 same records always give the same pattern. It is computed when needed, never stored, and it never
 writes anything and never moves mastery or an unlock. Part of [server/00-overview.md](00-overview.md).
 
@@ -21,10 +21,14 @@ flowchart LR
   contexts["<b>agents/contexts.ts</b>"]:::near
   decisionLog["<b>storage/decision-log.ts</b>"]:::near
   supabaseDecisionLog["<b>storage/supabase-decision-log.ts</b>"]:::near
+  analysisStore["<b>storage/mistake-analysis-store.ts</b>"]:::near
 
+  gather["<b>learning-pattern/gather.ts</b><br/>gatherLearningPattern"]:::comp
   pattern["<b>learning-pattern/index.ts</b><br/>learningPattern,<br/>LearningPattern"]:::comp
 
-  turn -->|"learningPattern"| pattern
+  turn -->|"gatherLearningPattern"| gather
+  gather -->|"learningPattern"| pattern
+  gather -->|"readCheckedChat"| analysisStore
   contexts -.->|"type: LearningPattern"| pattern
   decisionLog -.->|"type: LearningPattern"| pattern
   supabaseDecisionLog -.->|"type: LearningPattern"| pattern
@@ -36,7 +40,7 @@ Runs and quiz practice requests carry event ids. Submission and evidence rows sh
 
 | Part | Shape | Read from |
 |---|---|---|
-| Weak spots | Module id, unresolved mistakes, the exercise or question targets still carrying one, last seen | Each failed run (`run_finished` with outcome `error`, `stopped` or `failed`), each failed submission and each wrong quiz answer; a pass on the exercise or a right answer to the question clears what came before it (see below) |
+| Weak spots | Module id, unresolved mistakes, the exercise or question targets still carrying one, last seen | Failed Runs, failed Submissions, wrong Quiz answers and checked student-message analysis. A passing Submission or right Quiz answer clears earlier mistakes on its target. |
 | Misconceptions seen | Misconception id, times seen, last seen | Each finding kept with a submission, and each wrong quiz answer that names a misconception |
 | Recurring errors | Error kind, count | `run_finished` events (the error name, else the outcome) and failed submissions |
 | Attempts to pass | Exercise id, attempts, passed? | Submission evidence rows up to the first pass; rows after it are practice, not attempts |
@@ -45,13 +49,13 @@ Runs and quiz practice requests carry event ids. Submission and evidence rows sh
 
 ### Unresolved mistakes
 
-A mistake is a failed Run, a failed Submission or a wrong quiz answer; each counts once on its
-Exercise or question, however many tests or findings the one submission names. A refused submission
-is never a mistake. A passed Submission on the exercise, or a right answer to the question,
-clears the mistakes before it on that target only; other targets keep theirs. A passing Run clears
-nothing. The quiz ledger keeps the first answer. A practice answer appends `quiz_answered` activity with
+Failed Runs, failed Submissions, wrong Quiz answers and messages with checked mistakes each count
+once on their exercise or question. A passing Submission or right Quiz answer clears earlier mistakes
+on the same target. The Quiz ledger keeps the first answer. A practice answer appends `quiz_answered` activity with
 `repeat: true` and a stable event id. A retry of the first-answer request reuses its ledger row. The
-first answer's activity row contributes no additional count. Error kind and age have no weight.
+first answer's activity row contributes no additional count. A checked student message counts once by
+message id, even when several observations describe it. The original message time determines whether a
+later passing Submission has already cleared it. Error kind and age have no weight.
 
 Mistakes are tallied per target over time (a pass resets the target's count), then summed per module.
 A module with **two or more** unresolved mistakes is a weak spot. Weak spots are sorted by count
@@ -63,7 +67,7 @@ Every list is sorted (count descending then id, or id ascending), so the output 
 however the input rows were ordered. Equal timestamps use the source and target order, then activity
 sequence where present. A remaining tie puts a mistake before its resolution.
 
-`gather.ts` (`gatherLearningPattern`) reads the five stores, and the course's exercises, and calls
+`gather.ts` (`gatherLearningPattern`) reads the stores and the course's exercises, and calls
 `learningPattern`; the turn and the staff review both use it, so both show the same pattern.
 
 ## How the turn uses it

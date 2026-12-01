@@ -17,22 +17,34 @@ export type DiagnosticActivity = {
   | { source: 'quiz_answer', questionId: string, choice: number, correct: false }
 )
 
+export interface DiagnosticMessage {
+  source: 'student_message'
+  id: string
+  studentId: string
+  courseId: string
+  moduleId: string
+  exerciseId: string
+}
+
 export function checkMistakeAnalysis(output: unknown, scope: {
   studentId: string
   courseId?: string
   moduleId: string
   exerciseId: string
   questionId?: string
-  evidence: SubmissionEvidence | DiagnosticActivity
+  evidence: SubmissionEvidence | DiagnosticActivity | DiagnosticMessage
   referenceSolution: string
   quizAnswer?: { text: string, index: number }
 }): MistakeAnalysisVerdict {
   const { evidence } = scope
   if (evidence.studentId !== scope.studentId || evidence.moduleId !== scope.moduleId) return { decision: 'block', analysis: null }
   if ('source' in evidence) {
-    if (evidence.courseId !== scope.courseId || (evidence.source === 'run'
-      ? evidence.exerciseId !== scope.exerciseId || !['error', 'failed'].includes(evidence.outcome)
-      : evidence.questionId !== scope.questionId || evidence.correct !== false)) return { decision: 'block', analysis: null }
+    if (evidence.courseId !== scope.courseId) return { decision: 'block', analysis: null }
+    if (evidence.source === 'quiz_answer') {
+      if (evidence.questionId !== scope.questionId || evidence.correct !== false) return { decision: 'block', analysis: null }
+    }
+    else if (evidence.exerciseId !== scope.exerciseId
+      || (evidence.source === 'run' && !['error', 'failed'].includes(evidence.outcome))) return { decision: 'block', analysis: null }
   }
   else if (evidence.exerciseId !== scope.exerciseId || evidence.outcome !== 'failed'
     || !evidence.results.some(test => !test.passed)) return { decision: 'block', analysis: null }

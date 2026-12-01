@@ -4,6 +4,7 @@ import { createSupabaseActivityLog } from '../../storage/supabase-activity-log'
 import { createSupabaseCourseStore } from '../../storage/supabase-course-store'
 import { createSupabaseDecisionLogStore } from '../../storage/supabase-decision-log'
 import { createSupabaseEvidenceStore } from '../../storage/supabase-evidence-store'
+import { createSupabaseMistakeAnalysisStore } from '../../storage/supabase-mistake-analysis-store'
 import { createSupabaseQuizAnswerStore } from '../../storage/supabase-quiz-answer-store'
 import { createSupabaseSubmissionStore } from '../../storage/supabase-submission-store'
 import { createSupabaseStaffAccessLog } from '../../storage/supabase-staff-access-log'
@@ -30,6 +31,7 @@ export default defineEventHandler(async (event) => {
           activity: createSupabaseActivityLog(connection),
           decisions: createSupabaseDecisionLogStore(studentData),
           quizAnswers: createSupabaseQuizAnswerStore(studentData),
+          analysisRuns: createSupabaseMistakeAnalysisStore(connection),
         }
       },
     })

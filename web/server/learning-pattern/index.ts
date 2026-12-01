@@ -79,6 +79,12 @@ export interface LearningPatternRecords {
     outcome: 'passed' | 'failed' | 'refused'
     findings: readonly string[]
   }[]
+  chatMistakes?: readonly {
+    evidenceRef: string
+    time: string
+    moduleId: string
+    exerciseId: string
+  }[]
   quizAnswers: readonly {
     time: string
     moduleId: string
@@ -131,7 +137,7 @@ function exerciseModules(records: LearningPatternRecords): Map<string, Set<strin
 }
 
 // A mistake on a target, or the resolution that clears the target's mistakes.
-type MistakeSource = 'run' | 'submission' | 'quiz'
+type MistakeSource = 'chat' | 'run' | 'submission' | 'quiz'
 
 interface TargetEvent {
   identity?: string
@@ -145,15 +151,22 @@ interface TargetEvent {
   resolves: boolean
 }
 
-const sourceRank: Record<MistakeSource, number> = { run: 0, submission: 1, quiz: 2 }
+const sourceRank: Record<MistakeSource, number> = { chat: 0, run: 1, submission: 2, quiz: 3 }
 
-// The mistakes still unresolved per module: every failed run, failed submission
-// and wrong quiz answer counts once on its target, and a pass on that exercise
-// or a right answer to that question clears what came before it. Modules with
-// two or more unresolved mistakes are weak spots.
+// Each failed Run, failed Submission, wrong Quiz answer and diagnosed message
+// counts once on its target. A pass on that exercise or a right answer to that
+// question clears earlier mistakes there. Two unresolved mistakes make a weak spot.
 function unresolvedMistakes(records: LearningPatternRecords): WeakSpot[] {
   const modules = exerciseModules(records)
   const events: TargetEvent[] = []
+
+  for (const message of records.chatMistakes ?? []) {
+    if (!modules.get(message.exerciseId)?.has(message.moduleId)) continue
+    events.push({
+      identity: `message:${message.evidenceRef}`, time: message.time, moduleId: message.moduleId,
+      target: { kind: 'exercise', id: message.exerciseId }, source: 'chat', resolves: false,
+    })
+  }
 
   for (const event of records.activity) {
     const identity = typeof event.payload.eventId === 'string'

@@ -68,7 +68,13 @@ export function createConfiguredAgents(settings: ModelSettings, options?: { prod
   return {
     ...scripted,
     coLearner: {
-      async analyse({ evidenceRef }) {
+      async analyse({ evidenceRef, source }) {
+        if (source === 'student_message') {
+          return {
+            output: { mistakes: [], pattern: null, suggestedFocus: 'none' },
+            tokens: { input: null, output: null },
+          }
+        }
         return {
           output: {
             mistakes: [{ evidenceRef, errorKind: 'logic', observation: 'The submitted result differs from what the check expects.', confidence: 'low' }],

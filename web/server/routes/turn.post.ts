@@ -1,3 +1,4 @@
+import { waitUntil } from '@vercel/functions'
 import { sessionStudentId } from '../../shared/student-id'
 import { createRequestClient } from '../../shared/supabase-server'
 import { agentsForTurn } from '../agents'
@@ -20,6 +21,7 @@ import { createSupabaseSubmissionStore } from '../storage/supabase-submission-st
 import { createSupabaseMistakeAnalysisStore } from '../storage/supabase-mistake-analysis-store'
 import { createSubmissionSandbox } from '../sandbox'
 import { currentCodeVersion } from '../code-version'
+import { afterResponse } from '../turn/after-response'
 import { handleTurn, streamTurn, UnknownExerciseError } from '../turn/handle-turn'
 
 export default defineEventHandler(async (event) => {
@@ -73,6 +75,11 @@ export default defineEventHandler(async (event) => {
     activity: createSupabaseActivityLog(connection),
     submissions: createSupabaseSubmissionStore(studentData),
     analysisRuns: createSupabaseMistakeAnalysisStore(connection),
+    deferAfterReply(work: () => Promise<void>) {
+      waitUntil(afterResponse(event.node.res, work).catch(() => {
+        console.error('Could not finish background Co-learner analysis.')
+      }))
+    },
     plans: createSupabaseLearningPlanStore(studentData),
     studySuggestions: createSupabaseStudySuggestionStore(studentData),
     sandbox: createSubmissionSandbox({
