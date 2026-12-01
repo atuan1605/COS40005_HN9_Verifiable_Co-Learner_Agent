@@ -185,6 +185,38 @@ describe('course spec parser', () => {
     expect(parseCourseSpec(JSON.stringify(pythonCourseSpec))).toEqual(pythonCourseSpec)
   })
 
+  it('carries test feedback and choice feedback through a save and reload', () => {
+    const spec = structuredClone(pythonCourseSpec)
+    const content = spec.modules[0]!.content!
+    content.exercises[0]!.tests = [
+      { ...content.exercises[0]!.tests[0]!, feedback: 'Name the function you call.' },
+      content.exercises[0]!.tests[1]!,
+      content.exercises[0]!.tests[2]!,
+    ]
+    content.quiz[0]!.choiceFeedback = { 1: 'That choice resets the total every pass.', 3: 'Try again with the total created once.' }
+
+    expect(parseCourseSpec(JSON.stringify(spec))).toEqual(spec)
+  })
+
+  it('refuses feedback that names a choice the question does not have', () => {
+    const raw = JSON.parse(JSON.stringify(pythonCourseSpec)) as {
+      modules: { content: { quiz: { choiceFeedback?: Record<string, string> }[] } }[]
+    }
+    raw.modules[0]!.content.quiz[0]!.choiceFeedback = { '4': 'No such choice.' }
+    expect(() => parseCourseSpec(JSON.stringify(raw))).toThrow()
+  })
+
+  it('refuses blank feedback on a test or a choice', () => {
+    const raw = JSON.parse(JSON.stringify(pythonCourseSpec)) as {
+      modules: { content: { quiz: { choiceFeedback?: Record<string, string> }[], exercises: { tests: { feedback?: string }[] }[] } }[]
+    }
+    raw.modules[0]!.content.quiz[0]!.choiceFeedback = { 2: '   ' }
+    expect(() => parseCourseSpec(JSON.stringify(raw))).toThrow()
+    raw.modules[0]!.content.quiz[0]!.choiceFeedback = undefined
+    raw.modules[0]!.content.exercises[0]!.tests[0]!.feedback = ''
+    expect(() => parseCourseSpec(JSON.stringify(raw))).toThrow()
+  })
+
   it('rejects a code check it does not know', () => {
     const raw = JSON.parse(JSON.stringify(pythonCourseSpec)) as {
       modules: { content?: { codeMisconception?: { id: string, checks: unknown[] } } }[]

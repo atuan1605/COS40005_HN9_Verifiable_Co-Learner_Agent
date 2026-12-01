@@ -289,6 +289,36 @@ describe('lecturer course spec', () => {
     expect((await download()).modules[0]?.content?.hintLadder[0]).toBe('Look at the first line again.')
   })
 
+  it('keeps feedback on a test and on a choice through draft, preview and publish', async () => {
+    const { download, request } = setup()
+    const edited = structuredClone(pythonCourseSpec)
+    const content = edited.modules[0]!.content!
+    content.exercises[0]!.tests = [
+      { ...content.exercises[0]!.tests[0]!, feedback: 'Name the function you call.' },
+      content.exercises[0]!.tests[1]!,
+      content.exercises[0]!.tests[2]!,
+    ]
+    content.quiz[0]!.choiceFeedback = { 2: 'That choice resets the total every pass.' }
+    await handleCourseSpec({ ...request, action: 'save', json: JSON.stringify(edited) })
+
+    expect((await handleCourseSpec({ ...request, action: 'draft', courseId: python.id }))).toEqual(edited)
+    const preview = await handleCourseSpec({ ...request, action: 'preview', courseId: python.id })
+    expect(preview.modules[0]?.quiz[0]?.choiceFeedback).toEqual({ 2: 'That choice resets the total every pass.' })
+    expect(preview.modules[0]?.exercises[0]?.tests[0]?.feedback).toBe('Name the function you call.')
+
+    await handleCourseSpec({ ...request, action: 'publish', courseId: python.id })
+    expect(await download()).toEqual(edited)
+
+    // Clearing both boxes is just a spec without the fields.
+    const cleared = structuredClone(pythonCourseSpec)
+    await handleCourseSpec({ ...request, action: 'save', json: JSON.stringify(cleared) })
+    const clearedPreview = await handleCourseSpec({ ...request, action: 'preview', courseId: python.id })
+    expect(clearedPreview.modules[0]?.quiz[0]?.choiceFeedback).toBeUndefined()
+    expect(clearedPreview.modules[0]?.exercises[0]?.tests[0]?.feedback).toBeUndefined()
+    await handleCourseSpec({ ...request, action: 'publish', courseId: python.id })
+    expect(await download()).toEqual(pythonCourseSpec)
+  })
+
   it('refuses to publish when there is no draft and writes no history', async () => {
     const { request } = setup()
     await expect(handleCourseSpec({ ...request, action: 'publish', courseId: python.id })).rejects.toMatchObject({ statusCode: 400 })

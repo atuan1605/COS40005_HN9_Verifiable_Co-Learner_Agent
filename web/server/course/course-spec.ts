@@ -27,6 +27,9 @@ export interface QuizQuestion {
   // The misconception a wrong choice shows, by choice index. A wrong choice
   // with no entry shows none.
   misconceptions?: Partial<Record<0 | 1 | 2 | 3, string>>
+  // What the lecturer says about a choice, by choice index. Feedback stays
+  // tied to its choice, not to the order it was written in.
+  choiceFeedback?: Partial<Record<0 | 1 | 2 | 3, string>>
 }
 
 // The source shapes a module's code misconception leaves behind. Each name is

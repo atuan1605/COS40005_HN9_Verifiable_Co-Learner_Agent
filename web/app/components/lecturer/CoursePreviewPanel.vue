@@ -15,6 +15,13 @@ const exercise = computed((): CurrentExercise | null => {
   if (!chosen) return null
   return chosen
 })
+const exercisesWithTestFeedback = computed(() =>
+  module.value?.exercises.filter(item => item.tests.some(test => test.feedback)) ?? [],
+)
+
+function choiceFeedbackOf(question: CoursePreview['modules'][number]['quiz'][number], index: number): string | undefined {
+  return question.choiceFeedback?.[index as 0 | 1 | 2 | 3]
+}
 
 onMounted(async () => {
   preview.value = await $fetch<CoursePreview>(`/api/lecturer/spec?courseId=${props.courseId}&preview=1`)
@@ -36,9 +43,12 @@ onMounted(async () => {
       <h2 class="text-sm font-semibold">Quiz <span class="rounded-full bg-amber-100 px-2 py-0.5 text-xs text-amber-900">Teacher only</span></h2>
       <article v-for="question in module.quiz" :key="question.id">
         <p class="text-sm">{{ question.prompt }}</p>
-        <p v-for="(choice, index) in question.choices" :key="index" class="text-sm" :class="index === question.correctIndex ? 'font-semibold text-emerald-700' : 'text-ink-600'">
-          {{ choice }}<span v-if="index === question.correctIndex"> — correct, teacher only</span>
-        </p>
+        <div v-for="(choice, index) in question.choices" :key="index">
+          <p class="text-sm" :class="index === question.correctIndex ? 'font-semibold text-emerald-700' : 'text-ink-600'">
+            {{ choice }}<span v-if="index === question.correctIndex"> — correct, teacher only</span>
+          </p>
+          <p v-if="choiceFeedbackOf(question, index)" class="text-xs text-ink-600">Feedback: {{ choiceFeedbackOf(question, index) }}</p>
+        </div>
       </article>
     </div>
     <div v-if="module.hintLadder">
@@ -63,5 +73,14 @@ onMounted(async () => {
       @select-exercise="exerciseId = $event"
       @submit="() => {}"
     />
+    <div v-if="exercisesWithTestFeedback.length">
+      <h2 class="text-sm font-semibold">Exercise test feedback <span class="rounded-full bg-amber-100 px-2 py-0.5 text-xs text-amber-900">Teacher only</span></h2>
+      <div v-for="item in exercisesWithTestFeedback" :key="item.id" class="mt-2 flex flex-col gap-1">
+        <p class="text-sm font-medium">{{ item.title }}</p>
+        <template v-for="(test, index) in item.tests" :key="index">
+          <p v-if="test.feedback" class="text-sm text-ink-600">Test {{ index + 1 }} ({{ test.name }}): {{ test.feedback }}</p>
+        </template>
+      </div>
+    </div>
   </section>
 </template>

@@ -4,7 +4,12 @@ import type { CourseSpec } from './course-spec'
 import { codeChecks } from './course-spec'
 import { normaliseCourseSpec } from './materials'
 
-const exerciseCheck = z.strictObject({ name: z.string(), expression: z.string(), expected: z.string() })
+const exerciseCheck = z.strictObject({
+  name: z.string(),
+  expression: z.string(),
+  expected: z.string(),
+  feedback: z.string().trim().min(1).optional(),
+})
 const exercise = z.strictObject({
   id: z.string().min(1),
   title: z.string(),
@@ -20,6 +25,7 @@ const quizQuestion = z.strictObject({
   correctIndex: z.union([z.literal(0), z.literal(1), z.literal(2), z.literal(3)]),
   explanation: z.string(),
   misconceptions: z.partialRecord(z.enum(['0', '1', '2', '3']), z.string()).optional(),
+  choiceFeedback: z.partialRecord(z.enum(['0', '1', '2', '3']), z.string().trim().min(1)).optional(),
 })
 const materialBlock = z.discriminatedUnion('type', [
   z.strictObject({ type: z.literal('text'), markdown: z.string().min(1) }),
