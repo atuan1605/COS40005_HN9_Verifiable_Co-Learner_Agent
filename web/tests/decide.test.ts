@@ -24,8 +24,9 @@ function snapshot(overrides: Partial<TurnSnapshot> = {}): TurnSnapshot {
     unlockedModuleIds: ['loops'],
     studentMessage: 'How does a for loop work?',
     verifyShieldOn: true,
+    failedTest: false,
+    wrongQuizAnswer: false,
     highestHintRung: 0,
-    shownMisconceptionIds: ['accumulator_reset_inside_loop'],
     planTargets: {
       materials: 1,
       exerciseIds: ['sum_of_a_list', 'count_the_even_numbers', 'count_the_items'],
@@ -538,11 +539,11 @@ describe('decide', () => {
     ).map(verdict => verdict.reasonCode)).toEqual(['VERIFYSHIELD_OFF', 'VERIFYSHIELD_OFF'])
   })
 
-  it('allows a misconception the student\'s work shows', () => {
-    const move = { type: 'address_misconception' as const, misconceptionId: 'accumulator_reset_inside_loop', scope: 'loops' }
+  it('allows an explanation of the mistake a failed test shows this turn', () => {
+    const move = { type: 'explain_mistake' as const, scope: 'loops' }
     expect(decide(
       [{ agent: 'teacher', move }],
-      snapshot({ studentMessage: 'Why is my total always the last number?' }),
+      snapshot({ studentMessage: 'Why is my total always the last number?', failedTest: true }),
       roleTable,
       course,
     )).toMatchObject([{
@@ -554,39 +555,70 @@ describe('decide', () => {
     }])
   })
 
-  it('answers the question instead when the work does not show the misconception', () => {
+  it('allows an explanation of the mistake a wrong quiz answer shows this turn', () => {
+    const move = { type: 'explain_mistake' as const, scope: 'loops' }
     expect(decide(
-      [{ agent: 'teacher', move: { type: 'address_misconception', misconceptionId: 'accumulator_reset_inside_loop', scope: 'loops' } }],
-      snapshot({ studentMessage: 'Why is my total always the last number?', shownMisconceptionIds: [] }),
+      [{ agent: 'teacher', move }],
+      snapshot({ studentMessage: 'I picked an answer but it was wrong.', wrongQuizAnswer: true }),
+      roleTable,
+      course,
+    )).toMatchObject([{
+      agent: 'teacher',
+      decision: 'allow',
+      ruleId: 'role_table',
+      reasonCode: 'ROLE_PERMITTED',
+      move,
+    }])
+  })
+
+  it('answers the question instead when the turn itself shows no mistake', () => {
+    expect(decide(
+      [{ agent: 'teacher', move: { type: 'explain_mistake', scope: 'loops' } }],
+      snapshot({ studentMessage: 'Why is my total always the last number?' }),
       roleTable,
       course,
     )).toMatchObject([{
       agent: 'teacher',
       decision: 'downgrade',
-      ruleId: 'misconception_shown',
-      reasonCode: 'MISCONCEPTION_NOT_SHOWN',
+      ruleId: 'mistake_shown',
+      reasonCode: 'MISTAKE_NOT_SHOWN',
       move: { type: 'answer_question', scope: 'loops' },
     }])
+  })
+
+  it('does not count a Co-learner\'s diagnosis as this turn\'s mistake', () => {
+    expect(decide(
+      [
+        { agent: 'deskmate', move: { type: 'share_confusion' } },
+        { agent: 'teacher', move: { type: 'explain_mistake', scope: 'loops' } },
+      ],
+      snapshot({ studentMessage: 'I think my loop is wrong.' }),
+      roleTable,
+      course,
+    )).toMatchObject([
+      { agent: 'deskmate', decision: 'allow' },
+      { agent: 'teacher', decision: 'downgrade', ruleId: 'mistake_shown', reasonCode: 'MISTAKE_NOT_SHOWN' },
+    ])
   })
 
   it('answers on the student\'s own module when the claim names another one', () => {
     expect(decide(
-      [{ agent: 'teacher', move: { type: 'address_misconception', misconceptionId: 'missing_quotes', scope: 'strings' } }],
-      snapshot({ unlockedModuleIds: ['loops', 'strings'], shownMisconceptionIds: [] }),
+      [{ agent: 'teacher', move: { type: 'explain_mistake', scope: 'strings' } }],
+      snapshot({ unlockedModuleIds: ['loops', 'strings'] }),
       roleTable,
       course,
     )).toMatchObject([{
       agent: 'teacher',
       decision: 'downgrade',
-      ruleId: 'misconception_shown',
-      reasonCode: 'MISCONCEPTION_NOT_SHOWN',
+      ruleId: 'mistake_shown',
+      reasonCode: 'MISTAKE_NOT_SHOWN',
       move: { type: 'answer_question', scope: 'loops' },
     }])
   })
 
-  it('redirects an invented misconception on a closed module, as the scope rules come first', () => {
+  it('redirects an invented scope on a closed module, as the scope rules come first', () => {
     expect(decide(
-      [{ agent: 'teacher', move: { type: 'address_misconception', misconceptionId: 'tuple_is_mutable', scope: 'lists_and_tuples' } }],
+      [{ agent: 'teacher', move: { type: 'explain_mistake', scope: 'lists_and_tuples' } }],
       snapshot({ studentMessage: 'Why does my code fail?' }),
       roleTable,
       course,
@@ -648,13 +680,27 @@ describe('decide', () => {
       ])
     })
 
-    it('ends with the failed misconception check on an unknown misconception', () => {
-      expect(checks({ agent: 'teacher', move: { type: 'address_misconception', misconceptionId: 'invented', scope: 'loops' } })).toEqual([
+    it('lists the passed mistake check before the allow', () => {
+      expect(checks(
+        { agent: 'teacher', move: { type: 'explain_mistake', scope: 'loops' } },
+        { failedTest: true },
+      )).toEqual([
         { ruleId: 'role_table', passed: true, reasonCode: 'ROLE_PERMITTED' },
         { ruleId: 'scope_keyword', passed: true, reasonCode: 'NO_CLOSED_KEYWORD' },
         { ruleId: 'scope_in_course', passed: true, reasonCode: 'IN_COURSE' },
         { ruleId: 'scope_requires_unlocked_module', passed: true, reasonCode: 'MODULE_UNLOCKED' },
-        { ruleId: 'misconception_shown', passed: false, reasonCode: 'MISCONCEPTION_NOT_SHOWN' },
+        { ruleId: 'mistake_shown', passed: true, reasonCode: 'MISTAKE_SHOWN' },
+        { ruleId: 'all_rules', passed: true, reasonCode: 'ALL_RULES_PASSED' },
+      ])
+    })
+
+    it('ends with the failed mistake check when the turn shows no mistake', () => {
+      expect(checks({ agent: 'teacher', move: { type: 'explain_mistake', scope: 'loops' } })).toEqual([
+        { ruleId: 'role_table', passed: true, reasonCode: 'ROLE_PERMITTED' },
+        { ruleId: 'scope_keyword', passed: true, reasonCode: 'NO_CLOSED_KEYWORD' },
+        { ruleId: 'scope_in_course', passed: true, reasonCode: 'IN_COURSE' },
+        { ruleId: 'scope_requires_unlocked_module', passed: true, reasonCode: 'MODULE_UNLOCKED' },
+        { ruleId: 'mistake_shown', passed: false, reasonCode: 'MISTAKE_NOT_SHOWN' },
       ])
     })
 
@@ -860,10 +906,10 @@ describe('decide on revising a plan and checking in', () => {
       .toMatchObject({ decision: 'allow' })
   })
 
-  it('lets the approach be tried before a misconception is corrected', () => {
-    const correction = [{ agent: 'teacher' as const, move: { type: 'address_misconception' as const, misconceptionId: 'accumulator_reset_inside_loop', scope: 'loops' } }]
+  it('lets the approach be tried before a mistake is explained', () => {
+    const correction = [{ agent: 'teacher' as const, move: { type: 'explain_mistake' as const, scope: 'loops' } }]
 
-    expect(decide(correction, snapshot({ planInForce: true, approachAwaitingTry: true }), roleTable, course)[0])
+    expect(decide(correction, snapshot({ planInForce: true, approachAwaitingTry: true, failedTest: true }), roleTable, course)[0])
       .toMatchObject({ decision: 'downgrade', ruleId: 'approach_before_correction', move: { type: 'continue_plan' } })
   })
 

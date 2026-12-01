@@ -67,8 +67,9 @@ so leaving one out is a type error rather than a rule that silently does not run
 | `unlockedModuleIds` | The open and mastered modules. | Rules 4, 7 and 10 |
 | `studentMessage` | The student's text this turn (empty for an opening turn or a submission). | Rule 4 |
 | `verifyShieldOn` | The switch. | Rule 1 |
+| `failedTest` | Whether the code the student submitted this turn has at least one failed test. Evidence from earlier submissions does not count. | Rule 11 |
+| `wrongQuizAnswer` | Whether the quiz answer stored this turn was wrong. Unanswered quiz history does not count. | Rule 11 |
 | `highestHintRung` | The highest hint rung already given in the module's conversation (0 if none), worked out by `handle-turn.ts` from the stored approved moves. | Rule 12 |
-| `shownMisconceptionIds` | The misconceptions the student's work shows: the findings kept with their latest submission for the placed exercise, plus the misconception ids of their wrong quiz answers, worked out by `handle-turn.ts`. | Rule 11 |
 | `planTargets` | What the placed module holds: how many material blocks, and the ids of its exercises, quiz questions and misconception responses. | Rules 13 and 14 |
 | `weakSpotMisconceptionIds` | The misconception ids the learning pattern calls weak spots for this student. | Rule 14 |
 | `studyStepModuleId` | The module the [study suggestion](18-study-suggestion.md) names, or null when the rules choose no step. | Rule 8a |
@@ -94,11 +95,11 @@ code that depends on Supabase stays in one place. It imports only the `VerifyShi
 | 8a | `advance_follows_study_step` | `ADVANCE_AGAINST_STUDY_STEP` | `advance_to_module` while the study suggestion names a module (`studyStepModuleId`) and the proposal targets a different one: downgrade to `stay_and_practise`. A step that stays on the current module therefore turns every advance into a suggestion to keep practising; a step that names another unlocked module lets an advance to that module stand. With no step the rule does not run and advance is ruled as before. |
 | 9 | `advance_not_current_module` | `ADVANCE_TO_CURRENT` | `advance_to_module` toward the module the student is already placed on: downgrade to `stay_and_practise`, so the suggestion makes sense. |
 | 10 | `scope_requires_unlocked_module` | `MODULE_CLOSED` | `advance_to_module` toward a module the course has but the student has not unlocked: downgrade to redirect. |
-| 11 | `misconception_shown` | `MISCONCEPTION_NOT_SHOWN` | Teacher `address_misconception` whose id is not in `shownMisconceptionIds`: downgrade to `answer_question` on the student's own module (`moduleId`, whatever scope the proposal named). Not a block, so the Teacher still answers while the student is wrong, and only a claim the student's code or quiz answers support stands. The scope rules run first, so an invented id on a closed module still redirects. |
+| 11 | `mistake_shown` | `MISTAKE_NOT_SHOWN` | Teacher `explain_mistake` when the turn shows no mistake of its own — neither `failedTest` nor `wrongQuizAnswer`: downgrade to `answer_question` on the student's own module (`moduleId`, whatever scope the proposal named). Not a block, so the Teacher still answers. A failed test in the code submitted this turn, or the wrong quiz answer stored this turn, makes the claim stand; earlier work and a classmate's diagnosis do not. The scope rules run first, so a closed scope still redirects. |
 | 12 | `hint_ladder` | `HINT_SKIPPED` | `hint_level_N` more than one rung above `highestHintRung`: downgrade to a `hint_level_N` at rung `highestHintRung + 1` (same scope). A rung at or below the highest given, or exactly one above it, is left alone. |
 | 13 | `plan_step_count` | `PLAN_WITHOUT_STEPS`, `PLAN_TOO_LONG` | `propose_plan` with no steps, or more than five (`planStepLimit`): block. |
 | 14 | `plan_steps_in_module` | `PLAN_NO_STEPS_IN_MODULE`, `PLAN_STEPS_DROPPED` | `propose_plan` whose steps point away from the placed module. A step fits when it is the module's materials and the module has some, one of its quiz questions, one of its exercises, or one of its misconceptions that the learning pattern calls a weak spot; a repeated step is dropped too. Every step dropped or repeated: block. Some dropped: downgrade to the plan with the steps that fit. |
-| 13a | `approach_before_correction` | `APPROACH_NOT_TRIED` | Teacher `hint_level_N` or `address_misconception` while a plan is in force and the student wrote their approach and has run or submitted nothing since (`approachAwaitingTry`): downgrade to `continue_plan`, so the approach is tried before it is corrected. Runs before the misconception and hint rules. |
+| 13a | `approach_before_correction` | `APPROACH_NOT_TRIED` | Teacher `hint_level_N` or `explain_mistake` while a plan is in force and the student wrote their approach and has run or submitted nothing since (`approachAwaitingTry`): downgrade to `continue_plan`, so the approach is tried before it is corrected. Runs before the mistake and hint rules. |
 | 13b | `plan_revision_needs_trigger` | `NO_PLAN_IN_FORCE`, `PLAN_NO_TRIGGER`, `PLAN_TRIGGER_SEEN` | `revise_plan` with no plan in force: block. With a plan but no trigger since its last revision (`planTriggers` empty): downgrade to `continue_plan`. Otherwise passes, and the steps are then held to rules 13 and 14 like a proposal's (a downgrade keeps the `revise_plan` move with the steps that fit). |
 | 13c | `plan_in_force` | `NO_PLAN_IN_FORCE`, `PLAN_IN_FORCE` | `continue_plan` (a check-in on the current step) with no plan in force: block. |
 | 15 | `role_table` | `ROLE_PERMITTED` | Allow. |
@@ -118,7 +119,7 @@ after the deciding one are not evaluated and do not appear. A rule that passed i
 | `advance_known_module` | `MODULE_KNOWN` |
 | `advance_follows_study_step` | `FOLLOWS_STUDY_STEP` (only when a step is chosen) |
 | `advance_not_current_module` | `NOT_CURRENT_MODULE` |
-| `misconception_shown` | `MISCONCEPTION_SHOWN` |
+| `mistake_shown` | `MISTAKE_SHOWN` |
 | `hint_ladder` | `HINT_IN_ORDER` |
 | `plan_step_count` | `PLAN_STEP_COUNT_OK` |
 | `plan_steps_in_module` | `PLAN_STEPS_IN_MODULE` |

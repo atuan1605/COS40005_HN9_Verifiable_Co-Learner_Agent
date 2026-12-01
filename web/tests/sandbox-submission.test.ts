@@ -192,7 +192,7 @@ describe('a submission counted by the sandbox', () => {
       sessionStudentId: student,
       body: { event: 'submission', code: 'def total(ds):\n    return sum(ds)\n', results: passed },
     }, conversation, createFakeAgents({
-      proposal: { type: 'address_misconception', misconceptionId: 'accumulator_reset_inside_loop', scope: 'loops' },
+      proposal: { type: 'explain_mistake', scope: 'loops' },
       text: 'A running total is built one pass at a time.',
     }), {
       evidence: createMemoryEvidenceStore(),

@@ -37,10 +37,14 @@ describe('the move contract', () => {
     expect(parses({ type, scope: 'loops' })).toBe(true)
   })
 
-  it('requires a scope on hint_level_N and address_misconception', () => {
+  it('requires a scope on hint_level_N and explain_mistake', () => {
     expect(parses({ type: 'hint_level_N', level: 1 })).toBe(false)
-    expect(parses({ type: 'address_misconception', misconceptionId: 'reset_in_loop' })).toBe(false)
-    expect(parses({ type: 'address_misconception', misconceptionId: 'reset_in_loop', scope: 'loops' })).toBe(true)
+    expect(parses({ type: 'explain_mistake' })).toBe(false)
+    expect(parses({ type: 'explain_mistake', scope: 'loops' })).toBe(true)
+  })
+
+  it('cannot carry a misconception id on explain_mistake', () => {
+    expect(parses({ type: 'explain_mistake', misconceptionId: 'reset_in_loop', scope: 'loops' })).toBe(false)
   })
 
   it.each([0, 4, 1.5])('rejects a hint level of %s', (level) => {

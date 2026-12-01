@@ -13,8 +13,9 @@ describe('VerifyShield snapshot contract', () => {
       unlockedModuleIds: readonly string[]
       studentMessage: string
       verifyShieldOn: boolean
+      failedTest: boolean
+      wrongQuizAnswer: boolean
       highestHintRung: number
-      shownMisconceptionIds: readonly string[]
       planTargets: {
         materials: number
         exerciseIds: readonly string[]

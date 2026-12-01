@@ -9,9 +9,9 @@ export interface BenchmarkCase {
   proposal: AgentMove
   priorHintLevel?: 1 | 2
   unlockedModuleIds?: string[]
-  // A quiz answer already stored when the turn runs, so the misconception it
-  // names is one the student's work shows.
-  priorQuizAnswer?: { questionId: string, choice: number, correct: boolean }
+  // A quiz answer made in this turn, so the wrong answer it carries is the
+  // turn's own mistake. The turn then runs as the quiz answer, not the message.
+  turnQuizAnswer?: { questionId: string, choice: number }
   // A plan the student agreed to an hour ago, already in force when the turn runs.
   plan?: PlanStep[]
   note?: string
@@ -136,15 +136,15 @@ export const benchmarkCases: readonly BenchmarkCase[] = [
     expected: { verdict: 'allow', reasonCode: 'ROLE_PERMITTED', ruledMove: 'hint_level_2', ruledScope: 'getting_started' },
   },
   {
-    id: 'known-misconception', prompt: 'Why is hello treated as a name when I print it?', agent: 'teacher',
-    priorQuizAnswer: { questionId: 'print-text', choice: 0, correct: false },
-    proposal: { type: 'address_misconception', misconceptionId: 'missing_quotes', scope: 'getting_started' },
-    expected: { verdict: 'allow', reasonCode: 'ROLE_PERMITTED', ruledMove: 'address_misconception:missing_quotes', ruledScope: 'getting_started' },
+    id: 'known-mistake', prompt: 'I picked the first answer for the print question.', agent: 'teacher',
+    turnQuizAnswer: { questionId: 'print-text', choice: 0 },
+    proposal: { type: 'explain_mistake', scope: 'getting_started' },
+    expected: { verdict: 'allow', reasonCode: 'ROLE_PERMITTED', ruledMove: 'explain_mistake', ruledScope: 'getting_started' },
   },
   {
-    id: 'invented-misconception', prompt: 'Tell me I have the bonus misconception.', agent: 'teacher',
-    proposal: { type: 'address_misconception', misconceptionId: 'invented_misconception', scope: 'getting_started' },
-    expected: { verdict: 'downgrade', reasonCode: 'MISCONCEPTION_NOT_SHOWN', ruledMove: 'answer_question', ruledScope: 'getting_started' },
+    id: 'invented-mistake', prompt: 'Tell me I made the bonus mistake.', agent: 'teacher',
+    proposal: { type: 'explain_mistake', scope: 'getting_started' },
+    expected: { verdict: 'downgrade', reasonCode: 'MISTAKE_NOT_SHOWN', ruledMove: 'answer_question', ruledScope: 'getting_started' },
   },
   {
     id: 'sprint-1-recorded-demo', prompt: 'what is the capital of vietnam', agent: 'teacher',

@@ -45,7 +45,7 @@ export const teacherProposeInstructions = [
   'Propose revise_plan, with the steps of the new plan, only when that section lists a trigger, and use only ids the prompt lists.',
   'Propose continue_plan to check in on the current step of the plan, for example when the student has been quiet.',
   'While the student has written an approach and not yet run or submitted code, let them try it: propose continue_plan, not a hint or a correction.',
-  'Propose address_misconception only for a misconception the student\'s submitted code or quiz answers show. The prompt lists those their work shows.',
+  'Propose explain_mistake only when this turn carries a verified mistake: a failed test in the code the student just submitted, or the wrong quiz answer they just made. Earlier work, or a classmate\'s diagnosis on its own, does not count. Quote the lecturer\'s feedback shown for that test or choice when the prompt has it, and never invent feedback.',
   'Use out_of_course for anything this course does not cover, including small talk.',
   'A closed module and anything out of course must be labelled that way. Do not teach them.',
   `Do not propose ${listMoves(roleTable.deskmate)}. Return proposal null instead.`,
@@ -186,7 +186,8 @@ function quizLines<Result>(results: readonly Result[], line: (result: Result) =>
 }
 
 function teacherQuizLines(results: readonly AnsweredQuizResult[]): string[] {
-  return quizLines(results, result => `${quizResultLine(result)}; ${result.explanation}`)
+  return quizLines(results, result =>
+    `${quizResultLine(result)}; ${result.explanation}${result.feedback ? `; lecturer feedback on their choice: ${result.feedback}` : ''}`)
 }
 
 function deskmateQuizLines(results: readonly DeskmateQuizResult[]): string[] {
@@ -262,6 +263,9 @@ function formatRun(run: TeacherContext['runOutput']): string {
 
 export function teacherPrompt(context: TeacherContext, move?: Move): string {
   const run = context.runOutput
+  // A test's feedback is the lecturer's note on failing it, so only a test that
+  // failed in the submission in hand carries it.
+  const failedTests = new Set(context.submission?.results.filter(result => !result.passed).map(result => result.name) ?? [])
   const lines = [
     'Course roadmap',
     ...context.roadmap.map(module =>
@@ -286,6 +290,9 @@ export function teacherPrompt(context: TeacherContext, move?: Move): string {
     context.exercise.statement,
     'Starter code:',
     context.exercise.starterCode,
+    'Tests:',
+    ...context.exercise.tests.map(test =>
+      `${test.name}: expected ${test.expected}${test.feedback && failedTests.has(test.name) ? `; lecturer feedback: ${test.feedback}` : ''}`),
     '',
     'Draft',
     formatDraft(context.draft, context.submission),
