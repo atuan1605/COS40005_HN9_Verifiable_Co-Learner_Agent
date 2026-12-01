@@ -12,6 +12,7 @@ import {
   SignInRequiredError,
 } from '../admin/handle-admin'
 import { defaultCourseId } from '../course'
+import { createSupabaseCoLearnerRunLog } from '../storage/supabase-co-learner-run-log'
 import { createSupabaseCourseStore } from '../storage/supabase-course-store'
 import { createSupabaseDecisionLogStore } from '../storage/supabase-decision-log'
 import { createSupabaseStaffAccessLog } from '../storage/supabase-staff-access-log'
@@ -46,6 +47,7 @@ export default defineEventHandler(async (event) => {
       students: createSupabaseStudentDirectoryStore(connection),
       accessLog: createSupabaseStaffAccessLog(connection),
       courses: createSupabaseCourseStore(connection),
+      coLearnerRuns: createSupabaseCoLearnerRunLog(connection),
       body,
     }
     if (isConnectionTest(body)) return await handleConnectionTest(request)

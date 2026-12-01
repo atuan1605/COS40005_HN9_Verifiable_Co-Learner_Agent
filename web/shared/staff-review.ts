@@ -156,6 +156,31 @@ export interface ReviewMistakeRecord {
   evidence: ReviewMistakeEvidence | null
 }
 
+// One Co-learner run's log entry (ADR 0014) as staff read it. It holds the stage timings, the
+// tokens, the outcome and the checked analysis; never the prompt, the student's code or message.
+export interface ReviewCoLearnerRun {
+  turnId: string
+  source: ReviewMistakeRecord['source']
+  moduleId: string
+  // The module's name; its id when the course no longer has it.
+  moduleName: string
+  exerciseId: string | null
+  questionId: string | null
+  startedAt: string
+  // How long the model call took, and the VerifyShield check after it.
+  modelMs: number
+  verificationMs: number
+  // Null when the provider reported no count.
+  tokens: { input: number | null, output: number | null }
+  // `timeout`: no analysis came in time. `blocked`: the VerifyShield or the analysis's shape refused it.
+  outcome: 'ok' | 'timeout' | 'blocked'
+  verdict: 'allow' | 'trim' | 'block' | null
+  // The analysis as checked; null unless the outcome is `ok`.
+  analysis: MistakeAnalysis | null
+  // Null when the reference does not lead to this student's own work in the reviewed course.
+  evidence: ReviewMistakeEvidence | null
+}
+
 export interface StaffReview {
   student: ReviewedStudent
   courseId: string
@@ -169,6 +194,8 @@ export interface StaffReview {
   learningPattern: ReviewLearningPattern
   // The checked Mistake records, newest first.
   mistakeRecords: ReviewMistakeRecord[]
+  // The Co-learner's run log for the student, newest first.
+  coLearnerRuns: ReviewCoLearnerRun[]
   // For the owning lecturer only; an administrator's review has none (ADR 0013).
   mastery?: ReviewMastery
 }

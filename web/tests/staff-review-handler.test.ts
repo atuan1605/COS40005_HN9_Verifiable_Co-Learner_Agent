@@ -4,7 +4,7 @@ import { createMemoryModelSettingsStore } from '../server/storage/model-settings
 import { createMemoryCourseStore } from '../server/storage/course-store'
 import { createMemorySubmissionStore } from '../server/storage/submission-store'
 import { createMemoryStaffAccessLog } from '../server/storage/staff-access-log'
-import { createMemoryStaffReviewStore, type MemoryStaffReviewData, type StaffReviewStudent, type StoredMistakeRecord } from '../server/storage/staff-review-store'
+import { createMemoryStaffReviewStore, type MemoryStaffReviewData, type StaffReviewStudent, type StoredCoLearnerRun, type StoredMistakeRecord } from '../server/storage/staff-review-store'
 import { pythonCourse } from '../server/course'
 import { createMemoryEvidenceStore, learningParameters } from '../server/student-model'
 import { handleStaffConversation, handleStaffReview } from '../server/staff-review'
@@ -538,6 +538,118 @@ describe('the Mistake records a review shows', () => {
 
     expect((await result).mistakeRecords).toEqual([])
     expect(parts.accessLog.rows).toMatchObject([{ opened: 'student_review', studentId: 'an-id' }])
+  })
+})
+
+const analysed = { mistakes: [{ evidenceRef: 's1', errorKind: 'logic' as const, observation: 'Stops one short of the last value.', confidence: 'medium' as const }], pattern: 'new' as const, suggestedFocus: 'concept' as const }
+
+const run = (turnId: string, overrides: Partial<StoredCoLearnerRun>): StoredCoLearnerRun => ({
+  turnId,
+  source: 'submission',
+  moduleId: 'loops',
+  exerciseId: 'sum',
+  questionId: null,
+  evidenceRef: 's1',
+  startedAt: '2026-11-19T08:01:30Z',
+  modelMs: 1200,
+  verificationMs: 4,
+  tokens: { input: 900, output: 80 },
+  outcome: 'ok',
+  verdict: 'allow',
+  analysis: analysed,
+  ...overrides,
+})
+
+describe('the Co-learner runs a review shows', () => {
+  it('lists each run, newest first, with its stage timings, tokens, outcome, checked analysis and evidence link', async () => {
+    const review = await open('lecturer@example.com', 'SWB0001', setup({
+      coLearnerRuns: { 'an-id': [
+        run('t1', {}),
+        run('t2', { startedAt: '2026-11-19T09:00:00Z', modelMs: 5000, tokens: { input: null, output: null }, outcome: 'timeout', verdict: null, analysis: null }),
+      ] },
+    })).result
+
+    expect(review.coLearnerRuns).toEqual([
+      {
+        turnId: 't2', source: 'submission', moduleId: 'loops', moduleName: 'Loops', exerciseId: 'sum', questionId: null,
+        startedAt: '2026-11-19T09:00:00Z', modelMs: 5000, verificationMs: 4, tokens: { input: null, output: null },
+        outcome: 'timeout', verdict: null, analysis: null, evidence: { kind: 'submission', submissionId: 's1' },
+      },
+      {
+        turnId: 't1', source: 'submission', moduleId: 'loops', moduleName: 'Loops', exerciseId: 'sum', questionId: null,
+        startedAt: '2026-11-19T08:01:30Z', modelMs: 1200, verificationMs: 4, tokens: { input: 900, output: 80 },
+        outcome: 'ok', verdict: 'allow', analysis: analysed, evidence: { kind: 'submission', submissionId: 's1' },
+      },
+    ])
+  })
+
+  it('shows a blocked run with its verdict and no analysis', async () => {
+    const review = await open('owner@example.com', 'SWB0001', setup({
+      coLearnerRuns: { 'an-id': [run('t1', { outcome: 'blocked', verdict: 'block', analysis: null })] },
+    })).result
+
+    expect(review.coLearnerRuns).toMatchObject([{ turnId: 't1', outcome: 'blocked', verdict: 'block', analysis: null }])
+  })
+
+  it('links a Run\'s log to its activity event and keeps that event listed however old', async () => {
+    const finished: ReviewEvent = { id: 3, type: 'run_finished', time: '2026-11-19T07:00:00Z', payload: { eventId: 'run-1', moduleId: 'loops', exerciseId: 'sum', outcome: 'error' } }
+    const filler: ReviewEvent[] = Array.from({ length: 120 }, (_, index) => ({ id: 100 + index, type: 'module_opened', time: '2026-11-20T08:00:00Z', payload: {} }))
+    const review = await open('lecturer@example.com', 'SWB0001', setup({
+      activity: { 'an-id': [finished, ...filler] },
+      coLearnerRuns: { 'an-id': [run('t1', { source: 'run', evidenceRef: 'run-1', outcome: 'timeout', verdict: null, analysis: null })] },
+    })).result
+
+    expect(review.coLearnerRuns[0]!.evidence).toEqual({ kind: 'event', eventId: 3 })
+    expect(review.activity.map(event => event.id)).toContain(3)
+  })
+
+  it('hands over no prompt, no code and no message text in a run', async () => {
+    const review = await open('lecturer@example.com', 'SWB0001', setup({ coLearnerRuns: { 'an-id': [run('t1', {})] } })).result
+
+    expect(Object.keys(review.coLearnerRuns[0]!).sort()).toEqual([
+      'analysis', 'evidence', 'exerciseId', 'modelMs', 'moduleId', 'moduleName', 'outcome', 'questionId',
+      'source', 'startedAt', 'tokens', 'turnId', 'verdict', 'verificationMs',
+    ])
+  })
+
+  it('refuses a lecturer outside the student\'s enrolment and a student, and never reads the runs', async () => {
+    for (const email of ['other@example.com', 'an@example.com']) {
+      const parts = setup({ coLearnerRuns: { 'an-id': [run('t1', {})] } })
+      let read = false
+      parts.store.coLearnerRuns = async () => {
+        read = true
+        return []
+      }
+
+      await expect(open(email, 'SWB0001', parts).result).rejects.toMatchObject({ statusCode: 403 })
+      expect(read).toBe(false)
+      expect(parts.accessLog.rows).toEqual([])
+    }
+  })
+
+  it('refuses a caller with no session and never reads the runs', async () => {
+    const parts = setup({ coLearnerRuns: { 'an-id': [run('t1', {})] } })
+    let read = false
+    parts.store.coLearnerRuns = async () => {
+      read = true
+      return []
+    }
+
+    await expect(open(null, 'SWB0001', parts).result).rejects.toMatchObject({ statusCode: 401 })
+    expect(read).toBe(false)
+  })
+
+  it('writes the staff access log before it reads the runs', async () => {
+    const parts = setup()
+    let loggedFirst = false
+    parts.store.coLearnerRuns = async () => {
+      loggedFirst = parts.accessLog.rows.length === 1
+      return []
+    }
+
+    await open('lecturer@example.com', 'SWB0001', parts).result
+
+    expect(loggedFirst).toBe(true)
   })
 })
 

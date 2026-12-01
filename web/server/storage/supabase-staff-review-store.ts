@@ -1,4 +1,5 @@
 import { createClient } from '@supabase/supabase-js'
+import { mistakeAnalysisSchema } from '../../shared/mistake-analysis'
 import type { PracticeTestResult } from '../../shared/turn'
 import { learningPlanColumns, presentPlan } from './supabase-learning-plan-store'
 import type { StaffReviewStore } from './staff-review-store'
@@ -121,6 +122,38 @@ export function createSupabaseStaffReviewStore({ url, secretKey }: { url: string
           confidence: row.confidence,
           recordedAt: row.recorded_at,
         })))
+        if (result.data.length < pageSize) return read
+      }
+    },
+    async coLearnerRuns(studentId, courseId) {
+      const read = []
+      for (let offset = 0; ; offset += pageSize) {
+        // The log's own columns only; the table keeps no prompt, code or message to select.
+        const result = await supabase.from('co_learner_runs')
+          .select('turn_id, source, module_id, exercise_id, question_id, evidence_ref, started_at, model_ms, verification_ms, input_tokens, output_tokens, outcome, verdict, checked_analysis')
+          .eq('student_id', studentId).eq('course_id', courseId)
+          .order('started_at', { ascending: false })
+          .order('turn_id', { ascending: false })
+          .range(offset, offset + pageSize - 1)
+        if (result.error) throw new Error(result.error.message)
+        read.push(...result.data.map(row => {
+          const analysis = mistakeAnalysisSchema.safeParse(row.checked_analysis)
+          return {
+            turnId: row.turn_id,
+            source: row.source,
+            moduleId: row.module_id,
+            exerciseId: row.exercise_id,
+            questionId: row.question_id,
+            evidenceRef: row.evidence_ref,
+            startedAt: row.started_at,
+            modelMs: row.model_ms,
+            verificationMs: row.verification_ms,
+            tokens: { input: row.input_tokens, output: row.output_tokens },
+            outcome: row.outcome,
+            verdict: row.verdict,
+            analysis: analysis.success ? analysis.data : null,
+          }
+        }))
         if (result.data.length < pageSize) return read
       }
     },
