@@ -63,6 +63,8 @@ onMounted(async () => {
     </div>
     <PracticePanel
       v-if="exercise"
+      :key="module.id"
+      :module-id="module.id"
       :exercise="exercise"
       :exercises="module.exercises.map(item => ({ id: item.id, title: item.title }))"
       student-id="preview"

@@ -47,12 +47,12 @@ flowchart LR
 | `mode_switched` | Student handler, reported by the workspace | `{ mode }`: `learn` or `practice` |
 | `layout_switched` | Student handler, reported by the workspace | `{ layout }`: `study` or `mindmap` |
 | `code_run` | Student handler, reported by the workspace | `{ exerciseId }` only. A run still going when the practice panel goes away is included |
-| `run_finished` | Student handler, reported by the workspace when a run ends | `{ exerciseId, outcome, errorType }`. Outcome is `completed`, `error`, `stopped` or `failed`. `errorType` is a Python error name, or null. Never the code, the output or the message |
+| `run_finished` | Student handler, reported by the workspace when a run ends | `{ moduleId, exerciseId, eventId, outcome, errorType }`. Outcome is `completed`, `error`, `stopped` or `failed`. `errorType` is a Python error name or null. Old rows can omit `moduleId` and `eventId`. |
 | `pasted` | Student handler, reported by the workspace | `{ exerciseId, characters }`. The character count only, never the pasted text |
 | `went_idle` | Student handler, reported by the workspace | `{ moduleId, exerciseId }` after three minutes in Practice mode without typing, pasting, clicking Run, Stop or Submit, changing exercise or module, or sending a message. The clock waits while a run or a check is in progress |
 | `returned` | Student handler, reported by the workspace | `{ moduleId, exerciseId }` for the place that went quiet, when activity resumes or the student leaves Practice mode |
 | `submitted` | Turn, on a submission | Module, exercise, tests passed and tests total. Never the code |
-| `quiz_answered` | Turn, on the first stored answer to a question, and on a repeat that changes the question's answer | Module, question and whether the answer was correct; a repeat also carries `repeat: true`. A repeat of the current answer appends nothing, so retries never duplicate; a repeat that changes it is the only record of the change, because the quiz ledger keeps the first answer, and the marker keeps the pattern from counting it beside that stored answer |
+| `quiz_answered` | Turn, on the first answer, an explicit practice answer, or a legacy repeat that changes the answer | Module, question and correctness. Practice carries `repeat: true` and an `eventId`, which makes replaying the same request idempotent. The quiz ledger stores the first answer. |
 | `message_sent` | Turn, on a student message | Module, and whether the message quoted something. Never the text, the draft or a run |
 | `note_created`, `note_changed`, `note_linked`, `note_unlinked`, `note_deleted` | Student handler | Ids only, never the note text |
 | `mindmap_moved` | Student handler | The kind and id, `{ imported: true }` for a one-time import, or `{ reset: true }` when clearing saved positions |

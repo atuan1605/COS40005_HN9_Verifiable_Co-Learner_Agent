@@ -135,10 +135,14 @@ export async function handleStudent(request: StudentHandlerRequest): Promise<Stu
   if (event === 'run_finished') {
     const outcome = runOutcome(body)
     const errorType = runErrorType(body, outcome)
+    const moduleId = 'moduleId' in body ? requiredModule(body, request.moduleIds) : undefined
+    const eventId = typeof body.eventId === 'string' && body.eventId.length <= 36 ? body.eventId : undefined
     await recordActivity(request, studentId, 'run_finished', {
       exerciseId: exerciseId(body),
       outcome,
       errorType,
+      ...(moduleId ? { moduleId } : {}),
+      ...(eventId ? { eventId } : {}),
     }, request.courseId)
     return present(request, studentId)
   }

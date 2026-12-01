@@ -72,6 +72,7 @@ export interface LearningPatternRecords {
     exerciseId: string
   }[]
   submissions: readonly {
+    id?: string
     time: string
     moduleId: string
     exerciseId: string
@@ -86,6 +87,7 @@ export interface LearningPatternRecords {
     misconceptionId: string | null
   }[]
   activity: readonly {
+    id?: number
     time: string
     type: string
     moduleId: string | null
@@ -118,10 +120,12 @@ export function learningPattern(records: LearningPatternRecords): LearningPatter
 const failedRunOutcomes = new Set(['error', 'stopped', 'failed'])
 
 // The module an exercise belongs to, from the course the records came with.
-function exerciseModules(records: LearningPatternRecords): Map<string, string> {
-  const modules = new Map<string, string>()
+function exerciseModules(records: LearningPatternRecords): Map<string, Set<string>> {
+  const modules = new Map<string, Set<string>>()
   for (const exercise of records.exercises) {
-    if (!modules.has(exercise.exerciseId)) modules.set(exercise.exerciseId, exercise.moduleId)
+    const matches = modules.get(exercise.exerciseId) ?? new Set<string>()
+    matches.add(exercise.moduleId)
+    modules.set(exercise.exerciseId, matches)
   }
   return modules
 }
@@ -130,6 +134,8 @@ function exerciseModules(records: LearningPatternRecords): Map<string, string> {
 type MistakeSource = 'run' | 'submission' | 'quiz'
 
 interface TargetEvent {
+  identity?: string
+  activityOrder?: number
   moduleId: string
   target: MistakeTarget
   time: string
@@ -150,12 +156,18 @@ function unresolvedMistakes(records: LearningPatternRecords): WeakSpot[] {
   const events: TargetEvent[] = []
 
   for (const event of records.activity) {
+    const identity = typeof event.payload.eventId === 'string'
+      ? `${event.type}:${event.payload.eventId}`
+      : event.id === undefined ? undefined : `activity:${event.id}`
     if (event.type === 'run_finished') {
       const outcome = typeof event.payload.outcome === 'string' ? event.payload.outcome : null
       const exerciseId = typeof event.payload.exerciseId === 'string' ? event.payload.exerciseId : null
-      const moduleId = exerciseId ? modules.get(exerciseId) : undefined
+      const matches = exerciseId ? modules.get(exerciseId) : undefined
+      const moduleId = event.moduleId
+        ? matches?.has(event.moduleId) ? event.moduleId : undefined
+        : matches?.size === 1 ? matches.values().next().value : undefined
       if (!outcome || !exerciseId || !moduleId || !failedRunOutcomes.has(outcome)) continue
-      events.push({ moduleId, target: { kind: 'exercise', id: exerciseId }, time: event.time, source: 'run', resolves: false })
+      events.push({ identity, activityOrder: event.id, moduleId, target: { kind: 'exercise', id: exerciseId }, time: event.time, source: 'run', resolves: false })
     }
     // The ledger keeps the first answer only, so a repeat is the only signal that
     // an answer changed: a right repeat clears the question, and a wrong one after
@@ -164,19 +176,15 @@ function unresolvedMistakes(records: LearningPatternRecords): WeakSpot[] {
     if (event.type === 'quiz_answered') {
       const moduleId = typeof event.payload.moduleId === 'string' ? event.payload.moduleId : null
       const questionId = typeof event.payload.questionId === 'string' ? event.payload.questionId : null
-      if (!moduleId || !questionId) continue
-      if (event.payload.correct === true) {
-        events.push({ moduleId, target: { kind: 'question', id: questionId }, time: event.time, source: 'quiz', resolves: true })
-      }
-      else if (event.payload.repeat === true) {
-        events.push({ moduleId, target: { kind: 'question', id: questionId }, time: event.time, source: 'quiz', resolves: false })
-      }
+      if (!moduleId || !questionId || event.payload.repeat !== true || typeof event.payload.correct !== 'boolean') continue
+      events.push({ identity, activityOrder: event.id, moduleId, target: { kind: 'question', id: questionId }, time: event.time, source: 'quiz', resolves: event.payload.correct })
     }
   }
 
   for (const submission of records.submissions) {
     if (submission.outcome === 'refused') continue
     events.push({
+      identity: submission.id === undefined ? undefined : `submission:${submission.id}`,
       moduleId: submission.moduleId,
       target: { kind: 'exercise', id: submission.exerciseId },
       time: submission.time,
@@ -186,18 +194,27 @@ function unresolvedMistakes(records: LearningPatternRecords): WeakSpot[] {
   }
 
   for (const answer of records.quizAnswers) {
-    if (answer.correct) continue
-    events.push({ moduleId: answer.moduleId, target: { kind: 'question', id: answer.questionId }, time: answer.time, source: 'quiz', resolves: false })
+    events.push({
+      identity: JSON.stringify(['quiz', answer.moduleId, answer.questionId, answer.time, answer.correct]),
+      moduleId: answer.moduleId, target: { kind: 'question', id: answer.questionId }, time: answer.time, source: 'quiz', resolves: answer.correct,
+    })
   }
 
   const ordered = [...events].sort((left, right) =>
     Date.parse(left.time) - Date.parse(right.time)
+    || fractionalSecond(left.time) - fractionalSecond(right.time)
     || sourceRank[left.source] - sourceRank[right.source]
     || targetKey(left.target).localeCompare(targetKey(right.target))
+    || (left.activityOrder ?? 0) - (right.activityOrder ?? 0)
     || Number(left.resolves) - Number(right.resolves))
 
   const tally = new Map<string, { moduleId: string, target: MistakeTarget, count: number, lastSeen: string }>()
+  const seen = new Set<string>()
   for (const event of ordered) {
+    if (event.identity !== undefined) {
+      if (seen.has(event.identity)) continue
+      seen.add(event.identity)
+    }
     const key = `${event.moduleId}|${targetKey(event.target)}`
     const entry = tally.get(key) ?? { moduleId: event.moduleId, target: event.target, count: 0, lastSeen: event.time }
     if (event.resolves) entry.count = 0
@@ -231,6 +248,10 @@ function unresolvedMistakes(records: LearningPatternRecords): WeakSpot[] {
 
 function targetKey(target: MistakeTarget): string {
   return `${target.kind}:${target.id}`
+}
+
+function fractionalSecond(time: string): number {
+  return Number(`0.${time.match(/\.(\d+)/)?.[1] ?? '0'}`)
 }
 
 // A misconception the submissions' findings or the wrong quiz answers keep

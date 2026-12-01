@@ -65,6 +65,13 @@ export interface QuizQuestionView {
   choices: readonly [string, string, string, string]
   // null until the student answers this question.
   result: QuizResult | null
+  canPractise?: boolean
+}
+
+export interface QuizSelection {
+  questionId: string
+  choice: number
+  practice?: boolean
 }
 
 export interface WorkingAreaView {
@@ -125,6 +132,13 @@ export interface RunOutput {
   stdout: string
   stderr: string
   error: { message: string, line: number } | null
+}
+
+export interface FinishedRun {
+  moduleId: string
+  exerciseId: string
+  outcome: 'completed' | 'error' | 'stopped' | 'failed'
+  errorType: string | null
 }
 
 export interface PracticeTestResult {

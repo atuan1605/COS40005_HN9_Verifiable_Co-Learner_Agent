@@ -13,24 +13,31 @@ export function createSupabaseActivityLog(options: { url: string, secretKey: str
         event_type: event.type,
         payload: activityPayload(event.payload),
       })
+      if (result.error?.code === '23505' && result.error.message.includes('activity_log_learning_event_unique')) return
       if (result.error) throw new Error(result.error.message)
     },
     async forStudent(studentId) {
-      const result = await supabase
-        .from('activity_log')
-        .select('id, course_id, created_at, event_type, payload')
-        .eq('student_id', studentId)
-        .order('id', { ascending: true })
-      if (result.error) throw new Error(result.error.message)
-      const rows = result.data as { id: number, course_id: string | null, created_at: string, event_type: ActivityRow['type'], payload: Record<string, unknown> }[]
-      return rows.map(row => ({
-        id: Number(row.id),
-        courseId: row.course_id,
-        time: row.created_at,
-        type: row.event_type,
-        moduleId: typeof row.payload.moduleId === 'string' ? row.payload.moduleId : null,
-        payload: { ...row.payload },
-      }))
+      const events: ActivityRow[] = []
+      const pageSize = 500
+      for (let offset = 0; ; offset += pageSize) {
+        const result = await supabase.from('activity_log')
+          .select('id, course_id, created_at, event_type, payload')
+          .eq('student_id', studentId)
+          .order('id', { ascending: true })
+          .range(offset, offset + pageSize - 1)
+        if (result.error) throw new Error(result.error.message)
+        for (const row of result.data) {
+          events.push({
+            id: Number(row.id),
+            courseId: row.course_id,
+            time: row.created_at,
+            type: row.event_type,
+            moduleId: typeof row.payload.moduleId === 'string' ? row.payload.moduleId : null,
+            payload: { ...row.payload },
+          })
+        }
+        if (result.data.length < pageSize) return events
+      }
     },
   }
 }

@@ -38,6 +38,7 @@ export async function gatherLearningPattern(
     exercises: course.modules.flatMap(module =>
       module.exerciseIds.map(exerciseId => ({ moduleId: module.id, exerciseId }))),
     submissions: submissions.map(row => ({
+      id: row.id,
       time: row.createdAt,
       moduleId: row.moduleId,
       exerciseId: row.exerciseId,

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { QuizQuestionView } from '#shared/turn'
+import type { QuizQuestionView, QuizSelection } from '#shared/turn'
 import BusySpinner from '../BusySpinner.vue'
 import InlineText from './InlineText.vue'
 
@@ -13,7 +13,7 @@ const props = defineProps<{
 }>()
 
 const emit = defineEmits<{
-  answer: [answer: { questionId: string, choice: number }]
+  answer: [answer: QuizSelection]
 }>()
 
 const letters = ['A', 'B', 'C', 'D']
@@ -21,16 +21,21 @@ const letters = ['A', 'B', 'C', 'D']
 // The quiz starts collapsed and is not remembered: every visit to the module
 // starts closed again.
 const open = ref(false)
+const practisingId = ref<string | null>(null)
+
+watch(() => props.answeringId, (answeringId, previous) => {
+  if (!answeringId && previous === practisingId.value) practisingId.value = null
+})
 
 // A question locks once answered: only the first answer counts, so its choices
 // stay disabled while the answer, the correct choice and the explanation show.
 function locked(question: QuizQuestionView): boolean {
-  return question.result !== null || Boolean(props.answeringId)
+  return Boolean(props.answeringId) || (question.result !== null && practisingId.value !== question.id)
 }
 
 function pick(question: QuizQuestionView, choice: number) {
   if (locked(question)) return
-  emit('answer', { questionId: question.id, choice })
+  emit('answer', { questionId: question.id, choice, practice: practisingId.value === question.id })
 }
 
 function marking(question: QuizQuestionView, choice: number): boolean {
@@ -39,7 +44,7 @@ function marking(question: QuizQuestionView, choice: number): boolean {
 
 function choiceState(question: QuizQuestionView, choice: number): 'idle' | 'correct' | 'wrong' {
   const result = question.result
-  if (!result) return 'idle'
+  if (!result || practisingId.value === question.id) return 'idle'
   if (choice === result.correctIndex) return 'correct'
   if (choice === result.choice) return 'wrong'
   return 'idle'
@@ -65,7 +70,7 @@ function choiceClass(state: 'idle' | 'correct' | 'wrong', answered: boolean, wai
           Test your knowledge
         </h3>
         <p class="text-xs leading-5 text-ink-500">
-          Three questions on this module. Only your first answer to each counts.
+          Only your first answer to each question counts toward mastery.
         </p>
       </div>
       <button
@@ -93,8 +98,8 @@ function choiceClass(state: 'idle' | 'correct' | 'wrong', answered: boolean, wai
             :key="choiceIndex"
             type="button"
             class="flex items-start gap-2 rounded-[6px] border px-3 py-2 text-left text-[13px] leading-5 transition-colors"
-            :class="choiceClass(choiceState(question, choiceIndex), question.result !== null, Boolean(answeringId))"
-            :aria-pressed="question.result?.choice === choiceIndex"
+            :class="choiceClass(choiceState(question, choiceIndex), question.result !== null && practisingId !== question.id, Boolean(answeringId))"
+            :aria-pressed="practisingId === question.id ? undefined : question.result?.choice === choiceIndex"
             :aria-busy="marking(question, choiceIndex) ? true : undefined"
             :disabled="locked(question)"
             @click="pick(question, choiceIndex)"
@@ -108,7 +113,7 @@ function choiceClass(state: 'idle' | 'correct' | 'wrong', answered: boolean, wai
           </button>
         </div>
         <div
-          v-if="question.result"
+          v-if="question.result && practisingId !== question.id"
           class="flex flex-col gap-1 rounded-[6px] border border-ink-200 bg-paper px-3 py-2"
         >
           <p
@@ -120,6 +125,15 @@ function choiceClass(state: 'idle' | 'correct' | 'wrong', answered: boolean, wai
           <p class="text-xs leading-5 text-ink-600">
             <InlineText :text="question.result.explanation" />
           </p>
+          <button
+            v-if="question.canPractise"
+            type="button"
+            class="min-h-11 self-start text-xs font-medium text-brand-700 underline underline-offset-2 md:min-h-8"
+            :disabled="Boolean(answeringId)"
+            @click="practisingId = question.id"
+          >
+            Try again for practice
+          </button>
         </div>
       </li>
     </ol>

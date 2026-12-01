@@ -7,6 +7,7 @@ import type { PracticeTestResult } from '../../shared/turn'
 export type SubmissionOutcome = 'passed' | 'failed' | 'refused'
 
 export interface NewSubmission {
+  submissionAttemptId?: string
   studentId: string
   moduleId: string
   exerciseId: string
@@ -62,9 +63,15 @@ export interface SubmissionStore {
 
 export function createMemorySubmissionStore(): SubmissionStore {
   const rows: StoredSubmission[] = []
+  const attempts = new Map<string, StoredSubmission>()
 
   return {
     async record(submission) {
+      const key = submission.submissionAttemptId && JSON.stringify([
+        submission.studentId, submission.moduleId, submission.exerciseId, submission.submissionAttemptId,
+      ])
+      const previous = key ? attempts.get(key) : undefined
+      if (previous) return copySubmission(previous)
       const row: StoredSubmission = {
         id: crypto.randomUUID(),
         studentId: submission.studentId,
@@ -78,6 +85,7 @@ export function createMemorySubmissionStore(): SubmissionStore {
         createdAt: new Date().toISOString(),
       }
       rows.push(row)
+      if (key) attempts.set(key, row)
       return copySubmission(row)
     },
     async forStudent(studentId) {

@@ -8,7 +8,7 @@ import WorkingArea from '~/components/workspace/WorkingArea.vue'
 import StudySuggestionToast from '~/components/workspace/StudySuggestionToast.vue'
 import CampusStep from '~/components/workspace/CampusStep.vue'
 import type { Campus } from '#shared/campus'
-import type { StudySuggestionView, PracticeTestResult, Quote, RedrawState, RunOutput, TurnEvent, TurnTrace } from '#shared/turn'
+import type { FinishedRun, StudySuggestionView, PracticeTestResult, QuizSelection, Quote, RedrawState, RunOutput, TurnEvent, TurnTrace } from '#shared/turn'
 import { sessionStudentId, studentIdFromAuth } from '#shared/student-id'
 import { createDraftStore } from '~/drafts/store'
 import { type Arrangement, type Point } from '~/mindmap/arrangement'
@@ -62,6 +62,8 @@ function reportActivity(body: Record<string, unknown>): Promise<void> {
 }
 
 const workspace = ref<RedrawState | null>(null)
+let pendingQuizPractice: { key: string, eventId: string } | null = null
+let pendingSubmission: { moduleId: string, exerciseId: string, code: string, attemptId: string } | null = null
 const latestTrace = ref<TurnTrace | null>(null)
 const workingMode = ref<'learn' | 'practice'>('learn')
 
@@ -594,6 +596,9 @@ function withCurrentModule(state: RedrawState, moduleId: string): RedrawState {
 }
 
 function showWorkspace(state: RedrawState) {
+  if (workspace.value?.workingArea.moduleId !== state.workingArea.moduleId) pendingQuizPractice = null
+  if (workspace.value?.workingArea.moduleId !== state.workingArea.moduleId
+    || workspace.value?.workingArea.exercise.id !== state.workingArea.exercise.id) pendingSubmission = null
   workspaceVersion += 1
   if (state.workingArea.mode === 'learn') workingMode.value = 'learn'
   if (state.trace) latestTrace.value = state.trace
@@ -797,14 +802,20 @@ async function selectExercise(exerciseId: string) {
   }
 }
 
-async function answerQuiz(answer: { questionId: string, choice: number }) {
+async function answerQuiz(answer: QuizSelection) {
   const current = workspace.value
   // A quiz turn replaces the whole workspace, so it holds the same lock as a
   // module or exercise select: a stale answer must not land on a newer view.
   if (!current || selecting.value || sending.value) return
   // A question already answered keeps its first answer and is locked.
   const question = current.workingArea.quiz.find(item => item.id === answer.questionId)
-  if (!question || question.result) return
+  if (!question || (answer.practice ? !question.canPractise : question.result !== null)) return
+  let practiceEventId: string | undefined
+  if (answer.practice) {
+    const key = JSON.stringify([current.workingArea.moduleId, answer.questionId, answer.choice])
+    if (pendingQuizPractice?.key !== key) pendingQuizPractice = { key, eventId: crypto.randomUUID() }
+    practiceEventId = pendingQuizPractice.eventId
+  }
 
   selecting.value = true
   answering.value = answer
@@ -817,11 +828,13 @@ async function answerQuiz(answer: { questionId: string, choice: number }) {
         moduleId: current.workingArea.moduleId,
         questionId: answer.questionId,
         choice: answer.choice,
+        ...(practiceEventId ? { practiceEventId } : { firstAnswer: true }),
       },
     }))
+    if (answer.practice) pendingQuizPractice = null
   }
   catch {
-    selectError.value = 'That answer could not be marked.'
+    selectError.value = answer.practice ? 'That answer could not be marked. Choose it again to retry.' : 'That answer could not be marked.'
   }
   finally {
     selecting.value = false
@@ -941,14 +954,16 @@ function onPasted(characters: number) {
   markPracticeActivity()
 }
 
-function onRunFinished(run: { exerciseId: string, outcome: 'completed' | 'error' | 'stopped' | 'failed', errorType: string | null }) {
+function onRunFinished(run: FinishedRun) {
   if (!run.exerciseId) return
   void reportActivity({ event: 'code_run', exerciseId: run.exerciseId })
   void reportActivity({
     event: 'run_finished',
+    moduleId: run.moduleId,
     exerciseId: run.exerciseId,
     outcome: run.outcome,
     errorType: run.errorType,
+    eventId: crypto.randomUUID(),
   })
 }
 
@@ -996,13 +1011,21 @@ async function sendMessage(text: string, quote: Quote | null) {
 }
 
 async function submitCode(submission: SubmissionPayload) {
-  if (!workspace.value || sending.value || selecting.value) return
+  const area = workspace.value?.workingArea
+  if (!area || sending.value || selecting.value) return
   markPracticeActivity()
-  await streamAgentTurn({
+  if (pendingSubmission?.moduleId !== area.moduleId || pendingSubmission.exerciseId !== area.exercise.id || pendingSubmission.code !== submission.code) {
+    pendingSubmission = { moduleId: area.moduleId, exerciseId: area.exercise.id, code: submission.code, attemptId: crypto.randomUUID() }
+  }
+  const shown = await streamAgentTurn({
     event: 'submission',
+    attemptId: pendingSubmission.attemptId,
+    moduleId: area.moduleId,
+    exerciseId: area.exercise.id,
     code: submission.code,
     results: submission.results,
-  }, 'That submission could not be sent.')
+  }, 'That submission could not be sent. Press Submit again to retry.')
+  if (shown) pendingSubmission = null
 }
 
 async function streamAgentTurn(body: unknown, failure: string) {
@@ -1012,10 +1035,12 @@ async function streamAgentTurn(body: unknown, failure: string) {
   try {
     const shown = await readTurn(body)
     if (!shown) sendError.value = failure
+    return shown
   }
   catch {
     streamingTeacher.value = ''
     sendError.value = failure
+    return false
   }
   finally {
     sending.value = false

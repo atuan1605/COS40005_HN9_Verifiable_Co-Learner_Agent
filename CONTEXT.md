@@ -88,7 +88,7 @@ The three multiple-choice questions belonging to one module, offered in Learn mo
 _Avoid_: test, exam, check
 
 **Quiz answer**:
-The student's choice on one quiz question, marked right or wrong by the server. The correct choice is never sent to the student's device. A quiz answer is not an attempt.
+The student's choice on one quiz question, marked right or wrong by the server. The correct choice appears after the first answer. The first answer counts toward mastery. After a wrong first answer, the student can practise the question and resolve its earlier mistakes with a correct answer.
 _Avoid_: response, quiz attempt
 
 **Test**:
