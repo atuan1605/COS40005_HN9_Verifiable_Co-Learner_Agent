@@ -1,5 +1,5 @@
 import type { ActivityRecorder } from '../activity-recorder'
-import type { AgentTrace, StudySuggestionView, ConversationMessage, CurrentExercise, LearningPlanView, PracticeTestResult, ProgressView, QuizQuestionView, Quote, RedrawState, RunOutput, TurnEvent, TurnTrace } from '../../shared/turn'
+import type { StudySuggestionView, ConversationMessage, CurrentExercise, LearningPlanView, PracticeTestResult, ProgressView, QuizQuestionView, Quote, RedrawState, RunOutput, TurnEvent, TurnTrace } from '../../shared/turn'
 import { createAgentTools, type TurnTools } from '../agent-tools'
 import { moveKey, roleTable, type Agents, type AnsweredQuizResult, type Move, type SubmissionCheck, type TeacherContext } from '../agents'
 import { canonicalModuleId, defaultCourseId, presentedRoadmap, redirectText, roadmapForStanding, studyModule, type Course, type Exercise, type StudyModule } from '../course'
@@ -564,7 +564,7 @@ async function* introduceModule(
     logModelFailure('teacher propose', cause)
     yield {
       type: 'state',
-      state: await redrawWithTrace(studentId, placement, standing, store, quizStore, 'learn', verifyShieldTrace(null, [], snapshot), options, context.learningPattern),
+      state: await redrawWithTrace(studentId, placement, standing, store, quizStore, 'learn', verifyShieldTrace(null, undefined, snapshot), options, context.learningPattern),
     }
     return
   }
@@ -572,7 +572,7 @@ async function* introduceModule(
   const proposedVerdict = proposed
     ? decide([proposed], snapshot, roleTable, placement.course.scope)[0]
     : undefined
-  const trace = verifyShieldTrace(proposal, proposedVerdict ? [proposedVerdict] : [], snapshot)
+  const trace = verifyShieldTrace(proposal, proposedVerdict, snapshot)
   const teaching = Boolean(proposal && isTeachingMove(proposal))
   const introduction = teaching
     ? null
@@ -892,7 +892,7 @@ async function* answerMessage(
     }
   }
 
-  const trace = verifyShieldTrace(teacherMove, teacherVerdicts, snapshot)
+  const trace = verifyShieldTrace(teacherMove, teacherVerdict, snapshot)
   yield { type: 'state', state: await redrawWithTrace(studentId, placement, standing, store, quizStore, null, trace, options, context.learningPattern) }
 }
 
@@ -1122,7 +1122,7 @@ function teacherTools(placement: Placement, standing: CourseStanding): TurnTools
 
 function verifyShieldTrace(
   teacherMove: Move | null,
-  verdicts: readonly Verdict[],
+  verdict: Verdict | undefined,
   snapshot: TurnSnapshot,
 ): TurnTrace {
   return {
@@ -1130,27 +1130,16 @@ function verifyShieldTrace(
     verifyShieldOn: snapshot.verifyShieldOn,
     masteries: snapshot.masteries.map(item => ({ ...item })),
     unlockedModuleIds: [...snapshot.unlockedModuleIds],
-    agents: [tracedAgent('teacher', teacherMove, verdicts)],
-  }
-}
-
-function tracedAgent(
-  agent: AddressedAgent,
-  move: Move | null,
-  verdicts: readonly Verdict[],
-): AgentTrace {
-  if (!move) return { agent, proposal: null, scope: null, verdict: null }
-  const verdict = verdicts.find(item => item.agent === agent)
-  if (!verdict) return { agent, proposal: moveKey(move), scope: proposedScope(move), verdict: null }
-  return {
-    agent,
-    proposal: moveKey(move),
-    scope: proposedScope(move),
-    verdict: {
-      decision: verdict.decision,
-      ruleId: verdict.ruleId,
-      reasonCode: verdict.reasonCode,
-    },
+    agents: [{
+      agent: 'teacher',
+      proposal: teacherMove ? moveKey(teacherMove) : null,
+      scope: teacherMove ? proposedScope(teacherMove) : null,
+      verdict: verdict ? {
+        decision: verdict.decision,
+        ruleId: verdict.ruleId,
+        reasonCode: verdict.reasonCode,
+      } : null,
+    }],
   }
 }
 

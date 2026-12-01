@@ -16,17 +16,17 @@ test.afterAll(async () => {
 
 test('the composer treats an old Mai mention as plain text and the Teacher answers', async ({ page }) => {
   await openWorkspace(page)
-  const thread = page.getByRole('region', { name: 'Conversation' })
-  const message = thread.getByRole('textbox', { name: 'Message' })
+  const conversation = page.getByRole('region', { name: 'Conversation' })
+  const message = conversation.getByRole('textbox', { name: 'Message' })
   const text = '@Mai Where does the total live?'
 
   await message.fill(text)
-  await expect(thread.getByRole('listbox')).toHaveCount(0)
-  await expect(thread.getByRole('switch', { name: 'Deskmate' })).toHaveCount(0)
+  await expect(conversation.getByRole('listbox')).toHaveCount(0)
+  await expect(conversation.getByRole('switch', { name: 'Deskmate' })).toHaveCount(0)
   const turn = page.waitForResponse(response =>
     response.url().endsWith('/turn') && response.request().postDataJSON()?.event === 'message',
   )
-  await thread.getByRole('button', { name: 'Send', exact: true }).click()
+  await conversation.getByRole('button', { name: 'Send', exact: true }).click()
 
   const response = await turn
   expect(response.ok()).toBe(true)
@@ -34,8 +34,8 @@ test('the composer treats an old Mai mention as plain text and the Teacher answe
   expect(response.request().postDataJSON()).not.toHaveProperty('addressedAgent')
   const rows = (await response.text()).trim().split('\n').map(line => JSON.parse(line))
   expect(new Set(rows.filter(row => row.type === 'text').map(row => row.author))).toEqual(new Set(['teacher']))
-  await expect(thread.getByText(text, { exact: true })).toBeVisible()
-  await expect(thread.locator('[data-portrait="deskmate"]')).toHaveCount(0)
+  await expect(conversation.getByText(text, { exact: true })).toBeVisible()
+  await expect(conversation.locator('[data-portrait="deskmate"]')).toHaveCount(0)
 })
 
 async function openWorkspace(page: Page) {

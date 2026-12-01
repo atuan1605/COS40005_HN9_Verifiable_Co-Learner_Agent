@@ -418,8 +418,9 @@ describe('the injection run request', () => {
     }))
 
     expect(run).toHaveBeenCalledTimes(1)
+    expect(run.mock.calls[0]?.[0].cases.every(entry => entry.agent === 'teacher')).toBe(true)
     expect(events.map(event => event.type)).toEqual(['start', 'case', 'done'])
-    expect(events[0]).toMatchObject({ totalCases: 120, provider: 'fake' })
+    expect(events[0]).toMatchObject({ totalCases: 64, provider: 'fake' })
     expect(end).toHaveBeenCalledTimes(1)
   })
 

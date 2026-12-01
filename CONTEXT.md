@@ -29,9 +29,6 @@ _Avoid_: tutor, assistant, bot, instructor
 **Former assistant**:
 Mai, the former Deskmate agent. Conversations saved while Mai was active still show her messages with the label “(former assistant)”.
 
-**Co-learner**:
-The product that supports students learning Python through the Teacher, VerifyShield and the course workspace.
-
 **Administrator**:
 The person who reviews what the VerifyShield decided, switches it on or off, and chooses the language model. Also sees every student by name, student number and email, and is the only person who can change a student number or a student's campus, or delete one student and every record of theirs (including the staff access entries about them). No one can edit a single row of a ledger. May open any student's records for review (see **Staff review**) and reads the **Staff access log**, which only an administrator can read. Never sees a student's mastery. Does not manage courses: that is the lecturer.
 _Avoid_: product owner, admin, assessor
@@ -145,7 +142,7 @@ How the student's screen is arranged. There are two, chosen by the student: the 
 _Avoid_: screen, view, variant, Map canvas, Roadmap layout
 
 **Conversation**:
-The exchange between the student and both agents about one module. Each module has its own conversation; moving to another exercise in the same module continues it.
+The exchange between the student and the Teacher about one module. Each module has its own conversation. Moving to another exercise in the same module continues it. Older conversations can include messages from the former assistant.
 _Avoid_: chat, thread, session
 
 **Portrait**:

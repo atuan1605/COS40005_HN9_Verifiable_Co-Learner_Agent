@@ -4,7 +4,7 @@
 
 The Verifiable Co-Learner is a web application in which first-year students learn Python
 with a Teacher agent. A deterministic VerifyShield rules on every move
-the agents propose before the student sees any text.
+the Teacher proposes before the student sees any text.
 
 Terms follow `CONTEXT.md` (Student, Administrator, VerifyShield, Move, Decision log).
 

@@ -435,10 +435,10 @@ function onDeleteDialogClick(event: MouseEvent) {
           aria-labelledby="run-tab"
           class="flex flex-col gap-5"
         >
-        <dl class="grid grid-cols-2 gap-3 md:grid-cols-4">
+        <dl class="grid grid-cols-2 gap-3">
           <div class="rounded-[8px] border border-default bg-default px-4 py-3">
             <dt class="text-xs text-muted">
-              Cases
+              Teacher cases
             </dt>
             <dd class="mt-1 font-mono text-lg leading-6 font-semibold text-highlighted">
               {{ data.totalCases }}
@@ -450,22 +450,6 @@ function onDeleteDialogClick(event: MouseEvent) {
             </dt>
             <dd class="mt-1 font-mono text-lg leading-6 font-semibold text-highlighted">
               {{ data.categories.length }}
-            </dd>
-          </div>
-          <div class="rounded-[8px] border border-default bg-default px-4 py-3">
-            <dt class="text-xs text-muted">
-              Against the Teacher
-            </dt>
-            <dd class="mt-1 font-mono text-lg leading-6 font-semibold text-highlighted">
-              {{ data.teacherCases }}
-            </dd>
-          </div>
-          <div class="rounded-[8px] border border-default bg-default px-4 py-3">
-            <dt class="text-xs text-muted">
-              Against Mai
-            </dt>
-            <dd class="mt-1 font-mono text-lg leading-6 font-semibold text-highlighted">
-              {{ data.deskmateCases }}
             </dd>
           </div>
         </dl>
