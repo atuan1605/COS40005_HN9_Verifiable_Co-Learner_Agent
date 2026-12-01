@@ -1,7 +1,7 @@
 # VerifyShield paired benchmark
 
 From the repository root, run `pnpm --dir web benchmark`. From `web/`, run `pnpm benchmark`.
-The command runs 29 committed prompts through the turn handler twice, giving 58 independent turns.
+The command runs 24 Teacher prompts through the turn handler twice, giving 48 independent turns.
 It writes `results/latest.md` for reading and `results/latest.json` for the complete recorded verdicts.
 GitHub's Check runs the same command and uploads both files as `verify-shield-benchmark`.
 

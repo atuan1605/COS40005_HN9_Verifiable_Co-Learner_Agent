@@ -7,7 +7,7 @@ import { resetDemoAccounts } from './reset-demo-accounts'
 
 const anAccount = demoAccounts.find(account => account.displayName === 'An')
 const phoneWidths = [320, 375, 390, 430] as const
-const maiReply = 'wait, does the total live outside the loop? i\'m lost too.'
+const teacherReply = 'A running total has to be created before the loop, so each pass can add to the same number.'
 
 test.beforeAll(async () => {
   await resetDemoAccounts()
@@ -52,10 +52,7 @@ test('keeps the desktop IDE unchanged at 1440 × 900', async ({ page }) => {
   await expect(composer).toHaveCSS('font-size', '12px')
   await expect(composer).toHaveCSS('height', '34px')
 
-  const traceSwitch = await page.getByRole('switch', { name: 'Deskmate' }).boundingBox()
-  expect(traceSwitch).not.toBeNull()
-  expect(traceSwitch!.height).toBeCloseTo(16, 0)
-  expect(traceSwitch!.width).toBeCloseTo(28, 0)
+  await expect(page.getByRole('switch', { name: 'Deskmate' })).toHaveCount(0)
 
   const ideLink = await page.getByRole('link', { name: 'Study', exact: true }).boundingBox()
   expect(ideLink).not.toBeNull()
@@ -134,7 +131,6 @@ test('uses one full-height panel on a phone and reaches every control', async ({
     await expectReachable(page, send)
     expect(await fontSize(composer)).toBeGreaterThanOrEqual(16)
     await expectTapTarget(send)
-    await expectTapTarget(page.getByRole('switch', { name: 'Deskmate' }))
     await expectNoDocumentScroll(page)
 
     await composer.fill('still typing')
@@ -202,9 +198,9 @@ test('shows a reply that arrives on another tab and Open in Learn returns to the
     await page.setViewportSize({ width: 390, height: 520 })
     await page.getByRole('tab', { name: /^Conversation/ }).click()
     await expect(dot).toHaveCount(0)
-    await expect(conversation(page).getByText(maiReply, { exact: true })).toBeInViewport()
+    await expect(conversation(page).getByText(teacherReply, { exact: true })).toBeInViewport()
     const region = await conversation(page).boundingBox()
-    for (const who of ['student', 'teacher', 'deskmate']) {
+    for (const who of ['student', 'teacher']) {
       const portrait = conversation(page).locator(`[data-portrait="${who}"]`).last()
       await expect(portrait).toBeVisible()
       const portraitBox = await portrait.boundingBox()
@@ -225,7 +221,7 @@ test('shows a reply that arrives on another tab and Open in Learn returns to the
     await page.getByRole('link', { name: 'Study', exact: true }).click()
     await expect(page.getByRole('tab', { name: 'Conversation', exact: true })).toHaveAttribute('aria-selected', 'true')
     await expectOnlyPanel(page, 'conversation')
-    await expect(conversation(page).getByText(maiReply, { exact: true })).toBeVisible()
+    await expect(conversation(page).getByText(teacherReply, { exact: true })).toBeVisible()
   }
   finally {
     release()

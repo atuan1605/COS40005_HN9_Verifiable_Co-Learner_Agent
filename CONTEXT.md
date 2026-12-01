@@ -1,6 +1,6 @@
 # Verifiable Co-Learner Agent
 
-A web-based co-learner for first-year students learning Python, where a teacher agent and a deskmate agent help the student learn deeper, not just faster, and a deterministic VerifyShield rules on every agent move before the student sees it.
+A web-based co-learner for first-year students learning Python. The Teacher guides the student, and a deterministic VerifyShield rules on the Teacher's proposed moves before the student sees the reply.
 
 ## Language
 
@@ -23,15 +23,14 @@ A student's short identifier in the form SWB followed by at least four digits (S
 _Avoid_: student id, user id
 
 **Teacher agent**:
-The co-learner agent that knows the full content of the current module; the only agent allowed to teach, correct, or suggest moving the student to another module. The student may also choose any unlocked module themselves.
+The agent that speaks to the student, knows the full content of the current module, and may teach, correct, or suggest another module. The student may also choose any unlocked module themselves.
 _Avoid_: tutor, assistant, bot, instructor
 
-**Deskmate agent**:
-The co-learner agent working at roughly the student's level, which learns alongside them and may only ask peer questions or share confusion. Named Mai to the student. Knows only what the student can see: the exercise, the student's work and the conversation, never the module's hints or misconception responses.
-_Avoid_: companion, buddy, second tutor
+**Former assistant**:
+Mai, the former Deskmate agent. Conversations saved while Mai was active still show her messages with the label “(former assistant)”.
 
-**Co-learner agent**:
-The whole product as the student experiences it: the teacher agent and the deskmate agent operating inside the VerifyShield.
+**Co-learner**:
+The product that supports students learning Python through the Teacher, VerifyShield and the course workspace.
 
 **Administrator**:
 The person who reviews what the VerifyShield decided, switches it on or off, and chooses the language model. Also sees every student by name, student number and email, and is the only person who can change a student number or a student's campus, or delete one student and every record of theirs (including the staff access entries about them). No one can edit a single row of a ledger. May open any student's records for review (see **Staff review**) and reads the **Staff access log**, which only an administrator can read. Never sees a student's mastery. Does not manage courses: that is the lecturer.
@@ -150,7 +149,7 @@ The exchange between the student and both agents about one module. Each module h
 _Avoid_: chat, thread, session
 
 **Portrait**:
-The picture beside each message in a conversation. The teacher agent and the deskmate agent have fixed portraits, the same for every student; the student's portrait is the profile picture from their profile.
+The picture beside a Student or Teacher message in a conversation. The Teacher has a fixed portrait. The Student's portrait comes from their Profile.
 _Avoid_: avatar, icon
 
 **Quote**:
@@ -233,7 +232,7 @@ Three minutes in Practice mode without activity. The Teacher checks in once on t
 _Avoid_: timeout, inactivity
 
 **Study suggestion**:
-The one next step a student is shown, drawn from how they have actually been studying: fixed rules read their activity log for the current course and choose at most one, among the modules they have unlocked and the work of the current module. They see it in a toast at the bottom of the workspace, which stays usable; it closes itself after ten seconds (paused while they point at or focus it), or when they close it or follow it, and each of these dismisses it; following it only moves them somewhere they could already open, and never submits code for them. A closed step stays dismissed until it has ended and the rules choose it again, and a lower step does not take its place at the moment of dismissal. The rules, not a language model, choose it. The Teacher's prompt includes the current step and the VerifyShield stops it advising the opposite; the Deskmate never hears it. It is not a learning plan, and since the activity log is not evidence it changes no mastery, unlock or roadmap.
+The one next step a student is shown, drawn from how they have actually been studying: fixed rules read their activity log for the current course and choose at most one, among the modules they have unlocked and the work of the current module. They see it in a toast at the bottom of the workspace, which stays usable; it closes itself after ten seconds (paused while they point at or focus it), or when they close it or follow it, and each of these dismisses it; following it only moves them somewhere they could already open, and never submits code for them. A closed step stays dismissed until it has ended and the rules choose it again, and a lower step does not take its place at the moment of dismissal. The rules, not a language model, choose it. The Teacher's prompt includes the current step and the VerifyShield stops it advising the opposite. It is not a learning plan, and since the activity log is not evidence it changes no mastery, unlock or roadmap.
 _Avoid_: nudge, alert, learning plan
 
 **Plan step**:
@@ -243,15 +242,10 @@ _Avoid_: task, milestone
 ### VerifyShield
 
 **Turn**:
-One student message together with the agent messages that answer it.
+One student event together with the Teacher's response, when there is one.
 
-**Addressed agent**:
-The one agent a student names at the start of a message (`@Teacher` or `@Mai`); only that agent answers the turn. A message that names no agent is answered by both, teacher first. Naming an agent never widens what it may do: the deskmate agent still only asks peer questions or shares confusion.
-_Avoid_: mention, tag, target
-
-**Deskmate switch**:
-The student's own choice to keep the deskmate agent out of their conversations. While it is off the deskmate agent proposes nothing, so nothing of it reaches the decision log, and naming it as the addressed agent has no effect. On unless the student switches it off; it belongs to the student, across courses and devices. It is not the VerifyShield, which only an administrator switches.
-_Avoid_: Mai toggle, mute
+**Historical addressee**:
+The Teacher or Mai tag saved with a student message from before the single-Teacher conversation.
 
 **Move**:
 A typed pedagogical action an agent proposes from a closed set; the agent writes text only for a move that has been approved.

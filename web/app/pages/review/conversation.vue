@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { StaffConversation } from '#shared/staff-review'
-import { agentNames } from '#shared/turn'
+import { agentNames, formerAssistantRole } from '#shared/turn'
 import ChatMarkdown from '~/components/workspace/ChatMarkdown.vue'
 import { bubbleClass, eventClass, nameClass, portraitClass, portraitSrc } from '~/workspace/message-style'
 import { dateMessages } from '~/workspace/conversation-dates'
@@ -83,7 +83,7 @@ const rows = computed(() => {
                   · <time :datetime="row.sentAt">{{ row.time }}</time></template>
               </p>
               <div v-else class="flex max-w-[96%] items-start gap-3" :class="row.author === 'student' ? 'flex-row-reverse' : 'flex-row'">
-                <span class="mt-0.5 size-11 shrink-0 overflow-hidden rounded-[4px] border" :class="portraitClass[row.author]" aria-hidden="true">
+                <span v-if="row.author !== 'deskmate'" class="mt-0.5 size-11 shrink-0 overflow-hidden rounded-[4px] border" :class="portraitClass[row.author]" aria-hidden="true">
                   <img :src="portraitSrc[row.author]" alt="" class="size-full object-cover [image-rendering:pixelated]">
                 </span>
                 <article class="w-fit max-w-full min-w-0 text-[13px] leading-5 break-words" :class="bubbleClass[row.author]">
@@ -91,6 +91,7 @@ const rows = computed(() => {
                     <span class="text-[12px] leading-4 font-semibold" :class="nameClass[row.author]">
                       {{ row.author === 'student' ? data.student.displayName : agentNames[row.author] }}
                     </span>
+                    <span v-if="row.author === 'deskmate'" class="text-[11px] leading-4 text-amber-700">{{ formerAssistantRole }}</span>
                     <time v-if="row.sentAt" :datetime="row.sentAt" class="ml-auto pl-2 font-mono text-[10px] leading-4 opacity-60">{{ row.time }}</time>
                   </p>
                   <p v-if="row.author === 'student'" class="whitespace-pre-wrap">

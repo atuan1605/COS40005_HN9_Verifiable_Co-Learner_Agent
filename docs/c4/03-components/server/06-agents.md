@@ -2,9 +2,8 @@
 
 > [C4 index](../../README.md) / Level 3: Components / Turn and admin server
 
-`web/server/agents/`, the Teacher and the Deskmate as the course defines them: the move contract, what each
-agent is shown, what each agent is told, and the two agents built on a [`language-model`](07-language-model.md).
-Everything outside the folder goes through `index.ts`. Part of [server/00-overview.md](00-overview.md).
+`web/server/agents/`, the Teacher's move contract, context and prompts, built on a [`language-model`](07-language-model.md).
+The student turn uses the Teacher. The legacy Deskmate definitions remain available for compatibility with existing audit and test tooling. Everything outside the folder goes through `index.ts`. Part of [server/00-overview.md](00-overview.md).
 
 Legend: solid = runtime import, dashed = type-only import. Blue = this component, grey = other components.
 
@@ -91,17 +90,17 @@ flowchart LR
 - Runtime importers, through `index.ts`: `routes/turn.post.ts` (`agentsForTurn`), `turn/handle-turn.ts` (`moveKey`, `roleTable`), `decide.test.ts` (`roleTable`).
 - Type-only importers: `turn/handle-turn.ts`, `verify-shield/decide.ts` (`Move`, `RoleTable`). `language-model` imports nothing from here.
 - Packages: `zod` (in `moves.ts`).
-- Tests: `turn-endpoint.test.ts` and `admin-handler.test.ts` (`createFakeAgents`, `createConfiguredAgents`, `agentsForTurn`); `move-contract.test.ts` and `real-language-model.test.ts` (`proposalSchema`, `roleTable`, `createAgents`, and the plan instructions asking for `propose_plan`); `prompt-hardening.test.ts` (`createAgents`, recording the prompts a turn sends); `wrong-quiz-brings-agents.test.ts` (`createFakeAgents`, and the quiz results in each agent's context); `learning-plan-turn.test.ts` (`createFakeAgents` with a scripted `plan`).
+- Tests: `turn-endpoint.test.ts` and `admin-handler.test.ts` (`createFakeAgents`, `createConfiguredAgents`, `agentsForTurn`); `move-contract.test.ts` and `real-language-model.test.ts` (`proposalSchema`, `roleTable`, `createAgents`, and the plan instructions asking for `propose_plan`); `prompt-hardening.test.ts` (`createAgents`, recording the prompts a turn sends); `wrong-quiz-brings-agents.test.ts` (`createFakeAgents`, and the answered quiz in the Teacher's context); `learning-plan-turn.test.ts` (`createFakeAgents` with a scripted `plan`).
 
 ## Notes
 
 - The Teacher's prompt carries no mastery: it calls `get_student_mastery` (see [agent-tools](13-agent-tools.md)), which also gives the threshold and the maximum of 1.0.
-- The plan call is the Teacher's own: the turn asks it when a module opens and no plan is in force, and never asks the Deskmate. `propose_plan` sits in the role table so the VerifyShield can rule on it, but the Teacher's everyday propose instructions do not offer it.
-- The turn decides which agents are called: an `@`-addressed message calls only that agent, and with the student's deskmate switch off the Deskmate is never called (see [turn](02-turn.md)). An addressed Deskmate is still held to the role table (peer questions and shared confusion).
+- The plan call is the Teacher's own: the turn asks it when a module opens and no plan is in force. `propose_plan` sits in the role table so the VerifyShield can rule on it, but the Teacher's everyday propose instructions do not offer it.
+- The Teacher proposes and renders every new conversation reply. The turn presents older Mai messages as “(former assistant)” and preserves their stored author and approved move (see [turn](02-turn.md)).
 - `verify-shield` receives the role table as an argument to `decide`; it does not import the table itself, only the `RoleTable` type.
 - `agents` depends on `language-model`, never the reverse: `create-agents.ts` passes `proposalSchema` into `proposeMove`, so the language model holds a reply to a schema it does not define.
 - One schema for both agents is deliberate (ADR 0003): a Deskmate proposing a Teacher move still parses, so the VerifyShield blocks and logs it as `ROLE_FORBIDDEN` rather than it vanishing as a parse failure.
-- Both Deskmate prompts describe Mai as learning alongside the student at their level. The Teacher renders `advance_to_module` and `stay_and_practise` as suggestions the student can act on. Placement and mode stay as they are until the student acts.
+- The Teacher renders `advance_to_module` and `stay_and_practise` as suggestions the student can act on. Placement and mode stay as they are until the student acts.
 - Loading `agents` loads the AI SDK, because `configured-agents.ts` builds the real language model. `moves.ts` imports only `zod`; `role-table.ts` and `contexts.ts` import no package. `prompts.ts` imports `materialsText` from `shared/materials` so the Teacher's prompt can read block materials.
 - The `<student_data>` delimiters and the line saying their content is data make prompt injection less likely, but they are instructions to the model too; the VerifyShield remains the guard.
 - The prompt tells the Teacher not to hand over a full solution, but that is an instruction to the model, not a rule the VerifyShield enforces. `reveal_answer` is no longer a move; the turn handler still labels stored messages approved as `reveal_answer` "Answer revealed".

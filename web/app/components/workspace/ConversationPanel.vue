@@ -1,6 +1,5 @@
 <script setup lang="ts">
-import type { ConversationMessage, Quote, TurnTrace } from '#shared/turn'
-import { addresseeName, addressMenu, chooseAddressee, type AddressedAgent } from '~/workspace/addressed-agent'
+import { agentNames, type AddressedAgent, type ConversationMessage, type Quote, type TurnTrace } from '#shared/turn'
 import { bubbleClass, eventClass, nameClass, portraitClass, portraitSrc } from '~/workspace/message-style'
 import { dateMessages } from '~/workspace/conversation-dates'
 import BusySpinner from '../BusySpinner.vue'
@@ -13,12 +12,8 @@ const props = defineProps<{
   sending: boolean
   sendError: string
   streamingTeacher: string
-  streamingDeskmate: string
   loading?: boolean
   floating?: boolean
-  deskmateOn: boolean
-  deskmateBusy?: boolean
-  deskmateError?: string
   notice?: string
   portraitUrl?: string | null
   incomingQuote?: Quote | null
@@ -27,10 +22,9 @@ const props = defineProps<{
 }>()
 
 const emit = defineEmits<{
-  send: [text: string, addressedAgent: AddressedAgent | null, quote: Quote | null]
+  send: [text: string, quote: Quote | null]
   openLearn: []
   close: []
-  toggleDeskmate: [on: boolean]
   active: []
 }>()
 
@@ -52,7 +46,7 @@ interface BubbleRow {
 interface TypingRow {
   key: string
   kind: 'typing'
-  author: 'teacher' | 'deskmate'
+  author: 'teacher'
   name: string
 }
 
@@ -77,52 +71,6 @@ watch(() => props.incomingQuote, (value) => {
   quote.value = value ?? null
 })
 const pending = ref('')
-const addressee = ref<AddressedAgent | null>(null)
-const pendingAddressee = ref<AddressedAgent | null>(null)
-const menuIndex = ref(0)
-const menu = computed(() => addressee.value ? [] : addressMenu(text.value, props.deskmateOn))
-const messageInput = ref<HTMLInputElement | null>(null)
-
-watch(menu, () => {
-  menuIndex.value = 0
-})
-
-// Switching Mai off takes her chip out of the composer.
-watch(() => props.deskmateOn, (on) => {
-  if (!on && addressee.value === 'deskmate') addressee.value = null
-})
-
-function choose(agent: AddressedAgent) {
-  const chosen = chooseAddressee(text.value, agent)
-  addressee.value = chosen.addressedAgent
-  text.value = chosen.text
-  messageInput.value?.focus()
-}
-
-function removeAddressee() {
-  addressee.value = null
-  messageInput.value?.focus()
-}
-
-function onKeydown(event: KeyboardEvent) {
-  if (menu.value.length > 0) {
-    if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
-      event.preventDefault()
-      const step = event.key === 'ArrowDown' ? 1 : -1
-      menuIndex.value = (menuIndex.value + step + menu.value.length) % menu.value.length
-      return
-    }
-    if (event.key === 'Enter' || event.key === 'Tab') {
-      event.preventDefault()
-      choose(menu.value[menuIndex.value]!.agent)
-      return
-    }
-  }
-  if (event.key === 'Backspace' && addressee.value && text.value.length === 0) {
-    event.preventDefault()
-    addressee.value = null
-  }
-}
 const scroller = ref<HTMLElement | null>(null)
 let revealObserver: IntersectionObserver | null = null
 const mounted = ref(false)
@@ -179,7 +127,7 @@ const rows = computed(() => {
       writing: false,
       day: null,
       time: null,
-      addressedAgent: pendingAddressee.value,
+      addressedAgent: null,
       quote: quote.value,
     })
   }
@@ -199,7 +147,7 @@ const rows = computed(() => {
       quote: null,
     })
   }
-  else if (props.sending && pendingAddressee.value !== 'deskmate') {
+  else if (props.sending) {
     shown.push({
       key: 'typing-teacher',
       kind: 'typing',
@@ -207,34 +155,10 @@ const rows = computed(() => {
       name: 'Teacher',
     })
   }
-  if (props.streamingDeskmate) {
-    shown.push({
-      key: 'streaming-deskmate',
-      kind: 'bubble',
-      author: 'deskmate',
-      name: 'Mai',
-      role: 'Deskmate',
-      text: props.streamingDeskmate,
-      openInLearn: false,
-      writing: true,
-      day: null,
-      time: null,
-      addressedAgent: null,
-      quote: null,
-    })
-  }
-  else if (props.sending && props.deskmateOn && pendingAddressee.value !== 'teacher') {
-    shown.push({
-      key: 'typing-deskmate',
-      kind: 'typing',
-      author: 'deskmate',
-      name: 'Mai',
-    })
-  }
   return shown
 })
 
-watch(() => [rows.value.length, props.streamingTeacher, props.streamingDeskmate, props.sending] as const, () => {
+watch(() => [rows.value.length, props.streamingTeacher, props.sending] as const, () => {
   nextTick(scrollToNewest)
 })
 
@@ -261,10 +185,9 @@ onBeforeUnmount(() => {
 
 function submit() {
   const value = text.value.trim()
-  if (!value || props.sending || menu.value.length > 0) return
+  if (!value || props.sending) return
   pending.value = value
-  pendingAddressee.value = addressee.value
-  emit('send', value, addressee.value, quote.value)
+  emit('send', value, quote.value)
 }
 
 watch(() => props.sending, (sending) => {
@@ -272,10 +195,8 @@ watch(() => props.sending, (sending) => {
   if (!props.sendError && text.value.trim() === pending.value) {
     text.value = ''
     quote.value = null
-    addressee.value = null
   }
   pending.value = ''
-  pendingAddressee.value = null
 })
 </script>
 
@@ -298,35 +219,6 @@ watch(() => props.sending, (sending) => {
         </div>
       </div>
       <div class="flex shrink-0 items-center gap-2">
-        <span
-          id="conversation-deskmate"
-          class="text-[11px] leading-[16.5px] text-ink-500"
-        >Deskmate</span>
-        <BusySpinner
-          v-if="deskmateBusy"
-          class="text-ink-400"
-        />
-        <button
-          type="button"
-          role="switch"
-          class="relative h-11 w-11 shrink-0 disabled:opacity-60 md:h-4 md:w-7 md:rounded-full"
-          :class="deskmateOn ? 'md:bg-amber-500' : 'md:bg-ink-200'"
-          :aria-checked="deskmateOn"
-          :aria-busy="deskmateBusy"
-          :disabled="deskmateBusy"
-          aria-labelledby="conversation-deskmate"
-          @click="emit('toggleDeskmate', !deskmateOn)"
-        >
-          <span
-            class="absolute top-1/2 left-1/2 h-4 w-7 -translate-x-1/2 -translate-y-1/2 rounded-full md:hidden"
-            :class="deskmateOn ? 'bg-amber-500' : 'bg-ink-200'"
-            aria-hidden="true"
-          />
-          <span
-            class="absolute top-1/2 size-3 -translate-y-1/2 rounded-full bg-paper shadow-[0px_1px_2px_rgba(0,0,0,0.05)]"
-            :class="deskmateOn ? 'left-[22px] md:left-3.5' : 'left-[10px] md:left-0.5'"
-          />
-        </button>
         <button
           v-if="floating"
           type="button"
@@ -338,14 +230,6 @@ watch(() => props.sending, (sending) => {
         </button>
       </div>
     </header>
-
-    <p
-      v-if="deskmateError"
-      class="shrink-0 border-b border-red-200 bg-red-50 px-4 py-2 text-xs text-red-700"
-      role="alert"
-    >
-      {{ deskmateError }}
-    </p>
 
     <div
       ref="scroller"
@@ -429,6 +313,7 @@ watch(() => props.sending, (sending) => {
             :class="row.author === 'student' ? 'flex-row-reverse' : 'flex-row'"
           >
             <span
+              v-if="row.author !== 'deskmate'"
               class="mt-0.5 size-11 shrink-0 overflow-hidden rounded-[4px] border"
               :class="portraitClass[row.author]"
               :data-portrait="row.author"
@@ -471,7 +356,7 @@ watch(() => props.sending, (sending) => {
                   v-if="row.addressedAgent"
                   class="mr-1 inline-flex rounded-full bg-paper/70 px-1.5 text-[11px] leading-4 font-medium"
                   data-addressed-agent
-                >@{{ addresseeName(row.addressedAgent) }}</span>{{ row.text }}
+                >@{{ agentNames[row.addressedAgent] }}</span>{{ row.text }}
               </p>
               <ChatMarkdown
                 v-else
@@ -497,26 +382,6 @@ watch(() => props.sending, (sending) => {
       class="shrink-0 border-t border-ink-200 bg-paper p-3 md:px-4"
       @submit.prevent="submit"
     >
-      <ul
-        v-if="menu.length > 0"
-        id="address-menu"
-        role="listbox"
-        aria-label="Address an agent"
-        class="mb-2 flex flex-col gap-0.5 rounded-[4px] border border-ink-200 bg-paper p-1 shadow-sm"
-      >
-        <li
-          v-for="(option, index) in menu"
-          :id="`address-option-${option.agent}`"
-          :key="option.agent"
-          role="option"
-          :aria-selected="index === menuIndex"
-          class="flex min-h-11 cursor-pointer items-center rounded-[3px] px-2 text-sm text-ink-800 md:min-h-8 md:text-xs"
-          :class="index === menuIndex ? 'bg-brand-50' : 'hover:bg-ink-50'"
-          @mousedown.prevent="choose(option.agent)"
-        >
-          {{ option.name }}
-        </li>
-      </ul>
       <div class="flex items-center gap-2">
         <div class="flex min-w-0 flex-1 items-center gap-1.5 rounded-[4px] border border-ink-200 bg-ink-50 pl-1.5 focus-within:border-brand-500 focus-within:ring-1 focus-within:ring-brand-500">
           <span
@@ -534,36 +399,16 @@ watch(() => props.sending, (sending) => {
               <svg viewBox="0 0 24 24" width="10" height="10" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" /></svg>
             </button>
           </span>
-          <span
-            v-if="addressee"
-            class="inline-flex shrink-0 items-center gap-0.5 rounded-full bg-brand-100 py-0.5 pr-0.5 pl-2 text-xs leading-4 font-medium text-brand-900"
-            data-addressee-chip
-          >
-            @{{ addresseeName(addressee) }}
-            <button
-              type="button"
-              class="inline-flex size-6 items-center justify-center rounded-full text-brand-700 hover:bg-brand-200"
-              :aria-label="`Stop addressing ${addresseeName(addressee)}`"
-              :disabled="sending"
-              @click.prevent="removeAddressee"
-            >
-              <svg viewBox="0 0 24 24" width="10" height="10" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" /></svg>
-            </button>
-          </span>
           <label class="min-w-0 flex-1">
             <span class="sr-only">Message</span>
             <input
-              ref="messageInput"
               data-composer-input
               v-model="text"
               name="message"
-:placeholder="askingApproach ? 'Write your approach in your own words, before you code' : 'Message, or @ to address an agent'"
+              :placeholder="askingApproach ? 'Write your approach in your own words, before you code' : 'Message the Teacher'"
               autocomplete="off"
-              aria-autocomplete="list"
-              aria-controls="address-menu"
               :disabled="sending"
               class="h-11 w-full bg-transparent pr-[13px] pl-1 text-base text-ink-800 outline-none placeholder:text-ink-400 disabled:opacity-60 md:h-[32px] md:text-xs"
-              @keydown="onKeydown"
               @input="emit('active')"
             >
           </label>
