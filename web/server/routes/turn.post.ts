@@ -1,3 +1,4 @@
+import { waitUntil } from '@vercel/functions'
 import { sessionStudentId } from '../../shared/student-id'
 import { createRequestClient } from '../../shared/supabase-server'
 import { agentsForTurn } from '../agents'
@@ -73,6 +74,26 @@ export default defineEventHandler(async (event) => {
     activity: createSupabaseActivityLog(connection),
     submissions: createSupabaseSubmissionStore(studentData),
     analysisRuns: createSupabaseMistakeAnalysisStore(connection),
+    deferAfterReply(work: () => Promise<void>) {
+      const response = event.node.res
+      const finished = new Promise<boolean>(resolve => {
+        function complete() {
+          response.off('finish', complete)
+          response.off('close', complete)
+          resolve(response.writableFinished)
+        }
+        if (response.writableFinished || response.destroyed) {
+          complete()
+        }
+        else {
+          response.once('finish', complete)
+          response.once('close', complete)
+        }
+      })
+      waitUntil(finished.then(sent => sent ? work() : undefined).catch(() => {
+        console.error('Could not finish background Co-learner analysis.')
+      }))
+    },
     plans: createSupabaseLearningPlanStore(studentData),
     studySuggestions: createSupabaseStudySuggestionStore(studentData),
     sandbox: createSubmissionSandbox({

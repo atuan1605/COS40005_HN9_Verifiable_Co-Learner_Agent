@@ -5,7 +5,7 @@
 `web/server/learning-pattern/index.ts`, the student's learning pattern: where their work says they
 struggle and how they study. The single entry point `learningPattern(records)` is a pure function of
 the student's records in one course: evidence, submissions with their detector findings, every quiz
-answer, the activity log, the decision log, and the course's exercises so a run finds its module. The
+answer, checked student-message analysis, the activity log, the decision log, and the course's exercises. The
 same records always give the same pattern. It is computed when needed, never stored, and it never
 writes anything and never moves mastery or an unlock. Part of [server/00-overview.md](00-overview.md).
 
@@ -51,7 +51,9 @@ is never a mistake. A passed Submission on the exercise, or a right answer to th
 clears the mistakes before it on that target only; other targets keep theirs. A passing Run clears
 nothing. The quiz ledger keeps the first answer. A practice answer appends `quiz_answered` activity with
 `repeat: true` and a stable event id. A retry of the first-answer request reuses its ledger row. The
-first answer's activity row contributes no additional count. Error kind and age have no weight.
+first answer's activity row contributes no additional count. A checked student message counts once by
+message id, even when several observations describe it. The original message time determines whether a
+later passing Submission has already cleared it. Error kind and age have no weight.
 
 Mistakes are tallied per target over time (a pass resets the target's count), then summed per module.
 A module with **two or more** unresolved mistakes is a weak spot. Weak spots are sorted by count
@@ -63,7 +65,7 @@ Every list is sorted (count descending then id, or id ascending), so the output 
 however the input rows were ordered. Equal timestamps use the source and target order, then activity
 sequence where present. A remaining tie puts a mistake before its resolution.
 
-`gather.ts` (`gatherLearningPattern`) reads the five stores, and the course's exercises, and calls
+`gather.ts` (`gatherLearningPattern`) reads the stores and the course's exercises, and calls
 `learningPattern`; the turn and the staff review both use it, so both show the same pattern.
 
 ## How the turn uses it

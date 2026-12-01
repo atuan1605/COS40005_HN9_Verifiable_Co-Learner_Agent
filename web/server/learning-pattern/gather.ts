@@ -1,6 +1,7 @@
 import type { ActivityRecorder } from '../activity-recorder'
 import type { Course } from '../course'
 import type { DecisionLogStore } from '../storage/decision-log'
+import { readCheckedChat, type MistakeAnalysisStore } from '../storage/mistake-analysis-store'
 import type { QuizAnswerStore } from '../storage/quiz-answer-store'
 import type { SubmissionStore } from '../storage/submission-store'
 import type { EvidenceStore } from '../student-model'
@@ -14,6 +15,7 @@ export interface LearningPatternSources {
   activity?: ActivityRecorder
   decisions?: DecisionLogStore
   quizAnswers?: QuizAnswerStore
+  analysisRuns?: MistakeAnalysisStore
 }
 
 // One student's learning pattern in one course, read from the stores. The turn
@@ -22,13 +24,15 @@ export async function gatherLearningPattern(
   sources: LearningPatternSources,
   studentId: string,
   course: Pick<Course, 'id' | 'modules' | 'studyModules'>,
+  checkedChat = readCheckedChat(sources.analysisRuns, studentId, course.id),
 ): Promise<LearningPattern> {
-  const [observations, submissions, activity, decisions, quizAnswers] = await Promise.all([
+  const [observations, submissions, activity, decisions, quizAnswers, chatMistakes] = await Promise.all([
     sources.evidence?.forStudent(studentId) ?? [],
     sources.submissions?.forStudent(studentId) ?? [],
     sources.activity?.forStudent(studentId) ?? [],
     sources.decisions?.list({ studentId }) ?? [],
     quizAnswersInCourse(studentId, course, sources.quizAnswers),
+    checkedChat,
   ])
   return learningPattern({
     evidence: observations.flatMap(observation =>
@@ -46,6 +50,7 @@ export async function gatherLearningPattern(
       findings: row.findings,
     })),
     quizAnswers,
+    chatMistakes,
     // The log also holds other courses' events; only this course's can make or
     // clear its mistakes.
     activity: activity.filter(row => row.courseId === course.id),

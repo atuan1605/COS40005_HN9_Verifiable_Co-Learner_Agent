@@ -107,14 +107,14 @@ A specific wrong idea that explains a student's mistake, such as setting a runni
 _Avoid_: bug, error, mistake
 
 **Weak spot**:
-A module in which two or more of its failures are still unresolved. A failure is a failed Run, a failed Submission or a wrong Quiz answer on that module's exercises or questions; one that no later pass on the same exercise, and no right answer to the same question, has cleared counts once, however many failed tests or diagnoses the one submission names, and a refused submission never counts. It is read from all the student's records rather than the turn just taken, so it is not a turn-scoped **Mistake**; it is per module, where a **Misconception** is per idea. The student sees it in plain words with its count, and the Teacher's prompt names the exercise or question each unresolved failure sits on. It is worked out from the records each time; it never changes mastery or an unlock.
+A module in which two or more failures remain unresolved. A failed Run, failed Submission, wrong Quiz answer or student message with a checked Mistake analysis counts once on its exercise or question. A passing Submission or right Quiz answer clears earlier failures on the same target. The student sees the module and count. The Teacher also sees the targets. The count is independent of mastery and unlocks.
 _Avoid_: weakness, gap
 
 **Mistake analysis**:
 Up to three brief, evidence-linked observations for the Teacher, with an optional pattern and a suggested focus. VerifyShield checks the reference and screens each observation before the analysis can reach the Teacher or the run log. Analysis does not change mastery.
 
 **Mistake record**:
-One observation accepted for a specific piece of evidence, with a kind and confidence. Several observations can describe the same failure. The failure still counts once toward a weak spot.
+One accepted observation linked to its original Submission, activity event or student message, with a kind and confidence. Several observations can describe the same failure. The failure still counts once toward a weak spot.
 
 **Hint ladder**:
 The three hints of a module, from gentlest (1) to most direct (3). The teacher agent gives one rung at a time, may repeat a rung already given, never skips ahead to a rung beyond the next one, and never goes past rung 3; no rung is the finished solution.

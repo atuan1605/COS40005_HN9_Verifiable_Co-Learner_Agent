@@ -136,7 +136,7 @@ The shield-off reason code is `VERIFYSHIELD_OFF`. Set `NUXT_VERIFYSHELD` to conf
 
 ## Co-learner observations
 
-`checkMistakeAnalysis` checks observations against the student's failed Submission or diagnostic activity for the current exercise or Quiz question. It validates the structured shape and screens each observation for source code, reference-solution statements and Quiz answer disclosure. It allows the complete result, trims unsafe entries, or blocks an empty or invalid result. This check applies even when the move shield is disabled. An observed Run error and its analysis supply no failed test to `MISTAKE_SHOWN`.
+`checkMistakeAnalysis` checks observations against the student's failed Submission, diagnostic activity or original message on the corresponding exercise or Quiz question. It validates the structured shape and screens each observation for source code, reference-solution statements and Quiz answer disclosure. It allows the complete result, trims unsafe entries, or blocks an empty or invalid result. This check applies even when the move shield is disabled. `MISTAKE_SHOWN` requires a failed test or wrong Quiz answer in the current turn.
 
 ## Verified imports
 

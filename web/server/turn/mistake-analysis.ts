@@ -5,7 +5,7 @@ import type { Exercise, QuizQuestion } from '../course'
 import type { ModelTokenUsage, StructuredModelResult } from '../language-model'
 import type { MistakeAnalysisRun, MistakeAnalysisStore } from '../storage/mistake-analysis-store'
 import type { SubmissionStore } from '../storage/submission-store'
-import { checkMistakeAnalysis, type DiagnosticActivity } from '../verify-shield'
+import { checkMistakeAnalysis, type DiagnosticActivity, type DiagnosticMessage } from '../verify-shield'
 
 const timeoutMs = 5_000
 const storageTimeoutMs = 1_000
@@ -14,7 +14,23 @@ export type ActivityAnalysis =
   | { proof: Extract<DiagnosticActivity, { source: 'run' }>, error: Extract<CoLearnerContext, { source: 'run' }>['error'] }
   | { proof: Extract<DiagnosticActivity, { source: 'quiz_answer' }>, question: QuizQuestion }
 
-type AnalysisEvidence = { evidenceRef: string, submissions: SubmissionStore } | ActivityAnalysis
+export interface ChatAnalysis {
+  message: DiagnosticMessage
+  time: string
+  text: string
+}
+
+type AnalysisEvidence = { evidenceRef: string, submissions: SubmissionStore } | ActivityAnalysis | ChatAnalysis
+
+// Use what the student wrote in this message, excluding the editor and quote.
+export function chatWork(text: string): boolean {
+  const pythonLine = /^[ \t]*(?:def\s+[A-Za-z_]\w*\s*\(|(?:for\s+\w+\s+in|while|if)\s+[^\n]+:[ \t]*$|(?:print|input)\s*\(|[A-Za-z_]\w*\s*=(?!=)\s*\S)/m
+  return /\x60{3}(?:python|py)[ \t]*\r?\n\s*[^\x60\s]/i.test(text)
+    || pythonLine.test(text)
+    || text.split('\x60').some((part, index) => index % 2 === 1 && pythonLine.test(part))
+    || /(?:^|[^\p{L}\p{N}_])(?:(?:my|the) (?:answer|solution) (?:is|would be)|(?:my )?answer\s*:|đáp án (?:của mình là|của em là|là))\s*\S/iu.test(text)
+    || /\b(?:i (?:choose|chose|pick)|(?:em|mình|tôi) chọn)\s+(?:option\s+|đáp án\s+)?[A-D](?:[.!?,]|$)/iu.test(text)
+}
 
 export async function recordDiagnosticActivity(activity: ActivityRecorder | undefined, event: ActivityEvent) {
   if (!activity) return
@@ -29,7 +45,7 @@ export async function analyseTurnEvidence(request: {
   studentId: string
   courseId: string
   exercise: Exercise
-  context: TeacherContext
+  context: Pick<TeacherContext, 'moduleId' | 'learningPattern'>
   evidence: AnalysisEvidence
   coLearner: CoLearner
   analysisRuns: MistakeAnalysisStore
@@ -39,12 +55,16 @@ export async function analyseTurnEvidence(request: {
   const target = { studentId, courseId, moduleId: context.moduleId, exercise, weakSpotCount }
   const prepared = 'submissions' in request.evidence
     ? await submissionEvidence(request.evidence, target)
-    : activityEvidence(request.evidence, target)
+    : 'message' in request.evidence
+      ? chatEvidence(request.evidence, target)
+      : activityEvidence(request.evidence, target)
   if (!prepared) return null
   const { evidence, prompt } = prepared
-  const targetFields = prompt.source === 'quiz_answer'
-    ? { source: prompt.source, exerciseId: null, questionId: prompt.quiz.questionId }
-    : { source: prompt.source, exerciseId: exercise.id }
+  const targetFields = 'message' in request.evidence
+    ? { source: 'student_message' as const, exerciseId: exercise.id, evidenceAt: request.evidence.time }
+    : 'question' in request.evidence
+      ? { source: 'quiz_answer' as const, exerciseId: null, questionId: request.evidence.question.id }
+      : { source: 'submissions' in request.evidence ? 'submission' as const : 'run' as const, exerciseId: exercise.id }
   const started = Date.now()
   const model = await callWithin<StructuredModelResult>(timeoutMs, signal => request.coLearner.analyse(prompt, signal))
   const modelMs = Date.now() - started
@@ -71,6 +91,16 @@ export async function analyseTurnEvidence(request: {
     return null
   }
   return verdict?.analysis ?? null
+}
+
+function chatEvidence(input: ChatAnalysis, target: AnalysisTarget): { evidence: DiagnosticMessage, prompt: CoLearnerContext } | null {
+  const { message, text } = input
+  if (message.studentId !== target.studentId || message.courseId !== target.courseId
+    || message.moduleId !== target.moduleId || message.exerciseId !== target.exercise.id) return null
+  return {
+    evidence: message,
+    prompt: { source: 'student_message', evidenceRef: message.id, exercise: target.exercise.statement, text, weakSpotCount: target.weakSpotCount },
+  }
 }
 
 interface AnalysisTarget {

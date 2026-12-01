@@ -63,6 +63,7 @@ function reportActivity(body: Record<string, unknown>): Promise<void> {
 
 const workspace = ref<RedrawState | null>(null)
 let pendingQuizPractice: { key: string, eventId: string } | null = null
+let pendingMessage: { key: string, id: string } | null = null
 let pendingSubmission: { moduleId: string, exerciseId: string, code: string, attemptId: string } | null = null
 const latestTrace = ref<TurnTrace | null>(null)
 const workingMode = ref<'learn' | 'practice'>('learn')
@@ -1039,18 +1040,27 @@ function askQuote() {
 async function sendMessage(text: string, quote: Quote | null) {
   const current = workspace.value
   if (!current || sending.value || selecting.value) return
+  const { moduleId, exercise } = current.workingArea
+  const key = JSON.stringify([moduleId, exercise.id, text, quote])
+  if (pendingMessage?.key !== key) pendingMessage = { key, id: crypto.randomUUID() }
   markPracticeActivity()
   const storedDraft = studentId.value
     ? createDraftStore(localStorage, studentId.value).read(current.workingArea.exercise.id)
     : null
-  await streamAgentTurn({
+  const shown = await streamAgentTurn({
     event: 'message',
+    clientMessageId: pendingMessage.id,
+    moduleId,
+    exerciseId: exercise.id,
     text,
     ...(quote ? { quote } : {}),
     draft: liveDraft.value ?? storedDraft,
     run: latestRun.value,
   }, 'That message could not be sent.')
-  incomingQuote.value = null
+  if (shown) {
+    pendingMessage = null
+    incomingQuote.value = null
+  }
 }
 
 async function submitCode(submission: SubmissionPayload) {

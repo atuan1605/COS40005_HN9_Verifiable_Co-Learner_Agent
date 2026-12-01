@@ -12,3 +12,8 @@ export const mistakeAnalysisSchema = z.strictObject({
 })
 
 export type MistakeAnalysis = z.infer<typeof mistakeAnalysisSchema>
+
+// A chat message may contain a correct answer or too little evidence to diagnose.
+export const chatAnalysisSchema = mistakeAnalysisSchema.extend({
+  mistakes: z.array(mistakeAnalysisSchema.shape.mistakes.element).max(3),
+})

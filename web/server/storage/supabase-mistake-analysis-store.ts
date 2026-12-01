@@ -1,5 +1,6 @@
 import { createClient } from '@supabase/supabase-js'
-import type { MistakeAnalysisStore } from './mistake-analysis-store'
+import { mistakeAnalysisSchema } from '../../shared/mistake-analysis'
+import type { CheckedChatAnalysis, MistakeAnalysisStore } from './mistake-analysis-store'
 
 export function createSupabaseMistakeAnalysisStore({ url, secretKey }: { url: string, secretKey: string }): MistakeAnalysisStore {
   const supabase = createClient(url, secretKey, { auth: { persistSession: false, autoRefreshToken: false } })
@@ -14,6 +15,7 @@ export function createSupabaseMistakeAnalysisStore({ url, secretKey }: { url: st
         ...(run.questionId ? { question_id: run.questionId } : {}),
         source: run.source,
         evidence_ref: run.evidenceRef,
+        ...('evidenceAt' in run ? { evidence_at: run.evidenceAt } : {}),
         started_at: run.startedAt,
         model_ms: run.modelMs,
         verification_ms: run.verificationMs,
@@ -24,6 +26,30 @@ export function createSupabaseMistakeAnalysisStore({ url, secretKey }: { url: st
         checked_analysis: run.analysis,
       }).abortSignal(signal)
       if (result.error) throw new Error(result.error.message)
+    },
+    async checkedChat(studentId, courseId, signal) {
+      const analyses: CheckedChatAnalysis[] = []
+      const pageSize = 500
+      for (let offset = 0; ; offset += pageSize) {
+        const result = await supabase.from('co_learner_runs')
+          .select('evidence_ref, module_id, exercise_id, evidence_at, checked_analysis')
+          .eq('student_id', studentId).eq('course_id', courseId)
+          .eq('source', 'student_message').eq('outcome', 'ok')
+          .order('evidence_at', { ascending: true }).order('turn_id', { ascending: true })
+          .range(offset, offset + pageSize - 1)
+          .abortSignal(signal)
+        if (result.error) throw new Error(result.error.message)
+        for (const row of result.data) {
+          const parsed = mistakeAnalysisSchema.safeParse(row.checked_analysis)
+          if (!parsed.success || !row.exercise_id || !row.evidence_at
+            || parsed.data.mistakes.some(item => item.evidenceRef !== row.evidence_ref)) continue
+          analyses.push({
+            evidenceRef: row.evidence_ref, moduleId: row.module_id, exerciseId: row.exercise_id,
+            time: row.evidence_at, analysis: parsed.data,
+          })
+        }
+        if (result.data.length < pageSize) return analyses
+      }
     },
   }
 }
