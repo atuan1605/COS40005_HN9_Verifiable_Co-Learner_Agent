@@ -151,28 +151,4 @@ describe('the learning pattern in the turn', () => {
     expect(prompts[0]).toContain('Learning pattern')
     expect(prompts[0]).toContain('missing_quotes')
   })
-
-  it('never names the pattern to Mai', async () => {
-    const prompts: string[] = []
-    const model: LanguageModel = {
-      proposeMove: async (_instructions: string, prompt: string) => {
-        prompts.push(prompt)
-        return { type: 'peer_question' }
-      },
-      async* streamReply() {
-        yield 'A reply.'
-      },
-      async reply() {
-        return 'A reply.'
-      },
-    }
-
-    await handleTurn({
-      sessionStudentId: student,
-      body: { event: 'message', text: 'Mai, what do you think?', addressedAgent: 'deskmate' },
-    }, store(), createAgents(model), {})
-
-    expect(prompts).toHaveLength(1)
-    expect(prompts[0]).not.toContain('Learning pattern')
-  })
 })

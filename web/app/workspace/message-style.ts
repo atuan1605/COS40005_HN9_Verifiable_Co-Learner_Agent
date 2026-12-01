@@ -10,13 +10,11 @@ export const bubbleClass = {
 export const portraitSrc = {
   student: '/portraits/student.png',
   teacher: '/portraits/teacher.png',
-  deskmate: '/portraits/deskmate.png',
 } as const
 
 export const portraitClass = {
   student: 'border-ink-300 bg-ink-100 shadow-[-2px_2px_0_0_var(--color-ink-400)]',
   teacher: 'border-brand-200 bg-brand-50 shadow-[2px_2px_0_0_var(--color-brand-300)]',
-  deskmate: 'border-amber-200 bg-amber-50 shadow-[2px_2px_0_0_var(--color-amber-300)]',
 } as const
 
 export const nameClass = {

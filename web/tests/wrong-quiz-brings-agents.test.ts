@@ -23,7 +23,7 @@ function quizAnswer(questionId: string, choice: number) {
   }
 }
 
-describe('a wrong quiz answer brings the agents in', () => {
+describe('a wrong quiz answer brings the Teacher in', () => {
   it('brings the teacher in on a wrong answer and stays quiet on a right one', async () => {
     const wrong = createFakeAgents({
       proposal: { type: 'explain_concept', scope: 'getting_started' },
@@ -58,24 +58,7 @@ describe('a wrong quiz answer brings the agents in', () => {
     ])
   })
 
-  it('gives the deskmate answered questions without explanations', async () => {
-    const agents = createFakeAgents({ proposal: null }, { proposal: null })
-    await handleTurn(quizAnswer('print-text', 0), memoryStore(), agents, { quizAnswers: createMemoryQuizAnswerStore() })
-
-    const propose = agents.exchanges.find(exchange => exchange.agent === 'deskmate' && exchange.phase === 'propose')
-    expect(propose?.context.answeredQuiz).toEqual([
-      {
-        prompt: answeredPrompt,
-        choice: 0,
-        correctIndex: 1,
-        correct: false,
-        misconceptionId: 'missing_quotes',
-      },
-    ])
-    expect(JSON.stringify(propose?.context)).not.toContain('Quotes make Hello literal text')
-  })
-
-  it('never puts an unanswered question in either agent prompt', async () => {
+  it('never puts an unanswered question in the Teacher prompt', async () => {
     const prompts: string[] = []
     const languageModel: LanguageModel = {
       async proposeMove(_instructions, prompt) {

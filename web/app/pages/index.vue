@@ -8,7 +8,7 @@ import WorkingArea from '~/components/workspace/WorkingArea.vue'
 import StudySuggestionToast from '~/components/workspace/StudySuggestionToast.vue'
 import CampusStep from '~/components/workspace/CampusStep.vue'
 import type { Campus } from '#shared/campus'
-import type { AddressedAgent, StudySuggestionView, PracticeTestResult, Quote, RedrawState, RunOutput, TurnEvent, TurnTrace } from '#shared/turn'
+import type { StudySuggestionView, PracticeTestResult, Quote, RedrawState, RunOutput, TurnEvent, TurnTrace } from '#shared/turn'
 import { sessionStudentId, studentIdFromAuth } from '#shared/student-id'
 import { createDraftStore } from '~/drafts/store'
 import { type Arrangement, type Point } from '~/mindmap/arrangement'
@@ -63,28 +63,6 @@ function reportActivity(body: Record<string, unknown>): Promise<void> {
 
 const workspace = ref<RedrawState | null>(null)
 const latestTrace = ref<TurnTrace | null>(null)
-const deskmateBusy = ref(false)
-const deskmateError = ref('')
-
-// The student's own deskmate switch, saved through the turn endpoint.
-async function saveDeskmate(on: boolean) {
-  if (deskmateBusy.value) return
-  deskmateBusy.value = true
-  deskmateError.value = ''
-  try {
-    const state = await $fetch<RedrawState>('/turn', {
-      method: 'POST',
-      body: { event: 'deskmate_switch', on },
-    })
-    if (workspace.value) workspace.value = { ...workspace.value, deskmateOn: state.deskmateOn }
-  }
-  catch {
-    deskmateError.value = 'Could not save the deskmate switch. Try again.'
-  }
-  finally {
-    deskmateBusy.value = false
-  }
-}
 const workingMode = ref<'learn' | 'practice'>('learn')
 
 function chooseMode(mode: 'learn' | 'practice') {
@@ -276,7 +254,6 @@ const incomingQuote = ref<Quote | null>(null)
 const askButton = ref<{ x: number, y: number, text: string, source: 'agent' | 'materials' } | null>(null)
 const sendError = ref('')
 const streamingTeacher = ref('')
-const streamingDeskmate = ref('')
 const liveDraft = ref<string | null>(null)
 const latestRun = ref<RunOutput | null>(null)
 const workingAreaExpanded = ref(true)
@@ -347,14 +324,14 @@ function studyFrame(panel: 'working' | 'conversation') {
   return ['h-full min-h-0 min-w-0 flex-col overflow-hidden', place, display]
 }
 
-watch([streamingTeacher, streamingDeskmate], ([teacher, deskmate]) => {
-  if (teacher || deskmate) noteReply()
+watch(streamingTeacher, (teacher) => {
+  if (teacher) noteReply()
 })
 
 watch(() => workspace.value?.conversation, (messages, previous) => {
   if (!messages || !previous || messages.length <= previous.length) return
   const added = messages.slice(previous.length)
-  if (added.some(message => message.author === 'teacher' || message.author === 'deskmate')) noteReply()
+  if (added.some(message => message.author === 'teacher')) noteReply()
 })
 
 let phoneMedia: MediaQueryList | undefined
@@ -866,7 +843,6 @@ async function checkInAfterQuiet() {
   finally {
     sending.value = false
     streamingTeacher.value = ''
-    streamingDeskmate.value = ''
   }
 }
 
@@ -931,14 +907,12 @@ async function applyTurnEvents(events: TurnEvent[]): Promise<boolean> {
   let sawState = false
   for (const turnEvent of events) {
     if (turnEvent.type === 'text') {
-      if (turnEvent.author === 'deskmate') streamingDeskmate.value += turnEvent.delta
-      else streamingTeacher.value += turnEvent.delta
+      streamingTeacher.value += turnEvent.delta
       if (buffered) await nextPaint()
     }
     if (turnEvent.type === 'state') {
       showWorkspace(turnEvent.state)
       streamingTeacher.value = ''
-      streamingDeskmate.value = ''
       sawState = true
     }
   }
@@ -1004,7 +978,7 @@ function askQuote() {
   document.getSelection()?.removeAllRanges()
 }
 
-async function sendMessage(text: string, addressedAgent: AddressedAgent | null, quote: Quote | null) {
+async function sendMessage(text: string, quote: Quote | null) {
   const current = workspace.value
   if (!current || sending.value || selecting.value) return
   markPracticeActivity()
@@ -1014,7 +988,6 @@ async function sendMessage(text: string, addressedAgent: AddressedAgent | null, 
   await streamAgentTurn({
     event: 'message',
     text,
-    ...(addressedAgent ? { addressedAgent } : {}),
     ...(quote ? { quote } : {}),
     draft: liveDraft.value ?? storedDraft,
     run: latestRun.value,
@@ -1036,14 +1009,12 @@ async function streamAgentTurn(body: unknown, failure: string) {
   sending.value = true
   sendError.value = ''
   streamingTeacher.value = ''
-  streamingDeskmate.value = ''
   try {
     const shown = await readTurn(body)
     if (!shown) sendError.value = failure
   }
   catch {
     streamingTeacher.value = ''
-    streamingDeskmate.value = ''
     sendError.value = failure
   }
   finally {
@@ -1305,20 +1276,15 @@ function initialsOf(name: string): string {
           :incoming-quote="incomingQuote"
           :asking-approach="askingApproach"
           :trace="latestTrace"
-          :deskmate-on="workspace.deskmateOn"
-          :deskmate-busy="deskmateBusy"
-          :deskmate-error="deskmateError"
           :notice="workspace.notice"
           :sending="sending"
           :send-error="sendError"
           :streaming-teacher="streamingTeacher"
-          :streaming-deskmate="streamingDeskmate"
           :loading="pendingModuleName.length > 0"
           :floating="false"
           @send="sendMessage"
           @active="markPracticeActivity"
           @open-learn="openInLearn"
-          @toggle-deskmate="saveDeskmate"
         />
       </div>
       <UButton

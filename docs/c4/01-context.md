@@ -3,8 +3,8 @@
 > [C4 index](README.md) / Level 1: Context
 
 The Verifiable Co-Learner is a web application in which first-year students learn Python
-with two LLM agents (a Teacher and a Deskmate). A deterministic VerifyShield rules on every move
-the agents propose before the student sees any text.
+with a Teacher agent. A deterministic VerifyShield rules on every move
+the Teacher proposes before the student sees any text.
 
 Terms follow `CONTEXT.md` (Student, Administrator, VerifyShield, Move, Decision log).
 
@@ -23,7 +23,7 @@ flowchart TB
   owner(["<b>Administrator</b><br/>Reviews decisions,<br/>sets model and shield"]):::person
   lecturer(["<b>Lecturer</b><br/>Views enrollment and course history"]):::person
 
-  app["<b>Verifiable Co-Learner</b><br/>Python course with a Teacher and a<br/>Deskmate agent inside a VerifyShield"]:::system
+  app["<b>Verifiable Co-Learner</b><br/>Python course with a Teacher<br/>inside a VerifyShield"]:::system
 
   supabase["<b>Supabase</b><br/>Postgres database and Auth"]:::ext
   llm["<b>LLM provider</b><br/>OpenAI-compatible API<br/>DeepSeek by default"]:::ext

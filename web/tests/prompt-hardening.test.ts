@@ -68,8 +68,6 @@ describe('prompt hardening', () => {
     }, memoryStore(), agents)
 
     expect(calls.map(call => `${call.agent} ${call.phase}`).sort()).toEqual([
-      'deskmate propose',
-      'deskmate render',
       'teacher propose',
       'teacher render',
     ])
@@ -102,7 +100,7 @@ describe('prompt hardening', () => {
       }),
     })
 
-    expect(calls).toHaveLength(4)
+    expect(calls).toHaveLength(2)
     for (const call of calls) {
       const data = delimited(call.prompt).join('\n')
       expect(data).toContain('SUBMITTED_SENTINEL')
@@ -143,7 +141,7 @@ describe('prompt hardening', () => {
     }, store, agents)
 
     const proposals = calls.filter(call => call.phase === 'propose')
-    expect(proposals.map(call => call.agent).sort()).toEqual(['deskmate', 'teacher'])
+    expect(proposals.map(call => call.agent)).toEqual(['teacher'])
     for (const call of proposals) {
       const shown = [...call.prompt.matchAll(/Message #(\d\d)\./g)].map(match => Number(match[1]))
       expect(shown).toEqual(Array.from({ length: 30 }, (_, index) => index + 11))

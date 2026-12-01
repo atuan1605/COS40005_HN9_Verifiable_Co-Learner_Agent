@@ -30,7 +30,6 @@ async function turn(script: FakeLanguageModelScript) {
     evidence: createMemoryEvidenceStore(quizAnswers.observationsForStudent),
     unlocks: createMemoryUnlockStore(),
     decisions: createMemoryDecisionLogStore(),
-    deskmateSettings: { async read() { return false }, async save() {} },
   }
   const store = createMemoryConversationStore({ [student]: 'An' })
   await handleTurn({ sessionStudentId: student, body: { event: 'open' } }, store, undefined, options)

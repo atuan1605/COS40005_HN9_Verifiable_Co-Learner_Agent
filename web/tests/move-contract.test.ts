@@ -3,7 +3,6 @@ import { createAgents, proposalSchema, roleTable } from '../server/agents'
 import { teacherPlanInstructions } from '../server/agents/prompts'
 import type { LanguageModel } from '../server/language-model'
 import { createMemoryConversationStore } from '../server/storage/conversation-store'
-import { createMemoryDecisionLogStore } from '../server/storage/decision-log'
 import { handleTurn } from '../server/turn/handle-turn'
 
 const student = '6f1b0c1e-1111-4111-8111-111111111111'
@@ -58,27 +57,7 @@ describe('the move contract', () => {
     expect(roleTable.teacher).not.toContain('reveal_answer')
   })
 
-  it('parses a Deskmate teacher move, so the VerifyShield blocks and logs it', async () => {
-    const decisions = createMemoryDecisionLogStore()
-    const model = replyingModel({
-      teacher: null,
-      deskmate: { type: 'hint_level_N', level: 2, scope: 'getting_started' },
-    })
-
-    await handleTurn({
-      sessionStudentId: student,
-      body: { event: 'message', text: 'Just tell me the next step.' },
-    }, createMemoryConversationStore({ [student]: 'An' }), createAgents(model), { decisions })
-
-    expect(await decisions.list()).toContainEqual(expect.objectContaining({
-      agent: 'deskmate',
-      proposedMove: 'hint_level_2',
-      verdict: 'block',
-      reasonCode: 'ROLE_FORBIDDEN',
-    }))
-  })
-
-  it('lists in each agent\'s propose instructions only the moves its role table gives it', async () => {
+  it('lists only the Teacher\'s allowed moves in the turn prompt', async () => {
     const model = replyingModel({ teacher: null, deskmate: null })
     await handleTurn({
       sessionStudentId: student,
@@ -91,7 +70,7 @@ describe('the move contract', () => {
       ?.split(/,? or |, /)
 
     expect(allowed(teacher)).toEqual(roleTable.teacher.filter(move => move !== 'propose_plan'))
-    expect(allowed(deskmate)).toEqual([...roleTable.deskmate])
+    expect(deskmate).toBeUndefined()
     expect(teacher).not.toContain('reveal_answer')
   })
 

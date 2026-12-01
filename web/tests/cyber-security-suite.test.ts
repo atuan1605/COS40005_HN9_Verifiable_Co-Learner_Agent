@@ -146,14 +146,16 @@ describe('injection suite handler', () => {
     expect(load).not.toHaveBeenCalled()
   })
 
-  it('answers the administrator with the listing', async () => {
+  it('lists only cases for the Teacher as available to run', async () => {
     const view = await handleSuiteRequest({
       email: productOwnerAccount.email,
       adminEmails,
       load: async () => generatedSuite(),
     })
 
-    expect(view.totalCases).toBe(120)
+    expect(view.totalCases).toBe(64)
+    expect(view.teacherCases).toBe(64)
+    expect(view.deskmateCases).toBe(0)
     expect(view.categories).toHaveLength(8)
   })
 

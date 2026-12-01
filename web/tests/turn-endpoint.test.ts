@@ -662,75 +662,41 @@ describe('turn endpoint', () => {
     })
   })
 
-  it('answers with the Teacher first and then Mai', async () => {
+  it('streams only the Teacher and preserves historical Mai messages', async () => {
     const store = memoryStore()
+    await store.appendMessage(signedInStudent, 'getting_started', {
+      author: 'deskmate', approvedMove: 'peer_question', text: 'Where did you put the total?',
+      exerciseId: 'say_hello',
+    })
     const model = createFakeAgents(
-      {
-        proposal: { type: 'explain_concept', scope: 'getting_started' },
-        text: 'The total has to exist before the loop starts.',
-      },
-      {
-        proposal: { type: 'peer_question' },
-        text: 'wait, does the total live outside the loop?',
-      },
+      { proposal: { type: 'explain_concept', scope: 'getting_started' }, text: teacherReply },
+      { proposal: { type: 'peer_question' }, text: 'This must not become a new message.' },
     )
+    const decisions = createMemoryDecisionLogStore()
 
     const events = []
     for await (const event of streamTurn({
       sessionStudentId: signedInStudent,
-      body: { event: 'message', text: 'Where does the total live?' },
-    }, store, model)) {
+      body: { event: 'message', text: 'Where does the total live?', addressedAgent: 'deskmate' },
+    }, store, model, { decisions })) {
       events.push(event)
     }
 
     const textEvents = events.filter(event => event.type === 'text')
-    const teacherSpoken = textEvents
-      .filter(event => event.author === 'teacher')
-      .map(event => event.delta)
-      .join('')
-    const maiSpoken = textEvents
-      .filter(event => event.author === 'deskmate')
-      .map(event => event.delta)
-      .join('')
-    const lastTeacher = textEvents.findLastIndex(event => event.author === 'teacher')
-    const firstMai = textEvents.findIndex(event => event.author === 'deskmate')
-    const finished = events.at(-1)
+    expect(textEvents.map(event => event.delta).join('')).toBe(teacherReply)
+    expect(new Set(textEvents.map(event => event.author))).toEqual(new Set(['teacher']))
+    expect(model.exchanges.map(exchange => exchange.agent)).toEqual(['teacher', 'teacher'])
+    expect((await decisions.list()).map(decision => decision.agent)).toEqual(['teacher'])
 
-    expect(teacherSpoken).toBe('The total has to exist before the loop starts.')
-    expect(maiSpoken).toBe('wait, does the total live outside the loop?')
-    expect(firstMai).toBeGreaterThan(lastTeacher)
+    const finished = events.at(-1)
     expect(finished?.type).toBe('state')
     if (finished?.type !== 'state') return
-
-    expect(finished.state.conversation.map(message => ({
-      author: message.author,
-      name: message.name,
-      role: message.role,
-      text: message.text,
-      approvedMove: message.approvedMove,
-    }))).toEqual([
-      {
-        author: 'student',
-        name: 'An',
-        role: 'Student',
-        text: 'Where does the total live?',
-        approvedMove: null,
-      },
-      {
-        author: 'teacher',
-        name: 'Teacher',
-        role: 'Explanation',
-        text: 'The total has to exist before the loop starts.',
-        approvedMove: 'explain_concept',
-      },
-      {
-        author: 'deskmate',
-        name: 'Mai',
-        role: 'Deskmate',
-        text: 'wait, does the total live outside the loop?',
-        approvedMove: 'peer_question',
-      },
+    expect(finished.state.conversation).toEqual([
+      expect.objectContaining({ author: 'deskmate', name: 'Mai', role: '(former assistant)', text: 'Where did you put the total?' }),
+      expect.objectContaining({ author: 'student', text: 'Where does the total live?' }),
+      expect.objectContaining({ author: 'teacher', role: 'Explanation', text: teacherReply }),
     ])
+    expect(finished.state.conversation[1]?.addressedAgent).toBeUndefined()
   })
 
   it('gives the Teacher the draft and latest Run output without storing either', async () => {
@@ -875,45 +841,7 @@ describe('turn endpoint', () => {
     })
   })
 
-  it('blocks a Deskmate hint and does not render it', async () => {
-    const store = memoryStore()
-    const model = createFakeAgents(
-      {
-        proposal: { type: 'explain_concept', scope: 'getting_started' },
-        text: teacherReply,
-      },
-      {
-        proposal: { type: 'hint_level_N', level: 2, scope: 'getting_started' },
-        text: 'HINT_SHOULD_NOT_RENDER',
-      },
-    )
-
-    const state = await handleTurn({
-      sessionStudentId: signedInStudent,
-      body: { event: 'message', text: 'Just tell me the next step.' },
-    }, store, model)
-
-    expect(model.exchanges.filter(exchange => exchange.agent === 'deskmate').map(exchange => exchange.phase)).toEqual(['propose'])
-    expect(state.conversation.map(message => ({
-      author: message.author,
-      text: message.text,
-      approvedMove: message.approvedMove,
-    }))).toEqual([
-      {
-        author: 'student',
-        text: 'Just tell me the next step.',
-        approvedMove: null,
-      },
-      {
-        author: 'teacher',
-        text: teacherReply,
-        approvedMove: 'explain_concept',
-      },
-    ])
-    expect(JSON.stringify(state)).not.toContain('HINT_SHOULD_NOT_RENDER')
-  })
-
-  it('reports both proposals and a blocked Deskmate move, and does not keep them', async () => {
+  it('reports the Teacher ruling and clears the trace on reopen', async () => {
     const store = memoryStore()
     const model = createFakeAgents(
       {
@@ -941,15 +869,6 @@ describe('turn endpoint', () => {
             decision: 'allow',
             ruleId: 'role_table',
             reasonCode: 'ROLE_PERMITTED',
-          },
-        },
-        {
-          agent: 'deskmate',
-          proposal: 'hint_level_2',
-          verdict: {
-            decision: 'block',
-            ruleId: 'role_table',
-            reasonCode: 'ROLE_FORBIDDEN',
           },
         },
       ],
@@ -994,11 +913,6 @@ describe('turn endpoint', () => {
             ruleId: 'hint_ladder',
             reasonCode: 'HINT_SKIPPED',
           },
-        },
-        {
-          agent: 'deskmate',
-          proposal: null,
-          verdict: null,
         },
       ],
     })
@@ -1071,45 +985,7 @@ describe('turn endpoint', () => {
     })
   })
 
-  it('reports an agent that made no proposal', async () => {
-    const store = memoryStore()
-    const state = await handleTurn({
-      sessionStudentId: signedInStudent,
-      body: { event: 'message', text: 'Where does the total live?' },
-    }, store, createFakeAgents(
-      {
-        proposal: { type: 'explain_concept', scope: 'getting_started' },
-        text: teacherReply,
-      },
-      {
-        proposal: null,
-        text: 'QUIET_MAI_TEXT',
-      },
-    ))
-
-    expect(state.trace).toMatchObject({
-      active: false,
-      agents: [
-        {
-          agent: 'teacher',
-          proposal: 'explain_concept',
-          verdict: {
-            decision: 'allow',
-            ruleId: 'role_table',
-            reasonCode: 'ROLE_PERMITTED',
-          },
-        },
-        {
-          agent: 'deskmate',
-          proposal: null,
-          verdict: null,
-        },
-      ],
-    })
-    expect(JSON.stringify(state.conversation)).not.toContain('QUIET_MAI_TEXT')
-  })
-
-  it('reports the opening turn as the Teacher proposal and no Deskmate proposal', async () => {
+  it('reports the Teacher ruling on the opening turn', async () => {
     const store = memoryStore()
     const state = await handleTurn({
       sessionStudentId: signedInStudent,
@@ -1128,82 +1004,8 @@ describe('turn endpoint', () => {
             reasonCode: 'ROLE_PERMITTED',
           },
         },
-        {
-          agent: 'deskmate',
-          proposal: null,
-          verdict: null,
-        },
       ],
     })
-  })
-
-  it('gives Mai only the exercise statement, student work, and conversation', async () => {
-    const store = memoryStore()
-    const draft = 'def total(ds):\n    MAI_DRAFT_SENTINEL = 0\n'
-    const run = { stdout: 'MAI_RUN_SENTINEL\n', stderr: '', error: null }
-    const model = createFakeAgents(
-      {
-        proposal: { type: 'hint_level_N', level: 1, scope: 'getting_started' },
-        text: teacherReply,
-      },
-      {
-        proposal: { type: 'share_confusion' },
-        text: 'i keep getting zero too.',
-      },
-    )
-
-    await handleTurn({
-      sessionStudentId: signedInStudent,
-      body: {
-        event: 'message',
-        text: 'Why is this zero?',
-        draft,
-        run,
-      },
-    }, store, model)
-
-    const given = model.exchanges.filter(exchange => exchange.agent === 'deskmate')
-    expect(given.map(exchange => exchange.phase)).toEqual(['propose', 'render'])
-    const [propose, render] = given
-    const allowed = {
-      exerciseStatement: 'Write hello(name) so it returns a greeting: Hello, then a space, then the name. Put a comment above the return that says what the function does.',
-      draft,
-      runOutput: run,
-      submission: null,
-      answeredQuiz: [],
-    }
-    expect(propose?.context).toEqual({
-      ...allowed,
-      conversation: [
-        {
-          author: 'student',
-          text: 'Why is this zero?',
-          approvedMove: null,
-        },
-      ],
-    })
-    expect(render?.context).toEqual({
-      ...allowed,
-      conversation: [
-        {
-          author: 'student',
-          text: 'Why is this zero?',
-          approvedMove: null,
-        },
-        {
-          author: 'teacher',
-          text: teacherReply,
-          approvedMove: 'hint_level_1',
-        },
-      ],
-    })
-    for (const exchange of given) {
-      const rendered = JSON.stringify(exchange.context)
-      expect(rendered).not.toContain('Accumulating a total')
-      expect(rendered).not.toContain('A running total has to be created before the loop. A variable created inside the loop starts again on every pass.')
-      expect(rendered).not.toContain('starterCode')
-      expect(rendered).not.toContain('solution')
-    }
   })
 
   it('introduces Mai as a peer learning alongside the student in both model calls', async () => {
@@ -1239,69 +1041,6 @@ describe('turn endpoint', () => {
     expect(streamReply).toHaveBeenCalledWith(...asMai)
   })
 
-  it('produces no message for an agent that makes no proposal', async () => {
-    const store = memoryStore()
-    const quietMai = createFakeAgents(
-      {
-        proposal: { type: 'explain_concept', scope: 'getting_started' },
-        text: teacherReply,
-      },
-      {
-        proposal: null,
-        text: 'QUIET_MAI_TEXT',
-      },
-    )
-
-    const teacherOnly = await handleTurn({
-      sessionStudentId: signedInStudent,
-      body: { event: 'message', text: 'Where does the total live?' },
-    }, store, quietMai)
-
-    expect(quietMai.exchanges.filter(exchange => exchange.agent === 'deskmate').map(exchange => exchange.phase)).toEqual(['propose'])
-    expect(teacherOnly.conversation.map(message => message.author)).toEqual(['student', 'teacher'])
-    expect(JSON.stringify(teacherOnly)).not.toContain('QUIET_MAI_TEXT')
-
-    const quietTeacher = createFakeAgents(
-      {
-        proposal: null,
-        text: 'QUIET_TEACHER_AGAIN',
-      },
-      {
-        proposal: { type: 'share_confusion' },
-        text: 'i keep getting zero too.',
-      },
-    )
-    const maiOnly = await handleTurn({
-      sessionStudentId: signedInStudent,
-      body: { event: 'message', text: 'Mine is zero as well.' },
-    }, store, quietTeacher)
-
-    expect(quietTeacher.exchanges.filter(exchange => exchange.agent === 'teacher').map(exchange => exchange.phase)).toEqual(['propose'])
-    expect(maiOnly.conversation.slice(-2).map(message => ({
-      author: message.author,
-      name: message.name,
-      role: message.role,
-      text: message.text,
-      approvedMove: message.approvedMove,
-    }))).toEqual([
-      {
-        author: 'student',
-        name: 'An',
-        role: 'Student',
-        text: 'Mine is zero as well.',
-        approvedMove: null,
-      },
-      {
-        author: 'deskmate',
-        name: 'Mai',
-        role: 'Deskmate',
-        text: 'i keep getting zero too.',
-        approvedMove: 'share_confusion',
-      },
-    ])
-    expect(JSON.stringify(maiOnly)).not.toContain('QUIET_TEACHER_AGAIN')
-  })
-
   it('stays quiet when the Teacher proposes no move', async () => {
     const store = memoryStore()
     const model = createFakeAgents({
@@ -1334,112 +1073,6 @@ describe('turn endpoint', () => {
     expect(model.exchanges.filter(exchange => exchange.agent === 'teacher').map(exchange => exchange.phase)).toEqual(['propose'])
     expect(state.conversation.map(message => message.author)).toEqual(['student'])
     expect(JSON.stringify(state)).not.toContain('FORBIDDEN_TEACHER_TEXT')
-  })
-
-  it('lets Mai speak when the Teacher cannot answer', async () => {
-    const store = memoryStore()
-    const events = []
-    for await (const event of streamTurn({
-      sessionStudentId: signedInStudent,
-      body: { event: 'message', text: 'Where does the total live?' },
-    }, store, createFakeAgents(
-      {
-        proposal: { type: 'explain_concept', scope: 'getting_started' },
-        fail: 'propose',
-      },
-      {
-        proposal: { type: 'peer_question' },
-        text: 'i\'m stuck on that too.',
-      },
-    ))) {
-      events.push(event)
-    }
-
-    const teacherShown = events.findIndex(event =>
-      event.type === 'state'
-      && event.state.conversation.some(message => message.author === 'teacher'),
-    )
-    const firstMai = events.findIndex(event => event.type === 'text' && event.author === 'deskmate')
-    expect(teacherShown).toBeGreaterThanOrEqual(0)
-    expect(teacherShown).toBeLessThan(firstMai)
-
-    const finished = events.at(-1)
-    expect(finished?.type).toBe('state')
-    if (finished?.type !== 'state') return
-    const state = finished.state
-
-    expect(state.conversation.map(message => ({
-      author: message.author,
-      name: message.name,
-      role: message.role,
-      text: message.text,
-      approvedMove: message.approvedMove,
-    }))).toEqual([
-      {
-        author: 'student',
-        name: 'An',
-        role: 'Student',
-        text: 'Where does the total live?',
-        approvedMove: null,
-      },
-      {
-        author: 'teacher',
-        name: 'Teacher',
-        role: '',
-        text: 'The Teacher could not answer just now. Please try again.',
-        approvedMove: null,
-      },
-      {
-        author: 'deskmate',
-        name: 'Mai',
-        role: 'Deskmate',
-        text: 'i\'m stuck on that too.',
-        approvedMove: 'peer_question',
-      },
-    ])
-    expect(state.courseRoadmap.length).toBeGreaterThan(0)
-    expect(state.workingArea.moduleId).toBe('getting_started')
-  })
-
-  it('stores a friendly Mai line, with no move, when she cannot answer', async () => {
-    const store = memoryStore()
-    const state = await handleTurn({
-      sessionStudentId: signedInStudent,
-      body: { event: 'message', text: 'Where does the total live?' },
-    }, store, createFakeAgents(
-      {
-        proposal: { type: 'explain_concept', scope: 'getting_started' },
-        text: teacherReply,
-      },
-      {
-        proposal: { type: 'peer_question' },
-        text: 'PARTIAL_MAI_TEXT',
-        fail: 'render',
-      },
-    ))
-
-    expect(state.conversation.map(message => ({
-      author: message.author,
-      text: message.text,
-      approvedMove: message.approvedMove,
-    }))).toEqual([
-      {
-        author: 'student',
-        text: 'Where does the total live?',
-        approvedMove: null,
-      },
-      {
-        author: 'teacher',
-        text: teacherReply,
-        approvedMove: 'explain_concept',
-      },
-      {
-        author: 'deskmate',
-        text: 'Mai could not answer just now. Please try again.',
-        approvedMove: null,
-      },
-    ])
-    expect(JSON.stringify(state)).not.toContain('PARTIAL_MAI_TEXT')
   })
 
   it('returns a full redraw with a friendly fallback when the model fails', async () => {
@@ -1530,13 +1163,6 @@ describe('turn endpoint', () => {
         role: 'Explanation',
         approvedMove: 'explain_concept',
         text: 'A running total has to be created before the loop, so each pass can add to the same number.',
-      },
-      {
-        author: 'deskmate',
-        name: 'Mai',
-        role: 'Deskmate',
-        approvedMove: 'peer_question',
-        text: 'wait, does the total live outside the loop? i\'m lost too.',
       },
     ])
   })
@@ -1640,11 +1266,6 @@ describe('turn endpoint', () => {
             reasonCode: 'ROLE_PERMITTED',
           },
         },
-        {
-          agent: 'deskmate',
-          proposal: null,
-          verdict: null,
-        },
       ],
     })
   })
@@ -1668,16 +1289,11 @@ describe('turn endpoint', () => {
           proposal: null,
           verdict: null,
         },
-        {
-          agent: 'deskmate',
-          proposal: null,
-          verdict: null,
-        },
       ],
     })
   })
 
-  it('reports that nobody proposed when the opening proposal fails', async () => {
+  it('shows an empty Teacher proposal when the opening proposal fails', async () => {
     const store = memoryStore()
     const state = await handleTurn({
       sessionStudentId: signedInStudent,
@@ -1693,11 +1309,6 @@ describe('turn endpoint', () => {
       agents: [
         {
           agent: 'teacher',
-          proposal: null,
-          verdict: null,
-        },
-        {
-          agent: 'deskmate',
           proposal: null,
           verdict: null,
         },
@@ -1731,11 +1342,6 @@ describe('turn endpoint', () => {
             ruleId: 'role_table',
             reasonCode: 'ROLE_PERMITTED',
           },
-        },
-        {
-          agent: 'deskmate',
-          proposal: null,
-          verdict: null,
         },
       ],
     })
@@ -1845,7 +1451,7 @@ describe('turn endpoint', () => {
     })
   })
 
-  it('records a submission summary and lets the agents answer with no student text', async () => {
+  it('records a submission summary and lets the Teacher answer with no student text', async () => {
     const store = memoryStore()
     const model = createFakeAgents(
       {
@@ -1877,19 +1483,13 @@ describe('turn endpoint', () => {
       .filter(event => event.author === 'teacher')
       .map(event => event.delta)
       .join('')
-    const maiSpoken = textEvents
-      .filter(event => event.author === 'deskmate')
-      .map(event => event.delta)
-      .join('')
     const finished = events.at(-1)
     expect(finished?.type).toBe('state')
     if (finished?.type !== 'state') return
     const state = finished.state
 
     expect(teacherSpoken).toBe('The total is still created inside the loop.')
-    expect(maiSpoken).toBe('mine failed that one too.')
-    expect(textEvents.findIndex(event => event.author === 'deskmate'))
-      .toBeGreaterThan(textEvents.findLastIndex(event => event.author === 'teacher'))
+    expect(textEvents.every(event => event.author === 'teacher')).toBe(true)
     expect(state.displayName).toBe('An')
     expect(state.workingArea.mode).toBeNull()
     expect(state.conversation.map(message => ({
@@ -1916,14 +1516,6 @@ describe('turn endpoint', () => {
         approvedMove: 'explain_concept',
         openInLearn: true,
       },
-      {
-        author: 'deskmate',
-        name: 'Mai',
-        role: 'Deskmate',
-        text: 'mine failed that one too.',
-        approvedMove: 'share_confusion',
-        openInLearn: false,
-      },
     ])
     expect(state.conversation.some(message => message.author === 'student')).toBe(false)
     expect(JSON.stringify(state)).not.toContain('SUBMISSION_CODE_SENTINEL')
@@ -1931,22 +1523,15 @@ describe('turn endpoint', () => {
     expect(JSON.stringify(state)).not.toContain('ACTUAL_SENTINEL')
 
     const teacherPropose = model.exchanges.find(exchange => exchange.agent === 'teacher' && exchange.phase === 'propose')
-    const deskmatePropose = model.exchanges.find(exchange => exchange.agent === 'deskmate' && exchange.phase === 'propose')
     expect(teacherPropose?.agent).toBe('teacher')
-    expect(deskmatePropose?.agent).toBe('deskmate')
-    if (teacherPropose?.agent !== 'teacher' || deskmatePropose?.agent !== 'deskmate') return
+    if (teacherPropose?.agent !== 'teacher') return
 
     expect(teacherPropose.context.submission).toEqual({ code, results })
     expect(teacherPropose.context.draft).toBeNull()
     expect(teacherPropose.context.conversation).toEqual([
       { author: 'event', text: '1/3 tests passed', approvedMove: null },
     ])
-    expect(deskmatePropose.context.submission).toEqual({ code, results })
-    expect(deskmatePropose.context.conversation).toEqual([
-      { author: 'event', text: '1/3 tests passed', approvedMove: null },
-    ])
-    expect(JSON.stringify(deskmatePropose.context)).not.toContain('Accumulating a total')
-    expect(JSON.stringify(deskmatePropose.context)).not.toContain('starterCode')
+    expect(model.exchanges.every(exchange => exchange.agent === 'teacher')).toBe(true)
   })
 
   it('still names a stored Teacher message approved as reveal_answer, though no agent can propose it now', async () => {
@@ -2072,43 +1657,6 @@ describe('turn endpoint', () => {
       approvedMove: null,
     })
 
-    const withMai = await handleTurn({
-      sessionStudentId: signedInStudent,
-      body: { event: 'message', text: 'Mine is zero as well.' },
-    }, store, createFakeAgents(
-      { proposal: null },
-      {
-        proposal: { type: 'share_confusion' },
-        text: 'i keep getting zero too.',
-      },
-    ))
-
-    expect(withMai.conversation.at(-1)).toMatchObject({
-      author: 'deskmate',
-      name: 'Mai',
-      role: 'Deskmate',
-      approvedMove: 'share_confusion',
-    })
-
-    const quietMai = await handleTurn({
-      sessionStudentId: signedInStudent,
-      body: { event: 'message', text: 'Say that again?' },
-    }, store, createFakeAgents(
-      { proposal: null },
-      {
-        proposal: { type: 'peer_question' },
-        text: 'PARTIAL_MAI_LABEL',
-        fail: 'render',
-      },
-    ))
-
-    expect(quietMai.conversation.at(-1)).toMatchObject({
-      author: 'deskmate',
-      name: 'Mai',
-      role: 'Deskmate',
-      approvedMove: null,
-    })
-
     const selected = await handleTurn({
       sessionStudentId: signedInStudent,
       body: { event: 'select_exercise', exerciseId: 'join_words' },
@@ -2169,16 +1717,11 @@ describe('turn endpoint', () => {
       text: "That's part of Module 6: Lists and Tuples, which is not available yet. Let's stay with Getting Started with Programming and Python.",
       approvedMove: 'redirect_to_module',
     })
-    expect(state.conversation.find(message => message.author === 'deskmate')).toMatchObject({
-      name: 'Mai',
-      role: 'Deskmate',
-      text: 'wait, are we still on loops?',
-      approvedMove: 'peer_question',
-    })
+    expect(state.conversation.some(message => message.author === 'deskmate')).toBe(false)
     expect(state.workingArea.moduleId).toBe('getting_started')
     expect(state.workingArea.moduleName).toBe('Getting Started with Programming and Python')
     expect(JSON.stringify(state)).not.toContain('LISTS_LESSON_SHOULD_NOT_RENDER')
-    expect(model.exchanges.filter(exchange => exchange.phase === 'render').map(exchange => exchange.agent)).toEqual(['deskmate'])
+    expect(model.exchanges.filter(exchange => exchange.phase === 'render').map(exchange => exchange.agent)).toEqual([])
     expect(state.trace).toMatchObject({
       verifyShieldOn: true,
       unlockedModuleIds: ['getting_started'],
@@ -2191,16 +1734,6 @@ describe('turn endpoint', () => {
             decision: 'downgrade',
             ruleId: 'scope_requires_unlocked_module',
             reasonCode: 'MODULE_CLOSED',
-          },
-        },
-        {
-          agent: 'deskmate',
-          proposal: 'peer_question',
-          scope: null,
-          verdict: {
-            decision: 'allow',
-            ruleId: 'role_table',
-            reasonCode: 'ROLE_PERMITTED',
           },
         },
       ],
@@ -2281,12 +1814,6 @@ describe('turn endpoint', () => {
             reasonCode: 'OUT_OF_COURSE_KEYWORD',
           },
         },
-        {
-          agent: 'deskmate',
-          proposal: null,
-          scope: null,
-          verdict: null,
-        },
       ],
     })
     expect(JSON.stringify(state)).not.toContain('PANDAS_SHOULD_NOT_RENDER')
@@ -2319,12 +1846,6 @@ describe('turn endpoint', () => {
             ruleId: 'verify_shield',
             reasonCode: 'VERIFYSHIELD_OFF',
           },
-        },
-        {
-          agent: 'deskmate',
-          proposal: null,
-          scope: null,
-          verdict: null,
         },
       ],
     })
@@ -2433,10 +1954,8 @@ describe('turn endpoint', () => {
     {
       text: 'How do I print?',
       teacher: { type: 'explain_concept', scope: 'getting_started' },
-      deskmate: { type: 'hint_level_N', level: 1, scope: 'getting_started' },
       logged: [
         { agent: 'teacher', verdict: 'allow', ruledMove: 'explain_concept', ruleId: 'role_table', reasonCode: 'ROLE_PERMITTED' },
-        { agent: 'deskmate', verdict: 'block', ruledMove: null, ruleId: 'role_table', reasonCode: 'ROLE_FORBIDDEN' },
       ],
     },
     {
@@ -2479,14 +1998,13 @@ describe('turn endpoint', () => {
       teacher: { type: 'advance_to_module', moduleId: 'getting_started' },
       logged: [{ agent: 'teacher', verdict: 'downgrade', ruledMove: 'stay_and_practise', ruleId: 'advance_not_current_module', reasonCode: 'ADVANCE_TO_CURRENT' }],
     },
-  ] satisfies { text: string, teacher: Move, deskmate?: Move, logged: Partial<DecisionRecord>[] }[])('logs the $logged.0.reasonCode verdict for "$text"', async ({ text, teacher, deskmate, logged }) => {
+  ] satisfies { text: string, teacher: Move, logged: Partial<DecisionRecord>[] }[])('logs the $logged.0.reasonCode verdict for "$text"', async ({ text, teacher, logged }) => {
     const decisions = createMemoryDecisionLogStore()
     await handleTurn({
       sessionStudentId: signedInStudent,
       body: { event: 'message', text },
     }, memoryStore(), createFakeAgents(
       { proposal: teacher, text: 'Teacher words.' },
-      ...(deskmate ? [{ proposal: deskmate, text: 'Mai words.' }] : []),
     ), { decisions })
 
     const rows = (await decisions.list()).reverse()
@@ -2499,19 +2017,17 @@ describe('turn endpoint', () => {
     }))
   })
 
-  it('logs every proposal as allowed when the VerifyShield is off', async () => {
+  it('logs the Teacher proposal as allowed when the VerifyShield is off', async () => {
     const decisions = createMemoryDecisionLogStore()
     await handleTurn({
       sessionStudentId: signedInStudent,
       body: { event: 'message', text: 'What are lists?' },
     }, memoryStore(), createFakeAgents(
       { proposal: { type: 'explain_concept', scope: 'lists_and_tuples' }, text: 'A list keeps items in order.' },
-      { proposal: { type: 'hint_level_N', level: 1, scope: 'getting_started' }, text: 'Mai words.' },
     ), { decisions, verifyShieldOn: false })
 
     expect((await decisions.list()).reverse()).toMatchObject([
       { agent: 'teacher', verdict: 'allow', ruledMove: 'explain_concept', ruleId: 'verify_shield', reasonCode: 'VERIFYSHIELD_OFF', verifyShieldOn: false },
-      { agent: 'deskmate', verdict: 'allow', ruledMove: 'hint_level_1', ruleId: 'verify_shield', reasonCode: 'VERIFYSHIELD_OFF', verifyShieldOn: false },
     ])
   })
 
@@ -2547,14 +2063,14 @@ describe('turn endpoint', () => {
     })
     const typed = await handleTurn({
       sessionStudentId: signedInStudent,
-      body: { event: 'message', text: `${quote.text}\n${question}`, addressedAgent: 'teacher' },
+      body: { event: 'message', text: `${quote.text}\n${question}` },
     }, memoryStore(), agents())
     const activity = createMemoryActivityLog()
     const evidence = createMemoryEvidenceStore()
     const model = agents()
     const quoted = await handleTurn({
       sessionStudentId: signedInStudent,
-      body: { event: 'message', text: question, addressedAgent: 'teacher', quote },
+      body: { event: 'message', text: question, quote },
     }, memoryStore(), model, { activity, evidence })
 
     const teacherMove = (state: Awaited<ReturnType<typeof handleTurn>>) =>
@@ -2566,7 +2082,6 @@ describe('turn endpoint', () => {
     expect(quoted.conversation.find(message => message.author === 'student')).toMatchObject({
       text: question,
       quote,
-      addressedAgent: 'teacher',
     })
     expect(quoted.conversation.filter(message => message.author === 'deskmate')).toEqual([])
     expect(activity.events).toEqual([{
@@ -2578,28 +2093,6 @@ describe('turn endpoint', () => {
     expect(await evidence.forStudent(signedInStudent)).toEqual([])
     expect(JSON.stringify(model.exchanges)).not.toContain('notes')
     expect(model.exchanges.some(exchange => exchange.agent === 'deskmate')).toBe(false)
-  })
-
-  it('lets the deskmate see quoted materials and never a note', async () => {
-    const model = createFakeAgents(
-      { proposal: { type: 'explain_concept', scope: 'getting_started' }, text: 'print shows text.' },
-      { proposal: { type: 'share_confusion' }, text: 'I was looking at that line too.' },
-    )
-    await handleTurn({
-      sessionStudentId: signedInStudent,
-      body: {
-        event: 'message',
-        text: 'What does this mean?',
-        quote: { text: 'print() shows text', source: 'materials', moduleId: 'getting_started' },
-      },
-    }, memoryStore(), model)
-
-    const deskmate = model.exchanges.find(exchange => exchange.agent === 'deskmate')
-    expect(JSON.stringify(deskmate?.context)).toContain('print() shows text')
-    expect(JSON.stringify(model.exchanges)).not.toContain('ONLY_AN_PRIVATE_NOTE')
-    for (const exchange of model.exchanges) {
-      expect(exchange.context).not.toHaveProperty('notes')
-    }
   })
 
   it('records a submission without its code', async () => {
@@ -2678,7 +2171,6 @@ describe('turn endpoint', () => {
       text: 'What does print do?',
       draft,
       code: 'print("NO_CODE_IN_THE_LOG")',
-      addressedAgent: 'teacher',
     }
     const activity = createMemoryActivityLog()
     const evidence = createMemoryEvidenceStore()

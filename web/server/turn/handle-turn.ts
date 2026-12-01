@@ -1,11 +1,11 @@
 import type { ActivityRecorder } from '../activity-recorder'
-import type { AgentTrace, StudySuggestionView, ConversationMessage, CurrentExercise, LearningPlanView, PracticeTestResult, ProgressView, QuizQuestionView, Quote, RedrawState, RunOutput, TurnEvent, TurnTrace } from '../../shared/turn'
+import type { StudySuggestionView, ConversationMessage, CurrentExercise, LearningPlanView, PracticeTestResult, ProgressView, QuizQuestionView, Quote, RedrawState, RunOutput, TurnEvent, TurnTrace } from '../../shared/turn'
 import { createAgentTools, type TurnTools } from '../agent-tools'
-import { moveKey, roleTable, type Agents, type AnsweredQuizResult, type DeskmateContext, type Move, type SubmissionCheck, type TeacherContext } from '../agents'
+import { moveKey, roleTable, type Agents, type AnsweredQuizResult, type Move, type SubmissionCheck, type TeacherContext } from '../agents'
 import { canonicalModuleId, defaultCourseId, presentedRoadmap, redirectText, roadmapForStanding, studyModule, type Course, type Exercise, type StudyModule } from '../course'
 import { createMemoryCourseStore, type CourseStore } from '../storage/course-store'
 import type { AddressedAgent, ConversationStore, ResumePoint, StoredMessage } from '../storage/conversation-store'
-import type { DeskmateSettingStore } from '../storage/deskmate-setting-store'
+import { formerAssistantRole } from '../../shared/turn'
 import { createMemoryQuizAnswerStore, type QuizAnswerRow, type QuizAnswerStore } from '../storage/quiz-answer-store'
 import {
   createMemoryEvidenceStore,
@@ -37,23 +37,13 @@ import { chooseStudyStep, studySuggestionKey, visibleStudySuggestion, type Study
 import type { StudySuggestionStore } from '../storage/study-suggestion-store'
 
 const teacherFallback = 'The Teacher could not answer just now. Please try again.'
-const deskmateFallback = 'Mai could not answer just now. Please try again.'
-const deskmateOffNotice = 'Mai is switched off.'
-const dailyTurnLimitNotice = `You have used your ${dailyProposingTurnLimit} turns for today. The agents will answer again tomorrow.`
+const dailyTurnLimitNotice = `You have used your ${dailyProposingTurnLimit} turns for today. The Teacher will answer again tomorrow.`
 
-// A turn's state before the student's deskmate switch and the turn's notice are added.
-type TurnState = Omit<RedrawState, 'deskmateOn' | 'notice'>
+type TurnState = Omit<RedrawState, 'notice'>
 type InnerEvent = Exclude<TurnEvent, { type: 'state' }> | { type: 'state', state: TurnState }
 
 // Who takes part in an agent turn, and the agent the student addressed (for the decision log).
-interface Participants {
-  teacher: boolean
-  deskmate: boolean
-  addressedAgent: AddressedAgent | null
-}
-
 interface TurnFlags {
-  deskmateOn: boolean
   notice: string | null
 }
 
@@ -110,8 +100,6 @@ export interface TurnOptions {
   // the Python course held in memory.
   courses?: CourseStore
   courseId?: string
-  // The students' deskmate switches. Without it Mai is always switched on.
-  deskmateSettings?: DeskmateSettingStore
   // Append-only activity. Absent in tests that are not about the log.
   activity?: ActivityRecorder
   // One proposing turn per student per calendar day. Absent in tests that are not about the limit,
@@ -185,7 +173,6 @@ async function* streamTurnBody(
 ): AsyncGenerator<TurnEvent> {
   const studentId = studentIdForTurn(request)
   const flags = {
-    deskmateOn: await options?.deskmateSettings?.read(studentId) ?? true,
     notice: null as string | null,
   }
   for await (const event of turnBody(studentId, request.body, store, flags, agents, options)) {
@@ -195,7 +182,7 @@ async function* streamTurnBody(
     }
     yield {
       type: 'state',
-      state: { ...event.state, deskmateOn: flags.deskmateOn, ...(flags.notice ? { notice: flags.notice } : {}) },
+      state: { ...event.state, ...(flags.notice ? { notice: flags.notice } : {}) },
     }
   }
 }
@@ -208,8 +195,6 @@ async function* turnBody(
   agents?: Agents,
   options?: TurnOptions,
 ): AsyncGenerator<InnerEvent> {
-  // A turn with no addressed agent: the Teacher, then Mai if she is switched on.
-  const everyone: Participants = { teacher: true, deskmate: flags.deskmateOn, addressedAgent: null }
   // The ledger is read once a turn. A submission appends to it below and the
   // estimate is taken again, so the roadmap the student gets back already
   // counts the submission they just made.
@@ -261,14 +246,6 @@ async function* turnBody(
     const mode = existing.length === 0 ? 'learn' : null
     const plan = agents ? await ensurePlan(studentId, placement, standing, store, quizStore, agents, options) : undefined
     yield { type: 'state', state: await redraw(studentId, placement, standing, store, quizStore, mode, options, undefined, plan) }
-    return
-  }
-
-  if (isDeskmateSwitch(body)) {
-    // Only the session student's own switch is ever read or written.
-    await options?.deskmateSettings?.save(studentId, body.on)
-    flags.deskmateOn = body.on
-    yield { type: 'state', state: await redraw(studentId, placement, standing, store, quizStore, null, options) }
     return
   }
 
@@ -385,7 +362,7 @@ async function* turnBody(
         draft: null,
         runOutput: null,
         submission: null,
-      }, store, quizStore, agents, '', everyone, flags, options)
+      }, store, quizStore, agents, '', flags, options)
       return
     }
     yield { type: 'state', state: await redraw(studentId, placement, standing, store, quizStore, null, options) }
@@ -460,7 +437,7 @@ async function* turnBody(
       draft: null,
       runOutput: null,
       submission: { code: body.code, results },
-    }, store, quizStore, agents, '', everyone, flags, options)
+    }, store, quizStore, agents, '', flags, options)
     return
   }
 
@@ -478,7 +455,7 @@ async function* turnBody(
         draft: null,
         runOutput: null,
         submission: null,
-      }, store, quizStore, agents, '', everyone, flags, options)
+      }, store, quizStore, agents, '', flags, options)
       return
     }
     yield { type: 'state', state: await redraw(studentId, placement, standing, store, quizStore, null, options) }
@@ -488,12 +465,6 @@ async function* turnBody(
   if (isMessage(body)) {
     if (!agents) throw new Error('The agents have no language model.')
     await adoptPlacement(studentId, store, placement)
-    // The switch wins: a message to Mai while she is off goes to the Teacher alone.
-    let addressedAgent = messageAddressedAgent(body)
-    if (addressedAgent === 'deskmate' && !flags.deskmateOn) {
-      addressedAgent = null
-      flags.notice = deskmateOffNotice
-    }
     const quote = messageQuote(body)
     const text = body.text.trim()
     await store.appendMessage(studentId, placement.module.id, {
@@ -501,7 +472,6 @@ async function* turnBody(
       approvedMove: null,
       text,
       exerciseId: placement.exercise.id,
-      addressedAgent,
       quote,
     })
     await options?.activity?.record({
@@ -521,14 +491,11 @@ async function* turnBody(
         payload: { moduleId: placement.module.id, exerciseId: approachStep.ref },
       })
     }
-    const participants: Participants = addressedAgent === null
-      ? everyone
-      : { teacher: addressedAgent === 'teacher', deskmate: addressedAgent === 'deskmate', addressedAgent }
     yield* answerMessage(studentId, placement, standing, {
       draft: messageDraft(body),
       runOutput: messageRun(body),
       submission: null,
-    }, store, quizStore, agents, quote ? `${quote.text}\n${text}` : text, participants, flags, options)
+    }, store, quizStore, agents, quote ? `${quote.text}\n${text}` : text, flags, options)
     return
   }
 
@@ -597,7 +564,7 @@ async function* introduceModule(
     logModelFailure('teacher propose', cause)
     yield {
       type: 'state',
-      state: await redrawWithTrace(studentId, placement, standing, store, quizStore, 'learn', verifyShieldTrace(null, null, [], snapshot), options, context.learningPattern),
+      state: await redrawWithTrace(studentId, placement, standing, store, quizStore, 'learn', verifyShieldTrace(null, undefined, snapshot), options, context.learningPattern),
     }
     return
   }
@@ -605,7 +572,7 @@ async function* introduceModule(
   const proposedVerdict = proposed
     ? decide([proposed], snapshot, roleTable, placement.course.scope)[0]
     : undefined
-  const trace = verifyShieldTrace(proposal, null, proposedVerdict ? [proposedVerdict] : [], snapshot)
+  const trace = verifyShieldTrace(proposal, proposedVerdict, snapshot)
   const teaching = Boolean(proposal && isTeachingMove(proposal))
   const introduction = teaching
     ? null
@@ -621,7 +588,6 @@ async function* introduceModule(
     ],
     snapshot,
     masteryThreshold: placement.course.masteryThreshold,
-    addressedAgent: null,
     decisions: options?.decisions,
     teacherTools: tools,
     codeVersion: options?.codeVersion,
@@ -694,7 +660,6 @@ async function ensurePlan(
     ruled: verdict ? [{ proposal: proposed, verdict }] : [],
     snapshot,
     masteryThreshold: placement.course.masteryThreshold,
-    addressedAgent: null,
     decisions: options?.decisions,
     turnId,
     moduleId: placement.module.id,
@@ -866,31 +831,20 @@ async function* answerMessage(
   quizStore: QuizAnswerStore,
   agents: Agents,
   studentMessage: string,
-  participants: Participants,
   flags: TurnFlags,
   options?: TurnOptions,
 ): AsyncGenerator<InnerEvent> {
-  if ((participants.teacher || participants.deskmate) && !(await proposingTurnAllowed(studentId, options))) {
+  if (!(await proposingTurnAllowed(studentId, options))) {
     flags.notice = dailyTurnLimitNotice
     yield { type: 'state', state: await redraw(studentId, placement, standing, store, quizStore, null, options) }
     return
   }
   const context = await teacherContext(studentId, placement, standing, store, quizStore, seen, options)
-  const deskmate = deskmateContext(context)
-  // Mai's proposal runs while the Teacher is already writing, so the first
-  // words are not held back for the second model call. An agent that does not
-  // take part in the turn is never called, and so proposes nothing.
-  const silent = Promise.resolve<PromiseSettledResult<Move | null>>({ status: 'fulfilled', value: null })
   const tools = teacherTools(placement, standing)
-  const teacherTask = participants.teacher ? settleCall(agents.teacher.propose(context, tools)) : silent
-  const deskmateTask = participants.deskmate ? settleCall(agents.deskmate.propose(deskmate)) : silent
-  const teacherSettled = await teacherTask
-  const addressedAgent = participants.addressedAgent
-
+  const teacherSettled = await settleCall(agents.teacher.propose(context, tools))
   const teacherMove = teacherSettled.status === 'fulfilled' ? teacherSettled.value : null
   const snapshot = turnSnapshot(placement, standing, studentMessage, context, options)
   const turnId = crypto.randomUUID()
-  const recordedAt = new Date().toISOString()
   const teacherProposals = teacherMove ? [{ agent: 'teacher' as const, move: teacherMove }] : []
   const teacherVerdicts = decide(teacherProposals, snapshot, roleTable, placement.course.scope)
   await recordDecisions({
@@ -898,11 +852,9 @@ async function* answerMessage(
     ruled: ruledPairs(teacherProposals, teacherVerdicts),
     snapshot,
     masteryThreshold: placement.course.masteryThreshold,
-    addressedAgent,
     decisions: options?.decisions,
     teacherTools: tools,
     turnId,
-    time: recordedAt,
     codeVersion: options?.codeVersion,
     courseHistoryId: options?.courseHistoryId,
     moduleId: placement.module.id,
@@ -913,11 +865,9 @@ async function* answerMessage(
     await reviseTurnPlan(studentId, placement, quizStore, context, teacherVerdict.move.steps, turnId, options)
   }
 
-  let teacherFailed = false
   if (teacherSettled.status === 'rejected') {
     logModelFailure('teacher propose', teacherSettled.reason)
     await rememberTeacherCouldNotAnswer(studentId, placement, store)
-    teacherFailed = true
   }
   else if (teacherVerdict?.move?.type === 'redirect_to_module') {
     const text = redirectText(placement.course, teacherVerdict.move.scope, snapshot.moduleId)
@@ -931,7 +881,6 @@ async function* answerMessage(
     const text = yield* streamTeacherReply(agents, context, teacherVerdict.move)
     if (!text) {
       await rememberTeacherCouldNotAnswer(studentId, placement, store)
-      teacherFailed = true
     }
     else {
       await store.appendMessage(studentId, placement.module.id, {
@@ -943,63 +892,7 @@ async function* answerMessage(
     }
   }
 
-  const deskmateSettled = await deskmateTask
-  const deskmateMove = deskmateSettled.status === 'fulfilled' ? deskmateSettled.value : null
-  const deskmateProposals = deskmateMove ? [{ agent: 'deskmate' as const, move: deskmateMove }] : []
-  const deskmateVerdicts = decide(deskmateProposals, snapshot, roleTable, placement.course.scope)
-  await recordDecisions({
-    studentId,
-    ruled: ruledPairs(deskmateProposals, deskmateVerdicts),
-    snapshot,
-    masteryThreshold: placement.course.masteryThreshold,
-    addressedAgent,
-    decisions: options?.decisions,
-    turnId,
-    time: recordedAt,
-    codeVersion: options?.codeVersion,
-    courseHistoryId: options?.courseHistoryId,
-    moduleId: placement.module.id,
-    learningPattern: context.learningPattern,
-  })
-  const trace = verifyShieldTrace(teacherMove, deskmateMove, [...teacherVerdicts, ...deskmateVerdicts], snapshot)
-  const deskmateVerdict = deskmateVerdicts.find(verdict => verdict.agent === 'deskmate')
-
-  if (teacherFailed) {
-    yield { type: 'state', state: await redrawWithTrace(studentId, placement, standing, store, quizStore, null, trace, options, context.learningPattern) }
-  }
-
-  if (deskmateSettled.status === 'rejected') {
-    logModelFailure('deskmate propose', deskmateSettled.reason)
-    await rememberDeskmateCouldNotAnswer(studentId, placement, store)
-  }
-  else if (deskmateVerdict?.decision === 'allow' && deskmateVerdict.move) {
-    const renderContext = await deskmateContextWithConversation(studentId, placement, deskmate, store)
-    let text = ''
-    let failed = false
-    try {
-      for await (const delta of agents.deskmate.render(renderContext, deskmateVerdict.move)) {
-        text += delta
-        yield { type: 'text', author: 'deskmate' as const, delta }
-      }
-    }
-    catch (cause) {
-      logModelFailure('deskmate render', cause)
-      failed = true
-    }
-
-    if (failed || text.trim().length === 0) {
-      await rememberDeskmateCouldNotAnswer(studentId, placement, store)
-    }
-    else {
-      await store.appendMessage(studentId, placement.module.id, {
-        author: 'deskmate',
-        approvedMove: moveKey(deskmateVerdict.move),
-        text,
-        exerciseId: placement.exercise.id,
-      })
-    }
-  }
-
+  const trace = verifyShieldTrace(teacherMove, teacherVerdict, snapshot)
   yield { type: 'state', state: await redrawWithTrace(studentId, placement, standing, store, quizStore, null, trace, options, context.learningPattern) }
 }
 
@@ -1137,14 +1030,12 @@ interface DecisionsToRecord {
   ruled: readonly { proposal: Proposal, verdict: Verdict }[]
   snapshot: TurnSnapshot
   masteryThreshold: number
-  addressedAgent: AddressedAgent | null
   decisions: DecisionLogStore | undefined
   // The Teacher's tools for this turn: their calls go on the Teacher's decisions, and a Teacher whose
   // tool loop ended at the step cap is recorded even though it proposed nothing.
   teacherTools?: TurnTools
-  // Shared by every proposal of one turn; a fresh id and time when left out.
+  // Shared by the original proposal and any replacement in the opening turn.
   turnId?: string
-  time?: string
   codeVersion?: string
   courseHistoryId?: number | null
   // The turn's module, and the pattern snapshot kept on each decision for audit.
@@ -1157,17 +1048,16 @@ async function recordDecisions({
   ruled,
   snapshot,
   masteryThreshold,
-  addressedAgent,
   decisions,
   teacherTools,
   turnId = crypto.randomUUID(),
-  time = new Date().toISOString(),
   codeVersion,
   courseHistoryId,
   moduleId,
   learningPattern,
 }: DecisionsToRecord): Promise<void> {
   if (!decisions) return
+  const time = new Date().toISOString()
   // What every decision of the turn shares; each outcome adds only how it ended.
   const decision = (agent: AddressedAgent, ending: DecisionEnding): DecisionRecord => ({
     time,
@@ -1179,7 +1069,7 @@ async function recordDecisions({
     unlockedModuleIds: [...snapshot.unlockedModuleIds],
     verifyShieldOn: snapshot.verifyShieldOn,
     masteryThreshold,
-    addressedAgent,
+    addressedAgent: null,
     ...(agent === 'teacher' && teacherTools ? { toolTrace: teacherTools.trace.map(call => ({ ...call })) } : {}),
     ...(codeVersion === undefined && courseHistoryId === undefined
       ? {}
@@ -1232,8 +1122,7 @@ function teacherTools(placement: Placement, standing: CourseStanding): TurnTools
 
 function verifyShieldTrace(
   teacherMove: Move | null,
-  deskmateMove: Move | null,
-  verdicts: readonly Verdict[],
+  verdict: Verdict | undefined,
   snapshot: TurnSnapshot,
 ): TurnTrace {
   return {
@@ -1241,30 +1130,16 @@ function verifyShieldTrace(
     verifyShieldOn: snapshot.verifyShieldOn,
     masteries: snapshot.masteries.map(item => ({ ...item })),
     unlockedModuleIds: [...snapshot.unlockedModuleIds],
-    agents: [
-      tracedAgent('teacher', teacherMove, verdicts),
-      tracedAgent('deskmate', deskmateMove, verdicts),
-    ],
-  }
-}
-
-function tracedAgent(
-  agent: AddressedAgent,
-  move: Move | null,
-  verdicts: readonly Verdict[],
-): AgentTrace {
-  if (!move) return { agent, proposal: null, scope: null, verdict: null }
-  const verdict = verdicts.find(item => item.agent === agent)
-  if (!verdict) return { agent, proposal: moveKey(move), scope: proposedScope(move), verdict: null }
-  return {
-    agent,
-    proposal: moveKey(move),
-    scope: proposedScope(move),
-    verdict: {
-      decision: verdict.decision,
-      ruleId: verdict.ruleId,
-      reasonCode: verdict.reasonCode,
-    },
+    agents: [{
+      agent: 'teacher',
+      proposal: teacherMove ? moveKey(teacherMove) : null,
+      scope: teacherMove ? proposedScope(teacherMove) : null,
+      verdict: verdict ? {
+        decision: verdict.decision,
+        ruleId: verdict.ruleId,
+        reasonCode: verdict.reasonCode,
+      } : null,
+    }],
   }
 }
 
@@ -1331,7 +1206,7 @@ async function teacherContext(
 
 // What the Teacher is told of the plan in force: its steps in the student's
 // words with what is done and where they are, and what happened since the last
-// revision. The Deskmate is told none of it.
+// revision.
 function planContext(module: StudyModule, state: PlanState | null): TeacherContext['plan'] {
   if (!state) return null
   return {
@@ -1369,37 +1244,6 @@ function answeredQuiz(
   })
 }
 
-function deskmateContext(context: TeacherContext): DeskmateContext {
-  return {
-    exerciseStatement: context.exercise.statement,
-    draft: context.draft,
-    runOutput: context.runOutput,
-    submission: copySubmission(context.submission),
-    conversation: context.conversation.map(message => ({ ...message })),
-    // The Deskmate never sees a question's explanation. Destructuring it out
-    // (rather than copying the rest by hand) keeps this in step with
-    // DeskmateQuizResult if the result ever grows a field.
-    answeredQuiz: context.answeredQuiz.map(({ explanation: _explanation, ...rest }) => rest),
-  }
-}
-
-async function deskmateContextWithConversation(
-  studentId: string,
-  placement: Placement,
-  context: DeskmateContext,
-  store: ConversationStore,
-): Promise<DeskmateContext> {
-  const messages = await store.messages(studentId, placement.module.id)
-  return {
-    ...context,
-    conversation: messages.map(message => ({
-      author: message.author,
-      text: textWithQuote(message),
-      approvedMove: message.approvedMove,
-    })),
-  }
-}
-
 function textWithQuote(message: StoredMessage): string {
   return message.quote ? `${message.quote.text}\n${message.text}` : message.text
 }
@@ -1413,19 +1257,6 @@ async function rememberTeacherCouldNotAnswer(
     author: 'teacher',
     approvedMove: null,
     text: teacherFallback,
-    exerciseId: placement.exercise.id,
-  })
-}
-
-async function rememberDeskmateCouldNotAnswer(
-  studentId: string,
-  placement: Placement,
-  store: ConversationStore,
-): Promise<void> {
-  await store.appendMessage(studentId, placement.module.id, {
-    author: 'deskmate',
-    approvedMove: null,
-    text: deskmateFallback,
     exerciseId: placement.exercise.id,
   })
 }
@@ -1629,7 +1460,7 @@ function presentMessage(message: StoredMessage, displayName: string): Conversati
       : {
           student: { name: displayName, role: 'Student' },
           teacher: { name: 'Teacher', role: 'Teacher' },
-          deskmate: { name: 'Mai', role: 'Deskmate' },
+          deskmate: { name: 'Mai', role: formerAssistantRole },
           event: { name: 'Exercise', role: 'Marker' },
         }[message.author]
 
@@ -1684,7 +1515,6 @@ interface MessageEvent {
   text: string
   draft?: unknown
   run?: unknown
-  addressedAgent?: unknown
   quote?: unknown
 }
 
@@ -1695,20 +1525,6 @@ function messageQuote(body: MessageEvent): Quote | null {
   if (!('moduleId' in quote) || typeof quote.moduleId !== 'string' || quote.moduleId.trim() === '') return null
   if (!('source' in quote) || (quote.source !== 'agent' && quote.source !== 'materials')) return null
   return { text: quote.text.trim(), source: quote.source, moduleId: quote.moduleId.trim() }
-}
-
-// Anything but a known agent is read as no addressed agent.
-function messageAddressedAgent(body: MessageEvent): AddressedAgent | null {
-  return body.addressedAgent === 'teacher' || body.addressedAgent === 'deskmate' ? body.addressedAgent : null
-}
-
-function isDeskmateSwitch(input: unknown): input is { event: 'deskmate_switch', on: boolean } {
-  return typeof input === 'object'
-    && input !== null
-    && 'event' in input
-    && input.event === 'deskmate_switch'
-    && 'on' in input
-    && typeof input.on === 'boolean'
 }
 
 function isIdle(input: unknown): input is { event: 'idle' } {

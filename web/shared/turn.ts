@@ -86,6 +86,8 @@ export const agentNames: Readonly<Record<AddressedAgent, string>> = {
   deskmate: 'Mai',
 }
 
+export const formerAssistantRole = '(former assistant)'
+
 // One rule the VerifyShield applied to a proposal, in the order it applied them.
 export interface RuleCheck {
   ruleId: string
@@ -113,7 +115,7 @@ export interface ConversationMessage {
   // ISO time the message was written; absent for messages stored before
   // times were recorded.
   createdAt?: string
-  // The agent a student message was addressed to; absent when none was.
+  // An addressee saved with a historical student message.
   addressedAgent?: AddressedAgent
 }
 
@@ -131,7 +133,7 @@ export interface PracticeTestResult {
 }
 
 export type TurnEvent =
-  | { type: 'text', author: 'teacher' | 'deskmate', delta: string }
+  | { type: 'text', author: 'teacher', delta: string }
   | { type: 'state', state: RedrawState }
 
 export interface TraceVerdict {
@@ -157,7 +159,7 @@ export interface TurnTrace {
   verifyShieldOn: boolean
   masteries: readonly TraceMastery[]
   unlockedModuleIds: readonly string[]
-  agents: readonly [AgentTrace, AgentTrace]
+  agents: readonly AgentTrace[]
 }
 
 // One step of the Teacher's plan for a module, as the student sees it.
@@ -226,8 +228,6 @@ export interface RedrawState {
   // The study suggestion to show, or null when there is none or it was dismissed.
   studySuggestion: StudySuggestionView | null
   trace?: TurnTrace
-  // Whether the student's deskmate switch is on: Mai takes part in their turns.
-  deskmateOn: boolean
   // A short note about the turn, e.g. that a message to Mai went to the Teacher.
   notice?: string
 }

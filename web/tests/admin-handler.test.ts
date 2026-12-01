@@ -360,7 +360,7 @@ describe('admin handler', () => {
     expect(JSON.stringify(broken)).not.toContain('content_hash')
   })
 
-  it('shows the administrator one decision per agent proposal', async () => {
+  it('shows the administrator a decision for the Teacher proposal', async () => {
     const decisions = createMemoryDecisionLogStore()
     const lesson = 'LISTS_LESSON_SHOULD_NOT_BE_LOGGED'
     await handleTurn({
@@ -370,18 +370,14 @@ describe('admin handler', () => {
       [signedInStudent]: 'An Nguyen',
     }), createFakeAgents(
       { proposal: { type: 'explain_concept', scope: 'lists_and_tuples' }, text: lesson },
-      { proposal: { type: 'peer_question' }, text: 'wait, are we still on loops?' },
     ), { decisions })
 
     const viewed = await handleAdmin(ownerRequest({ decisions }))
     const teacher = viewed.decisions.find(decision => decision.agent === 'teacher')
-    const deskmate = viewed.decisions.find(decision => decision.agent === 'deskmate')
 
-    expect(viewed.decisions).toHaveLength(2)
+    expect(viewed.decisions).toHaveLength(1)
     expect(teacher?.turnId).toMatch(/^[0-9a-f-]{36}$/)
     expect(teacher?.time).toMatch(/^\d{4}-\d{2}-\d{2}T/)
-    expect(deskmate?.turnId).toBe(teacher?.turnId)
-    expect(deskmate?.time).toBe(teacher?.time)
     expect(Object.keys(teacher ?? {}).sort()).toEqual(decisionFields)
     expect(teacher).toMatchObject({
       studentId: signedInStudent,
@@ -400,22 +396,6 @@ describe('admin handler', () => {
         { ruleId: 'role_table', passed: true, reasonCode: 'ROLE_PERMITTED' },
         { ruleId: 'scope_in_course', passed: true, reasonCode: 'IN_COURSE' },
         { ruleId: 'scope_requires_unlocked_module', passed: false, reasonCode: 'MODULE_CLOSED' },
-      ],
-    })
-    expect(deskmate).toMatchObject({
-      studentId: signedInStudent,
-      agent: 'deskmate',
-      proposedMove: 'peer_question',
-      proposedScope: null,
-      verdict: 'allow',
-      ruledMove: 'peer_question',
-      ruledScope: null,
-      ruleId: 'role_table',
-      reasonCode: 'ROLE_PERMITTED',
-      verifyShieldOn: true,
-      ruleChecks: [
-        { ruleId: 'role_table', passed: true, reasonCode: 'ROLE_PERMITTED' },
-        { ruleId: 'all_rules', passed: true, reasonCode: 'ALL_RULES_PASSED' },
       ],
     })
     expect(JSON.stringify(viewed.decisions)).not.toContain(lesson)
