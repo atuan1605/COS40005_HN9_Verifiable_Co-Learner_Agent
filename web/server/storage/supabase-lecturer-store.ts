@@ -1,7 +1,8 @@
 import { createClient } from '@supabase/supabase-js'
 import type { Campus } from '../../shared/campus'
+import { errorKinds, type ErrorKind } from '../../shared/error-kind'
 import type { StoredMastery } from '../student-model'
-import type { LecturerStore } from './lecturer-store'
+import type { LecturerStore, StoredMistakeKind } from './lecturer-store'
 
 export function createSupabaseLecturerStore({ url, secretKey }: {
   url: string
@@ -65,7 +66,9 @@ export function createSupabaseLecturerStore({ url, secretKey }: {
         if (enrollments.error) throw new Error(enrollments.error.message)
         if (history.error) throw new Error(history.error.message)
         const studentIds = enrollments.data.map(row => row.student_id)
-        const [students, masteries, unlocks] = await Promise.all([studentsIn(studentIds), masteriesIn(id, studentIds), unlocksIn(id, studentIds)])
+        const [students, masteries, unlocks, mistakes] = await Promise.all([
+          studentsIn(studentIds), masteriesIn(id, studentIds), unlocksIn(id, studentIds), mistakesIn(id, studentIds),
+        ])
         return {
           id,
           title,
@@ -88,6 +91,7 @@ export function createSupabaseLecturerStore({ url, secretKey }: {
             masteries: masteries.get(student.id) ?? [],
             unlocks: unlocks.get(student.id) ?? [],
           })),
+          mistakes,
         }
       }))
     },
@@ -120,6 +124,24 @@ export function createSupabaseLecturerStore({ url, secretKey }: {
     return byStudent
   }
 
+  // The kind of each checked Mistake record (ADR 0014) of the course's enrolled students. Only the
+  // columns the per-module counts need are selected: no observation, evidence or confidence.
+  async function mistakesIn(courseId: string, ids: string[]): Promise<StoredMistakeKind[]> {
+    const mistakes: StoredMistakeKind[] = []
+    if (ids.length === 0) return mistakes
+    const pageSize = 1000
+    for (let offset = 0; ; offset += pageSize) {
+      const result = await supabase.from('mistake_records').select('student_id, module_id, error_kind')
+        .eq('course_id', courseId).in('student_id', ids)
+        .order('id').range(offset, offset + pageSize - 1)
+      if (result.error) throw new Error(result.error.message)
+      for (const row of result.data) {
+        if (isErrorKind(row.error_kind)) mistakes.push({ studentId: row.student_id, moduleId: row.module_id, errorKind: row.error_kind })
+      }
+      if (result.data.length < pageSize) return mistakes
+    }
+  }
+
   async function studentsIn(ids: string[]): Promise<{ id: string, displayName: string, studentNumber: string, email: string, campus: Campus | null }[]> {
     if (ids.length === 0) return []
     const result = await supabase.from('student_directory')
@@ -135,4 +157,8 @@ export function createSupabaseLecturerStore({ url, secretKey }: {
       campus: row.campus,
     }))
   }
+}
+
+function isErrorKind(value: string): value is ErrorKind {
+  return (errorKinds as readonly string[]).includes(value)
 }

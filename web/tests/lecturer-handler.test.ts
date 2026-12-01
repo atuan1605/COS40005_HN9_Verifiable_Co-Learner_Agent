@@ -62,6 +62,9 @@ describe('lecturer handler', () => {
           // A student with no evidence yet has only the first module open.
           moduleStates: Object.fromEntries(pythonCourse.modules.map((module, index) => [module.id, index === 0 ? 'open' : 'closed'])),
         })),
+        mistakeKinds: pythonCourse.modules.map(({ id }) => ({
+          moduleId: id, total: 0, counts: { syntax: 0, runtime: 0, logic: 0, concept: 0, strategy: 0, slip: 0 },
+        })),
       }],
     })
   })
@@ -204,6 +207,64 @@ describe('lecturer handler', () => {
     ])
     expect(course.students.map(student => student.progress.mastered)).toEqual([1, 0])
     expect(JSON.stringify(response)).not.toContain('else@example.com')
+  })
+
+  // A checked Mistake record as stored, with the fields the aggregate must never carry.
+  const mistake = (studentId: string, moduleId: string, errorKind: 'syntax' | 'runtime' | 'logic' | 'concept' | 'strategy' | 'slip') => ({
+    studentId, moduleId, errorKind, evidenceRef: `evidence-${studentId}`, observation: `Observation about ${studentId}`,
+  })
+  const none = { syntax: 0, runtime: 0, logic: 0, concept: 0, strategy: 0, slip: 0 }
+
+  it('counts the Mistake records of each listed module by error kind, for the owned course\'s enrolled students only', async () => {
+    const store = createMemoryLecturerStore([
+      {
+        ...python,
+        students: [{ ...students[0]!, id: 'an-id' }, { ...students[1]!, id: 'binh-id' }],
+        mistakes: [
+          mistake('an-id', 'm1', 'logic'),
+          mistake('an-id', 'm1', 'logic'),
+          mistake('binh-id', 'm1', 'syntax'),
+          mistake('binh-id', 'm2', 'concept'),
+          // Not enrolled in this course, and a module the course no longer lists.
+          mistake('stranger-id', 'm1', 'slip'),
+          mistake('an-id', 'gone', 'runtime'),
+        ],
+      },
+      {
+        ...python,
+        ownerEmail: 'other@example.com',
+        id: 'other',
+        students: [{ ...students[0]!, id: 'an-id', email: 'else@example.com' }],
+        mistakes: [mistake('an-id', 'm1', 'strategy')],
+      },
+    ])
+
+    const response = await handleLecturer({ email: 'lecturer@example.com', lecturerEmails, store, courses: createMemoryCourseStore([small()]) })
+
+    expect(response.courses.map(course => course.id)).toEqual(['intro_python'])
+    expect(response.courses[0]!.mistakeKinds).toEqual([
+      { moduleId: 'm1', total: 3, counts: { ...none, logic: 2, syntax: 1 } },
+      { moduleId: 'm2', total: 1, counts: { ...none, concept: 1 } },
+      { moduleId: 'm3', total: 0, counts: none },
+      { moduleId: 'm4', total: 0, counts: none },
+    ])
+    const sent = JSON.stringify(response.courses[0]!.mistakeKinds)
+    for (const leaked of ['Observation', 'evidence-', 'an-id', 'binh-id', 'SWB']) expect(sent).not.toContain(leaked)
+
+    // The campus filter narrows the cohort the counts are drawn from.
+    const canTho = await handleLecturer({ email: 'lecturer@example.com', lecturerEmails, store, courses: createMemoryCourseStore([small()]), campus: 'Can Tho' })
+    expect(canTho.courses[0]!.mistakeKinds.slice(0, 2)).toEqual([
+      { moduleId: 'm1', total: 1, counts: { ...none, syntax: 1 } },
+      { moduleId: 'm2', total: 1, counts: { ...none, concept: 1 } },
+    ])
+  })
+
+  it('gives every listed module zero counts when no Mistake record exists', async () => {
+    const store = createMemoryLecturerStore([python])
+
+    const response = await handleLecturer({ email: 'lecturer@example.com', lecturerEmails, store, courses: createMemoryCourseStore([small()]) })
+
+    expect(response.courses[0]!.mistakeKinds).toEqual(['m1', 'm2', 'm3', 'm4'].map(moduleId => ({ moduleId, total: 0, counts: none })))
   })
 
   it('gives an administrator who owns no course no Course insights', async () => {
