@@ -4,9 +4,10 @@
 
 The public site is the Vercel project `cos40005-hn9-verifiable-co-learner-agent`
 (`cos40005-hn9-verifiable-co-learner.vercel.app`). Vercel builds the Nuxt app on each push to `main`.
-Its functions run in Frankfurt (`fra1`, set in `web/vercel.json`), next to the Supabase project in Ireland.
-The deployed server checks a submission by invoking the sandbox Lambda function in Sydney
-(`ap-southeast-2`). A developer machine with no function name still runs the same image locally.
+Its functions run in Sydney (`syd1`, set in `web/vercel.json`), next to the Supabase project
+`itqerroaegphqacmivhv` in Sydney (`ap-southeast-2`).
+The deployed server checks a submission by invoking the sandbox Lambda function in the same region.
+A developer machine with no function name still runs the same image locally.
 
 ## Developer machine
 
@@ -34,7 +35,7 @@ flowchart TB
     sandbox["<b>Sandbox</b><br/>colearner-sandbox image<br/>docker run, no network"]:::comp
   end
 
-  subgraph supa["Supabase cloud project: VerifiableCoLearnerAgents"]
+  subgraph supa["Supabase in Sydney: itqerroaegphqacmivhv"]
     direction TB
     auth["<b>Supabase Auth</b>"]:::ext
     db[("<b>Postgres database</b><br/>RLS")]:::db
@@ -70,7 +71,7 @@ flowchart TB
 | Node | Evidence in the repo |
 |---|---|
 | Developer machine, `pnpm dev` on port 3000 | `web/README.md` ("pnpm dev"), `web/playwright.config.ts` (`baseURL` `http://localhost:3000`, command `pnpm dev --port 3000`) |
-| Supabase cloud project | `web/.env.example` points `NUXT_PUBLIC_SUPABASE_URL` at a `*.supabase.co` URL; `web/README.md` says to use the team's Supabase project `VerifiableCoLearnerAgents`; `.mcp.json` points at the same project |
+| Supabase cloud project | `web/.env.example` points `NUXT_PUBLIC_SUPABASE_URL` at `https://itqerroaegphqacmivhv.supabase.co`; `web/README.md` names that Sydney project; `.mcp.json` points at the same project |
 | LLM provider | `nuxt.config.ts` default `modelBaseUrl: https://api.deepseek.com`; the administrator can change the model on `/admin`. In production a saved address other than `https://api.deepseek.com` is refused |
 | jsDelivr | `web/app/python/browser-worker.mjs` |
 | Sandbox image | `sandbox/Dockerfile`, started by `web/server/sandbox/container.ts` as `colearner-sandbox` (`NUXT_SANDBOX_IMAGE` overrides the name). Build it with `docker build -t colearner-sandbox sandbox` |
@@ -81,8 +82,8 @@ Two workflows live in `.github/workflows/`. Neither deploys the server. Vercel d
 
 | Workflow | When | What it runs | Credentials |
 |---|---|---|---|
-| `check.yml` | every pull request, and every push to `main` | In `web/`: `pnpm typecheck`, and `pnpm test` with `CHECK_SKIP_LIVE_SUPABASE=1`. Also `supabase db push --dry-run` against project ref `nopyjjyimtmvuucsirxb`, which does not write | `SUPABASE_ACCESS_TOKEN` for the dry-run only |
-| `schema-push.yml` | every push to `main`, queued, not cancelled mid-run | `supabase db push` for project ref `nopyjjyimtmvuucsirxb` (`VerifiableCoLearnerAgents`), without `--include-seed`. The CLI opens a temporary login role from the access token | `SUPABASE_ACCESS_TOKEN` |
+| `check.yml` | every pull request, and every push to `main` | In `web/`: `pnpm typecheck`, and `pnpm test` with `CHECK_SKIP_LIVE_SUPABASE=1`. Also `supabase db push --dry-run` against project ref `itqerroaegphqacmivhv`, which does not write | `SUPABASE_ACCESS_TOKEN` for the dry-run only |
+| `schema-push.yml` | every push to `main`, queued, not cancelled mid-run | `supabase db push` for project ref `itqerroaegphqacmivhv` (Sydney), without `--include-seed`. The CLI opens a temporary login role from the access token | `SUPABASE_ACCESS_TOKEN` |
 
 `check.yml` skips the Vitest files that sign in to the shared project (`*boundary*.test.ts` and `conversation-storage.test.ts`). Those still run from `pnpm test` on a machine that has `web/.env`. Playwright rehearsal is not in either workflow. A red Check does not block a merge until someone with admin marks the `typecheck`, `test`, and `migrations` jobs as required status checks. See ADR 0007. The Vitest migration files replay SQL in PGlite from an empty database. The dry-run is the check against the migration history of the shared project.
 
@@ -104,14 +105,14 @@ sandbox function set on the site. Put the saved model choice back to the real on
 
 The account owner does these steps. The change does not do them:
 
-1. Confirm the Vercel project's function region is Frankfurt (`web/vercel.json` sets `fra1`) and that its root
+1. Confirm the Vercel project's function region is Sydney (`web/vercel.json` sets `syd1`) and that its root
    directory is `web`, so the file is read.
 2. Apply the sandbox in `infra/sandbox`, and give the Vercel project its function name and access key.
 3. In Supabase Auth, add the public URL to Site URL and Redirect URLs.
 
 ## Deployed: the sandbox in Sydney
 
-The Vercel project runs the Nuxt server. `createSubmissionSandbox` invokes the Lambda function
+The Vercel project in Sydney runs the Nuxt server against the Sydney Supabase project. `createSubmissionSandbox` invokes the Lambda function
 when `NUXT_SANDBOX_FUNCTION` is set (`web/.env.example`; Nuxt reads it as `sandboxFunction`)
 and uses the payload as the sandbox result. The function runs the image in `sandbox/`, in private
 subnets with no outbound route. Lambda runs it as an unprivileged user, so the image's chroot
@@ -130,10 +131,15 @@ variables of the Vercel project, not files in the repo.
 flowchart LR
   classDef comp fill:#1f6fd0,stroke:#164f96,color:#ffffff
   classDef ext fill:#8a5a00,stroke:#5c3c00,color:#ffffff
+  classDef db fill:#0f766e,stroke:#0a4f4a,color:#ffffff
   linkStyle default stroke:#8b949e,stroke-width:1.5px
 
-  subgraph host["Vercel project: cos40005-hn9-verifiable-co-learner-agent"]
+  subgraph host["Vercel in Sydney (syd1): cos40005-hn9-verifiable-co-learner-agent"]
     server["<b>Turn and admin server</b><br/>Nuxt"]:::comp
+  end
+
+  subgraph data["Supabase ap-southeast-2 (Sydney)"]
+    db[("<b>Postgres</b><br/>itqerroaegphqacmivhv")]:::db
   end
 
   subgraph sydney["AWS ap-southeast-2 (Sydney)"]
@@ -142,16 +148,19 @@ flowchart LR
     sandbox["<b>Sandbox</b><br/>Lambda colearner-sandbox<br/>private subnets, no outbound route"]:::ext
   end
 
+  server -->|"Reads and appends records"| db
   server -->|"InvokeFunction: code and tests in,<br/>the report out"| sandbox
   registry -->|"Image"| sandbox
 
   style host fill:none,stroke:#8b949e,stroke-dasharray:5 4
+  style data fill:none,stroke:#8b949e,stroke-dasharray:5 4
   style sydney fill:none,stroke:#8b949e,stroke-dasharray:5 4
 ```
 
 | Node | Evidence in the repo |
 |---|---|
-| Vercel project | Vercel project `cos40005-hn9-verifiable-co-learner-agent`, production host `cos40005-hn9-verifiable-co-learner.vercel.app` |
+| Vercel project | Vercel project `cos40005-hn9-verifiable-co-learner-agent`, production host `cos40005-hn9-verifiable-co-learner.vercel.app`, functions in `syd1` (`web/vercel.json`) |
+| Sydney database | `web/.env.example` project `itqerroaegphqacmivhv` |
 | Sandbox function in Sydney | `infra/sandbox` (`ap-southeast-2`, `colearner-sandbox`), `web/server/sandbox/lambda.ts`, `web/nuxt.config.ts` (`sandboxFunction`, `sandboxRegion`) |
 | Registry | `infra/sandbox` `aws_ecr_repository.sandbox`, image built from `sandbox/Dockerfile` |
 

@@ -26,4 +26,4 @@ jobs:
       - name: Apply pending migrations
         env:
           SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
-        run: supabase db push --include-all --project-ref nopyjjyimtmvuucsirxb --yes
+        run: supabase db push --include-all --project-ref itqerroaegphqacmivhv --yes

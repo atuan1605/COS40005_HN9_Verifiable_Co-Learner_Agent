@@ -37,7 +37,7 @@ Then fill in `web/.env`:
 
 | Variable | What to put there |
 |---|---|
-| `NUXT_PUBLIC_SUPABASE_URL` | The Supabase project URL. Already set to the team project, `VerifiableCoLearnerAgents`. |
+| `NUXT_PUBLIC_SUPABASE_URL` | The Supabase project URL. Already set to the team's Sydney project, `itqerroaegphqacmivhv`. |
 | `NUXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | The project's publishable key, from the Supabase dashboard under Project Settings, API Keys. |
 | `NUXT_SUPABASE_SECRET_KEY` | The project's secret key, from the same page. Server only: never commit it and never prefix it with `NUXT_PUBLIC_`. |
 | `NUXT_MODEL` | `real` to call a language model, or `fake` for the scripted Teacher and Deskmate with no network and no key. |
@@ -49,7 +49,7 @@ Then fill in `web/.env`:
 
 To try the app without a model key, set `NUXT_MODEL=fake`. The Supabase keys are required either way.
 
-Team members get the Supabase keys from the `VerifiableCoLearnerAgents` project dashboard. If you do not have access to it, see [Using your own Supabase project](#using-your-own-supabase-project).
+Team members get the Supabase keys from the Sydney project (`itqerroaegphqacmivhv`) dashboard. If you do not have access to it, see [Using your own Supabase project](#using-your-own-supabase-project).
 
 ### 4. Run the app
 
@@ -116,6 +116,7 @@ To make a production build, run `pnpm build`, then `pnpm preview` to serve it lo
 |---|---|
 | [`web/`](web/) | The Nuxt app: `app/` (pages and components), `server/` (turn, VerifyShield, agents, course, student model), `tests/`, `e2e/` |
 | [`supabase/`](supabase/) | Database migrations and the demo seed |
+| [`web/scripts/sydney-migration/`](web/scripts/sydney-migration/) | One-off dump, restore, storage copy and parity check for the move to Sydney. Credentials and dumps stay outside the repository. |
 | [`docs/c4/`](docs/c4/README.md) | C4 architecture: context, containers, components, deployment |
 | [`docs/adr/`](docs/adr/) | Architecture decision records |
 | [`CONTEXT.md`](CONTEXT.md) | The project's domain language |

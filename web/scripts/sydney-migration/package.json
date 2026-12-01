@@ -1,0 +1,24 @@
+{
+  "name": "parity-check",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit",
+    "check": "node --experimental-strip-types src/cli.ts check",
+    "dump": "node --experimental-strip-types src/dump.ts",
+    "restore": "node --experimental-strip-types src/restore.ts",
+    "storage-copy": "node --experimental-strip-types src/storage-copy.ts",
+    "rewrite-image-urls": "node --experimental-strip-types src/rewrite-image-urls.ts"
+  },
+  "dependencies": {
+    "pg": "^8.16.3"
+  },
+  "devDependencies": {
+    "@electric-sql/pglite": "^0.5.16",
+    "@types/node": "^26.6.6",
+    "@types/pg": "^8.15.6",
+    "typescript": "^5.9.3",
+    "vitest": "^5.0.5"
+  }
+}
