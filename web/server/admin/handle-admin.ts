@@ -11,6 +11,7 @@ import type { CoLearnerRunLog } from '../storage/co-learner-run-log'
 import { verifyShieldEnabled, type VerifyShieldStore } from '../verify-shield'
 import { campusRule, isCampus, type Campus } from '../../shared/campus'
 import { isStudentNumber, studentNumberRule } from '../../shared/student-number'
+import type { ModelMode, ModelSettingsView } from '../../shared/model-settings'
 
 export class SignInRequiredError extends Error {
   readonly statusCode = 401
@@ -57,14 +58,6 @@ export class AdminNotFoundError extends Error {
   }
 }
 
-export interface AdminModelView {
-  provider: 'real' | 'fake'
-  apiKeyMask: string
-  baseUrl: string
-  modelName: string
-  saved: boolean
-}
-
 export interface AdminRequest {
   email: string | null
   adminEmails: string
@@ -88,7 +81,7 @@ export interface AdminRequest {
 }
 
 export interface AdminResponse {
-  model: AdminModelView
+  model: ModelSettingsView
   verifyShieldOn: boolean
   decisions: DecisionRecord[]
   // The hash chain, and only whether it still holds. The broken row stays in the database command.
@@ -116,8 +109,8 @@ export function isRoleCheck(body: unknown): boolean {
   return asksFor(body, 'role')
 }
 
-// The `testConnection` event asks the provider two questions and writes nothing, so the page gets its
-// answer without a settings read, a decision read or a directory read.
+// Test the form using the saved key if necessary, independently of decisions
+// and the student directory.
 export function isConnectionTest(body: unknown): boolean {
   return asksFor(body, 'testConnection')
 }
@@ -127,9 +120,8 @@ function asksFor(body: unknown, ...events: string[]): boolean {
   return typeof body === 'object' && body !== null && 'event' in body && events.includes(body.event as string)
 }
 
-// The two checks the administrator asked for, of the settings on the form and of nothing else: what is
-// saved stays as it was until the owner saves it. A provider that refuses or cannot be reached is
-// answered inside the report; only settings that describe no call at all are a fault.
+// Provider failures go in the connection report. The form describes the exact
+// settings under test, and invalid settings fail before a call.
 export async function handleConnectionTest(request: AdminRequest): Promise<ConnectionReport> {
   requireProductOwner(request)
   const form = modelForm(request.body, 'testConnection')
@@ -317,6 +309,9 @@ interface ModelForm {
   apiKey?: string
   baseUrl?: string
   modelName?: string
+  mode?: ModelMode
+  teacherModelName?: string
+  coLearnerModelName?: string
 }
 
 // The model settings as the page's form sends them, for the event named. A save and a connection test
@@ -327,11 +322,18 @@ function modelForm(body: unknown, event: string): ModelForm | null {
   if (!('provider' in body) || typeof body.provider !== 'string') {
     throw new ModelSettingsError('The model provider is missing.')
   }
+  const mode = optionalText(body, 'mode')
+  if (mode !== undefined && mode !== 'shared' && mode !== 'perAgent') {
+    throw new ModelSettingsError('Choose shared or separate models.')
+  }
   return {
     provider: body.provider,
     apiKey: optionalText(body, 'apiKey'),
     baseUrl: optionalText(body, 'baseUrl'),
     modelName: optionalText(body, 'modelName'),
+    mode,
+    teacherModelName: optionalText(body, 'teacherModelName'),
+    coLearnerModelName: optionalText(body, 'coLearnerModelName'),
   }
 }
 
@@ -349,25 +351,26 @@ async function settingsFromForm(form: ModelForm, request: AdminRequest): Promise
   const apiKey = form.apiKey !== undefined && form.apiKey.trim() !== ''
     ? form.apiKey
     : current.apiKey
+  const fake = form.provider.trim().toLowerCase() === 'fake'
+  if (fake && form.mode === 'perAgent') throw new ModelSettingsError('Separate model names require the real provider.')
+  const mode = form.mode ?? (fake ? 'shared' : current.mode ?? 'shared')
   return {
     provider: form.provider,
     apiKey,
     baseUrl: form.baseUrl ?? current.baseUrl,
     modelName: form.modelName ?? current.modelName,
+    mode,
+    ...(mode === 'perAgent' ? {
+      teacherModelName: form.teacherModelName ?? current.teacherModelName,
+      coLearnerModelName: form.coLearnerModelName ?? current.coLearnerModelName,
+    } : {}),
   }
 }
 
 async function settingsToStore(save: ModelForm, request: AdminRequest): Promise<ModelSettings> {
   const next = await settingsFromForm(save, request)
-
-  let choice
-  try {
-    choice = resolveModelChoice(next, { production: modelAddressLocked(request.production) })
-  }
-  catch (error) {
-    const message = error instanceof Error ? error.message : 'The model settings are not usable.'
-    throw new ModelSettingsError(message)
-  }
+  const options = { production: modelAddressLocked(request.production) }
+  const choice = resolveModelChoiceOrThrow(next, options)
 
   if (choice.kind === 'fake') {
     return {
@@ -375,6 +378,24 @@ async function settingsToStore(save: ModelForm, request: AdminRequest): Promise<
       apiKey: next.apiKey.trim(),
       baseUrl: next.baseUrl.trim().replace(/\/+$/, ''),
       modelName: next.modelName.trim(),
+      mode: 'shared',
+    }
+  }
+
+  if (next.mode === 'perAgent') {
+    const coLearner = resolveModelChoiceOrThrow(next, { ...options, role: 'coLearner' })
+    if (coLearner.kind !== 'real') throw new ModelSettingsError('Separate model names require the real provider.')
+    const report = await testConnection(next, options)
+    const failed = [
+      ...(!report.reply.ok || !report.toolCall.ok ? ['Teacher'] : []),
+      ...(!report.coLearner?.ok ? ['Co-learner'] : []),
+    ]
+    if (failed.length > 0) {
+      throw new ModelSettingsError(`Connection check failed for ${failed.join(' and ')}. Test the connection for details.`)
+    }
+    return {
+      provider: 'real', apiKey: choice.apiKey, baseUrl: choice.baseUrl, modelName: next.modelName.trim() || choice.model,
+      mode: 'perAgent', teacherModelName: choice.model, coLearnerModelName: coLearner.model,
     }
   }
 
@@ -383,23 +404,36 @@ async function settingsToStore(save: ModelForm, request: AdminRequest): Promise<
     apiKey: choice.apiKey,
     baseUrl: choice.baseUrl,
     modelName: choice.model,
+    mode: 'shared',
   }
 }
 
-async function present(store: ModelSettingsStore, env: ModelSettings): Promise<AdminModelView> {
+function resolveModelChoiceOrThrow(settings: ModelSettings, options: Parameters<typeof resolveModelChoice>[1]) {
+  try {
+    return resolveModelChoice(settings, options)
+  }
+  catch (error) {
+    throw new ModelSettingsError(error instanceof Error ? error.message : 'The model settings are not usable.')
+  }
+}
+
+async function present(store: ModelSettingsStore, env: ModelSettings): Promise<ModelSettingsView> {
   const saved = await store.read()
   const settings = saved ?? env
   const provider = settings.provider.trim().toLowerCase() || 'real'
   if (provider !== 'real' && provider !== 'fake') {
     throw new ModelSettingsError(`The model provider is "${provider}": name one of real, fake.`)
   }
-  return {
+  const view = {
     provider,
     apiKeyMask: maskApiKey(settings.apiKey.trim()),
     baseUrl: settings.baseUrl.trim().replace(/\/+$/, ''),
     modelName: settings.modelName.trim(),
     saved: saved !== null,
-  }
+  } as const
+  return settings.mode === 'perAgent'
+    ? { ...view, mode: 'perAgent', teacherModelName: settings.teacherModelName?.trim() ?? '', coLearnerModelName: settings.coLearnerModelName?.trim() ?? '' }
+    : { ...view, mode: 'shared' }
 }
 
 // The first few and last few characters are enough to recognise a key. A short

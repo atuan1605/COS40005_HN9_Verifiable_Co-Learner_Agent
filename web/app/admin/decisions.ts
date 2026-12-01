@@ -2,6 +2,7 @@
 // verdict drawer turns a decision's rule checks into plain English.
 
 import type { Campus } from '#shared/campus'
+import type { ModelSettingsView } from '#shared/model-settings'
 import type { StaffAccessEntry } from '#shared/staff-review'
 import type { CoLearnerRunOverview } from '#shared/co-learner-run-log'
 import { agentNames, maxToolSteps, type AddressedAgent, type RuleCheck, type ToolCallRecord } from '#shared/turn'
@@ -38,27 +39,6 @@ export interface DecisionView {
   // Absent on a decision recorded before they were kept.
   codeVersion?: string | null
   courseHistoryId?: number | null
-}
-
-export interface ModelSettingsView {
-  provider: 'real' | 'fake'
-  apiKeyMask: string
-  baseUrl: string
-  modelName: string
-  saved: boolean
-}
-
-// One answer of the connection test: whether the provider replied, how long it took, and what it said
-// when it did not. The API key is never in it.
-export interface ConnectionCheckView {
-  ok: boolean
-  ms: number
-  error?: string
-}
-
-export interface ConnectionReportView {
-  reply: ConnectionCheckView
-  toolCall: ConnectionCheckView
 }
 
 export interface AdminStudentView {

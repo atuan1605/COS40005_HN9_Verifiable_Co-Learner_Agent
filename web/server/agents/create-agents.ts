@@ -13,12 +13,11 @@ import {
   teacherRenderInstructions,
 } from './prompts'
 
-// The Teacher and the Deskmate on top of any language model: each agent is its own instructions and
-// its own view of the lesson, sent through the same two calls. Both are held to the one proposal
-// schema; which moves each may make is ruled on by the VerifyShield (ADR 0003).
-export function createAgents(languageModel: LanguageModel): Agents {
+// The Teacher proposes and renders. The Co-learner may use a separate model for
+// structured analysis, and defaults to the Teacher's model in shared mode.
+export function createAgents(languageModel: LanguageModel, analysisModel = languageModel): Agents {
   return {
-    ...(languageModel.analyse ? { coLearner: createCoLearner(languageModel.analyse.bind(languageModel)) } : {}),
+    ...(analysisModel.analyse ? { coLearner: createCoLearner(analysisModel.analyse.bind(analysisModel)) } : {}),
     teacher: {
       // The Teacher looks mastery up with its tools rather than reading it in the prompt. The loop
       // ends as the language model reports, which the tools keep for the decision log.

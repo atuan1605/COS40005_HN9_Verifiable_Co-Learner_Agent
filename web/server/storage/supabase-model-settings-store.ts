@@ -17,7 +17,8 @@ export function createSupabaseModelSettingsStore(options: {
     async read() {
       const result = await supabase
         .from('model_settings')
-        .select('provider, api_key, base_url, model_name')
+        // Read the singleton even while the new columns are being deployed.
+        .select()
         .eq('id', 1)
         .maybeSingle()
       if (result.error) throw new Error(result.error.message)
@@ -27,6 +28,11 @@ export function createSupabaseModelSettingsStore(options: {
         apiKey: result.data.api_key,
         baseUrl: result.data.base_url,
         modelName: result.data.model_name,
+        mode: result.data.model_mode ?? 'shared',
+        ...(result.data.model_mode === 'perAgent' ? {
+          teacherModelName: result.data.teacher_model_name,
+          coLearnerModelName: result.data.co_learner_model_name,
+        } : {}),
       }
     },
     async save(settings: ModelSettings) {
@@ -36,6 +42,9 @@ export function createSupabaseModelSettingsStore(options: {
         api_key: settings.apiKey,
         base_url: settings.baseUrl,
         model_name: settings.modelName,
+        model_mode: settings.mode ?? 'shared',
+        teacher_model_name: settings.mode === 'perAgent' ? settings.teacherModelName : null,
+        co_learner_model_name: settings.mode === 'perAgent' ? settings.coLearnerModelName : null,
       }, { onConflict: 'id' })
       if (result.error) throw new Error(result.error.message)
     },

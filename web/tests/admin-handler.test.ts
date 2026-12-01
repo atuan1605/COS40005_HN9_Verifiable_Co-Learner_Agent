@@ -9,6 +9,8 @@ import { createMemoryModelSettingsStore } from '../server/storage/model-settings
 import { createMemoryStudentDirectoryStore } from '../server/storage/student-directory'
 import { createMemoryVerifyShieldStore, verifyShieldForTurn } from '../server/verify-shield'
 import { createFakeSandbox } from '../server/sandbox'
+import { createMemoryActivityLog } from '../server/activity-recorder'
+import type { MistakeAnalysisRun } from '../server/storage/mistake-analysis-store'
 import { handleTurn } from '../server/turn/handle-turn'
 
 const owner = productOwnerAccount.email
@@ -99,6 +101,7 @@ describe('admin handler', () => {
       apiKeyMask: 'sk-…zz99',
       baseUrl: 'https://env.example',
       modelName: 'env-model',
+      mode: 'shared',
       saved: true,
     })
 
@@ -301,6 +304,7 @@ describe('admin handler', () => {
       apiKeyMask: 'sk-…zz99',
       baseUrl: 'https://env.example',
       modelName: 'env-model',
+      mode: 'shared',
       saved: false,
     })
     expect(JSON.stringify(viewed)).not.toContain(envKey)
@@ -812,12 +816,15 @@ describe('admin connection test', () => {
 
   // A provider that answers the two questions in order and keeps the headers the calls were sent
   // with. A string is the words the model wrote; `{ toolCall }` is a call of the proposal tool.
-  function scriptedConnection(replies: (string | { toolCall: string } | Response)[]): { authorities: string[] } {
+  function scriptedConnection(replies: (string | { toolCall: string } | Response)[]): { authorities: string[], models: string[] } {
     const authorities: string[] = []
+    const models: string[] = []
     let calls = 0
     vi.stubGlobal('fetch', async (input: RequestInfo | URL, init?: RequestInit) => {
       const request = input instanceof Request ? input : new Request(input, init)
       authorities.push(request.headers.get('authorization') ?? '')
+      const { model } = await request.json() as { model: string }
+      models.push(model)
       const reply = replies[calls++]
       if (reply === undefined) throw new Error('No scripted reply left.')
       if (reply instanceof Response) return reply
@@ -831,7 +838,7 @@ describe('admin connection test', () => {
         }],
       })
     })
-    return { authorities }
+    return { authorities, models }
   }
 
   it('answers the administrator both checks, and saves nothing', async () => {
@@ -843,6 +850,110 @@ describe('admin connection test', () => {
     expect(report.reply.ok).toBe(true)
     expect(report.toolCall.ok).toBe(true)
     expect(await store.read()).toBeNull()
+  })
+
+  it('tests both named models and keeps the saved settings if the Co-learner model fails', async () => {
+    const previous = { ...realEnv, baseUrl: 'https://api.deepseek.com' }
+    const store = createMemoryModelSettingsStore(previous)
+    const separate = {
+      ...form, mode: 'perAgent',
+      teacherModelName: 'teacher-test-model', coLearnerModelName: 'co-learner-test-model',
+    }
+    const refusal = () => Response.json({ error: { message: `Unknown model for ${savedKey}` } }, { status: 400 })
+    const provider = scriptedConnection(['Ready.', { toolCall: '{"proposal":"checked"}' }, refusal()])
+
+    const report = await handleConnectionTest(ownerRequest({ store, body: separate, production: true }))
+    expect(report).toMatchObject({ reply: { ok: true }, toolCall: { ok: true }, coLearner: { ok: false } })
+    expect(JSON.stringify(report)).not.toContain(savedKey)
+    expect(provider.models).toEqual(['teacher-test-model', 'teacher-test-model', 'co-learner-test-model'])
+    expect(provider.authorities).toEqual(Array(3).fill(`Bearer ${savedKey}`))
+
+    const save = scriptedConnection(['Ready.', { toolCall: '{"proposal":"checked"}' }, refusal()])
+    await expect(handleAdmin(ownerRequest({ store, body: { ...separate, event: 'save' }, production: true })))
+      .rejects.toMatchObject({ statusCode: 400, message: expect.stringContaining('Co-learner') })
+    expect(save.models).toEqual(provider.models)
+    expect(await store.read()).toEqual(previous)
+  })
+
+  it('rejects a separate configuration when the Teacher cannot call the proposal tool', async () => {
+    const store = createMemoryModelSettingsStore()
+    const provider = scriptedConnection(['Ready.', 'A reply in words.', '{"status":"ok"}'])
+
+    await expect(handleAdmin(ownerRequest({
+      store, production: true,
+      body: { ...form, event: 'save', mode: 'perAgent', teacherModelName: 'teacher-test-model', coLearnerModelName: 'co-learner-test-model' },
+    }))).rejects.toMatchObject({ statusCode: 400, message: expect.stringContaining('Teacher') })
+    expect(provider.models).toEqual(['teacher-test-model', 'teacher-test-model', 'co-learner-test-model'])
+    expect(await store.read()).toBeNull()
+  })
+
+  it('rejects a separate configuration when the Teacher supplies no proposal after tool-choice fallback', async () => {
+    const store = createMemoryModelSettingsStore()
+    const fallback = Response.json({ error: { message: 'This model requires tool_choice auto.' } }, { status: 400 })
+    const provider = scriptedConnection(['Ready.', fallback, { toolCall: '{"proposal":null}' }, '{"status":"ok"}'])
+
+    await expect(handleAdmin(ownerRequest({
+      store, production: true,
+      body: { ...form, event: 'save', mode: 'perAgent', teacherModelName: 'teacher-test-model', coLearnerModelName: 'co-learner-test-model' },
+    }))).rejects.toMatchObject({ statusCode: 400, message: expect.stringContaining('Teacher') })
+    expect(provider.models).toEqual(['teacher-test-model', 'teacher-test-model', 'teacher-test-model', 'co-learner-test-model'])
+    expect(await store.read()).toBeNull()
+  })
+
+  it.each(['shared', 'perAgent'] as const)('uses the saved %s model names for each role in a turn', async (mode) => {
+    const store = createMemoryModelSettingsStore()
+    const provider = scriptedConnection(['Ready.', { toolCall: '{"proposal":"checked"}' }, '{"status":"ok"}'])
+    const saved = await handleAdmin(ownerRequest({
+      store, production: true,
+      body: {
+        ...form, event: 'save', mode,
+        ...(mode === 'perAgent' ? { teacherModelName: 'teacher-test-model', coLearnerModelName: 'co-learner-test-model' } : {}),
+      },
+    }))
+    const teacher = mode === 'perAgent' ? 'teacher-test-model' : form.modelName
+    const coLearner = mode === 'perAgent' ? 'co-learner-test-model' : form.modelName
+    expect(saved.model).toMatchObject(mode === 'perAgent'
+      ? { mode, teacherModelName: teacher, coLearnerModelName: coLearner }
+      : { mode, modelName: teacher })
+    expect(provider.models).toEqual(mode === 'perAgent' ? [teacher, teacher, coLearner] : [])
+
+    const eventId = crypto.randomUUID()
+    const calls: { model: string, url: string, authorization: string }[] = []
+    vi.stubGlobal('fetch', async (input: RequestInfo | URL, init?: RequestInit) => {
+      const request = input instanceof Request ? input : new Request(input, init)
+      const body = await request.json() as { model: string, stream?: boolean, messages?: unknown }
+      calls.push({ model: body.model, url: request.url, authorization: request.headers.get('authorization') ?? '' })
+      const instructions = JSON.stringify(body.messages)
+      if (body.stream) return sse(realSentence)
+      if (!instructions.includes('You are the Co-learner')) {
+        return proposalReply(instructions, { type: 'answer_question', scope: 'getting_started' })
+      }
+      return Response.json({
+        choices: [{
+          message: { role: 'assistant', content: JSON.stringify({
+            mistakes: [{ evidenceRef: eventId, errorKind: 'runtime', observation: 'The name was read before it had a value.', confidence: 'medium' }],
+            pattern: 'new', suggestedFocus: 'concept',
+          }) },
+          finish_reason: 'stop',
+        }],
+      })
+    })
+    const runs: MistakeAnalysisRun[] = []
+    const state = await handleTurn({
+      sessionStudentId: signedInStudent,
+      body: {
+        event: 'run_finished', moduleId: 'getting_started', exerciseId: 'say_hello',
+        eventId, outcome: 'error', errorType: 'NameError', errorMessage: 'A name was not defined.',
+      },
+    }, createMemoryConversationStore({ [signedInStudent]: 'An' }), await agentsForTurn(store, realEnv, { production: true }), {
+      activity: createMemoryActivityLog(),
+      analysisRuns: { async record(run) { runs.push(run) } },
+    })
+
+    expect(calls.map(call => call.model)).toEqual([coLearner, teacher, teacher])
+    expect(calls.every(call => call.url === 'https://api.deepseek.com/chat/completions' && call.authorization === `Bearer ${savedKey}`)).toBe(true)
+    expect(runs).toMatchObject([{ source: 'run', outcome: 'ok' }])
+    expect(state.conversation.find(message => message.author === 'teacher')?.text).toBe(realSentence)
   })
 
   it('tests the settings on the form, not the ones already saved', async () => {

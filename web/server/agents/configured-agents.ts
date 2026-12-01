@@ -16,17 +16,23 @@ function logOnce(line: string): void {
 }
 
 export function createConfiguredAgents(settings: ModelSettings, options?: { production?: boolean, studentId?: string }): Agents {
-  const choice = resolveModelChoice(settings, { production: options?.production ?? false })
+  const production = options?.production ?? false
+  const choice = resolveModelChoice(settings, { production })
 
   if (choice.kind === 'real') {
     // The key is never logged and never named in an error.
     logOnce(`Language model: real, ${choice.baseUrl}, model ${choice.model}.`)
-    return createAgents(createRealLanguageModel({
+    const connection = {
       apiKey: choice.apiKey,
       baseUrl: choice.baseUrl,
-      model: choice.model,
       studentId: options?.studentId,
-    }))
+    }
+    const teacher = createRealLanguageModel({ ...connection, model: choice.model })
+    if (settings.mode !== 'perAgent') return createAgents(teacher)
+    const coLearner = resolveModelChoice(settings, { production, role: 'coLearner' })
+    return createAgents(teacher, coLearner.kind === 'real' && coLearner.model !== choice.model
+      ? createRealLanguageModel({ ...connection, model: coLearner.model })
+      : teacher)
   }
 
   logOnce('Language model: fake, scripted Teacher replies.')

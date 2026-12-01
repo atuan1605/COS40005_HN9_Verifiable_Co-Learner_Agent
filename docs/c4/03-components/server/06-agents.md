@@ -86,6 +86,8 @@ flowchart LR
 
 ## Co-learner
 
+The configured Teacher model proposes and renders. `createAgents` accepts a second model for the Co-learner's structured analysis. Both use the Teacher's model in shared mode.
+
 `co-learner.ts` builds a single structured request. A Submission supplies checked failures and lecturer feedback. A Run supplies its observed error. A Quiz answer supplies the chosen answer and its feedback. Background analysis supplies the student's own message and can return zero observations when the work is correct or unclear. Student-authored fields use the same data delimiters as the Teacher prompts. Approved observations reach the Teacher as advisory data.
 
 ## Verified imports

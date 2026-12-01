@@ -2,7 +2,8 @@
 import AdminHeader from '~/components/admin/AdminHeader.vue'
 import BusySpinner from '~/components/BusySpinner.vue'
 import { messageFrom } from '~/admin/message'
-import type { AdminPayload, ConnectionCheckView, ConnectionReportView } from '~/admin/decisions'
+import type { ConnectionCheck, ConnectionReport, ModelMode } from '#shared/model-settings'
+import type { AdminPayload } from '~/admin/decisions'
 
 definePageMeta({
   middleware: 'signed-in',
@@ -12,12 +13,15 @@ const provider = ref<'real' | 'fake'>('real')
 const apiKey = ref('')
 const baseUrl = ref('')
 const modelName = ref('')
+const mode = ref<ModelMode>('shared')
+const teacherModelName = ref('')
+const coLearnerModelName = ref('')
 const saving = ref(false)
 const saveError = ref('')
 const savedNotice = ref('')
 const testing = ref(false)
 const testError = ref('')
-const report = ref<ConnectionReportView | null>(null)
+const report = ref<ConnectionReport | null>(null)
 const verifyShieldOn = ref(true)
 const switching = ref(false)
 const switchError = ref('')
@@ -33,6 +37,9 @@ watch(data, (payload) => {
   provider.value = payload.model.provider
   baseUrl.value = payload.model.baseUrl
   modelName.value = payload.model.modelName
+  mode.value = payload.model.mode ?? 'shared'
+  teacherModelName.value = payload.model.teacherModelName ?? payload.model.modelName
+  coLearnerModelName.value = payload.model.coLearnerModelName ?? payload.model.modelName
   verifyShieldOn.value = payload.verifyShieldOn
 }, { immediate: true })
 
@@ -41,11 +48,17 @@ const unavailable = computed(() => Boolean(error.value) && !refused.value)
 const inputClass = 'min-h-11 rounded-sm px-[13px] py-[9px] text-base/6 md:min-h-0 md:text-sm/5'
 
 // The provider as the form holds it, sent as it is for a save and for a connection test alike.
+const separateModels = computed(() => provider.value === 'real' && mode.value === 'perAgent')
 const modelFields = computed(() => ({
   provider: provider.value,
   apiKey: apiKey.value,
   baseUrl: baseUrl.value,
   modelName: modelName.value,
+  mode: separateModels.value ? 'perAgent' : 'shared',
+  ...(separateModels.value ? {
+    teacherModelName: teacherModelName.value,
+    coLearnerModelName: coLearnerModelName.value,
+  } : {}),
 }))
 
 useHead({ title: 'Settings' })
@@ -96,18 +109,20 @@ async function testConnection() {
   testError.value = ''
   report.value = null
   testing.value = true
+  const fields = modelFields.value
   try {
-    report.value = await $fetch<ConnectionReportView>('/api/admin', { method: 'POST', body: { event: 'testConnection', ...modelFields.value } })
+    const result = await $fetch<ConnectionReport>('/api/admin', { method: 'POST', body: { event: 'testConnection', ...fields } })
+    if (fields === modelFields.value) report.value = result
   }
   catch (caught) {
-    testError.value = messageFrom(caught, 'The connection could not be tested.')
+    if (fields === modelFields.value) testError.value = messageFrom(caught, 'The connection could not be tested.')
   }
   finally {
     testing.value = false
   }
 }
 
-function checkText(label: string, check: ConnectionCheckView): string {
+function checkText(label: string, check: ConnectionCheck): string {
   return check.ok
     ? `${label} answered in ${check.ms} ms.`
     : `${label} failed after ${check.ms} ms: ${check.error ?? 'the provider did not answer.'}`
@@ -244,8 +259,21 @@ function checkText(label: string, check: ConnectionCheckView): string {
               :ui="{ base: inputClass }"
             />
           </label>
-          <label class="flex flex-col gap-1.5 text-xs font-medium leading-4 text-default">
-            <span>Model name</span>
+          <fieldset class="flex flex-col gap-2">
+            <legend class="text-xs font-medium leading-4 text-default">
+              Model selection
+            </legend>
+            <label class="flex items-center gap-2 text-sm text-default">
+              <input v-model="mode" type="radio" name="modelMode" value="shared" class="size-4">
+              Shared model
+            </label>
+            <label class="flex items-center gap-2 text-sm text-default">
+              <input v-model="mode" type="radio" name="modelMode" value="perAgent" class="size-4">
+              Separate model names
+            </label>
+          </fieldset>
+          <label v-if="!separateModels" class="flex flex-col gap-1.5 text-xs font-medium leading-4 text-default">
+            <span>Shared model name</span>
             <UInput
               v-model="modelName"
               type="text"
@@ -258,12 +286,40 @@ function checkText(label: string, check: ConnectionCheckView): string {
               :ui="{ base: inputClass }"
             />
           </label>
+          <template v-else>
+            <label class="flex flex-col gap-1.5 text-xs font-medium leading-4 text-default">
+              <span>Teacher model name</span>
+              <UInput
+                v-model="teacherModelName"
+                name="teacherModelName"
+                required
+                autocomplete="off"
+                color="neutral"
+                fixed
+                class="w-full"
+                :ui="{ base: inputClass }"
+              />
+            </label>
+            <label class="flex flex-col gap-1.5 text-xs font-medium leading-4 text-default">
+              <span>Co-learner model name</span>
+              <UInput
+                v-model="coLearnerModelName"
+                name="coLearnerModelName"
+                required
+                autocomplete="off"
+                color="neutral"
+                fixed
+                class="w-full"
+                :ui="{ base: inputClass }"
+              />
+            </label>
+          </template>
           <div class="flex flex-col gap-2">
             <UButton
               type="button"
               size="lg"
               :loading="testing"
-              :disabled="testing"
+              :disabled="testing || saving"
               :aria-busy="testing"
               class="min-h-11 self-start rounded-sm bg-accent text-on-accent px-4 py-2.5 text-sm font-medium shadow-xs hover:bg-accent-hover disabled:bg-accent md:min-h-0"
               @click="testConnection"
@@ -283,16 +339,23 @@ function checkText(label: string, check: ConnectionCheckView): string {
             >
               <ul class="flex flex-col gap-1 text-xs leading-4">
                 <li :class="report.reply.ok ? 'text-emerald-700' : 'text-rose-700'">
-                  {{ checkText('Plain reply', report.reply) }}
+                  {{ checkText(report.coLearner ? 'Teacher reply' : 'Plain reply', report.reply) }}
                 </li>
                 <li :class="report.toolCall.ok ? 'text-emerald-700' : 'text-rose-700'">
-                  {{ checkText('Tool call', report.toolCall) }}
+                  {{ checkText(report.coLearner ? 'Teacher tool call' : 'Tool call', report.toolCall) }}
+                </li>
+                <li
+                  v-if="report.coLearner"
+                  :class="report.coLearner.ok ? 'text-emerald-700' : 'text-rose-700'"
+                >
+                  {{ checkText('Co-learner structured response', report.coLearner) }}
                 </li>
               </ul>
             </div>
             <p class="text-xs leading-4 text-muted">
-              Two calls with the settings above, saving nothing: one answer in words, and one proposal
-              asked for as a tool call. A key left blank is the key in effect.
+              {{ separateModels
+                ? 'Both models must pass their connection checks before these settings can be saved.'
+                : 'Checks a plain reply and a tool call for the shared model.' }}
             </p>
           </div>
         </div>
@@ -315,7 +378,7 @@ function checkText(label: string, check: ConnectionCheckView): string {
           block
           size="lg"
           :loading="saving"
-          :disabled="saving"
+          :disabled="saving || testing"
           :aria-busy="saving"
           class="min-h-11 rounded-sm bg-accent text-on-accent px-4 py-2.5 text-sm font-medium shadow-xs hover:bg-accent-hover active:bg-accent-hover disabled:bg-accent md:min-h-0"
         >
