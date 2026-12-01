@@ -50,6 +50,8 @@ export interface CoursePreviewModule {
     choices: readonly [string, string, string, string]
     correctIndex: 0 | 1 | 2 | 3
     explanation: string
+    // Feedback written for a choice, by choice index.
+    choiceFeedback?: Partial<Record<0 | 1 | 2 | 3, string>>
     teacherOnly: true
   }[]
   exercises: {

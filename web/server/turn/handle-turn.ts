@@ -1669,7 +1669,12 @@ function presentExercise(exercise: Exercise): CurrentExercise {
     title: exercise.title,
     statement: exercise.statement,
     starterCode: exercise.starterCode,
-    tests: exercise.tests,
+    // Test feedback is the lecturer's, sent only in the course preview.
+    tests: [
+      { name: exercise.tests[0].name, expression: exercise.tests[0].expression, expected: exercise.tests[0].expected },
+      { name: exercise.tests[1].name, expression: exercise.tests[1].expression, expected: exercise.tests[1].expected },
+      { name: exercise.tests[2].name, expression: exercise.tests[2].expression, expected: exercise.tests[2].expected },
+    ],
   }
 }
 

@@ -32,6 +32,8 @@ export interface ExerciseCheck {
   name: string
   expression: string
   expected: string
+  // What the lecturer says when this test fails, when they wrote any.
+  feedback?: string
 }
 
 export interface ExerciseChoice {

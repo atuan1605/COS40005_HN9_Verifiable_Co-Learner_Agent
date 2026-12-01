@@ -52,7 +52,7 @@ A student's membership of a course. A student studies only the courses they are 
 _Avoid_: registration, subscription
 
 **Course spec**:
-The single file that declares everything a course contains: its parts, modules in order, and each module's materials, quiz, exercises, hint ladder and misconception responses, plus what counts as out of course. A lecturer edits it as a course draft or imports it whole, and it takes effect only when published whole; the course is whatever its published spec says.
+The single file that declares everything a course contains: its parts, modules in order, and each module's materials, quiz, exercises, hint ladder and misconception responses, plus what counts as out of course. A test or a quiz choice may also carry the lecturer's optional feedback. A lecturer edits it as a course draft or imports it whole, and it takes effect only when published whole; the course is whatever its published spec says.
 _Avoid_: syllabus, course file, curriculum
 
 **Course draft**:

@@ -22,6 +22,7 @@ export function coursePreview(spec: CourseSpec, draft: boolean): CoursePreview {
             choices: question.choices,
             correctIndex: question.correctIndex,
             explanation: question.explanation,
+            ...(question.choiceFeedback ? { choiceFeedback: { ...question.choiceFeedback } } : {}),
             teacherOnly: true as const,
           }))
         : [],
@@ -31,7 +32,7 @@ export function coursePreview(spec: CourseSpec, draft: boolean): CoursePreview {
             title: exercise.title,
             statement: exercise.statement,
             starterCode: exercise.starterCode,
-            tests: exercise.tests,
+            tests: [{ ...exercise.tests[0] }, { ...exercise.tests[1] }, { ...exercise.tests[2] }],
           }))
         : [],
       hintLadder: module.content

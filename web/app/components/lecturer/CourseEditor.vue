@@ -132,6 +132,36 @@ function addBlock(type: MaterialBlock['type']) {
   content.materials.push(block)
 }
 
+type ChoiceFeedback = Partial<Record<0 | 1 | 2 | 3, string>>
+
+// Emptying the box clears the feedback, so a saved draft never carries a blank
+// value the parser would refuse.
+function setTestFeedback(test: { feedback?: string }, value: string) {
+  if (value.trim() === '') delete test.feedback
+  else test.feedback = value
+}
+
+function setChoiceFeedback(question: { choiceFeedback?: ChoiceFeedback }, index: number, value: string) {
+  const key = index as 0 | 1 | 2 | 3
+  const feedback: ChoiceFeedback = { ...question.choiceFeedback }
+  if (value.trim() === '') delete feedback[key]
+  else feedback[key] = value
+  if (Object.keys(feedback).length === 0) delete question.choiceFeedback
+  else question.choiceFeedback = feedback
+}
+
+function choiceFeedbackFor(question: { choiceFeedback?: ChoiceFeedback }, index: number): string {
+  return question.choiceFeedback?.[index as 0 | 1 | 2 | 3] ?? ''
+}
+
+function writeTestFeedback(test: { feedback?: string }, event: Event) {
+  setTestFeedback(test, (event.target as HTMLTextAreaElement).value)
+}
+
+function writeChoiceFeedback(question: { choiceFeedback?: ChoiceFeedback }, index: number, event: Event) {
+  setChoiceFeedback(question, index, (event.target as HTMLTextAreaElement).value)
+}
+
 async function uploadImage(event: Event, block: Extract<MaterialBlock, { type: 'image' }>) {
   const input = event.target as HTMLInputElement
   const file = input.files?.[0]
@@ -266,9 +296,14 @@ function moveBlock(index: number, delta: number) {
           <label class="text-sm">Quiz question<input v-model="question.prompt" class="mt-1 min-h-11 w-full rounded-sm border border-ink-300 px-3"></label>
           <fieldset class="flex flex-col gap-2">
             <legend class="text-sm">Choices (mark the correct one)</legend>
-            <div v-for="(choice, choiceIndex) in question.choices" :key="choiceIndex" class="flex items-center gap-2">
-              <input v-model="question.correctIndex" type="radio" :name="`correct-${question.id}`" :value="choiceIndex" class="size-5" :aria-label="`Choice ${choiceIndex + 1} is correct`">
-              <input v-model="question.choices[choiceIndex]" class="min-h-11 min-w-0 flex-1 rounded-sm border border-ink-300 px-3 text-sm" :aria-label="`Choice ${choiceIndex + 1}`">
+            <div v-for="(choice, choiceIndex) in question.choices" :key="choiceIndex" class="flex flex-col gap-1">
+              <div class="flex items-center gap-2">
+                <input v-model="question.correctIndex" type="radio" :name="`correct-${question.id}`" :value="choiceIndex" class="size-5" :aria-label="`Choice ${choiceIndex + 1} is correct`">
+                <input v-model="question.choices[choiceIndex]" class="min-h-11 min-w-0 flex-1 rounded-sm border border-ink-300 px-3 text-sm" :aria-label="`Choice ${choiceIndex + 1}`">
+              </div>
+              <label class="text-xs text-ink-600">Feedback for choice {{ choiceIndex + 1 }}
+                <textarea :value="choiceFeedbackFor(question, choiceIndex)" rows="2" class="mt-1 w-full rounded-sm border border-ink-300 p-2 text-sm" :aria-label="`Feedback for choice ${choiceIndex + 1}`" @input="writeChoiceFeedback(question, choiceIndex, $event)" />
+              </label>
             </div>
           </fieldset>
           <label class="text-sm">Explanation<textarea v-model="question.explanation" rows="2" class="mt-1 w-full rounded-sm border border-ink-300 p-2" /></label>
@@ -278,6 +313,12 @@ function moveBlock(index: number, delta: number) {
           <textarea v-model="exercise.statement" rows="3" class="w-full rounded-sm border border-ink-300 p-2 text-sm" :aria-label="`Statement for ${exercise.title}`" />
           <textarea v-model="exercise.starterCode" rows="3" class="w-full rounded-sm border border-ink-300 p-2 font-mono text-sm" :aria-label="`Starter code for ${exercise.title}`" />
           <textarea v-model="exercise.referenceSolution" rows="3" class="w-full rounded-sm border border-ink-300 p-2 font-mono text-sm" :aria-label="`Reference solution for ${exercise.title}`" />
+          <div v-for="(test, testIndex) in exercise.tests" :key="testIndex" class="flex flex-col gap-1 rounded-sm border border-ink-200 p-2">
+            <p class="text-xs text-ink-600">Test {{ testIndex + 1 }}: {{ test.name }} checks <code>{{ test.expression }}</code> is <code>{{ test.expected }}</code></p>
+            <label class="text-sm">Feedback for test {{ testIndex + 1 }}
+              <textarea :value="test.feedback ?? ''" rows="2" class="mt-1 w-full rounded-sm border border-ink-300 p-2" :aria-label="`Feedback for test ${testIndex + 1}`" @input="writeTestFeedback(test, $event)" />
+            </label>
+          </div>
         </div>
         <div v-for="response in selected.content.misconceptionResponses" :key="response.id">
           <label class="text-sm">Misconception {{ response.id }}
