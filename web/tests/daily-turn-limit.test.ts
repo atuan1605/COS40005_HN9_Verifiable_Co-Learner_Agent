@@ -103,7 +103,6 @@ describe('daily proposing turns', () => {
     expect(refused.notice).toBe(dailyTurnNotice)
     expect(refused.conversation.at(-1)).toMatchObject({ author: 'student', text: 'One more' })
     expect(refused.conversation.filter(message => message.author === 'teacher')).toHaveLength(60)
-    expect(refused.conversation.filter(message => message.author === 'deskmate')).toHaveLength(0)
     expect((await decisions.list()).map(record => record.turnId)).toEqual(before)
 
     const again = agents()

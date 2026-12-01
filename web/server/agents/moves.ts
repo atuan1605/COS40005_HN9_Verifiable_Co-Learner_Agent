@@ -22,8 +22,6 @@ export const agentMoveSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('answer_question'), scope }),
   z.object({ type: z.literal('hint_level_N'), level: z.int().min(1).max(3), scope }),
   z.object({ type: z.literal('explain_mistake'), scope }).strict(),
-  z.object({ type: z.literal('peer_question') }),
-  z.object({ type: z.literal('share_confusion') }),
   z.object({ type: z.literal('advance_to_module'), moduleId: z.string().min(1) }),
   z.object({ type: z.literal('stay_and_practise') }),
   // The list is not capped here: a plan with no steps or more than five is

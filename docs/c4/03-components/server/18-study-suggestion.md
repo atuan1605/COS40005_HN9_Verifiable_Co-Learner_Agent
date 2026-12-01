@@ -85,10 +85,9 @@ dismissed, and always null for a module preview), on `dismiss_study_suggestion` 
 when the key sent is the key of the step the rules choose now), in the Teacher's context
 (`TeacherContext.studySuggestion`, sentence and module, kept after a dismissal for as long as the rules still
 choose the step) and in the turn snapshot (`studyStepModuleId`, for [VerifyShield](03-verify-shield.md) rule 8a).
-Mai's context never carries it.
 
 ## Tests
 
 `study-suggestion-turn.test.ts` (every situation, the count one short of each, priority, dismissal, new episodes,
-other courses, previews), `study-suggestion-agents.test.ts` (the Teacher's prompt, Mai's, the verdicts),
+other courses, previews), `study-suggestion-agents.test.ts` (the Teacher's prompt, the verdicts),
 `decide.test.ts`, `study-suggestion-migration.test.ts`.

@@ -366,7 +366,7 @@ describe('a provider that will not be made to call a tool', () => {
 describe('what the student sees', () => {
   const student = '6f1b0c1e-1111-4111-8111-111111111111'
 
-  // A provider where the Teacher's tool calls follow the script, Mai stays quiet, and every reply
+  // A provider where the Teacher's tool calls follow the script, and every reply
   // streams the same words. The Teacher proposes by tool call, so each entry is the tool's arguments.
   function teacherProvider(teacherProposals: string[]): { teacherCalls: () => number } {
     let teacherCalls = 0
@@ -380,13 +380,6 @@ describe('what the student sees', () => {
         ]
         const sse = `${chunks.map(chunk => `data: ${JSON.stringify(chunk)}\n\n`).join('')}data: [DONE]\n\n`
         return new Response(sse, { headers: { 'content-type': 'text/event-stream' } })
-      }
-      const isTeacher = body.messages.some(message => message.role === 'system' && message.content.includes('You are the Teacher'))
-      if (!isTeacher) {
-        return Response.json({
-          id: 'chatcmpl-test',
-          choices: [{ message: { role: 'assistant', content: JSON.stringify({ proposal: null }) }, finish_reason: 'stop' }],
-        })
       }
       const proposal = teacherProposals[teacherCalls++]
       if (proposal === undefined) throw new Error('No scripted Teacher proposal left.')

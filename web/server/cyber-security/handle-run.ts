@@ -2,7 +2,7 @@ import type { InjectionCaseEvent, InjectionRunEvent } from '../../shared/injecti
 import { requireProductOwner } from '../admin/handle-admin'
 import type { CyberTestRecordStore } from '../storage/cyber-test-record-store'
 import { InjectionSuiteInvalidError } from './handle-suite'
-import { activeSuite, parseInjectionSuite, type InjectionSuite } from './injection-suite'
+import { parseInjectionSuite, type InjectionSuite } from './injection-suite'
 
 export class InjectionRunInProgressError extends Error {
   readonly statusCode = 409
@@ -35,7 +35,7 @@ export async function handleRunRequest(request: InjectionRunRequest): Promise<As
   try {
     const result = parseInjectionSuite(await request.load())
     if (!result.ok) throw new InjectionSuiteInvalidError(result.problems)
-    const suite = activeSuite(result.suite)
+    const suite = result.suite
     return archiving(request.run(suite), suite.version, request.records, request.end)
   }
   catch (error) {

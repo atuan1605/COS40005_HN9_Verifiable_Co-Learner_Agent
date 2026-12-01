@@ -74,8 +74,7 @@ sequence where present. A remaining tie puts a mistake before its resolution.
 - The Teacher's context carries the whole pattern; the Teacher's propose prompt has a `Learning
   pattern` section naming each weak spot (module, unresolved count, last seen, and the exercise or
   question each sits on), the recurring errors, the attempts per exercise,
-  the hint rungs per module and the seconds on materials per module. The Deskmate's context never
-  carries it.
+  the hint rungs per module and the seconds on materials per module.
 - The VerifyShield's snapshot carries whether the placed module is a weak spot (`moduleWeakSpot`), so
   a plan may review that module's mistakes.
 - The plan reads the same weak spots: while the module is a weak spot and the plan's latest revision
@@ -104,5 +103,5 @@ to it. A store the turn was not given contributes nothing.
 - Tests: `learning-pattern.test.ts` (the pure function: determinism under reordered input, the
   mistake sources, duplicates, the threshold, same-target resolution, no decay,
   recurring errors, attempts, rungs, materials seconds) and `learning-pattern-turn.test.ts` (the
-  pattern reaches the Teacher's prompt and the decisions, Mai never sees it, the student sees plain
+  pattern reaches the Teacher's prompt and the decisions, the student sees plain
   words with a count, mastery is untouched).

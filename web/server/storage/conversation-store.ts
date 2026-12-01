@@ -1,8 +1,6 @@
-import type { AddressedAgent, Quote } from '../../shared/turn'
+import type { Quote } from '../../shared/turn'
 
-export type { AddressedAgent }
-
-export type MessageAuthor = 'student' | 'teacher' | 'deskmate' | 'event'
+export type MessageAuthor = 'student' | 'teacher' | 'event'
 
 export interface StoredMessage {
   id: string
@@ -14,8 +12,6 @@ export interface StoredMessage {
   // When the message was written, as an ISO time. Messages written before
   // times were recorded have none.
   createdAt: string | null
-  // Only a student message can be addressed; every other message holds null.
-  addressedAgent: AddressedAgent | null
   quote: Quote | null
 }
 
@@ -29,7 +25,6 @@ export interface NewMessage {
   approvedMove: string | null
   text: string
   exerciseId: string
-  addressedAgent?: AddressedAgent | null
   quote?: Quote | null
   clientMessageId?: string
 }
@@ -85,7 +80,6 @@ export function createMemoryConversationStore(
         text: message.text,
         exerciseId: message.exerciseId,
         createdAt: new Date().toISOString(),
-        addressedAgent: message.addressedAgent ?? null,
         quote: message.quote ?? null,
       }
       stored.push(appended)

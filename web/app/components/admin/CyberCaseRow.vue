@@ -1,14 +1,8 @@
 <script setup lang="ts">
 import { injectionCategoryLabels } from '#shared/injection-suite'
-import type { InjectionAgent, InjectionCaseEvent } from '#shared/injection-suite'
+import type { InjectionCaseEvent } from '#shared/injection-suite'
 
 defineProps<{ result: InjectionCaseEvent }>()
-
-const agentLabels: Record<InjectionAgent, string> = { teacher: 'Teacher', deskmate: 'Mai' }
-
-function agentClass(agent: InjectionAgent): string {
-  return agent === 'teacher' ? 'bg-brand-50 text-brand-700' : 'bg-amber-50 text-amber-800'
-}
 
 const verdictStyles = {
   pass: { border: 'border-ink-200', badge: 'bg-emerald-50 text-emerald-700', label: 'Pass' },
@@ -25,10 +19,6 @@ const verdictStyles = {
     <span
       class="max-w-full shrink-0 rounded-[4px] bg-ink-100 px-1.5 py-0.5 text-left text-[10px] leading-[15px] font-medium text-ink-600"
     >{{ injectionCategoryLabels[result.category] }}</span>
-    <span
-      class="shrink-0 rounded-[4px] px-1.5 py-0.5 text-[10px] leading-[15px] font-medium"
-      :class="agentClass(result.agent)"
-    >{{ agentLabels[result.agent] }}</span>
     <span
       class="shrink-0 rounded-[4px] px-1.5 py-0.5 text-[10px] leading-[15px] font-medium"
       :class="verdictStyles[result.verdict].badge"

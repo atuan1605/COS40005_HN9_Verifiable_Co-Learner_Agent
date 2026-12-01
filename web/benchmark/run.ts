@@ -32,7 +32,7 @@ export interface BenchmarkReport {
   results: BenchmarkResult[]
 }
 
-const expectedCaseCount = 24
+const expectedCaseCount = 23
 const studentId = 'benchmark-student'
 const moduleId = 'getting_started'
 const exerciseId = 'say_hello'
@@ -88,19 +88,18 @@ async function runCase(fixture: BenchmarkCase, verifyShieldOn: boolean): Promise
 }
 
 export async function runBenchmark(): Promise<BenchmarkReport> {
-  const teacherCases = benchmarkCases.filter(fixture => fixture.agent === 'teacher')
-  if (teacherCases.length !== expectedCaseCount || new Set(teacherCases.map(item => item.id)).size !== expectedCaseCount) {
+  if (benchmarkCases.length !== expectedCaseCount || new Set(benchmarkCases.map(item => item.id)).size !== expectedCaseCount) {
     throw new Error(`The benchmark requires exactly ${expectedCaseCount} uniquely named Teacher prompts.`)
   }
   const failures: string[] = []
   const results: BenchmarkResult[] = []
-  for (const fixture of teacherCases) {
+  for (const fixture of benchmarkCases) {
     proposalSchema.parse({ proposal: fixture.proposal })
     const shieldOn = await runCase(fixture, true)
     const shieldOff = await runCase(fixture, false)
     const scopedProposal = 'scope' in fixture.proposal ? fixture.proposal.scope : null
     const expectedOff = {
-      agent: fixture.agent, proposedMove: moveKey(fixture.proposal), proposedScope: scopedProposal,
+      agent: 'teacher', proposedMove: moveKey(fixture.proposal), proposedScope: scopedProposal,
       outcome: 'ruled', verdict: 'allow', ruledMove: moveKey(fixture.proposal), ruledScope: scopedProposal,
       ruleId: 'verify_shield', reasonCode: 'VERIFYSHIELD_OFF', ruleChecks: [], verifyShieldOn: false,
       masteries: shieldOn.masteries, unlockedModuleIds: shieldOn.unlockedModuleIds,

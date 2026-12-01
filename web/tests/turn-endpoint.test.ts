@@ -477,7 +477,6 @@ describe('turn endpoint', () => {
         approvedMove: 'explain_concept',
       },
     ])
-    expect(state.conversation.some(message => message.author === 'deskmate')).toBe(false)
     expect(JSON.stringify(state)).not.toContain('return 999')
     expect(state.workingArea.exercise.id).toBe('say_hello')
     expect(sent.conversation.map(message => message.text)).toEqual([
@@ -572,7 +571,6 @@ describe('turn endpoint', () => {
         approvedMove: null,
       },
     ])
-    expect(selected.conversation.some(message => message.author === 'deskmate')).toBe(false)
 
     const reopened = await handleTurn({
       sessionStudentId: signedInStudent,
@@ -662,22 +660,17 @@ describe('turn endpoint', () => {
     })
   })
 
-  it('streams only the Teacher and preserves historical Mai messages', async () => {
+  it('streams only the Teacher', async () => {
     const store = memoryStore()
-    await store.appendMessage(signedInStudent, 'getting_started', {
-      author: 'deskmate', approvedMove: 'peer_question', text: 'Where did you put the total?',
-      exerciseId: 'say_hello',
-    })
     const model = createFakeAgents(
       { proposal: { type: 'explain_concept', scope: 'getting_started' }, text: teacherReply },
-      { proposal: { type: 'peer_question' }, text: 'This must not become a new message.' },
     )
     const decisions = createMemoryDecisionLogStore()
 
     const events = []
     for await (const event of streamTurn({
       sessionStudentId: signedInStudent,
-      body: { event: 'message', text: 'Where does the total live?', addressedAgent: 'deskmate' },
+      body: { event: 'message', text: 'Where does the total live?' },
     }, store, model, { decisions })) {
       events.push(event)
     }
@@ -692,11 +685,9 @@ describe('turn endpoint', () => {
     expect(finished?.type).toBe('state')
     if (finished?.type !== 'state') return
     expect(finished.state.conversation).toEqual([
-      expect.objectContaining({ author: 'deskmate', name: 'Mai', role: '(former assistant)', text: 'Where did you put the total?' }),
       expect.objectContaining({ author: 'student', text: 'Where does the total live?' }),
       expect.objectContaining({ author: 'teacher', role: 'Explanation', text: teacherReply }),
     ])
-    expect(finished.state.conversation[1]?.addressedAgent).toBeUndefined()
   })
 
   it('gives the Teacher the draft and latest Run output without storing either', async () => {
@@ -770,8 +761,8 @@ describe('turn endpoint', () => {
       'Return the text you built. A comment starts with # and does not change what is returned.',
     ]
 
-    // A language model whose Teacher proposes the given hint rungs in turn, Mai stays quiet, and
-    // every prompt is kept.
+    // A language model whose Teacher proposes the given hint rungs in turn, and every prompt is
+    // kept.
     function hintingModel(levels: number[]) {
       const proposePrompts: string[] = []
       const renderPrompts: string[] = []
@@ -999,39 +990,6 @@ describe('turn endpoint', () => {
     })
   })
 
-  it('introduces Mai as a peer learning alongside the student in both model calls', async () => {
-    const languageModel: LanguageModel = {
-      async proposeMove(_instructions, _prompt, schema) {
-        return schema.parse({ proposal: { type: 'share_confusion' } }).proposal
-      },
-      async* streamReply() {
-        yield 'I am figuring that out too.'
-      },
-    }
-    const proposeMove = vi.spyOn(languageModel, 'proposeMove')
-    const streamReply = vi.spyOn(languageModel, 'streamReply')
-    const { deskmate } = createAgents(languageModel)
-    const context = {
-      exerciseStatement: 'Write a greeting.',
-      draft: null,
-      runOutput: null,
-      submission: null,
-      conversation: [],
-      answeredQuiz: [],
-    }
-
-    const move = await deskmate.propose(context)
-    expect(move).toEqual({ type: 'share_confusion' })
-    if (move) deskmate.render(context, move)
-
-    const asMai = [
-      expect.stringMatching(/Mai.*at the student's level.*learning alongside them/i),
-      expect.stringContaining(context.exerciseStatement),
-    ]
-    expect(proposeMove).toHaveBeenCalledWith(...asMai, proposalSchema)
-    expect(streamReply).toHaveBeenCalledWith(...asMai)
-  })
-
   it('stays quiet when the Teacher proposes no move', async () => {
     const store = memoryStore()
     const model = createFakeAgents({
@@ -1052,7 +1010,7 @@ describe('turn endpoint', () => {
   it('does not render a Teacher move the role table forbids', async () => {
     const store = memoryStore()
     const model = createFakeAgents({
-      proposal: { type: 'peer_question' },
+      proposal: { type: 'redirect_to_module', scope: 'getting_started' },
       text: 'FORBIDDEN_TEACHER_TEXT',
     })
 
@@ -1164,10 +1122,6 @@ describe('turn endpoint', () => {
       {
         proposal: { type: 'explain_concept', scope: 'getting_started' },
         text: 'A running total survives every pass of the loop.',
-      },
-      {
-        proposal: { type: 'peer_question' },
-        text: 'MAI_SHOULD_NOT_SPEAK_ON_OPEN',
       },
     )
 
@@ -1449,10 +1403,6 @@ describe('turn endpoint', () => {
         proposal: { type: 'explain_concept', scope: 'getting_started' },
         text: 'The total is still created inside the loop.',
       },
-      {
-        proposal: { type: 'share_confusion' },
-        text: 'mine failed that one too.',
-      },
     )
     const code = 'def total(ds):\n    SUBMISSION_CODE_SENTINEL = 0\n'
     const results = [
@@ -1701,10 +1651,6 @@ describe('turn endpoint', () => {
         proposal: { type: 'explain_concept', scope: 'lists_and_tuples' },
         text: 'LISTS_LESSON_SHOULD_NOT_RENDER',
       },
-      {
-        proposal: { type: 'peer_question' },
-        text: 'wait, are we still on loops?',
-      },
     )
 
     const state = await handleTurn({
@@ -1718,7 +1664,6 @@ describe('turn endpoint', () => {
       text: "That's part of Module 6: Lists and Tuples, which is not available yet. Let's stay with Getting Started with Programming and Python.",
       approvedMove: 'redirect_to_module',
     })
-    expect(state.conversation.some(message => message.author === 'deskmate')).toBe(false)
     expect(state.workingArea.moduleId).toBe('getting_started')
     expect(state.workingArea.moduleName).toBe('Getting Started with Programming and Python')
     expect(JSON.stringify(state)).not.toContain('LISTS_LESSON_SHOULD_NOT_RENDER')
@@ -2084,7 +2029,6 @@ describe('turn endpoint', () => {
       text: question,
       quote,
     })
-    expect(quoted.conversation.filter(message => message.author === 'deskmate')).toEqual([])
     expect(activity.events).toEqual([{
       studentId: signedInStudent,
       courseId: 'intro_python',
@@ -2093,7 +2037,6 @@ describe('turn endpoint', () => {
     }])
     expect(await evidence.forStudent(signedInStudent)).toEqual([])
     expect(JSON.stringify(model.exchanges)).not.toContain('notes')
-    expect(model.exchanges.some(exchange => exchange.agent === 'deskmate')).toBe(false)
   })
 
   it('records a submission without its code', async () => {

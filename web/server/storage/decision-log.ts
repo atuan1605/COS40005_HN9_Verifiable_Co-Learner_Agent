@@ -1,4 +1,4 @@
-import type { AddressedAgent, RuleCheck, ToolCallRecord } from '../../shared/turn'
+import type { DecisionAgent, RuleCheck, ToolCallRecord } from '../../shared/turn'
 import type { LearningPattern } from '../learning-pattern'
 
 export interface DecisionMastery {
@@ -14,7 +14,7 @@ export interface DecisionRecord {
   time: string
   studentId: string
   turnId: string
-  agent: AddressedAgent
+  agent: DecisionAgent
   proposedMove: string
   proposedScope: string | null
   outcome: DecisionOutcome
@@ -31,11 +31,8 @@ export interface DecisionRecord {
   // The ordered rule checks behind the verdict, ending with the deciding one.
   // Empty when the VerifyShield was off; absent on a record from before they were recorded.
   ruleChecks?: readonly RuleCheck[]
-  // The agent the student addressed in this turn, null when none was (or Mai was
-  // addressed while switched off). Absent on a record from before it was recorded.
-  addressedAgent?: AddressedAgent | null
-  // The tools the agent called before this move, in order. Absent on a Deskmate decision and on a
-  // record from before tool calls were recorded.
+  // The tools the agent called before this move, in order. Absent on a record from before tool
+  // calls were recorded.
   toolTrace?: readonly ToolCallRecord[]
   // The commit the server was running, and the course history entry in force.
   // Absent on a decision recorded before they were kept.

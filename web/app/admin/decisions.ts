@@ -5,7 +5,7 @@ import type { Campus } from '#shared/campus'
 import type { ModelSettingsView } from '#shared/model-settings'
 import type { StaffAccessEntry } from '#shared/staff-review'
 import type { CoLearnerRunOverview } from '#shared/co-learner-run-log'
-import { agentNames, maxToolSteps, type AddressedAgent, type RuleCheck, type ToolCallRecord } from '#shared/turn'
+import { maxToolSteps, type DecisionAgent, type RuleCheck, type ToolCallRecord } from '#shared/turn'
 
 export type RuleCheckView = RuleCheck
 
@@ -13,7 +13,7 @@ export interface DecisionView {
   time: string
   studentId: string
   turnId: string
-  agent: AddressedAgent
+  agent: DecisionAgent
   proposedMove: string
   proposedScope: string | null
   // 'ruled' when the VerifyShield ruled on a move; 'step_cap' when the Teacher reached its step cap
@@ -30,10 +30,8 @@ export interface DecisionView {
   masteryThreshold: number
   // Absent on a decision recorded before rule checks were kept.
   ruleChecks?: readonly RuleCheckView[]
-  // The agent the student addressed in the turn; null when none was.
-  addressedAgent?: AddressedAgent | null
-  // The tools the agent called before its move. Absent on a Deskmate decision and on one recorded
-  // before tool calls were kept.
+  // The tools the agent called before its move. Absent on a decision recorded before tool
+  // calls were kept.
   toolTrace?: readonly ToolCallRecord[]
   // The commit the server was running, and the course history entry in force.
   // Absent on a decision recorded before they were kept.
@@ -156,17 +154,9 @@ export function toolCallsView(decision: Pick<DecisionView, 'toolTrace'>): { note
   }
 }
 
-// The agent the student addressed with an `@` tag, as the drawer words it. A
-// record from before it was kept reads as not recorded.
-export function addressedText(agent: DecisionView['addressedAgent']): string {
-  if (agent === undefined) return 'not recorded'
-  if (agent === null) return 'no one'
-  return `@${agentNames[agent]}`
-}
-
 // The agent behind a decision, named as the student sees it.
-export function agentText(agent: AddressedAgent): string {
-  return agentNames[agent]
+export function agentText(agent: DecisionAgent): string {
+  return agent === 'teacher' ? 'Teacher' : 'Former assistant'
 }
 
 // The commit recorded on a decision. One from before code versions were kept reads as not recorded.

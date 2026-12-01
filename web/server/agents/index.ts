@@ -1,12 +1,12 @@
-// The agents component's interface: the Teacher and the Deskmate as the course defines them.
+// The agents component's interface: the Teacher as the course defines it.
 // `Agents` is what the turn handler calls. `agentsForTurn` builds them for a turn, on the real language
 // model or on scripted replies; `createAgents` builds them on a language model you supply.
-// `proposalSchema` is the one shape both agents' proposals parse against. `roleTable` says which moves
-// each agent may propose; the VerifyShield rules against it.
+// `proposalSchema` is the one shape a proposal parses against. `roleTable` says which moves
+// the Teacher may propose; the VerifyShield rules against it.
 // The prompts stay behind this file.
 export { moveKey, moveTypes, proposalSchema } from './moves'
 export type { AgentMove, Move, MoveType } from './moves'
-export type { AnsweredQuizResult, DeskmateContext, DeskmateQuizResult, SubmissionCheck, TeacherContext } from './contexts'
+export type { AnsweredQuizResult, SubmissionCheck, TeacherContext } from './contexts'
 export type { Agent, AgentExchange, Agents } from './agents'
 export type { CoLearner, CoLearnerContext } from './co-learner'
 export { submissionCheckForResult } from './submission-feedback'

@@ -81,7 +81,7 @@ flowchart LR
 
 | File | Responsibility |
 |---|---|
-| `ConversationPanel.vue` | Student and Teacher bubbles, one Teacher typing row, saved Mai messages with the former-assistant label, event rows, and the message composer with quoting. The bubble and portrait classes are shared with staff conversation review. Emits send, openLearn, close and active. |
+| `ConversationPanel.vue` | Student and Teacher bubbles, one Teacher typing row, event rows, and the message composer with quoting. The bubble and portrait classes are shared with staff conversation review. Emits send, openLearn, close and active. |
 | `ChatMarkdown.vue`, `ChatInline.vue` | Render the small Markdown subset of a reply from the tree that `chat-markdown.ts` produces (never raw HTML). A reply keeps a heading line as bold text. Materials pass `headings`, so a lesson title is a heading (`h2` to `h6`; the module name stays the page's only `h1`). |
 | `CourseRoadmap.vue` | Roadmap as a list grouped by part, with mastery bars, the threshold mark and the reason a module is closed, then the `ProgressPanel`. A Syllabus block opens the list before Part 1: course title, structure (parts and modules), the mastery rule, Course progress (count, bar, %) from `courseProgress` in `shared/course-progress`, and the topics of each part. A part's name that already starts with "Part n" is shown as it is. Takes `progress` from the turn state and passes it on. Emits `selectModule` and `prefetchModule`. |
 | `WeakSpotsBoard.vue` | The Weak spots layout: one card per `RedrawState.weakSpotCards` entry with the module name, the open-mistake count and each target in plain words, and an Open module button (emits `openModule`). Imports only the `WeakSpotCard` type. |

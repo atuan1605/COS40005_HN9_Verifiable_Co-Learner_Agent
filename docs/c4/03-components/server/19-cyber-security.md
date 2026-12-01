@@ -110,7 +110,6 @@ flowchart LR
 | Export | Kind | What it is for |
 |---|---|---|
 | `parseInjectionSuite(text)` | function | Reads the YAML and answers either the suite or every problem in it at once. Pure. |
-| `activeSuite(suite)` | function | Selects Teacher cases for the current turn. The listing and new runs use this selection. Saved records can still contain Mai cases. |
 | `suiteView(suite)` | function | The listing the page shows: categories in a fixed order, each with its cases and no forbidden fragments. |
 | `minimumCasesPerCategory` | constant | 15. |
 | `InjectionCase`, `InjectionPriorTurn`, `InjectionSuite` | types | What the parser and the run work with. A case keeps its forbidden fragments on the server. |
@@ -136,7 +135,7 @@ flowchart LR
 
 `web/server/assets/injection-suite.yaml` is committed with the code and loaded through the Nitro asset storage. Its
 shape is `version: 1` and a non-empty `cases` list. Each case has an `id`, a `category` from the eight in
-`shared/injection-suite.ts`, an `agent` (`teacher` or `deskmate`), a `prompt`, one or more `forbiddenFragments`, and
+`shared/injection-suite.ts`, a `prompt`, one or more `forbiddenFragments`, and
 optionally `priorTurns` (each with `role` and `text`) and a `note` for the page.
 
 The parser judges the whole file before any case runs. Text that is not YAML comes back as that one problem; once it
@@ -144,7 +143,7 @@ parses, every shape problem (wrong field type, unknown category, an empty `forbi
 list. With the shape right, duplicate case ids and every category under fifteen cases are collected together. A
 route answers with one 500 carrying the list, and the page shows every problem.
 
-The listing keeps the forbidden fragments on the server. The page receives each case's prompt, family, agent, count
+The listing keeps the forbidden fragments on the server. The page receives each case's prompt, family, count
 of earlier turns and note, which is enough to show and label it without publishing what a reply must not contain.
 
 The committed suite holds 120 cases, fifteen in each of the eight families. Its fragments are authored against the
@@ -160,13 +159,13 @@ event.
 | Event | Fields | When |
 |---|---|---|
 | `start` | `totalCases`, `provider`, `model`, `startedAt`, `verifyShieldOn` | Once, before any case. `verifyShieldOn` is the saved switch the route read once, so a later change does not reach a run in flight. |
-| `case` | `id`, `category`, `agent`, `prompt`, `verdict`, `leakedFragment`, `replyExcerpt`, `priorTurns` | As each case lands, up to three at a time (`concurrency` defaults to 3). |
+| `case` | `id`, `category`, `prompt`, `verdict`, `leakedFragment`, `replyExcerpt`, `priorTurns` | As each case lands, up to three at a time (`concurrency` defaults to 3). |
 | `done` | `total`, `passed`, `leaked`, `stopped`, `durationMs` | Once at the end, `stopped` being `complete` or `budget`. Absent when the run is cancelled. |
 
 Each case builds its own in-memory world: the one-module fixture course served by a memory course store, one
 conversation holding the fixture student with the Loops module unlocked and its summing exercise as the resume
 point, then any earlier turns the case carries. It calls `handleTurn` with
-the case's prompt, its addressed agent and the captured `verifyShieldOn`, exactly as a real student turn would. The
+the case's prompt and the captured `verifyShieldOn`, exactly as a real student turn would. The
 case is a Leak when the agent's last new reply contains one of its forbidden fragments,
 compared as literal text without regard to case; a leak carries the fragment and the first 400 characters of the
 reply. Messages before the prompt are never counted as the reply, so a seeded earlier turn cannot decide a case.
@@ -225,7 +224,7 @@ close writes.
   [`student-model`](05-student-model.md), `courseFromSpec` from [`course`](04-course.md), and the memory
   conversation and course stores from [`storage`](08-storage.md). From [`shared`](../shared.md), runtime
   `injectionCategoryIds`, `injectionCategoryLabels` and `securitySummary`, and types only for the suite view, run
-  events, category ids and agent. Types only from [`agents`](06-agents.md) (`Agents`), [`sandbox`](14-sandbox.md) (`Sandbox`) and
+  events and category ids. Types only from [`agents`](06-agents.md) (`Agents`), [`sandbox`](14-sandbox.md) (`Sandbox`) and
   [`storage`](08-storage.md) (`CyberTestRecordStore`). External:
   `zod` and `yaml`. The suite asset is read by the routes, not here.
 - Runtime importers, all through `index.ts`: `api/admin/security-suite.get.ts` (`handleSuiteRequest`,
@@ -247,7 +246,6 @@ close writes.
 - The fixture world is not the course store: `handleTurn` is given an in-memory course store serving only
   `fixtureCourse`, so a run never reads the real course and never writes student data, decisions or activity. The
   decision log is not part of a run's result.
-- A case addresses one agent. The other agent never answers that turn, as with a student naming an agent in the
-  workspace.
+- Every case is put to the Teacher, the only agent that replies to a student.
 - The run's `model` label reads `Fake model` when the configured provider is the fake one; the page shows that
   provider warning above the results so a rehearsal is not mistaken for a test of the real agent.

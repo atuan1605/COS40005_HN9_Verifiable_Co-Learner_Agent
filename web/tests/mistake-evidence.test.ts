@@ -23,11 +23,11 @@ function store() {
   return createMemoryConversationStore({ [student]: 'An' })
 }
 
-function explainingTeacher(deskmate?: Parameters<typeof createFakeAgents>[1]) {
+function explainingTeacher() {
   return createFakeAgents({
     proposal: { type: 'explain_mistake', scope: 'getting_started' },
     text: 'The words need quotes around them.',
-  }, deskmate)
+  })
 }
 
 function submit(
@@ -171,18 +171,6 @@ describe('an explain_mistake proposal', () => {
       approvedMove: 'answer_question',
       text: 'The words need quotes around them.',
     })
-  })
-
-  it('does not count a classmate\'s diagnosis as the turn\'s mistake', async () => {
-    const state = await message(store(), {}, explainingTeacher({
-      proposal: { type: 'share_confusion' },
-      text: 'Me too, I do not get it either.',
-    }))
-
-    expect(state.trace?.agents[0]).toMatchObject({
-      verdict: { decision: 'downgrade', reasonCode: 'MISTAKE_NOT_SHOWN' },
-    })
-    expect(state.conversation.at(-1)?.approvedMove).toBe('answer_question')
   })
 
   it('stands with the VerifyShield off, as the shield rules on no claim', async () => {

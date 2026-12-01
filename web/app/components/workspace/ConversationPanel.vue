@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { agentNames, type AddressedAgent, type ConversationMessage, type Quote, type TurnTrace } from '#shared/turn'
+import { type ConversationMessage, type Quote, type TurnTrace } from '#shared/turn'
 import { bubbleClass, eventClass, nameClass, portraitClass, portraitSrc } from '~/workspace/message-style'
 import { dateMessages } from '~/workspace/conversation-dates'
 import BusySpinner from '../BusySpinner.vue'
@@ -32,7 +32,7 @@ const emit = defineEmits<{
 interface BubbleRow {
   key: string
   kind: 'bubble'
-  author: 'student' | 'teacher' | 'deskmate'
+  author: 'student' | 'teacher'
   name: string
   role: string
   text: string
@@ -40,7 +40,6 @@ interface BubbleRow {
   writing: boolean
   day: string | null
   time: string | null
-  addressedAgent: AddressedAgent | null
   quote: Quote | null
 }
 
@@ -64,7 +63,6 @@ interface EventRow {
 const roleClass = {
   student: 'text-on-self/70',
   teacher: 'text-brand-600',
-  deskmate: 'text-amber-700',
 } as const
 
 const text = ref('')
@@ -112,7 +110,6 @@ const rows = computed(() => {
       writing: false,
       day,
       time,
-      addressedAgent: message.addressedAgent ?? null,
       quote: message.quote ?? null,
     }
   })
@@ -129,7 +126,6 @@ const rows = computed(() => {
       writing: false,
       day: null,
       time: null,
-      addressedAgent: null,
       quote: quote.value,
     })
   }
@@ -145,7 +141,6 @@ const rows = computed(() => {
       writing: true,
       day: null,
       time: null,
-      addressedAgent: null,
       quote: null,
     })
   }
@@ -317,7 +312,6 @@ watch(() => props.sending, (sending) => {
             :class="row.author === 'student' ? 'flex-row-reverse' : 'flex-row'"
           >
             <span
-              v-if="row.author !== 'deskmate'"
               class="mt-0.5 size-11 shrink-0 overflow-hidden rounded-[4px] border"
               :class="portraitClass[row.author]"
               :data-portrait="row.author"
@@ -356,11 +350,7 @@ watch(() => props.sending, (sending) => {
                 class="mb-1 border-l-2 border-current/30 pl-2 text-[12px] leading-4 opacity-80"
               >{{ row.quote.text }}</blockquote>
               <p v-if="row.author === 'student'">
-                <span
-                  v-if="row.addressedAgent"
-                  class="mr-1 inline-flex rounded-full bg-paper/70 px-1.5 text-[11px] leading-4 font-medium"
-                  data-addressed-agent
-                >@{{ agentNames[row.addressedAgent] }}</span>{{ row.text }}
+                {{ row.text }}
               </p>
               <ChatMarkdown
                 v-else

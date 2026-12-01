@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { addressedText, agentText, codeVersionText, courseHistoryText, drawerChecks, outcomeText, reasonText, toolCallsView } from '../app/admin/decisions'
+import { agentText, codeVersionText, courseHistoryText, drawerChecks, outcomeText, reasonText, toolCallsView } from '../app/admin/decisions'
 
 const base = {
   outcome: 'ruled' as const,
@@ -61,20 +61,13 @@ describe('verdict drawer checks', () => {
 })
 
 describe('verdict drawer agent', () => {
-  it('names the deskmate agent Mai, as the student sees her', () => {
+  it('names the Teacher, and a decision recorded by an agent since removed', () => {
     expect(agentText('teacher')).toBe('Teacher')
-    expect(agentText('deskmate')).toBe('Mai')
+    expect(agentText('deskmate')).toBe('Former assistant')
   })
 })
 
-describe('verdict drawer addressed agent', () => {
-  it('names the addressed agent, no one, or a record from before it was kept', () => {
-    expect(addressedText('teacher')).toBe('@Teacher')
-    expect(addressedText('deskmate')).toBe('@Mai')
-    expect(addressedText(null)).toBe('no one')
-    expect(addressedText(undefined)).toBe('not recorded')
-  })
-
+describe('verdict drawer tool calls', () => {
   it('lists the tools the agent called, or says the trace was not recorded', () => {
     const call = { name: 'get_student_mastery', input: {}, summary: '11 modules, threshold 0.95' }
     expect(toolCallsView({ toolTrace: [call] })).toEqual({ note: null, calls: [{ name: 'get_student_mastery', input: '{}', summary: '11 modules, threshold 0.95' }] })

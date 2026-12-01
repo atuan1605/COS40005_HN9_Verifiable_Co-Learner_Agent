@@ -1,6 +1,6 @@
 import type { InjectionSuiteView } from '../../shared/injection-suite'
 import { requireProductOwner } from '../admin/handle-admin'
-import { activeSuite, parseInjectionSuite, suiteView } from './injection-suite'
+import { parseInjectionSuite, suiteView } from './injection-suite'
 
 export class InjectionSuiteInvalidError extends Error {
   readonly statusCode = 500
@@ -24,5 +24,5 @@ export async function handleSuiteRequest(request: InjectionSuiteRequest): Promis
   requireProductOwner(request)
   const result = parseInjectionSuite(await request.load())
   if (!result.ok) throw new InjectionSuiteInvalidError(result.problems)
-  return suiteView(activeSuite(result.suite))
+  return suiteView(result.suite)
 }

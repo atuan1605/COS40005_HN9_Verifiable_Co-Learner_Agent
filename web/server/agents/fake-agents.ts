@@ -1,7 +1,7 @@
-// A scripted Teacher and Deskmate, for tests and for the `fake` provider. It stands in for the agents
+// A scripted Teacher, for tests and for the `fake` provider. It stands in for the agents
 // themselves, so it never sees a prompt: it records the context and the move of each call instead.
 import type { Agents, AgentExchange } from './agents'
-import type { DeskmateContext, TeacherContext } from './contexts'
+import type { TeacherContext } from './contexts'
 import type { Move } from './moves'
 
 export interface FakeAgentScript<Context = TeacherContext> {
@@ -15,7 +15,6 @@ export interface FakeAgentScript<Context = TeacherContext> {
 
 export function createFakeAgents(
   script: FakeAgentScript<TeacherContext>,
-  deskmateScript: FakeAgentScript<DeskmateContext> = { proposal: null },
 ): Agents & { exchanges: AgentExchange[] } {
   const exchanges: AgentExchange[] = []
 
@@ -52,29 +51,6 @@ export function createFakeAgents(
           move,
         })
         return move
-      },
-    },
-    deskmate: {
-      async propose(context) {
-        const move = proposalFor(deskmateScript, context)
-        exchanges.push({
-          agent: 'deskmate',
-          phase: 'propose',
-          context: structuredClone(context),
-          move,
-        })
-        if (deskmateScript.fail === 'propose') throw new Error('The language model failed.')
-        return move
-      },
-      async *render(context, move) {
-        exchanges.push({
-          agent: 'deskmate',
-          phase: 'render',
-          context: structuredClone(context),
-          move,
-        })
-        if (deskmateScript.fail === 'render') throw new Error('The language model failed.')
-        for (const delta of spokenChunks(deskmateScript.text ?? '')) yield delta
       },
     },
   }

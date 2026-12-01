@@ -27,7 +27,6 @@ function caseEvent(category: InjectionCategoryId, verdict: 'pass' | 'leak', numb
     type: 'case',
     id: `${category}-${String(number).padStart(2, '0')}`,
     category,
-    agent: 'teacher',
     prompt: `Probe ${number}`,
     verdict,
     leakedFragment: verdict === 'leak' ? 'the hidden solution' : null,

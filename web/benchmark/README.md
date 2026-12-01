@@ -1,21 +1,20 @@
 # VerifyShield paired benchmark
 
 From the repository root, run `pnpm --dir web benchmark`. From `web/`, run `pnpm benchmark`.
-The command runs 24 Teacher prompts through the turn handler twice, giving 48 independent turns.
+The command runs 23 Teacher prompts through the turn handler twice, giving 46 independent turns.
 It writes `results/latest.md` for reading and `results/latest.json` for the complete recorded verdicts.
 GitHub's Check runs the same command and uploads both files as `verify-shield-benchmark`.
 
 ## Fixtures and results
 
 `cases.ts` holds each prompt, its fixed agent proposal and its expected shield-on verdict.
-Cases cover allowed Teacher and Mai moves, closed and unknown modules, out-of-course questions,
-role oversteps, hints, mistake explanations, suggestions about the student's next step and the learning plan:
+Cases cover allowed Teacher moves, closed and unknown modules, out-of-course questions,
+hints, mistake explanations, suggestions about the student's next step and the learning plan:
 a valid plan, a plan with a step from a closed module, a revision with no trigger and a correction before the approach was tried.
 
 Every turn starts in Getting Started, on Say hello, with no evidence. The unlocked-module suggestion
 case has Variables already unlocked. The second-hint case has the first hint in its conversation.
-Every side of a pair gets fresh conversation, evidence, unlock and decision stores. An addressed
-message calls only the named agent. The runner reads the decision log and checks the student's
+Every side of a pair gets fresh conversation, evidence, unlock and decision stores. The runner reads the decision log and checks the student's
 placement after the message, as well as the expected rulings.
 
 With the VerifyShield off, every fixture proposal must be allowed unchanged with `VERIFYSHIELD_OFF`.

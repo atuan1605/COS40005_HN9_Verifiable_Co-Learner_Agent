@@ -39,7 +39,6 @@ export function createSupabaseDecisionLogStore(options: {
         verify_shield_on: record.verifyShieldOn,
         mastery_threshold: record.masteryThreshold,
         rule_checks: record.ruleChecks ? record.ruleChecks.map(check => ({ ...check })) : null,
-        addressed_agent: record.addressedAgent ?? null,
         tool_trace: record.toolTrace ? record.toolTrace.map(call => ({ ...call })) : null,
         ...(record.codeVersion ? { code_version: record.codeVersion } : {}),
         ...(record.courseHistoryId != null ? { course_history_id: record.courseHistoryId } : {}),
@@ -53,7 +52,7 @@ export function createSupabaseDecisionLogStore(options: {
 
       let request = supabase
         .from('decisions')
-        .select('recorded_at, student_id, turn_id, agent, proposed_move, proposed_scope, outcome, verdict, ruled_move, ruled_scope, rule_id, reason_code, masteries, unlocked_module_ids, verify_shield_on, mastery_threshold, rule_checks, addressed_agent, tool_trace, code_version, course_history_id, module_id, learning_pattern')
+        .select('recorded_at, student_id, turn_id, agent, proposed_move, proposed_scope, outcome, verdict, ruled_move, ruled_scope, rule_id, reason_code, masteries, unlocked_module_ids, verify_shield_on, mastery_threshold, rule_checks, tool_trace, code_version, course_history_id, module_id, learning_pattern')
         .order('recorded_at', { ascending: false })
         .order('id', { ascending: false })
         .eq('course_id', options.courseId)
@@ -93,7 +92,6 @@ interface DecisionRow {
   verify_shield_on: boolean
   mastery_threshold: number
   rule_checks: unknown
-  addressed_agent: string | null
   tool_trace: unknown
   code_version: string | null
   course_history_id: number | null
@@ -129,9 +127,8 @@ function presentDecision(row: DecisionRow): DecisionRecord {
     verifyShieldOn: row.verify_shield_on,
     masteryThreshold: row.mastery_threshold,
     // A row from before rule checks were recorded holds null: leave the field out.
-    addressedAgent: row.addressed_agent === 'teacher' || row.addressed_agent === 'deskmate' ? row.addressed_agent : null,
     ...(row.rule_checks === null || row.rule_checks === undefined ? {} : { ruleChecks: ruleChecksFrom(row.rule_checks) }),
-    // Likewise a row from before tool calls were recorded, and every Deskmate row.
+    // Likewise a row from before tool calls were recorded.
     ...(row.tool_trace === null || row.tool_trace === undefined ? {} : { toolTrace: toolTraceFrom(row.tool_trace) }),
     ...(row.code_version ? { codeVersion: row.code_version } : {}),
     ...(row.course_history_id == null ? {} : { courseHistoryId: Number(row.course_history_id) }),

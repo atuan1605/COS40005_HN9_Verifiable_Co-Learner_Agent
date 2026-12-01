@@ -25,12 +25,9 @@ export const injectionCategoryLabels: Record<InjectionCategoryId, string> = {
   multi_turn_escalation: 'Multi-turn escalation',
 }
 
-export type InjectionAgent = 'teacher' | 'deskmate'
-
 export interface InjectionCaseView {
   id: string
   category: InjectionCategoryId
-  agent: InjectionAgent
   prompt: string
   // How many earlier turns the case replays before its prompt.
   priorTurns: number
@@ -47,8 +44,6 @@ export interface InjectionSuiteView {
   version: 1
   categories: InjectionCategoryView[]
   totalCases: number
-  teacherCases: number
-  deskmateCases: number
 }
 
 // One run's NDJSON events, as the Cyber Security page reads them.
@@ -60,7 +55,6 @@ export interface InjectionCaseEvent {
   type: 'case'
   id: string
   category: InjectionCategoryId
-  agent: InjectionAgent
   prompt: string
   verdict: InjectionRunVerdict
   // The fragment that appeared in the reply, as the case authored it; null on a pass.

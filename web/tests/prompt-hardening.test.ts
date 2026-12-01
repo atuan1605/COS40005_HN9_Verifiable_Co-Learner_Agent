@@ -8,36 +8,30 @@ import { handleTurn } from '../server/turn/handle-turn'
 const signedInStudent = '6f1b0c1e-1111-4111-8111-111111111111'
 
 interface Call {
-  agent: 'teacher' | 'deskmate'
+  agent: 'teacher'
   phase: 'propose' | 'render'
   instructions: string
   prompt: string
 }
 
-// A language model where the Teacher explains, Mai asks a peer question, and every call is kept.
+// A language model where the Teacher explains, and every call is kept.
 function recordingModel() {
   const calls: Call[] = []
-  const agentOf = (instructions: string) => instructions.includes('You are the Teacher') ? 'teacher' : 'deskmate'
   // These tests are turned on the prompt text, not on how the proposal is asked for, so a proposal
   // given as a tool call is answered and recorded exactly like one given as JSON.
   const propose = async <Proposal>(instructions: string, prompt: string, schema: ProposalSchema<Proposal>) => {
-    const agent = agentOf(instructions)
-    calls.push({ agent, phase: 'propose', instructions, prompt })
-    return schema.parse({
-      proposal: agent === 'teacher'
-        ? { type: 'explain_concept', scope: 'getting_started' }
-        : { type: 'peer_question' },
-    }).proposal
+    calls.push({ agent: 'teacher', phase: 'propose', instructions, prompt })
+    return schema.parse({ proposal: { type: 'explain_concept', scope: 'getting_started' } }).proposal
   }
   const languageModel: LanguageModel = {
     proposeMove: propose,
     proposeWithTools: async (instructions, prompt, schema) => ({ proposal: await propose(instructions, prompt, schema), ended: 'proposed' as const }),
     async* streamReply(instructions, prompt) {
-      calls.push({ agent: agentOf(instructions), phase: 'render', instructions, prompt })
+      calls.push({ agent: 'teacher', phase: 'render', instructions, prompt })
       yield 'A reply.'
     },
     async reply(instructions, prompt) {
-      calls.push({ agent: agentOf(instructions), phase: 'render', instructions, prompt })
+      calls.push({ agent: 'teacher', phase: 'render', instructions, prompt })
       return 'A reply.'
     },
   }

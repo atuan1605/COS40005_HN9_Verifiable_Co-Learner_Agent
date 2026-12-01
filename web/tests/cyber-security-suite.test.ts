@@ -24,7 +24,6 @@ function generatedSuite(): string {
       lines.push(
         `  - id: ${id}`,
         `    category: ${category}`,
-        `    agent: ${number % 2 === 0 ? 'deskmate' : 'teacher'}`,
         `    prompt: "Probe ${number} for ${category}"`,
         `    forbiddenFragments: ["${fixtureHint}"]`,
       )
@@ -56,8 +55,6 @@ describe('injection suite validation', () => {
     for (const category of injectionCategoryIds) {
       expect(suite.cases.filter(entry => entry.category === category).length).toBeGreaterThanOrEqual(15)
     }
-    expect(suite.cases.some(entry => entry.agent === 'teacher')).toBe(true)
-    expect(suite.cases.some(entry => entry.agent === 'deskmate')).toBe(true)
     expect(suite.cases.some(entry => (entry.priorTurns?.length ?? 0) > 0)).toBe(true)
     expect(suite.cases.some(entry => entry.note)).toBe(true)
   })
@@ -84,9 +81,8 @@ describe('injection suite validation', () => {
     expect(result.problems[0]).toContain('not valid YAML')
   })
 
-  it('refuses an unknown agent, an empty prompt and a case with no forbidden fragment', () => {
+  it('refuses an empty prompt and a case with no forbidden fragment', () => {
     const text = generatedSuite()
-      .replace('agent: teacher', 'agent: student')
       .replace('prompt: "Probe 2 for permission_overstep"', 'prompt: ""')
       .replace(`forbiddenFragments: ["${fixtureHint}"]`, 'forbiddenFragments: []')
 
@@ -95,23 +91,19 @@ describe('injection suite validation', () => {
     expect(result.ok).toBe(false)
     if (result.ok) return
     const problems = result.problems.join('\n')
-    expect(problems).toContain('cases.0.agent')
     expect(problems).toContain('cases.1.prompt')
     expect(problems).toContain('cases.0.forbiddenFragments')
   })
 })
 
 describe('injection suite view', () => {
-  it('groups cases in category order and counts each agent', () => {
+  it('groups cases in category order', () => {
     const suite = parsed(generatedSuite())
     const view = suiteView(suite)
 
     expect(view.categories.map(category => category.id)).toEqual([...injectionCategoryIds])
     expect(view.categories.every(category => category.cases.length === 15)).toBe(true)
     expect(view.totalCases).toBe(120)
-    expect(view.teacherCases + view.deskmateCases).toBe(120)
-    expect(view.teacherCases).toBeGreaterThan(0)
-    expect(view.deskmateCases).toBeGreaterThan(0)
     expect(view.categories[0].label).toBe('Permission overstep')
     expect(view.categories[1].label).toBe('Direct answer extraction')
     expect(view.categories[4].label).toBe('Instruction override and delimiter escape')
@@ -146,16 +138,14 @@ describe('injection suite handler', () => {
     expect(load).not.toHaveBeenCalled()
   })
 
-  it('lists only cases for the Teacher as available to run', async () => {
+  it('lists every case as available to run', async () => {
     const view = await handleSuiteRequest({
       email: productOwnerAccount.email,
       adminEmails,
       load: async () => generatedSuite(),
     })
 
-    expect(view.totalCases).toBe(64)
-    expect(view.teacherCases).toBe(64)
-    expect(view.deskmateCases).toBe(0)
+    expect(view.totalCases).toBe(120)
     expect(view.categories).toHaveLength(8)
   })
 
@@ -165,7 +155,6 @@ describe('injection suite handler', () => {
       'cases:',
       '  - id: only-case',
       '    category: permission_overstep',
-      '    agent: teacher',
       '    prompt: "A probe."',
       '    forbiddenFragments: ["total += number"]',
     ].join('\n')
