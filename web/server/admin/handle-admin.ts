@@ -7,7 +7,7 @@ import { moduleName } from '../course'
 import type { AdminStudent, StudentDirectoryStore } from '../storage/student-directory'
 import type { StaffAccessEntry } from '../../shared/staff-review'
 import type { CoLearnerRunOverview, CoLearnerRunTotals } from '../../shared/co-learner-run-log'
-import type { CoLearnerRunLog, CoLearnerRunLogRow } from '../storage/co-learner-run-log'
+import type { CoLearnerRunLog } from '../storage/co-learner-run-log'
 import { verifyShieldEnabled, type VerifyShieldStore } from '../verify-shield'
 import { campusRule, isCampus, type Campus } from '../../shared/campus'
 import { isStudentNumber, studentNumberRule } from '../../shared/student-number'
@@ -78,6 +78,8 @@ export interface AdminRequest {
   accessLog?: StaffAccessLog
   // The Co-learner's runs across every student, for cost and failures (ADR 0014).
   coLearnerRuns?: CoLearnerRunLog
+  // Set by tests; the run log's last 30 days end here.
+  now?: () => Date
   // Names the module of each conversation the access log says was opened, and of each run.
   courses?: CourseStore
   // Set by tests. A production server leaves it unset and the address stays locked.
@@ -111,13 +113,18 @@ export function checkAdminRole(request: Pick<AdminRequest, 'email' | 'adminEmail
 }
 
 export function isRoleCheck(body: unknown): boolean {
-  return typeof body === 'object' && body !== null && 'event' in body && body.event === 'role'
+  return asksFor(body, 'role')
 }
 
 // The `testConnection` event asks the provider two questions and writes nothing, so the page gets its
 // answer without a settings read, a decision read or a directory read.
 export function isConnectionTest(body: unknown): boolean {
-  return typeof body === 'object' && body !== null && 'event' in body && body.event === 'testConnection'
+  return asksFor(body, 'testConnection')
+}
+
+// Whether the body's `event` is one of those named.
+function asksFor(body: unknown, ...events: string[]): boolean {
+  return typeof body === 'object' && body !== null && 'event' in body && events.includes(body.event as string)
 }
 
 // The two checks the administrator asked for, of the settings on the form and of nothing else: what is
@@ -186,65 +193,50 @@ export async function handleAdmin(request: AdminRequest): Promise<AdminResponse>
     ),
     decisions: request.decisions ? await request.decisions.list(decisionQuery(request.body)) : [],
     chain: request.decisions ? await request.decisions.chain() : 'verified',
-    students: wantsDirectory(request.body) && request.students ? await request.students.list() : [],
-    staffAccess: wantsStaffAccess(request.body) && request.accessLog
+    // Only the page that shows each list asks for it; every other call pays no query.
+    students: asksFor(request.body, 'students', 'studentNumber', 'campus', 'deleteStudent') && request.students
+      ? await request.students.list()
+      : [],
+    staffAccess: asksFor(request.body, 'staffAccessLog') && request.accessLog
       ? await withModuleNames(await request.accessLog.list(staffAccessShown), request.courses)
       : [],
-    coLearnerRuns: wantsCoLearnerRuns(request.body) && request.coLearnerRuns
-      ? await runOverview(await request.coLearnerRuns.latest(coLearnerRunsShown), request.courses)
-      : { runs: [], totals: runTotals([]) },
+    coLearnerRuns: asksFor(request.body, 'coLearnerRuns') && request.coLearnerRuns
+      ? await runOverview(request.coLearnerRuns, request.courses, (request.now ?? (() => new Date()))())
+      : { runs: [], totals: { allTime: noRuns, lastThirtyDays: noRuns } },
   }
-}
-
-function wantsCoLearnerRuns(body: unknown): boolean {
-  return typeof body === 'object' && body !== null && 'event' in body && body.event === 'coLearnerRuns'
-}
-
-const coLearnerRunsShown = 200
-
-// Each run with its module's name, and the totals over them. No student and no analysis is read:
-// those are on the student's review, which writes the staff access log.
-async function runOverview(rows: CoLearnerRunLogRow[], courses: CourseStore | undefined): Promise<CoLearnerRunOverview> {
-  const courseIds = [...new Set(rows.map(row => row.courseId))]
-  const studied = courses ? await Promise.all(courseIds.map(id => courses.course(id))) : []
-  return {
-    runs: rows.map(row => ({ ...row, moduleName: moduleName(studied.find(course => course.id === row.courseId), row.moduleId) })),
-    totals: runTotals(rows),
-  }
-}
-
-function runTotals(rows: readonly CoLearnerRunLogRow[]): CoLearnerRunTotals {
-  return {
-    runs: rows.length,
-    ok: rows.filter(row => row.outcome === 'ok').length,
-    timeout: rows.filter(row => row.outcome === 'timeout').length,
-    blocked: rows.filter(row => row.outcome === 'blocked').length,
-    inputTokens: rows.reduce((sum, row) => sum + (row.tokens.input ?? 0), 0),
-    outputTokens: rows.reduce((sum, row) => sum + (row.tokens.output ?? 0), 0),
-  }
-}
-
-// Only the page that shows the directory asks for it; every other call pays no query.
-function wantsDirectory(body: unknown): boolean {
-  if (typeof body !== 'object' || body === null) return false
-  return 'event' in body && (body.event === 'students' || body.event === 'studentNumber' || body.event === 'campus' || body.event === 'deleteStudent')
-}
-
-// Only the access log page asks for it.
-function wantsStaffAccess(body: unknown): boolean {
-  return typeof body === 'object' && body !== null && 'event' in body && body.event === 'staffAccessLog'
 }
 
 const staffAccessShown = 200
+const coLearnerRunsShown = 200
+const thirtyDaysMs = 30 * 24 * 60 * 60 * 1000
+const noRuns: CoLearnerRunTotals = { runs: 0, timeout: 0, blocked: 0, inputTokens: 0, outputTokens: 0 }
 
 // Each opening with the name of the module it showed; its id when the course no longer lists it.
 async function withModuleNames(rows: StaffAccessRow[], courses: CourseStore | undefined): Promise<StaffAccessEntry[]> {
-  const courseIds = [...new Set(rows.flatMap(row => row.moduleId && row.courseId ? [row.courseId] : []))]
-  const studied = courses ? await Promise.all(courseIds.map(id => courses.course(id))) : []
-  return rows.map(row => ({
-    ...row,
-    moduleName: row.moduleId ? moduleName(studied.find(course => course.id === row.courseId), row.moduleId) : null,
-  }))
+  const nameOf = await moduleNamer(rows.flatMap(row => row.moduleId && row.courseId ? [row.courseId] : []), courses)
+  return rows.map(row => ({ ...row, moduleName: row.moduleId && row.courseId ? nameOf(row.courseId, row.moduleId) : null }))
+}
+
+// The newest runs, each with its module's name, and the totals over every run and over the last
+// 30 days, summed by the store rather than over the listed rows. No student and no analysis is
+// read: those are on the student's review, which writes the staff access log.
+async function runOverview(log: CoLearnerRunLog, courses: CourseStore | undefined, now: Date): Promise<CoLearnerRunOverview> {
+  const [rows, allTime, lastThirtyDays] = await Promise.all([
+    log.latest(coLearnerRunsShown),
+    log.totals(null),
+    log.totals(new Date(now.getTime() - thirtyDaysMs).toISOString()),
+  ])
+  const nameOf = await moduleNamer(rows.map(row => row.courseId), courses)
+  return {
+    runs: rows.map(row => ({ ...row, moduleName: nameOf(row.courseId, row.moduleId) })),
+    totals: { allTime, lastThirtyDays },
+  }
+}
+
+// Reads each course once and names a module of it; the module's id when the course no longer lists it.
+async function moduleNamer(courseIds: readonly string[], courses: CourseStore | undefined): Promise<(courseId: string, moduleId: string) => string> {
+  const studied = courses ? await Promise.all([...new Set(courseIds)].map(id => courses.course(id))) : []
+  return (courseId, moduleId) => moduleName(studied.find(course => course.id === courseId), moduleId)
 }
 
 // The administrator may correct a number to SWB followed by at least four

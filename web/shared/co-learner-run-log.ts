@@ -8,10 +8,9 @@ export interface CoLearnerRunLogEntry extends Pick<ReviewCoLearnerRun,
   courseId: string
 }
 
-// The totals over the runs the log lists. A token count the provider did not report adds nothing.
+// What a span of runs cost and how many failed. A token count the provider did not report adds nothing.
 export interface CoLearnerRunTotals {
   runs: number
-  ok: number
   timeout: number
   blocked: number
   inputTokens: number
@@ -19,7 +18,8 @@ export interface CoLearnerRunTotals {
 }
 
 export interface CoLearnerRunOverview {
-  // Newest first.
+  // The newest runs, newest first.
   runs: CoLearnerRunLogEntry[]
-  totals: CoLearnerRunTotals
+  // Over every run stored, not only the runs listed, and over the 30 days before the call.
+  totals: { allTime: CoLearnerRunTotals, lastThirtyDays: CoLearnerRunTotals }
 }

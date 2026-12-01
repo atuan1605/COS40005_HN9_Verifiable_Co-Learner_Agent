@@ -24,5 +24,18 @@ export function createSupabaseCoLearnerRunLog({ url, secretKey }: { url: string,
         verdict: row.verdict,
       }))
     },
+    async totals(since) {
+      // Summed in the database, so the totals cover every run however many there are.
+      const result = await supabase.rpc('co_learner_run_totals', { p_since: since })
+      if (result.error) throw new Error(result.error.message)
+      const row = result.data[0]
+      return {
+        runs: Number(row?.runs ?? 0),
+        timeout: Number(row?.timeout ?? 0),
+        blocked: Number(row?.blocked ?? 0),
+        inputTokens: Number(row?.input_tokens ?? 0),
+        outputTokens: Number(row?.output_tokens ?? 0),
+      }
+    },
   }
 }

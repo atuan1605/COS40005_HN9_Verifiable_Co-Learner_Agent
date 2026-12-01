@@ -16,6 +16,10 @@ const { data, error } = await useAsyncData(
 const refused = computed(() => error.value?.statusCode === 403)
 const unavailable = computed(() => Boolean(error.value) && !refused.value)
 const totals = computed(() => data.value?.coLearnerRuns.totals)
+const spans = [
+  { key: 'lastThirtyDays', label: 'Last 30 days' },
+  { key: 'allTime', label: 'All time' },
+] as const
 </script>
 
 <template>
@@ -34,29 +38,37 @@ const totals = computed(() => data.value?.coLearnerRuns.totals)
             Co-learner runs
           </h1>
           <p class="max-w-prose text-sm text-muted">
-            The latest 200 runs across every student, newest first, with what each cost and how it ended. The totals count those runs only. No student, analysis, prompt or code is shown here; open a student's review to read their runs' analyses, which writes the access log.
+            What the Co-learner cost and how often it failed, over the last 30 days and over every run, then the latest 200 runs across every student, newest first. No student, analysis, prompt or code is shown here; open a student's review to read their runs' analyses, which writes the access log.
           </p>
         </div>
-        <dl class="grid grid-cols-2 gap-3 text-sm md:grid-cols-4">
-          <div class="rounded-lg border border-default bg-default p-3 shadow-xs">
-            <dt class="text-xs text-muted">Runs listed</dt>
-            <dd class="text-lg font-semibold text-highlighted">{{ totals.runs }}</dd>
-          </div>
-          <div class="rounded-lg border border-default bg-default p-3 shadow-xs">
-            <dt class="text-xs text-muted">Timed out</dt>
-            <dd class="text-lg font-semibold text-highlighted">{{ totals.timeout }}</dd>
-          </div>
-          <div class="rounded-lg border border-default bg-default p-3 shadow-xs">
-            <dt class="text-xs text-muted">Blocked</dt>
-            <dd class="text-lg font-semibold text-highlighted">{{ totals.blocked }}</dd>
-          </div>
-          <div class="rounded-lg border border-default bg-default p-3 shadow-xs">
-            <dt class="text-xs text-muted">Tokens</dt>
-            <dd class="font-mono text-sm font-semibold text-highlighted">
-              {{ tokensText({ input: totals.inputTokens, output: totals.outputTokens }) }}
-            </dd>
-          </div>
-        </dl>
+        <div v-for="span in spans" :key="span.key" class="flex flex-col gap-2">
+          <h2 class="text-sm font-semibold text-highlighted">
+            {{ span.label }}
+          </h2>
+          <dl class="grid grid-cols-2 gap-3 text-sm md:grid-cols-4">
+            <div class="rounded-lg border border-default bg-default p-3 shadow-xs">
+              <dt class="text-xs text-muted">Runs</dt>
+              <dd class="text-lg font-semibold text-highlighted">{{ totals[span.key].runs }}</dd>
+            </div>
+            <div class="rounded-lg border border-default bg-default p-3 shadow-xs">
+              <dt class="text-xs text-muted">Timed out</dt>
+              <dd class="text-lg font-semibold text-highlighted">{{ totals[span.key].timeout }}</dd>
+            </div>
+            <div class="rounded-lg border border-default bg-default p-3 shadow-xs">
+              <dt class="text-xs text-muted">Blocked</dt>
+              <dd class="text-lg font-semibold text-highlighted">{{ totals[span.key].blocked }}</dd>
+            </div>
+            <div class="rounded-lg border border-default bg-default p-3 shadow-xs">
+              <dt class="text-xs text-muted">Tokens</dt>
+              <dd class="font-mono text-sm font-semibold text-highlighted">
+                {{ tokensText({ input: totals[span.key].inputTokens, output: totals[span.key].outputTokens }) }}
+              </dd>
+            </div>
+          </dl>
+        </div>
+        <h2 class="text-sm font-semibold text-highlighted">
+          The latest 200 runs
+        </h2>
         <p v-if="!data.coLearnerRuns.runs.length" class="text-sm text-muted">
           The Co-learner has not run yet.
         </p>
