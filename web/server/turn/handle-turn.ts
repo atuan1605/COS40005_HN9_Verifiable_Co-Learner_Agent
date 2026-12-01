@@ -340,6 +340,11 @@ async function* turnBody(
   }
 
   if (isQuizAnswer(body)) {
+    if (body.practiceEventId) {
+      await recordQuizPractice(studentId, placement, quizStore, body, options?.activity)
+      yield { type: 'state', state: await redraw(studentId, placement, standing, store, quizStore, null, options) }
+      return
+    }
     const stepBefore = (await planStateFor(studentId, placement, quizStore, options))?.progress.currentStep
     const marked = await recordQuizAnswer(studentId, placement, store, quizStore, body)
     // Only a stored answer feeds the ledger (through the quiz store), so mastery
@@ -409,26 +414,33 @@ async function* turnBody(
       return
     }
     if (!agents) throw new Error('The agents have no language model.')
-    const results = report.results
+    const saved = await options?.submissions?.record({
+      studentId,
+      moduleId: placement.module.id,
+      exerciseId: placement.exercise.id,
+      code: body.code,
+      results: report.results,
+      outcome: report.results.every(result => result.passed) ? 'passed' : 'failed',
+      message: null,
+      findings: codeFindings(body.code, placement.module),
+      ...(body.attemptId ? { submissionAttemptId: body.attemptId } : {}),
+    })
+    const results = saved?.results ?? report.results
     const testsPassed = results.filter(result => result.passed).length
     // Record the sandbox result before refreshing mastery. The counts the browser sent are not used.
-    await ledger.append({
+    const observation = await ledger.append({
       studentId,
       moduleId: placement.module.id,
       exerciseId: placement.exercise.id,
       testsPassed,
       testsTotal: results.length,
+      ...(body.attemptId ? { submissionAttemptId: body.attemptId } : {}),
     })
-    await rememberSubmission(options?.submissions, {
-      studentId,
-      moduleId: placement.module.id,
-      exerciseId: placement.exercise.id,
-      code: body.code,
-      results,
-      outcome: testsPassed === results.length ? 'passed' : 'failed',
-      message: null,
-      findings: codeFindings(body.code, placement.module),
-    })
+    if (observation.replayed) {
+      standing = standingFor(await refreshEstimate(await ledger.forStudent(studentId), true), placement.module.id)
+      yield { type: 'state', state: await redraw(studentId, placement, standing, store, quizStore, null, options) }
+      return
+    }
     await options?.activity?.record({
       studentId,
       courseId: options?.courseId ?? defaultCourseId,
@@ -450,7 +462,7 @@ async function* turnBody(
     })
     yield* answerMessage(studentId, placement, standing, {
       ...noSeenWork(),
-      submission: { code: body.code, results },
+      submission: { code: saved?.code ?? body.code, results },
     }, store, quizStore, agents, '', flags, options)
     return
   }
@@ -725,6 +737,33 @@ async function recordQuizAnswer(
     })
   }
   return { stored: recorded.stored, correct, previousCorrect: recorded.row.correct }
+}
+
+async function recordQuizPractice(
+  studentId: string,
+  placement: Placement,
+  quizStore: QuizAnswerStore,
+  event: QuizAnswerEvent,
+  activity: ActivityRecorder | undefined,
+): Promise<void> {
+  const { module, course } = placement
+  if (!activity || canonicalModuleId(event.moduleId) !== module.id || !isChoiceIndex(event.choice)) return
+  const question = module.quiz.find(item => item.id === event.questionId)
+  if (!question) return
+  const first = (await quizStore.forStudentModule(studentId, module.id)).find(row => row.questionId === question.id)
+  if (!first || first.correct) return
+  await activity.record({
+    studentId,
+    courseId: course.id,
+    type: 'quiz_answered',
+    payload: {
+      moduleId: module.id,
+      questionId: question.id,
+      correct: event.choice === question.correctIndex,
+      repeat: true,
+      eventId: event.practiceEventId,
+    },
+  })
 }
 
 // The correctness the student's answer to this question stood at before this
@@ -1473,6 +1512,7 @@ function presentQuiz(
       id: question.id,
       prompt: question.prompt,
       choices: question.choices,
+      ...(answered && !answered.correct ? { canPractise: true } : {}),
       // The correct choice and the explanation are attached only once the
       // student has answered, so an unanswered question never reveals them.
       result: answered
@@ -1611,6 +1651,7 @@ interface SubmissionEvent {
   event: 'submission'
   code: string
   results: PracticeTestResult[]
+  attemptId?: string
 }
 
 const uncheckedSandbox: Sandbox = {
@@ -1712,6 +1753,7 @@ function isSubmission(input: unknown): input is SubmissionEvent {
     && Array.isArray(input.results)
     && input.results.length > 0
     && input.results.every(isPracticeResult)
+    && (!('attemptId' in input) || isLearningEventId(input.attemptId))
 }
 
 function isPracticeResult(input: unknown): input is PracticeTestResult {
@@ -1743,6 +1785,7 @@ interface QuizAnswerEvent {
   moduleId: string
   questionId: string
   choice: number
+  practiceEventId?: string
 }
 
 function isQuizAnswer(input: unknown): input is QuizAnswerEvent {
@@ -1758,6 +1801,11 @@ function isQuizAnswer(input: unknown): input is QuizAnswerEvent {
     && input.questionId.length > 0
     && 'choice' in input
     && typeof input.choice === 'number'
+    && (!('practiceEventId' in input) || isLearningEventId(input.practiceEventId))
+}
+
+function isLearningEventId(value: unknown): value is string {
+  return typeof value === 'string' && /^[\da-f]{8}-[\da-f]{4}-4[\da-f]{3}-[89ab][\da-f]{3}-[\da-f]{12}$/i.test(value)
 }
 
 function isChoiceIndex(choice: number): boolean {

@@ -73,6 +73,10 @@ export function createMemoryActivityLog(now: () => Date = () => new Date()): Act
   return {
     events,
     async record(event) {
+      const eventId = event.payload.eventId
+      if ((event.type === 'run_finished' || event.type === 'quiz_answered') && typeof eventId === 'string'
+        && rows.some(row => row.event.studentId === event.studentId && row.event.courseId === event.courseId
+          && row.event.type === event.type && row.event.payload.eventId === eventId)) return
       const stored: ActivityEvent = {
         studentId: event.studentId,
         courseId: event.courseId,

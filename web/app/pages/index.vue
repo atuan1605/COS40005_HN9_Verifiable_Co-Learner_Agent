@@ -8,7 +8,7 @@ import WorkingArea from '~/components/workspace/WorkingArea.vue'
 import StudySuggestionToast from '~/components/workspace/StudySuggestionToast.vue'
 import CampusStep from '~/components/workspace/CampusStep.vue'
 import type { Campus } from '#shared/campus'
-import type { StudySuggestionView, PracticeTestResult, Quote, RedrawState, RunOutput, TurnEvent, TurnTrace } from '#shared/turn'
+import type { StudySuggestionView, PracticeTestResult, QuizSelection, Quote, RedrawState, RunOutput, TurnEvent, TurnTrace } from '#shared/turn'
 import { sessionStudentId, studentIdFromAuth } from '#shared/student-id'
 import { createDraftStore } from '~/drafts/store'
 import { type Arrangement, type Point } from '~/mindmap/arrangement'
@@ -797,14 +797,22 @@ async function selectExercise(exerciseId: string) {
   }
 }
 
-async function answerQuiz(answer: { questionId: string, choice: number }) {
+let pendingQuizPractice: { key: string, eventId: string } | null = null
+
+async function answerQuiz(answer: QuizSelection) {
   const current = workspace.value
   // A quiz turn replaces the whole workspace, so it holds the same lock as a
   // module or exercise select: a stale answer must not land on a newer view.
   if (!current || selecting.value || sending.value) return
   // A question already answered keeps its first answer and is locked.
   const question = current.workingArea.quiz.find(item => item.id === answer.questionId)
-  if (!question || question.result) return
+  if (!question || (answer.practice ? !question.canPractise : question.result !== null)) return
+  let practiceEventId: string | undefined
+  if (answer.practice) {
+    const key = JSON.stringify([current.workingArea.moduleId, answer.questionId, answer.choice])
+    if (pendingQuizPractice?.key !== key) pendingQuizPractice = { key, eventId: crypto.randomUUID() }
+    practiceEventId = pendingQuizPractice.eventId
+  }
 
   selecting.value = true
   answering.value = answer
@@ -817,8 +825,10 @@ async function answerQuiz(answer: { questionId: string, choice: number }) {
         moduleId: current.workingArea.moduleId,
         questionId: answer.questionId,
         choice: answer.choice,
+        ...(practiceEventId ? { practiceEventId } : {}),
       },
     }))
+    if (answer.practice) pendingQuizPractice = null
   }
   catch {
     selectError.value = 'That answer could not be marked.'
@@ -941,14 +951,16 @@ function onPasted(characters: number) {
   markPracticeActivity()
 }
 
-function onRunFinished(run: { exerciseId: string, outcome: 'completed' | 'error' | 'stopped' | 'failed', errorType: string | null }) {
+function onRunFinished(run: { moduleId: string, exerciseId: string, outcome: 'completed' | 'error' | 'stopped' | 'failed', errorType: string | null }) {
   if (!run.exerciseId) return
   void reportActivity({ event: 'code_run', exerciseId: run.exerciseId })
   void reportActivity({
     event: 'run_finished',
+    moduleId: run.moduleId,
     exerciseId: run.exerciseId,
     outcome: run.outcome,
     errorType: run.errorType,
+    eventId: crypto.randomUUID(),
   })
 }
 
@@ -995,14 +1007,22 @@ async function sendMessage(text: string, quote: Quote | null) {
   incomingQuote.value = null
 }
 
+let pendingSubmission: { moduleId: string, exerciseId: string, code: string, attemptId: string } | null = null
+
 async function submitCode(submission: SubmissionPayload) {
-  if (!workspace.value || sending.value || selecting.value) return
+  const area = workspace.value?.workingArea
+  if (!area || sending.value || selecting.value) return
   markPracticeActivity()
-  await streamAgentTurn({
+  if (pendingSubmission?.moduleId !== area.moduleId || pendingSubmission.exerciseId !== area.exercise.id || pendingSubmission.code !== submission.code) {
+    pendingSubmission = { moduleId: area.moduleId, exerciseId: area.exercise.id, code: submission.code, attemptId: crypto.randomUUID() }
+  }
+  const shown = await streamAgentTurn({
     event: 'submission',
+    attemptId: pendingSubmission.attemptId,
     code: submission.code,
     results: submission.results,
   }, 'That submission could not be sent.')
+  if (shown) pendingSubmission = null
 }
 
 async function streamAgentTurn(body: unknown, failure: string) {
@@ -1012,10 +1032,12 @@ async function streamAgentTurn(body: unknown, failure: string) {
   try {
     const shown = await readTurn(body)
     if (!shown) sendError.value = failure
+    return shown
   }
   catch {
     streamingTeacher.value = ''
     sendError.value = failure
+    return false
   }
   finally {
     sending.value = false

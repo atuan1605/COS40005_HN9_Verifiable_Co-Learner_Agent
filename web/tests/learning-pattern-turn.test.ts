@@ -8,6 +8,7 @@ import { handleTurn } from '../server/turn/handle-turn'
 import { createMemoryActivityLog } from '../server/activity-recorder'
 import { createMemoryConversationStore } from '../server/storage/conversation-store'
 import { createMemorySubmissionStore } from '../server/storage/submission-store'
+import { createMemoryQuizAnswerStore } from '../server/storage/quiz-answer-store'
 
 const student = '6f1b0c1e-1111-4111-8111-111111111111'
 const misquoted = 'def hello(name):\n    return Hello, name\n'
@@ -42,6 +43,61 @@ function submit(code: string, conversation = store(), options: Parameters<typeof
 }
 
 describe('the learning pattern in the turn', () => {
+  it('counts a replayed submission once and a fresh submission separately', async () => {
+    const evidence = createMemoryEvidenceStore()
+    const submissions = createMemorySubmissionStore()
+    const history = store()
+    const request = { sessionStudentId: student, body: { event: 'submission', code: misquoted, results, attemptId: crypto.randomUUID() } }
+    const options = { evidence, submissions, sandbox: createFakeSandbox({ outcome: 'checked', results }) }
+    const first = await handleTurn(request, history, teacher(), options)
+    const retry = await handleTurn(request, history, teacher(), options)
+    expect(retry.courseRoadmap).toEqual(first.courseRoadmap)
+    expect(retry.conversation).toEqual(first.conversation)
+    expect(retry.weakSpots).toEqual([])
+    expect(await evidence.forStudent(student)).toHaveLength(1)
+    expect(await submissions.forStudent(student)).toHaveLength(1)
+    const another = await handleTurn({ ...request, body: { ...request.body, attemptId: crypto.randomUUID() } }, history, teacher(), options)
+    expect(another.weakSpots[0]).toContain('2 mistakes still open')
+  })
+
+  it('recovers the original checked submission when a retry follows an interrupted evidence write', async () => {
+    const ledger = createMemoryEvidenceStore()
+    const submissions = createMemorySubmissionStore()
+    const history = store()
+    const request = { sessionStudentId: student, body: { event: 'submission', code: misquoted, results, attemptId: crypto.randomUUID() } }
+    const sandbox = createFakeSandbox({ outcome: 'checked', results })
+    const broken = { ...ledger, append: async () => { throw new Error('Disconnected before evidence write') } }
+    await expect(handleTurn(request, history, teacher(), { evidence: broken, submissions, sandbox })).rejects.toThrow('Disconnected')
+
+    const passingSandbox = createFakeSandbox({ outcome: 'checked', results: results.map(result => ({ ...result, passed: true })) })
+    await handleTurn(request, history, teacher(), { evidence: ledger, submissions, sandbox: passingSandbox })
+    expect(await submissions.forStudent(student)).toHaveLength(1)
+    expect(await ledger.forStudent(student)).toMatchObject([{ allPassed: false }])
+  })
+
+  it('lets a student correct a quiz question through practice while keeping the first grade', async () => {
+    const quizAnswers = createMemoryQuizAnswerStore()
+    const evidence = createMemoryEvidenceStore(quizAnswers.observationsForStudent)
+    const history = store()
+    const activity = createMemoryActivityLog()
+    const options = { quizAnswers, evidence, activity }
+    const body = { event: 'quiz_answer', moduleId: 'getting_started', questionId: 'print-text', choice: 2 }
+    const answer = (quiz: typeof body & { practiceEventId?: string }) => handleTurn({ sessionStudentId: student, body: quiz }, history, teacher(), options)
+    const first = await answer(body)
+    expect(first.workingArea.quiz[0]).toMatchObject({ canPractise: true, result: { correct: false, choice: 2 } })
+
+    const wrong = { ...body, practiceEventId: crypto.randomUUID() }
+    await answer(wrong)
+    const retry = await answer(wrong)
+    expect(retry.weakSpots[0]).toContain('2 mistakes still open')
+    const fixed = await answer({ ...body, choice: 1, practiceEventId: crypto.randomUUID() })
+    expect(fixed.weakSpots).toEqual([])
+    expect(fixed.workingArea.quiz[0]?.result).toEqual(first.workingArea.quiz[0]?.result)
+    expect(fixed.courseRoadmap).toEqual(first.courseRoadmap)
+    expect(await evidence.forStudent(student)).toHaveLength(1)
+    expect(activity.events.filter(event => event.payload.repeat)).toHaveLength(2)
+  })
+
   it('shows the student their weak spots in plain words', async () => {
     const submissions = createMemorySubmissionStore()
     await submit(misquoted, store(), { submissions })

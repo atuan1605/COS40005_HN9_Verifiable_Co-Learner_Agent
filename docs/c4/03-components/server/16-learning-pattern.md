@@ -32,6 +32,8 @@ flowchart LR
 
 ## What it reports
 
+Runs and quiz practice requests carry event ids. Submission and evidence rows share a submission attempt id so a replay reuses the checked result. The calculation skips duplicate stored identities. New Runs identify their module directly. Older Run activity can be assigned to a module when the exercise uniquely identifies it in the course.
+
 | Part | Shape | Read from |
 |---|---|---|
 | Weak spots | Module id, unresolved mistakes, the exercise or question targets still carrying one, last seen | Each failed run (`run_finished` with outcome `error`, `stopped` or `failed`), each failed submission and each wrong quiz answer; a pass on the exercise or a right answer to the question clears what came before it (see below) |

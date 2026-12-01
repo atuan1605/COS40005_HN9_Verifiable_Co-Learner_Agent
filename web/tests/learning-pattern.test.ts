@@ -165,6 +165,14 @@ describe('the learning pattern', () => {
     }])
   })
 
+  it('counts each recorded run and submission once even when a read returns duplicate rows', () => {
+    const submission = { ...failedSubmission('2026-11-19T08:00:00Z', 'getting_started', 'say_hello'), id: 'submission-1' }
+    const first = { ...run('2026-11-19T09:00:00Z', 'say_hello', 'error'), id: 1 }
+    const pattern = learningPattern(records({ exercises: courses,
+      submissions: [submission, submission], activity: [first, first] }))
+    expect(pattern.weakSpots[0]).toMatchObject({ moduleId: 'getting_started', count: 2 })
+  })
+
   it('resolves a failed run and every failed submission on the exercise a later pass clears', () => {
     const pattern = learningPattern(records({
       exercises: courses,

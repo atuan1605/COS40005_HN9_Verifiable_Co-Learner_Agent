@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { LearningPlanView, PracticeTestResult, RunOutput, WorkingAreaView } from '#shared/turn'
+import type { LearningPlanView, PracticeTestResult, QuizSelection, RunOutput, WorkingAreaView } from '#shared/turn'
 import LearningPlanPanel from './LearningPlanPanel.vue'
 import MaterialBlocks from './MaterialBlocks.vue'
 import PracticePanel from './PracticePanel.vue'
@@ -28,12 +28,12 @@ const emit = defineEmits<{
   selectExercise: [exerciseId: string]
   draft: [code: string]
   run: [result: RunOutput | null]
-  runFinished: [run: { exerciseId: string, outcome: 'completed' | 'error' | 'stopped' | 'failed', errorType: string | null }]
+  runFinished: [run: { moduleId: string, exerciseId: string, outcome: 'completed' | 'error' | 'stopped' | 'failed', errorType: string | null }]
   pasted: [characters: number]
   active: []
   running: [running: boolean]
   submit: [submission: { code: string, results: PracticeTestResult[] }]
-  quizAnswer: [answer: { questionId: string, choice: number }]
+  quizAnswer: [answer: QuizSelection]
   startPlan: []
   'update:mode': [mode: 'learn' | 'practice']
   'update:expanded': [expanded: boolean]
@@ -201,7 +201,7 @@ watch(() => props.mode, (mode) => {
           @select-exercise="emit('selectExercise', $event)"
           @draft="emit('draft', $event)"
           @run="emit('run', $event)"
-          @run-finished="emit('runFinished', $event)"
+          @run-finished="emit('runFinished', { ...$event, moduleId: area.moduleId })"
           @pasted="emit('pasted', $event)"
           @active="emit('active')"
           @running="emit('running', $event)"

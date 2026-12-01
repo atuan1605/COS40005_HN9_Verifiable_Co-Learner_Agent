@@ -22,6 +22,7 @@ export interface NewEvidence {
   exerciseId: string
   testsPassed: number
   testsTotal: number
+  submissionAttemptId?: string
 }
 
 export interface EvidenceRow {
@@ -33,6 +34,7 @@ export interface EvidenceRow {
   testsPassed: number
   testsTotal: number
   allPassed: boolean
+  replayed?: true
 }
 
 export interface EvidenceStore {
@@ -45,25 +47,27 @@ export interface EvidenceStore {
 export function createMemoryEvidenceStore(
   quizObservations: (studentId: string) => Promise<TimedObservation[]> = async () => [],
 ): EvidenceStore {
-  const rows: EvidenceRow[] = []
+  const rows: (EvidenceRow & { submissionAttemptId?: string })[] = []
 
   return {
     async append(evidence) {
-      const attempts = rows.filter(row =>
+      const matching = rows.filter(row =>
         row.studentId === evidence.studentId
         && row.moduleId === evidence.moduleId
-        && row.exerciseId === evidence.exerciseId).length
+        && row.exerciseId === evidence.exerciseId)
+      const previous = evidence.submissionAttemptId && matching.find(row => row.submissionAttemptId === evidence.submissionAttemptId)
+      if (previous) return { ...previous, replayed: true }
       const row: EvidenceRow = {
         time: new Date().toISOString(),
         studentId: evidence.studentId,
         moduleId: evidence.moduleId,
         exerciseId: evidence.exerciseId,
-        attempt: attempts + 1,
+        attempt: matching.length + 1,
         testsPassed: evidence.testsPassed,
         testsTotal: evidence.testsTotal,
         allPassed: allPassed(evidence),
       }
-      rows.push(row)
+      rows.push({ ...row, submissionAttemptId: evidence.submissionAttemptId })
       return { ...row }
     },
     async forStudent(studentId) {

@@ -50,9 +50,21 @@ export function createSupabaseEvidenceStore(options: {
           exercise_id: evidence.exerciseId,
           tests_passed: evidence.testsPassed,
           tests_total: evidence.testsTotal,
+          ...(evidence.submissionAttemptId ? { submission_attempt_id: evidence.submissionAttemptId } : {}),
         })
         .select(selected)
         .single()
+      if (result.error?.code === '23505' && evidence.submissionAttemptId) {
+        const previous = await supabase.from('evidence').select(selected)
+          .eq('student_id', evidence.studentId)
+          .eq('course_id', options.courseId)
+          .eq('module_id', evidence.moduleId)
+          .eq('exercise_id', evidence.exerciseId)
+          .eq('submission_attempt_id', evidence.submissionAttemptId)
+          .maybeSingle()
+        if (previous.error) throw new Error(previous.error.message)
+        if (previous.data) return { ...presentEvidence(previous.data), replayed: true }
+      }
       if (result.error) throw new Error(result.error.message)
       return presentEvidence(result.data)
     },

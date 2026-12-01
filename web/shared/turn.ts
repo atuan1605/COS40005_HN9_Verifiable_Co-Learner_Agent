@@ -65,6 +65,13 @@ export interface QuizQuestionView {
   choices: readonly [string, string, string, string]
   // null until the student answers this question.
   result: QuizResult | null
+  canPractise?: boolean
+}
+
+export interface QuizSelection {
+  questionId: string
+  choice: number
+  practice?: boolean
 }
 
 export interface WorkingAreaView {

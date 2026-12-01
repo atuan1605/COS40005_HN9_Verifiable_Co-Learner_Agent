@@ -38,22 +38,38 @@ export function createSupabaseSubmissionStore(options: {
           outcome: submission.outcome,
           message: submission.message,
           findings: submission.findings,
+          ...(submission.submissionAttemptId ? { submission_attempt_id: submission.submissionAttemptId } : {}),
         })
         .select(selected)
         .single()
+      if (result.error?.code === '23505' && submission.submissionAttemptId) {
+        const previous = await supabase.from('submissions').select(selected)
+          .eq('student_id', submission.studentId)
+          .eq('course_id', options.courseId)
+          .eq('module_id', submission.moduleId)
+          .eq('exercise_id', submission.exerciseId)
+          .eq('submission_attempt_id', submission.submissionAttemptId)
+          .maybeSingle()
+        if (previous.error) throw new Error(previous.error.message)
+        if (previous.data) return present(previous.data)
+      }
       if (result.error) throw new Error(result.error.message)
       return present(result.data)
     },
     async forStudent(studentId) {
-      const result = await supabase
-        .from('submissions')
-        .select(selected)
-        .eq('student_id', studentId)
-        .eq('course_id', options.courseId)
-        .order('created_at', { ascending: true })
-        .order('id', { ascending: true })
-      if (result.error) throw new Error(result.error.message)
-      return result.data.map(present)
+      const submissions: StoredSubmission[] = []
+      const pageSize = 500
+      for (let offset = 0; ; offset += pageSize) {
+        const result = await supabase.from('submissions').select(selected)
+          .eq('student_id', studentId)
+          .eq('course_id', options.courseId)
+          .order('created_at', { ascending: true })
+          .order('id', { ascending: true })
+          .range(offset, offset + pageSize - 1)
+        if (result.error) throw new Error(result.error.message)
+        submissions.push(...result.data.map(present))
+        if (result.data.length < pageSize) return submissions
+      }
     },
     async read(readerId, submissionId) {
       const result = await supabase
