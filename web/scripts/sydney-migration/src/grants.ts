@@ -17,6 +17,45 @@ const privileges = new Set([
   'EXECUTE', 'USAGE', 'CREATE', 'TEMPORARY', 'TEMP', 'ALL', 'MAINTAIN',
 ])
 
+// One catalogue for the source (read before the restore) and for Sydney
+// (read inside the restore transaction, then rolled back). The committing
+// restore revokes only the grants that appear on Sydney and not on the source.
+export const grantCatalogSql = `
+select coalesce(json_agg(row_to_json(g)), '[]'::json) as grants
+from (
+  select 'table'::text as kind, table_schema::text as schema, table_name::text as name, ''::text as args,
+         grantee::text, privilege_type::text as privilege
+  from information_schema.role_table_grants
+  where table_schema in ('public', 'private')
+     or (table_schema = 'storage' and table_name in ('buckets', 'objects'))
+  union all
+  select 'routine'::text, n.nspname::text, p.proname::text, pg_get_function_identity_arguments(p.oid)::text,
+         coalesce(r.rolname, 'PUBLIC')::text, acl.privilege_type::text
+  from pg_proc p
+  join pg_namespace n on n.oid = p.pronamespace
+  cross join lateral aclexplode(coalesce(p.proacl, acldefault('f', p.proowner))) acl
+  left join pg_roles r on r.oid = acl.grantee
+  where n.nspname in ('public', 'private')
+    and p.prokind = 'f'
+  union all
+  select 'sequence'::text, n.nspname::text, c.relname::text, ''::text,
+         coalesce(r.rolname, 'PUBLIC')::text, acl.privilege_type::text
+  from pg_class c
+  join pg_namespace n on n.oid = c.relnamespace
+  cross join lateral aclexplode(coalesce(c.relacl, acldefault('S', c.relowner))) acl
+  left join pg_roles r on r.oid = acl.grantee
+  where c.relkind = 'S'
+    and n.nspname in ('public', 'private')
+  union all
+  select 'schema'::text, n.nspname::text, ''::text, ''::text,
+         coalesce(r.rolname, 'PUBLIC')::text, acl.privilege_type::text
+  from pg_namespace n
+  cross join lateral aclexplode(coalesce(n.nspacl, acldefault('n', n.nspowner))) acl
+  left join pg_roles r on r.oid = acl.grantee
+  where n.nspname in ('public', 'private')
+) g
+`
+
 export const tableGrantSql = `
 select table_schema as schema, table_name as name, grantee, privilege_type as privilege
 from information_schema.role_table_grants
@@ -61,6 +100,26 @@ where n.nspname in ('public', 'private')
   and p.prokind = 'f'
 order by 1, 2, 3, 4, 5
 `
+
+const grantKinds = new Set<GrantKind>(['table', 'routine', 'sequence', 'schema'])
+
+export function grantsFromCatalog(value: unknown): Grant[] {
+  const rows = Array.isArray(value) ? value : []
+  return rows.map(row => {
+    if (!row || typeof row !== 'object') throw new Error('The grant catalogue was not a list of grants.')
+    const record = row as Record<string, unknown>
+    const kind = text(record.kind)
+    if (!grantKinds.has(kind as GrantKind)) throw new Error('The grant catalogue named an unexpected grant kind.')
+    return {
+      kind: kind as GrantKind,
+      schema: text(record.schema),
+      name: text(record.name),
+      args: text(record.args),
+      grantee: text(record.grantee),
+      privilege: text(record.privilege).toUpperCase(),
+    }
+  })
+}
 
 export function grantsFromRows(kind: GrantKind, rows: readonly Record<string, unknown>[]): Grant[] {
   return rows.map(row => ({

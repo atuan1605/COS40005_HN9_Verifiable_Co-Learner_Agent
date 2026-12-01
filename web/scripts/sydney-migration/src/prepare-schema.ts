@@ -10,6 +10,37 @@ const allowedCopy = new Set<string>([
   'supabase_migrations.schema_migrations',
 ])
 
+export function restoreScript(files: {
+  schema: string
+  extras: string
+  history: string
+  dataApp: string
+  dataAuth: string
+  migrations: string
+}, options: { ending: 'COMMIT' | 'ROLLBACK', grantOutput?: string, grantQuery?: string, revoke?: string }): string {
+  const probe = options.grantOutput
+    ? `\\pset tuples_only on\n\\pset format unaligned\n\\o ${options.grantOutput}\n${options.grantQuery ?? ''}\n\\o\n`
+    : ''
+  const revoke = options.revoke
+    ? `SET session_replication_role = origin;\n\\i ${options.revoke}\n`
+    : ''
+  const script = `\\set ON_ERROR_STOP on
+BEGIN;
+\\i ${files.schema}
+SELECT pg_catalog.set_config('search_path', 'public', false);
+\\i ${files.extras}
+\\i ${files.history}
+SET session_replication_role = replica;
+\\i ${files.dataApp}
+\\i ${files.dataAuth}
+\\i ${files.migrations}
+${probe}${revoke}${options.ending};
+`
+  if (script.includes('roles.sql')) throw new Error('The restore must not apply roles.sql.')
+  if (options.ending === 'COMMIT' && script.includes('ROLLBACK')) throw new Error('The committing restore must not roll back.')
+  return script
+}
+
 export function prepareSchemaDump(sql: string): string {
   const kept = sql.split('\n').filter(line => !supabaseAdminDefault.test(line))
   return kept.join('\n')
