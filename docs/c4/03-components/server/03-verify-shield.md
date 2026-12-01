@@ -134,10 +134,15 @@ wording of each reason code lives in the web app (`app/admin/decisions.ts`), not
 
 The shield-off reason code is `VERIFYSHIELD_OFF`. Set `NUXT_VERIFYSHELD` to configure the shield through the environment.
 
+## Co-learner observations
+
+`checkMistakeAnalysis` is a separate check from `decide`. It accepts only observations about the owned, failed Submission in the current course and exercise. It validates the structured shape and screens each observation for source code and known reference-solution statements. It allows the complete result, trims unsafe entries, or blocks an empty or invalid result. This check applies even when the move shield is disabled. Analysis alone never satisfies `MISTAKE_SHOWN`.
+
 ## Verified imports
 
 - Imports: types only from `agents` (`Move`, `RoleTable`), and one runtime import from
   [`learning-plan`](17-learning-plan.md) (`planStepLimit`). It has no I/O and no clock.
+- `check-mistake-analysis.ts` imports the shared analysis schema and the stored Submission type. `turn/submission-analysis.ts` calls the check through `index.ts`.
 - Runtime importers, all through `index.ts`: `turn/handle-turn.ts` (`decide`), `routes/turn.post.ts` (`verifyShieldForTurn`), `admin/handle-admin.ts` (`verifyShieldEnabled`).
 - Type-only importers: `course/course.ts` (`CourseScope`), `storage/supabase-verify-shield-store.ts` (`VerifyShieldStore`).
 - Tests: `decide.test.ts` (also imports `course` and `agents` for `roleTable`), `verify-shield-contract.test-d.ts` (types only), `verify-shield.test.ts`, `admin-handler.test.ts`. All import from `server/verify-shield`. `turn-endpoint.test.ts` checks that each verdict reaches the decision log.
@@ -146,6 +151,6 @@ The shield-off reason code is `VERIFYSHIELD_OFF`. Set `NUXT_VERIFYSHELD` to conf
 
 ## Notes
 
-- The VerifyShield rules on moves only, as `CONTEXT.md` says: `handle-turn.ts` streams the text written for an approved move without a further check.
+- The move check rules on the proposal. A separate check rules on structured Mistake analysis. The turn streams the Teacher's rendering of an approved move.
 - ADR 0001 says the scope label comes from the language model and is ruled on here, with the keyword list as a backstop. That matches the code (rules 4 to 6).
 - The role table lives in [`agents`](06-agents.md) and `decide` receives it as an argument. `course` imports the `CourseScope` type from here; `verify-shield` imports nothing from `course`.

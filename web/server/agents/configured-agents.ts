@@ -15,7 +15,7 @@ function logOnce(line: string): void {
   console.info(line)
 }
 
-export function createConfiguredAgents(settings: ModelSettings, options?: { production?: boolean }): Agents {
+export function createConfiguredAgents(settings: ModelSettings, options?: { production?: boolean, studentId?: string }): Agents {
   const choice = resolveModelChoice(settings, { production: options?.production ?? false })
 
   if (choice.kind === 'real') {
@@ -25,11 +25,12 @@ export function createConfiguredAgents(settings: ModelSettings, options?: { prod
       apiKey: choice.apiKey,
       baseUrl: choice.baseUrl,
       model: choice.model,
+      studentId: options?.studentId,
     }))
   }
 
   logOnce('Language model: fake, scripted Teacher replies.')
-  return createFakeAgents({
+  const scripted = createFakeAgents({
     // Scoped to the current module, as the real Teacher scopes a question about it.
     proposal: (context) => {
       // A weak spot is answered by reviewing the module's own mistakes, so a rehearsal can walk
@@ -64,6 +65,21 @@ export function createConfiguredAgents(settings: ModelSettings, options?: { prod
     }),
     text: 'A running total has to be created before the loop, so each pass can add to the same number.',
   })
+  return {
+    ...scripted,
+    coLearner: {
+      async analyse({ evidenceRef }) {
+        return {
+          output: {
+            mistakes: [{ evidenceRef, errorKind: 'logic', observation: 'The submitted result differs from what the check expects.', confidence: 'low' }],
+            pattern: null,
+            suggestedFocus: 'concept',
+          },
+          tokens: { input: null, output: null },
+        }
+      },
+    },
+  }
 }
 
 // A saved record replaces the environment for this turn. An empty store leaves
@@ -71,8 +87,8 @@ export function createConfiguredAgents(settings: ModelSettings, options?: { prod
 export async function agentsForTurn(
   store: ModelSettingsStore,
   env: ModelSettings,
-  options?: { production?: boolean },
+  options?: { production?: boolean, studentId?: string },
 ): Promise<Agents> {
   const saved = await store.read()
-  return createConfiguredAgents(saved ?? env, { production: modelAddressLocked(options?.production) })
+  return createConfiguredAgents(saved ?? env, { production: modelAddressLocked(options?.production), studentId: options?.studentId })
 }

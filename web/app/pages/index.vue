@@ -8,7 +8,7 @@ import WorkingArea from '~/components/workspace/WorkingArea.vue'
 import StudySuggestionToast from '~/components/workspace/StudySuggestionToast.vue'
 import CampusStep from '~/components/workspace/CampusStep.vue'
 import type { Campus } from '#shared/campus'
-import type { FinishedRun, StudySuggestionView, PracticeTestResult, QuizSelection, Quote, RedrawState, RunOutput, TurnEvent, TurnTrace } from '#shared/turn'
+import type { FinishedRun, StudySuggestionView, PracticeTestResult, QuizSelection, Quote, RedrawState, RunOutput, SubmissionStage, TurnEvent, TurnTrace } from '#shared/turn'
 import { sessionStudentId, studentIdFromAuth } from '#shared/student-id'
 import { createDraftStore } from '~/drafts/store'
 import { type Arrangement, type Point } from '~/mindmap/arrangement'
@@ -256,6 +256,12 @@ const incomingQuote = ref<Quote | null>(null)
 const askButton = ref<{ x: number, y: number, text: string, source: 'agent' | 'materials' } | null>(null)
 const sendError = ref('')
 const streamingTeacher = ref('')
+const submissionStage = ref<SubmissionStage | null>(null)
+const submissionProgress = computed(() => {
+  if (submissionStage.value === 'testing') return 'Running tests…'
+  if (submissionStage.value === 'analysing') return 'Co-learner is talking to Teacher…'
+  return ''
+})
 const liveDraft = ref<string | null>(null)
 const latestRun = ref<RunOutput | null>(null)
 const workingAreaExpanded = ref(true)
@@ -919,11 +925,20 @@ async function applyTurnEvents(events: TurnEvent[]): Promise<boolean> {
   const buffered = textCount > 1 && events.some(event => event.type === 'state')
   let sawState = false
   for (const turnEvent of events) {
+    if (turnEvent.type === 'progress') {
+      submissionStage.value = turnEvent.stage
+      // A buffered response can put both stages and the reply in one read.
+      if (turnEvent.stage !== 'answering' && document.visibilityState === 'visible') {
+        await Promise.race([nextPaint().then(nextPaint), new Promise(resolve => setTimeout(resolve, 50))])
+      }
+    }
     if (turnEvent.type === 'text') {
+      submissionStage.value = null
       streamingTeacher.value += turnEvent.delta
       if (buffered) await nextPaint()
     }
     if (turnEvent.type === 'state') {
+      submissionStage.value = null
       showWorkspace(turnEvent.state)
       streamingTeacher.value = ''
       sawState = true
@@ -1024,14 +1039,15 @@ async function submitCode(submission: SubmissionPayload) {
     exerciseId: area.exercise.id,
     code: submission.code,
     results: submission.results,
-  }, 'That submission could not be sent. Press Submit again to retry.')
+  }, 'That submission could not be sent. Press Submit again to retry.', 'testing')
   if (shown) pendingSubmission = null
 }
 
-async function streamAgentTurn(body: unknown, failure: string) {
+async function streamAgentTurn(body: unknown, failure: string, stage: SubmissionStage | null = null) {
   sending.value = true
   sendError.value = ''
   streamingTeacher.value = ''
+  submissionStage.value = stage
   try {
     const shown = await readTurn(body)
     if (!shown) sendError.value = failure
@@ -1044,6 +1060,7 @@ async function streamAgentTurn(body: unknown, failure: string) {
   }
   finally {
     sending.value = false
+    submissionStage.value = null
   }
 }
 
@@ -1217,6 +1234,7 @@ function initialsOf(name: string): string {
           :select-error="selectError"
           :pending-module-name="pendingModuleName"
           :submitting="sending"
+          :submission-progress="submissionProgress"
           :answering="answering"
           :selecting-exercise-id="selectingExerciseId"
           :expanded="workingAreaExpanded"
@@ -1305,6 +1323,7 @@ function initialsOf(name: string): string {
           :sending="sending"
           :send-error="sendError"
           :streaming-teacher="streamingTeacher"
+          :submission-progress="submissionProgress"
           :loading="pendingModuleName.length > 0"
           :floating="false"
           @send="sendMessage"

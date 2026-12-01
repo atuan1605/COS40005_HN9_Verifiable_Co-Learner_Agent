@@ -148,8 +148,11 @@ export interface PracticeTestResult {
   actual: string
 }
 
+export type SubmissionStage = 'testing' | 'analysing' | 'answering'
+
 export type TurnEvent =
   | { type: 'text', author: 'teacher', delta: string }
+  | { type: 'progress', stage: SubmissionStage }
   | { type: 'state', state: RedrawState }
 
 export interface TraceVerdict {

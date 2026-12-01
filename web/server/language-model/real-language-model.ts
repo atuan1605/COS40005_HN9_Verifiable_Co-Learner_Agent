@@ -1,5 +1,7 @@
+import { createHash } from 'node:crypto'
 import { createOpenAICompatible } from '@ai-sdk/openai-compatible'
 import type { LanguageModel } from './language-model'
+import { approvedModelAddress } from './model-choice'
 import { createProviderLanguageModel } from './provider-language-model'
 
 // supportsStructuredOutputs must stay false. Verified against
@@ -14,12 +16,17 @@ export function createRealLanguageModel(options: {
   apiKey: string
   baseUrl: string
   model: string
+  studentId?: string
 }): LanguageModel {
+  const cacheIdentity = options.studentId && options.baseUrl === approvedModelAddress
+    ? createHash('sha256').update(`verifiable-co-learner/student/${options.studentId}`).digest('hex')
+    : null
   const provider = createOpenAICompatible({
     name: 'openai-compatible',
     apiKey: options.apiKey,
     baseURL: options.baseUrl,
     supportsStructuredOutputs: false,
+    ...(cacheIdentity ? { transformRequestBody: body => ({ ...body, user_id: cacheIdentity }) } : {}),
   })
   return createProviderLanguageModel(provider(options.model))
 }

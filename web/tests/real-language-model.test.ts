@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { z } from 'zod'
+import { mistakeAnalysisSchema } from '../shared/mistake-analysis'
 import { createAgents, proposalSchema } from '../server/agents'
 import { createRealLanguageModel } from '../server/language-model'
 import { createMemoryConversationStore } from '../server/storage/conversation-store'
@@ -14,14 +15,15 @@ import { handleTurn } from '../server/turn/handle-turn'
 interface SentRequest {
   responseFormat: { type?: string } | undefined
   messages: { role?: string, content?: string }[]
+  userId?: string
 }
 
 function captureProposeRequest(): SentRequest[] {
   const sent: SentRequest[] = []
   vi.stubGlobal('fetch', async (input: RequestInfo | URL, init?: RequestInit) => {
     const request = input instanceof Request ? input : new Request(input, init)
-    const body = await request.json() as { response_format?: { type?: string }, messages?: { role?: string, content?: string }[] }
-    sent.push({ responseFormat: body.response_format, messages: body.messages ?? [] })
+    const body = await request.json() as { response_format?: { type?: string }, messages?: { role?: string, content?: string }[], user_id?: string }
+    sent.push({ responseFormat: body.response_format, messages: body.messages ?? [], userId: body.user_id })
     return Response.json({
       id: 'chatcmpl-test',
       choices: [{
@@ -65,6 +67,19 @@ it('states the proposal schema in the instructions, since the request cannot car
   expect(system).toContain('proposal')
 })
 
+it('uses a stable pseudonym for a student on DeepSeek without forwarding their id', async () => {
+  const requests = captureProposeRequest()
+  const options = { apiKey: 'sk-test', baseUrl: 'https://api.deepseek.com', model: 'deepseek-flash' }
+  const studentId = 'a-test-student'
+  for (const id of [studentId, studentId, 'a-different-student']) {
+    await createRealLanguageModel({ ...options, studentId: id }).proposeMove('Propose.', 'Question.', proposalSchema)
+  }
+  expect(requests[0]?.userId).toMatch(/^[0-9a-f]{64}$/)
+  expect(requests[0]?.userId).not.toContain(studentId)
+  expect(requests[0]?.userId).toBe(requests[1]?.userId)
+  expect(requests[0]?.userId).not.toBe(requests[2]?.userId)
+})
+
 // A provider that answers each propose call with the next scripted reply: a string is the message
 // content the model wrote, a Response is sent as is, and an Error makes the request itself fail.
 function scriptedProvider(replies: (string | Response | Error)[]): { calls: () => number } {
@@ -83,6 +98,17 @@ function scriptedProvider(replies: (string | Response | Error)[]): { calls: () =
 }
 
 const validProposal = JSON.stringify({ proposal: { type: 'explain_concept', scope: 'getting_started' } })
+
+it('makes a single structured diagnostic request and retains provider usage for an invalid reply', async () => {
+  const provider = scriptedProvider([Response.json({
+    id: 'chatcmpl-test',
+    choices: [{ message: { role: 'assistant', content: '{"unexpected":true}' }, finish_reason: 'stop' }],
+    usage: { prompt_tokens: 45, completion_tokens: 12, total_tokens: 57 },
+  })])
+  const result = await model().analyse?.('Diagnose one result.', 'A verified output did not match the expected value.', mistakeAnalysisSchema, new AbortController().signal)
+  expect(provider.calls()).toBe(1)
+  expect(result).toEqual({ output: null, tokens: { input: 45, output: 12 } })
+})
 
 it('asks again once when the proposal is malformed, and uses the second reply', async () => {
   const provider = scriptedProvider(['not json at all', validProposal])

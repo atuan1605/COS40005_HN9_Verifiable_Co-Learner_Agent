@@ -27,7 +27,7 @@ flowchart LR
     shield["<b>verify-shield</b><br/>VerifyShield: rules and switch"]:::comp
     course["<b>course</b><br/>Modules, study content, roadmap"]:::comp
     studentModel["<b>student-model</b><br/>Evidence ledger, mastery"]:::comp
-    agents["<b>agents</b><br/>Teacher, moves, role table, prompts"]:::comp
+    agents["<b>agents</b><br/>Teacher, Co-learner, moves and prompts"]:::comp
     agentTools["<b>agent-tools</b><br/>get_student_mastery, tool trace"]:::comp
     lm["<b>language-model</b><br/>Real model, choice"]:::comp
     storage["<b>storage</b><br/>Store interfaces and<br/>Supabase versions"]:::comp
@@ -73,7 +73,7 @@ flowchart LR
   routes -->|"verifyShieldForTurn"| shield
   routes -->|"sessionStudentId;<br/>student route also sessionEmail"| shared
   routes -->|"defaultCourseId"| course
-  turn -->|"decide"| shield
+  turn -->|"decide, checkMistakeAnalysis"| shield
   turn -->|"defaultCourseId, course helpers,<br/>studyModule"| course
   turn -->|"createMemoryCourseStore"| storage
   storage -->|"courseFromSpec"| course

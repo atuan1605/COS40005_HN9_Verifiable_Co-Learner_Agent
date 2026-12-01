@@ -16,6 +16,7 @@ const props = defineProps<{
   selectError: string
   pendingModuleName?: string
   submitting: boolean
+  submissionProgress?: string
   // The quiz answer being marked, if any.
   answering?: { questionId: string, choice: number } | null
   // The exercise being opened, if any.
@@ -189,6 +190,9 @@ watch(() => props.mode, (mode) => {
         v-show="shownMode === 'practice'"
         class="mx-auto w-full max-w-[720px] px-4 py-6 md:p-8"
       >
+        <p v-if="submissionProgress" role="status" class="mb-3 text-sm text-ink-600 md:hidden">
+          {{ submissionProgress }}
+        </p>
         <PracticePanel
           :key="area.moduleId"
           :module-id="area.moduleId"

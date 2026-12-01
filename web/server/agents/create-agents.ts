@@ -1,5 +1,6 @@
 import type { LanguageModel } from '../language-model'
 import type { Agents } from './agents'
+import { createCoLearner } from './co-learner'
 import { proposalSchema } from './moves'
 import {
   deskmatePrompt,
@@ -17,6 +18,7 @@ import {
 // schema; which moves each may make is ruled on by the VerifyShield (ADR 0003).
 export function createAgents(languageModel: LanguageModel): Agents {
   return {
+    ...(languageModel.analyse ? { coLearner: createCoLearner(languageModel.analyse.bind(languageModel)) } : {}),
     teacher: {
       // The Teacher looks mastery up with its tools rather than reading it in the prompt. The loop
       // ends as the language model reports, which the tools keep for the decision log.
