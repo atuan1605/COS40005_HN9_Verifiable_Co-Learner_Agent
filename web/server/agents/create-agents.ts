@@ -31,6 +31,7 @@ export function createAgents(languageModel: LanguageModel, analysisModel = langu
       plan(context) {
         return languageModel.proposeMove(teacherPlanInstructions, teacherPlanPrompt(context), proposalSchema)
       },
+      ...(languageModel.takeUsage ? { takeUsage: languageModel.takeUsage } : {}),
     },
   }
 }

@@ -557,6 +557,7 @@ const run = (turnId: string, overrides: Partial<StoredCoLearnerRun>): StoredCoLe
   outcome: 'ok',
   verdict: 'allow',
   analysis: analysed,
+  rawOutput: null,
   ...overrides,
 })
 
@@ -564,7 +565,7 @@ describe('the Co-learner runs a review shows', () => {
   it('lists each run, newest first, with its stage timings, tokens, outcome, checked analysis and evidence link', async () => {
     const review = await open('lecturer@example.com', 'SWB0001', setup({
       coLearnerRuns: { 'an-id': [
-        run('t1', {}),
+        run('t1', { rawOutput: '{"mistakes":[]}' }),
         run('t2', { startedAt: '2026-11-19T09:00:00Z', modelMs: 5000, tokens: { input: null, output: null }, outcome: 'timeout', verdict: null, analysis: null }),
       ] },
     })).result
@@ -573,12 +574,12 @@ describe('the Co-learner runs a review shows', () => {
       {
         turnId: 't2', source: 'submission', moduleId: 'loops', moduleName: 'Loops', exerciseId: 'sum', questionId: null,
         startedAt: '2026-11-19T09:00:00Z', modelMs: 5000, verificationMs: 4, tokens: { input: null, output: null },
-        outcome: 'timeout', verdict: null, analysis: null, evidence: { kind: 'submission', submissionId: 's1' },
+        outcome: 'timeout', verdict: null, analysis: null, rawOutput: null, evidence: { kind: 'submission', submissionId: 's1' },
       },
       {
         turnId: 't1', source: 'submission', moduleId: 'loops', moduleName: 'Loops', exerciseId: 'sum', questionId: null,
         startedAt: '2026-11-19T08:01:30Z', modelMs: 1200, verificationMs: 4, tokens: { input: 900, output: 80 },
-        outcome: 'ok', verdict: 'allow', analysis: analysed, evidence: { kind: 'submission', submissionId: 's1' },
+        outcome: 'ok', verdict: 'allow', analysis: analysed, rawOutput: '{"mistakes":[]}', evidence: { kind: 'submission', submissionId: 's1' },
       },
     ])
   })
@@ -603,12 +604,12 @@ describe('the Co-learner runs a review shows', () => {
     expect(review.activity.map(event => event.id)).toContain(3)
   })
 
-  it('hands over no prompt, no code and no message text in a run', async () => {
+  it('hands over no prompt and no message text in a run, only the raw output of the model', async () => {
     const review = await open('lecturer@example.com', 'SWB0001', setup({ coLearnerRuns: { 'an-id': [run('t1', {})] } })).result
 
     expect(Object.keys(review.coLearnerRuns[0]!).sort()).toEqual([
       'analysis', 'evidence', 'exerciseId', 'modelMs', 'moduleId', 'moduleName', 'outcome', 'questionId',
-      'source', 'startedAt', 'tokens', 'turnId', 'verdict', 'verificationMs',
+      'rawOutput', 'source', 'startedAt', 'tokens', 'turnId', 'verdict', 'verificationMs',
     ])
   })
 

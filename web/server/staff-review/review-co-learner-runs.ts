@@ -5,7 +5,7 @@ import { evidenceOf, type ReviewedWork } from './review-mistakes'
 
 // Each stored Co-learner run in the review's words: the log's own fields, the module's name and
 // a link to its evidence where the reference leads to the student's own work. The stored row
-// holds no prompt, code or message, and nothing is added here that would.
+// holds no prompt or message; its raw output is the model's own reply, kept for staff.
 export function reviewCoLearnerRuns(runs: readonly StoredCoLearnerRun[], work: ReviewedWork, course: Course): ReviewCoLearnerRun[] {
   return runs.map(run => ({
     turnId: run.turnId,
@@ -21,6 +21,7 @@ export function reviewCoLearnerRuns(runs: readonly StoredCoLearnerRun[], work: R
     outcome: run.outcome,
     verdict: run.verdict,
     analysis: run.analysis,
+    rawOutput: run.rawOutput,
     evidence: evidenceOf(run, work),
   }))
 }

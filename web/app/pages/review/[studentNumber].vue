@@ -35,6 +35,21 @@ onMounted(async () => {
 })
 const backTo = computed(() => administrator.value ? '/admin/students' : '/lecturer')
 
+// The submissions start collapsed. A link to one of them (from a Mistake record or a Co-learner
+// run) opens the section first, so the browser can scroll to it.
+const submissionsOpen = ref(false)
+function openLinkedSubmission() {
+  if (!window.location.hash.startsWith('#submission-')) return
+  submissionsOpen.value = true
+  const target = window.location.hash.slice(1)
+  nextTick(() => document.getElementById(target)?.scrollIntoView())
+}
+onMounted(() => {
+  openLinkedSubmission()
+  window.addEventListener('hashchange', openLinkedSubmission)
+})
+onBeforeUnmount(() => window.removeEventListener('hashchange', openLinkedSubmission))
+
 function duration(seconds: number): string {
   const minutes = Math.floor(seconds / 60)
   return minutes === 0 ? `${seconds}s` : `${minutes}m ${seconds % 60}s`
@@ -282,18 +297,27 @@ const activityTable = useTemplateRef<InstanceType<typeof LatestActivityTable>>('
 
         <CoLearnerRunsTable :runs="data.coLearnerRuns" :student-number="studentNumber" @show-event="activityTable?.show($event)" />
 
-        <section aria-labelledby="submissions-heading" class="flex flex-col gap-3">
-          <h2 id="submissions-heading" class="text-base font-semibold text-highlighted">
-            Submissions
-          </h2>
-          <p v-if="!data.submissions.length" class="text-sm text-muted">
+        <details
+          :open="submissionsOpen"
+          class="group flex flex-col gap-3"
+          data-testid="review-submissions"
+          @toggle="submissionsOpen = ($event.target as HTMLDetailsElement).open"
+        >
+          <summary class="flex cursor-pointer list-none items-center gap-2 [&::-webkit-details-marker]:hidden">
+            <span aria-hidden="true" class="text-xs text-muted transition-transform group-open:rotate-90">▶</span>
+            <h2 id="submissions-heading" class="text-base font-semibold text-highlighted">
+              Submissions
+              <span class="text-sm font-normal text-muted">({{ data.submissions.length }})</span>
+            </h2>
+          </summary>
+          <p v-if="!data.submissions.length" class="mt-3 text-sm text-muted">
             No submissions yet.
           </p>
           <article
             v-for="submission in data.submissions"
             :id="`submission-${submission.id}`"
             :key="submission.id"
-            class="scroll-mt-4 rounded-lg border border-default bg-default p-3 shadow-xs"
+            class="mt-3 scroll-mt-4 rounded-lg border border-default bg-default p-3 shadow-xs"
           >
             <p class="flex flex-wrap items-baseline gap-x-3 text-sm">
               <strong class="text-highlighted">{{ outcomes[submission.outcome] }}</strong>
@@ -312,7 +336,7 @@ const activityTable = useTemplateRef<InstanceType<typeof LatestActivityTable>>('
               </li>
             </ul>
           </article>
-        </section>
+        </details>
 
         <ConversationList :student-number="studentNumber" :conversations="data.conversations" />
 

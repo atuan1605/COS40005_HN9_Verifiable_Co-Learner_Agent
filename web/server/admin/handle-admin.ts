@@ -7,6 +7,8 @@ import { moduleName } from '../course'
 import type { AdminStudent, StudentDirectoryStore } from '../storage/student-directory'
 import type { StaffAccessEntry } from '../../shared/staff-review'
 import type { CoLearnerRunOverview, CoLearnerRunTotals } from '../../shared/co-learner-run-log'
+import type { TeacherRunOverview, TeacherRunTotals } from '../../shared/teacher-run-log'
+import type { TeacherRunLog } from '../storage/teacher-run-log'
 import type { CoLearnerRunLog } from '../storage/co-learner-run-log'
 import { verifyShieldEnabled, type VerifyShieldStore } from '../verify-shield'
 import { campusRule, isCampus, type Campus } from '../../shared/campus'
@@ -71,6 +73,8 @@ export interface AdminRequest {
   accessLog?: StaffAccessLog
   // The Co-learner's runs across every student, for cost and failures (ADR 0014).
   coLearnerRuns?: CoLearnerRunLog
+  // The Teacher's runs across every student, for cost and failures.
+  teacherRuns?: TeacherRunLog
   // Set by tests; the run log's last 30 days end here.
   now?: () => Date
   // Names the module of each conversation the access log says was opened, and of each run.
@@ -89,8 +93,9 @@ export interface AdminResponse {
   students: AdminStudent[]
   // The newest staff openings of a student's records; only the access log page asks for them.
   staffAccess: StaffAccessEntry[]
-  // The newest Co-learner runs and their totals; only the Co-learner page asks for them.
+  // The newest runs of each agent and their totals; only the Agents page asks for them.
   coLearnerRuns: CoLearnerRunOverview
+  teacherRuns: TeacherRunOverview
 }
 
 // The answer to a role check: reaching it at all means the caller is an administrator.
@@ -192,9 +197,12 @@ export async function handleAdmin(request: AdminRequest): Promise<AdminResponse>
     staffAccess: asksFor(request.body, 'staffAccessLog') && request.accessLog
       ? await withModuleNames(await request.accessLog.list(staffAccessShown), request.courses)
       : [],
-    coLearnerRuns: asksFor(request.body, 'coLearnerRuns') && request.coLearnerRuns
+    coLearnerRuns: asksFor(request.body, 'agentRuns', 'coLearnerRuns') && request.coLearnerRuns
       ? await runOverview(request.coLearnerRuns, request.courses, (request.now ?? (() => new Date()))())
       : { runs: [], totals: { allTime: noRuns, lastThirtyDays: noRuns } },
+    teacherRuns: asksFor(request.body, 'agentRuns') && request.teacherRuns
+      ? await runOverview(request.teacherRuns, request.courses, (request.now ?? (() => new Date()))())
+      : { runs: [], totals: { allTime: noTeacherRuns, lastThirtyDays: noTeacherRuns } },
   }
 }
 
@@ -202,6 +210,7 @@ const staffAccessShown = 200
 const coLearnerRunsShown = 200
 const thirtyDaysMs = 30 * 24 * 60 * 60 * 1000
 const noRuns: CoLearnerRunTotals = { runs: 0, timeout: 0, blocked: 0, inputTokens: 0, outputTokens: 0 }
+const noTeacherRuns: TeacherRunTotals = { runs: 0, failed: 0, stepCap: 0, inputTokens: 0, outputTokens: 0 }
 
 // Each opening with the name of the module it showed; its id when the course no longer lists it.
 async function withModuleNames(rows: StaffAccessRow[], courses: CourseStore | undefined): Promise<StaffAccessEntry[]> {
@@ -209,10 +218,14 @@ async function withModuleNames(rows: StaffAccessRow[], courses: CourseStore | un
   return rows.map(row => ({ ...row, moduleName: row.moduleId && row.courseId ? nameOf(row.courseId, row.moduleId) : null }))
 }
 
-// The newest runs, each with its module's name, and the totals over every run and over the last
-// 30 days, summed by the store rather than over the listed rows. No student and no analysis is
-// read: those are on the student's review, which writes the staff access log.
-async function runOverview(log: CoLearnerRunLog, courses: CourseStore | undefined, now: Date): Promise<CoLearnerRunOverview> {
+// An agent's newest runs, each with its module's name, and the totals over every run and over the
+// last 30 days, summed by the store rather than over the listed rows. No student is read: a
+// student's runs are on their review, which writes the staff access log.
+async function runOverview<Row extends { courseId: string, moduleId: string }, Totals>(
+  log: { latest: (limit: number) => Promise<Row[]>, totals: (since: string | null) => Promise<Totals> },
+  courses: CourseStore | undefined,
+  now: Date,
+): Promise<{ runs: (Row & { moduleName: string })[], totals: { allTime: Totals, lastThirtyDays: Totals } }> {
   const [rows, allTime, lastThirtyDays] = await Promise.all([
     log.latest(coLearnerRunsShown),
     log.totals(null),
@@ -283,8 +296,8 @@ function decisionQuery(body: unknown): DecisionQuery {
   if (typeof body !== 'object' || body === null) return {}
   const query: DecisionQuery = {}
   if ('verdict' in body && body.verdict !== undefined && body.verdict !== null && body.verdict !== '') {
-    if (body.verdict !== 'allow' && body.verdict !== 'block' && body.verdict !== 'downgrade') {
-      throw new AdminRequestError('The verdict filter is not allow, block, or downgrade.')
+    if (body.verdict !== 'allow' && body.verdict !== 'block' && body.verdict !== 'downgrade' && body.verdict !== 'trim') {
+      throw new AdminRequestError('The verdict filter is not allow, block, downgrade, or trim.')
     }
     query.verdict = body.verdict
   }

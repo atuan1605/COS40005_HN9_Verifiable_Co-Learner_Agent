@@ -20,6 +20,9 @@ export type MistakeAnalysisRun = MistakeAnalysisTarget & {
   outcome: 'ok' | 'timeout' | 'blocked'
   verdict: MistakeAnalysisVerdict['decision'] | null
   analysis: MistakeAnalysis | null
+  // The model's output as it came back, before the VerifyShield screened it; null on a timeout or
+  // when the provider returned nothing. Staff read it on the run logs.
+  rawOutput: string | null
 }
 
 export interface CheckedChatAnalysis {

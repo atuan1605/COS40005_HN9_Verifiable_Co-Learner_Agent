@@ -159,6 +159,6 @@ describe('Co-learner analysis in a submission turn', () => {
       studentId, moduleId: 'getting_started', exerciseId: 'say_hello', referenceSolution: '',
       evidence: { id: 'checked-submission', studentId: 'other-student', moduleId: 'getting_started', exerciseId: 'say_hello', outcome: 'failed', results: [failedTest] },
     })
-    expect(verdict).toEqual({ decision: 'block', analysis: null })
+    expect(verdict).toMatchObject({ decision: 'block', analysis: null })
   })
 })

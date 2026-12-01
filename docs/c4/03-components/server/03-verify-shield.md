@@ -135,7 +135,7 @@ The shield-off reason code is `VERIFYSHIELD_OFF`. Set `NUXT_VERIFYSHELD` to conf
 
 ## Co-learner observations
 
-`checkMistakeAnalysis` checks observations against the student's failed Submission, diagnostic activity or original message on the corresponding exercise or Quiz question. It validates the structured shape and screens each observation for source code, reference-solution statements and Quiz answer disclosure. It allows the complete result, trims unsafe entries, or blocks an empty or invalid result. This check applies even when the move shield is disabled. `MISTAKE_SHOWN` requires a failed test or wrong Quiz answer in the current turn.
+`checkMistakeAnalysis` checks observations against the student's failed Submission, diagnostic activity or original message on the corresponding exercise or Quiz question. It validates the structured shape and screens each observation for source code, reference-solution statements and Quiz answer disclosure. It allows the complete result, trims unsafe entries, or blocks an empty or invalid result. The verdict carries its rule checks in order, `analysis_evidence` (`evidence_matches` / `evidence_mismatch`), `analysis_schema` (`schema_valid` / `schema_invalid`) and `analysis_observations` (`all_observations_passed`, `observations_trimmed`, `no_observation_passed`); the last is the deciding one. The turn writes each verdict to the decision log as a `co_learner` decision proposing `mistake_analysis`; a timed-out or failed model call is not ruled and writes none. This check applies even when the move shield is disabled. `MISTAKE_SHOWN` requires a failed test or wrong Quiz answer in the current turn.
 
 ## Verified imports
 

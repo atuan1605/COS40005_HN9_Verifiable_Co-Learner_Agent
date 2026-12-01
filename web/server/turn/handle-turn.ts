@@ -28,7 +28,7 @@ import type { DecisionLogStore, DecisionRecord } from '../storage/decision-log'
 import type { LearningPlanStore, NewLearningPlan } from '../storage/learning-plan-store'
 import type { NewSubmission, SubmissionStore } from '../storage/submission-store'
 import { couldNotCheck, type Sandbox, type SandboxReport } from '../sandbox'
-import { decide, type Proposal, type TurnSnapshot, type Verdict } from '../verify-shield'
+import { decide, type MistakeAnalysisVerdict, type Proposal, type TurnSnapshot, type Verdict } from '../verify-shield'
 import { planProgress, planStepTitle, planTriggers, planView, type LearningPlan, type PlanProgress, type PlanRecords, type PlanStepKind } from '../learning-plan'
 import { gatherLearningPattern } from '../learning-pattern/gather'
 import type { LearningPattern, MistakeTarget } from '../learning-pattern'
@@ -36,6 +36,8 @@ import { weakSpotFor } from '../learning-pattern'
 import { chooseStudyStep, studySuggestionKey, visibleStudySuggestion, type StudyStep } from '../study-suggestion'
 import type { StudySuggestionStore } from '../storage/study-suggestion-store'
 import { readCheckedChat, type CheckedChatAnalysis, type MistakeAnalysisStore } from '../storage/mistake-analysis-store'
+import type { TeacherRun, TeacherRunStore } from '../storage/teacher-run-log'
+import type { TeacherRunOutcome } from '../../shared/teacher-run-log'
 import { analyseTurnEvidence, chatWork, recordDiagnosticActivity, type ActivityAnalysis, type ChatAnalysis } from './mistake-analysis'
 
 const teacherFallback = 'The Teacher could not answer just now. Please try again.'
@@ -93,6 +95,8 @@ export interface TurnRequest {
 
 export interface TurnOptions {
   analysisRuns?: MistakeAnalysisStore
+  // One row per Teacher call: its cost and how it ended. Absent in tests that are not about it.
+  teacherRuns?: TeacherRunStore
   deferAfterReply?: (work: () => Promise<void>) => void
   verifyShieldOn?: boolean
   decisions?: DecisionLogStore
@@ -735,17 +739,30 @@ async function ensurePlan(
   const context = await teacherContext(studentId, placement, standing, store, quizStore, seen, options)
   const snapshot = turnSnapshot(placement, standing, '', context, seen, options)
   let proposal: Move | null = null
+  const turnId = crypto.randomUUID()
+  agents.teacher.takeUsage?.()
+  const planStarted = Date.now()
+  const planRun = (outcome: TeacherRunOutcome, verdict: Verdict | undefined) => recordTeacherRun(options, {
+    turnId, studentId, courseId: placement.course.id, moduleId: placement.module.id, phase: 'plan',
+    startedAt: new Date(planStarted).toISOString(), modelMs: Date.now() - planStarted,
+    tokens: agents.teacher.takeUsage?.() ?? { input: null, output: null },
+    outcome, verdict: verdict?.decision ?? null,
+  })
   try {
     proposal = await agents.teacher.plan(context)
   }
   catch (cause) {
     logModelFailure('teacher plan', cause)
+    await planRun('failed', undefined)
     return null
   }
-  if (!proposal) return null
+  if (!proposal) {
+    await planRun('quiet', undefined)
+    return null
+  }
   const proposed = { agent: 'teacher' as const, move: proposal }
   const verdict = decide([proposed], snapshot, roleTable, placement.course.scope)[0]
-  const turnId = crypto.randomUUID()
+  await planRun(verdict && verdict.decision !== 'block' ? 'ok' : 'quiet', verdict)
   await recordDecisions({
     studentId,
     ruled: verdict ? [{ proposal: proposed, verdict }] : [],
@@ -1027,6 +1044,7 @@ async function* answerMessage(
         turnId, studentId, courseId: placement.course.id, exercise: placement.exercise, context,
         evidence,
         coLearner: agents.coLearner, analysisRuns: options.analysisRuns,
+        recordDecision: coLearnerDecisionRecorder(studentId, turnId, placement, standing, context.learningPattern, options),
       })
       if (analysis) context.mistakeAnalysis = analysis
       else analysisUnavailable = true
@@ -1034,6 +1052,8 @@ async function* answerMessage(
     yield { type: 'progress', stage: 'answering' }
   }
   const tools = teacherTools(placement, standing)
+  agents.teacher.takeUsage?.()
+  const teacherStarted = Date.now()
   const teacherSettled = await settleCall(agents.teacher.propose(context, tools))
   const teacherMove = teacherSettled.status === 'fulfilled' ? teacherSettled.value : null
   const snapshot = turnSnapshot(placement, standing, studentMessage, context, seen, options)
@@ -1060,6 +1080,7 @@ async function* answerMessage(
   const quizAnswer = seen.quizAnswer
   const quizQuestion = quizAnswer && placement.module.quiz.find(item => item.id === quizAnswer.questionId)
   let teacherReplied = false
+  let renderFailed = false
   if (analysisUnavailable && (!teacherVerdict?.move || teacherVerdict.decision === 'block')) {
     if (teacherSettled.status === 'rejected') logModelFailure('teacher propose', teacherSettled.reason)
     const failedIndex = seen.submission?.results.findIndex(test => !test.passed) ?? -1
@@ -1093,6 +1114,7 @@ async function* answerMessage(
   else if ((teacherVerdict?.decision === 'allow' || teacherVerdict?.decision === 'downgrade') && teacherVerdict.move) {
     const text = yield* streamTeacherReply(agents, context, teacherVerdict.move)
     if (!text) {
+      renderFailed = true
       await rememberTeacherCouldNotAnswer(studentId, placement, store)
     }
     else {
@@ -1106,6 +1128,15 @@ async function* answerMessage(
     }
   }
 
+  await recordTeacherRun(options, {
+    turnId, studentId, courseId: placement.course.id, moduleId: placement.module.id, phase: 'turn',
+    startedAt: new Date(teacherStarted).toISOString(), modelMs: Date.now() - teacherStarted,
+    tokens: agents.teacher.takeUsage?.() ?? { input: null, output: null },
+    outcome: teacherSettled.status === 'rejected' || renderFailed
+      ? 'failed'
+      : tools.ended === 'step_cap' ? 'step_cap' : teacherReplied ? 'ok' : 'quiet',
+    verdict: teacherVerdict?.decision ?? null,
+  })
   const trace = verifyShieldTrace(teacherMove, teacherVerdict, snapshot)
   const state = await redrawWithTrace(studentId, placement, standing, store, quizStore, null, trace, options, context.learningPattern)
   const { chatAnalysis } = seen
@@ -1117,6 +1148,7 @@ async function* answerMessage(
       await analyseTurnEvidence({
         turnId, studentId, courseId: placement.course.id, exercise: placement.exercise,
         context: { moduleId, learningPattern }, evidence: chatAnalysis, coLearner, analysisRuns,
+        recordDecision: coLearnerDecisionRecorder(studentId, turnId, placement, standing, learningPattern, options),
       })
     })
   }
@@ -1332,6 +1364,63 @@ async function recordDecisions({
     }))
   }
 }
+
+// The VerifyShield's check on one Co-learner analysis, as a decision of its own: the proposal is the
+// analysis, and the rule checks are the analysis check's. It calls no tools, and the check runs
+// whether or not the move check is switched on, which the decision records as it stood.
+function coLearnerDecisionRecorder(
+  studentId: string,
+  turnId: string,
+  placement: Placement,
+  standing: CourseStanding,
+  learningPattern: LearningPattern,
+  options?: TurnOptions,
+): ((verdict: MistakeAnalysisVerdict) => Promise<void>) | undefined {
+  const decisions = options?.decisions
+  if (!decisions) return undefined
+  return async (verdict) => {
+    const deciding = verdict.checks.at(-1)
+    await decisions.append({
+      time: new Date().toISOString(),
+      studentId,
+      turnId,
+      agent: 'co_learner',
+      outcome: 'ruled',
+      proposedMove: coLearnerProposal,
+      proposedScope: placement.module.id,
+      verdict: verdict.decision,
+      ruledMove: verdict.decision === 'block' ? null : coLearnerProposal,
+      ruledScope: verdict.decision === 'block' ? null : placement.module.id,
+      ruleId: deciding?.ruleId ?? 'analysis_evidence',
+      reasonCode: deciding?.reasonCode ?? 'evidence_mismatch',
+      ruleChecks: verdict.checks.map(check => ({ ...check })),
+      toolTrace: [],
+      masteries: standing.masteries.map(item => ({ ...item })),
+      unlockedModuleIds: [...standing.unlockedModuleIds],
+      verifyShieldOn: options?.verifyShieldOn !== false,
+      masteryThreshold: placement.course.masteryThreshold,
+      ...(options?.codeVersion === undefined && options?.courseHistoryId === undefined
+        ? {}
+        : { codeVersion: options?.codeVersion ?? null, courseHistoryId: options?.courseHistoryId ?? null }),
+      moduleId: placement.module.id,
+      learningPattern,
+    })
+  }
+}
+
+// A Teacher run that cannot be stored is lost from the log, not from the turn.
+async function recordTeacherRun(options: TurnOptions | undefined, run: TeacherRun): Promise<void> {
+  if (!options?.teacherRuns) return
+  try {
+    await options.teacherRuns.record(run)
+  }
+  catch {
+    console.error('Could not store the Teacher run.')
+  }
+}
+
+// What a Co-learner decision names as its proposal.
+const coLearnerProposal = 'mistake_analysis'
 
 // The part of a decision that says how it ended.
 type DecisionEnding = Pick<DecisionRecord, 'outcome' | 'proposedMove' | 'proposedScope' | 'verdict' | 'ruledMove' | 'ruledScope' | 'ruleId' | 'reasonCode' | 'ruleChecks'>

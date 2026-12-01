@@ -204,5 +204,5 @@ it.each(['The condition expects Yes here.', 'Option B matches the condition.'])(
     referenceSolution: '',
     quizAnswer: { text: 'Yes', index: 1 },
   })
-  expect(result).toEqual({ decision: 'block', analysis: null })
+  expect(result).toMatchObject({ decision: 'block', analysis: null })
 })

@@ -130,7 +130,7 @@ export function createSupabaseStaffReviewStore({ url, secretKey }: { url: string
       for (let offset = 0; ; offset += pageSize) {
         // The log's own columns only; the table keeps no prompt, code or message to select.
         const result = await supabase.from('co_learner_runs')
-          .select('turn_id, source, module_id, exercise_id, question_id, evidence_ref, started_at, model_ms, verification_ms, input_tokens, output_tokens, outcome, verdict, checked_analysis')
+          .select('turn_id, source, module_id, exercise_id, question_id, evidence_ref, started_at, model_ms, verification_ms, input_tokens, output_tokens, outcome, verdict, checked_analysis, raw_output')
           .eq('student_id', studentId).eq('course_id', courseId)
           .order('started_at', { ascending: false })
           .order('turn_id', { ascending: false })
@@ -152,6 +152,7 @@ export function createSupabaseStaffReviewStore({ url, secretKey }: { url: string
             outcome: row.outcome,
             verdict: row.verdict,
             analysis: analysis.success ? analysis.data : null,
+            rawOutput: row.raw_output,
           }
         }))
         if (result.data.length < pageSize) return read

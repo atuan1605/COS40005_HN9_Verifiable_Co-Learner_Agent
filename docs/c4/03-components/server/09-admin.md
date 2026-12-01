@@ -3,7 +3,7 @@
 > [C4 index](../../README.md) / Level 3: Components / Turn and admin server
 
 `web/server/admin/handle-admin.ts`, one file. The administrator's handler: it checks who is asking, then saves
-the model choice, tests the connection, switches the VerifyShield, lists decisions, lists, renumbers or deletes students, lists the staff access log and lists the Co-learner's run log. Part of
+the model choice, tests the connection, switches the VerifyShield, lists decisions, lists, renumbers or deletes students, lists the staff access log and lists both agents' run logs for the Agents page. Part of
 [server/00-overview.md](00-overview.md).
 
 Legend: solid = runtime import, dashed = type-only import. Blue = this component, grey = other components.
@@ -24,6 +24,7 @@ flowchart LR
   accessLog["<b>storage/staff-access-log.ts</b>"]:::near
   course["<b>course/index.ts</b>"]:::near
   runLog["<b>storage/co-learner-run-log.ts</b>"]:::near
+  teacherLog["<b>storage/teacher-run-log.ts</b>"]:::near
 
   route -->|"handleAdmin, handleConnectionTest,<br/>isRoleCheck, isConnectionTest and error classes"| handle
   handle -->|"resolveModelChoice,<br/>testConnection, UnusableSettingsError"| choice
@@ -34,6 +35,7 @@ flowchart LR
   handle -.->|"type: StudentDirectoryStore"| directory
   handle -.->|"type: StaffAccessLog"| accessLog
   handle -.->|"type: CoLearnerRunLog"| runLog
+  handle -.->|"type: TeacherRunLog"| teacherLog
 ```
 
 ## Behaviour (from the code)
@@ -48,7 +50,7 @@ flowchart LR
 | `studentNumber` event | Checks the number against `isStudentNumber` in `shared/student-number.ts` (`SWB` + at least four digits, 400 with `studentNumberRule` otherwise) before reading the directory, then asks the store to change the number: an unknown student is 404, a number another student holds or one a student had before is 400. The store writes the change record with the acting administrator's email. |
 | `deleteStudent` event | Asks the student directory to delete the student and every record of theirs (404 if the student is unknown, 400 if `studentId` is missing) and answers with the students who remain. Only an administrator reaches it. The cascade lives in the database function `delete_student_records` ([storage](08-storage.md)). |
 | `staffAccessLog` event | Returns `staffAccess`: the newest 200 openings of a student's records by staff, with who, their role, the student number, what was opened and when; a conversation opening also carries the module's name from the course store (its id when the course no longer lists it). Only an administrator reaches it (the same 401/403 checks), so a lecturer or a student cannot read the log. Every other call returns it empty and reads nothing. |
-| `coLearnerRuns` event | Returns `coLearnerRuns` (`shared/co-learner-run-log.ts`): the newest 200 Co-learner runs across every student and course, newest first, each with turn id, course, source, module and its name, start time, `modelMs`, `verificationMs`, input and output tokens, outcome (`ok`, `timeout`, `blocked`) and verdict, and `totals`: `allTime` over every stored run and `lastThirtyDays` over the 30 days before the call (runs, timed out, blocked, input and output tokens; an unreported count adds nothing). The totals come from the store's `totals(since)`, which the database sums, so they are not limited to the 200 runs listed. It names no student and reads no analysis, evidence reference, prompt or code, so it writes no staff access log entry: a run's analysis is read on the student's review ([staff-review](15-staff-review.md)), which does. Only an administrator reaches it (the same 401/403 checks); every other call returns it empty and reads nothing. |
+| `agentRuns` event (also `coLearnerRuns`, which returns the Co-learner half only) | For the Agents page. Returns `teacherRuns` (`shared/teacher-run-log.ts`): the newest 200 Teacher runs, each with turn id, course, phase (`turn` or `plan`), module and its name, start time, `modelMs`, tokens, outcome (`ok`, `quiet`, `step_cap`, `failed`) and verdict, with `allTime` and `lastThirtyDays` totals (runs, failed, step cap, tokens) summed by `teacher_run_totals`. And `coLearnerRuns` (`shared/co-learner-run-log.ts`): the newest 200 Co-learner runs across every student and course, newest first, each with turn id, course, source, module and its name, start time, `modelMs`, `verificationMs`, input and output tokens, outcome (`ok`, `timeout`, `blocked`) and verdict and `rawOutput` (the model's output before the VerifyShield screened it), and `totals`: `allTime` over every stored run and `lastThirtyDays` over the 30 days before the call (runs, timed out, blocked, input and output tokens; an unreported count adds nothing). The totals come from the store's `totals(since)`, which the database sums, so they are not limited to the 200 runs listed. Neither names a student, and neither reads a checked analysis, evidence reference or prompt, so it writes no staff access log entry: a run's analysis is read on the student's review ([staff-review](15-staff-review.md)), which does. Only an administrator reaches it (the same 401/403 checks); every other call returns it empty and reads nothing. |
 | Every other call | Returns the model settings with the API key masked, the current shield state, up to 100 decisions filtered by verdict and student id, and `chain`: `verified` or `broken`. The broken row's id is not in the answer. `students` is empty unless the body's `event` is `students`, `studentNumber`, `campus` or `deleteStudent`, so no other call reads the directory. |
 
 ## Verified imports

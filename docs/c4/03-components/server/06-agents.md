@@ -81,7 +81,7 @@ flowchart LR
 
 ## Co-learner
 
-The configured Teacher model proposes and renders. `createAgents` accepts a second model for the Co-learner's structured analysis. Both use the Teacher's model in shared mode.
+The Co-learner is the second agent (see **Co-learner agent** in `CONTEXT.md`). It proposes no move, so it is not in the role table; the VerifyShield's check on its analysis is logged as its own decision. The configured Teacher model proposes and renders. The Teacher also carries `takeUsage()` from its language model, which the turn reads for the Teacher run log. `createAgents` accepts a second model for the Co-learner's structured analysis. Both use the Teacher's model in shared mode.
 
 `co-learner.ts` builds a single structured request. A Submission supplies checked failures and lecturer feedback. A Run supplies its observed error. A Quiz answer supplies the chosen answer and its feedback. Background analysis supplies the student's own message and can return zero observations when the work is correct or unclear. Student-authored fields use the same data delimiters as the Teacher prompts. Approved observations reach the Teacher as advisory data.
 

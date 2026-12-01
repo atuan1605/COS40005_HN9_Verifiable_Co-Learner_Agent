@@ -1,4 +1,4 @@
-import type { DecisionAgent, RuleCheck, ToolCallRecord } from '../../shared/turn'
+import type { DecisionAgent, DecisionVerdict, RuleCheck, ToolCallRecord } from '../../shared/turn'
 import type { LearningPattern } from '../learning-pattern'
 
 export interface DecisionMastery {
@@ -19,7 +19,8 @@ export interface DecisionRecord {
   proposedScope: string | null
   outcome: DecisionOutcome
   // The VerifyShield's ruling: null, with no rule or reason, when the outcome is a step cap.
-  verdict: 'allow' | 'block' | 'downgrade' | null
+  // `trim` is only a Co-learner analysis's.
+  verdict: DecisionVerdict | null
   ruledMove: string | null
   ruledScope: string | null
   ruleId: string | null

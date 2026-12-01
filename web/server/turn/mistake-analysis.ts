@@ -5,7 +5,7 @@ import type { Exercise, QuizQuestion } from '../course'
 import type { ModelTokenUsage, StructuredModelResult } from '../language-model'
 import type { MistakeAnalysisRun, MistakeAnalysisStore, MistakeAnalysisTarget } from '../storage/mistake-analysis-store'
 import type { SubmissionStore } from '../storage/submission-store'
-import { checkMistakeAnalysis, type DiagnosticActivity, type DiagnosticMessage } from '../verify-shield'
+import { checkMistakeAnalysis, type DiagnosticActivity, type DiagnosticMessage, type MistakeAnalysisVerdict } from '../verify-shield'
 
 const timeoutMs = 5_000
 const storageTimeoutMs = 1_000
@@ -59,6 +59,9 @@ export async function analyseTurnEvidence(request: {
   evidence: AnalysisEvidence
   coLearner: CoLearner
   analysisRuns: MistakeAnalysisStore
+  // Writes the VerifyShield's ruling on this analysis to the decision log. Not called when the model
+  // timed out or failed, since there was nothing to rule on.
+  recordDecision?: (verdict: MistakeAnalysisVerdict) => Promise<void>
 }): Promise<MistakeAnalysis | null> {
   const { context, exercise, studentId, courseId } = request
   const weakSpotCount = context.learningPattern.weakSpots.find(spot => spot.moduleId === context.moduleId)?.count ?? null
@@ -86,6 +89,15 @@ export async function analyseTurnEvidence(request: {
     moduleId: context.moduleId, evidenceRef: evidence.id, ...prepared.target,
     startedAt: new Date(started).toISOString(), modelMs, verificationMs: Date.now() - checking,
     tokens, outcome, verdict: verdict?.decision ?? null, analysis: verdict?.analysis ?? null,
+    rawOutput: model.status === 'ok' ? rawOutputOf(model.value) : null,
+  }
+  if (verdict && request.recordDecision) {
+    try {
+      await request.recordDecision(verdict)
+    }
+    catch {
+      console.error('Could not store the Co-learner decision.')
+    }
   }
   const write = await callWithin(storageTimeoutMs, signal => request.analysisRuns.record(run, signal))
   if (write.status !== 'ok') {
@@ -93,6 +105,16 @@ export async function analyseTurnEvidence(request: {
     return null
   }
   return verdict?.analysis ?? null
+}
+
+// The model's own words, before the VerifyShield screened them, kept for staff review. Capped, so a
+// runaway reply cannot fill the row.
+export const rawOutputLimit = 20_000
+
+function rawOutputOf(result: StructuredModelResult): string | null {
+  const text = result.raw ?? (result.output === null || result.output === undefined ? null : JSON.stringify(result.output))
+  if (text === null || text === undefined) return null
+  return text.length > rawOutputLimit ? text.slice(0, rawOutputLimit) : text
 }
 
 function chatEvidence(input: ChatAnalysis, target: AnalysisTarget): PreparedAnalysis | null {

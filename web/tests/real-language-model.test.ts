@@ -107,7 +107,7 @@ it('makes a single structured diagnostic request and retains provider usage for 
   })])
   const result = await model().analyse?.('Diagnose one result.', 'A verified output did not match the expected value.', mistakeAnalysisSchema, new AbortController().signal)
   expect(provider.calls()).toBe(1)
-  expect(result).toEqual({ output: null, tokens: { input: 45, output: 12 } })
+  expect(result).toMatchObject({ output: null, tokens: { input: 45, output: 12 } })
 })
 
 it('asks again once when the proposal is malformed, and uses the second reply', async () => {

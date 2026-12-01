@@ -177,6 +177,9 @@ export interface ReviewCoLearnerRun {
   verdict: 'allow' | 'trim' | 'block' | null
   // The analysis as checked; null unless the outcome is `ok`.
   analysis: MistakeAnalysis | null
+  // What the model returned before the VerifyShield screened it, for staff only. Null on a timeout,
+  // a failed call, or a run stored before it was kept. It may quote code or the answer the check removed.
+  rawOutput: string | null
   // Null when the reference does not lead to this student's own work in the reviewed course.
   evidence: ReviewMistakeEvidence | null
 }

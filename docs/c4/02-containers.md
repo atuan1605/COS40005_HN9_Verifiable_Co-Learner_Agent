@@ -62,7 +62,7 @@ flowchart TB
 
 ## Notes
 
-- `co_learner_runs` and `mistake_records` are server-only append-only Postgres tables. They hold analysis timing, outcome and accepted observations.
+- `co_learner_runs` and `mistake_records` are server-only append-only Postgres tables. They hold analysis timing, outcome, the model's raw output (staff only) and accepted observations. `teacher_runs` is the Teacher's equivalent: one server-only row per proposing turn or plan, with timing, tokens, outcome and verdict. The VerifyShield's check on each Co-learner analysis is also a row in `decisions` (agent `co_learner`, verdict `allow`, `trim` or `block`).
 
 - The VerifyShield, the agents, the language-model layer and the student model (evidence ledger and BKT estimate) are components inside the server
   container, not separate containers: they are not deployed on their own. See

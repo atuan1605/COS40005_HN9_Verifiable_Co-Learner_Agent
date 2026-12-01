@@ -127,8 +127,11 @@ it('skips ordinary chat with editor code and prevents blocked output from reachi
   await turn.send(code)
   await turn.afterReply[0]!()
   expect(turn.runs).toMatchObject([{ outcome: 'blocked', verdict: 'block', analysis: null }])
-  expect(JSON.stringify(turn.runs)).not.toContain(rejected)
+  // Only the raw output, kept for staff, holds what the VerifyShield blocked.
+  const checked = turn.runs.map(({ rawOutput: _raw, ...run }) => run)
+  expect(JSON.stringify(checked)).not.toContain(rejected)
   expect(JSON.stringify(turn.runs)).not.toContain('print(Hello)')
+  expect(turn.runs[0]?.rawOutput).toContain(rejected)
   await turn.send('Thanks for the help.')
   expect(turn.lastProposal()).not.toHaveProperty('earlierMessageAnalyses')
   expect(turn.lastProposal()?.learningPattern.weakSpots).toEqual([])

@@ -2,6 +2,7 @@ import type { TurnTools } from '../agent-tools'
 import type { TeacherContext } from './contexts'
 import type { Move } from './moves'
 import type { CoLearner } from './co-learner'
+import type { ModelTokenUsage } from '../language-model'
 
 // `Tools` is what an agent may call before it proposes; an agent with none takes no second argument.
 export interface Agent<Context, Tools = void> {
@@ -16,6 +17,9 @@ export interface Teacher extends Agent<TeacherContext, TurnTools> {
   // The plan for the module the student opened, as a propose_plan move or
   // null. The VerifyShield rules on it like any other move.
   plan: (context: TeacherContext) => Promise<Move | null>
+  // The tokens the Teacher's calls used since the last take, for the Teacher run log. Absent when
+  // its language model does not count them.
+  takeUsage?: () => ModelTokenUsage
 }
 
 // What the turn handler calls.

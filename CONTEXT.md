@@ -1,6 +1,6 @@
 # Verifiable Co-Learner Agent
 
-A web-based co-learner for first-year students learning Python. The Teacher guides the student, and a deterministic VerifyShield rules on the Teacher's proposed moves before the student sees the reply.
+A web-based co-learner for first-year students learning Python. Two agents work together: the Teacher guides the student, and the Co-learner diagnoses their mistakes for the Teacher. A deterministic VerifyShield rules on the Teacher's proposed moves and checks the Co-learner's analysis before either reaches the student.
 
 ## Language
 
@@ -26,8 +26,9 @@ _Avoid_: student id, user id
 The agent that speaks to the student, knows the full content of the current module, and may teach, correct, or suggest another module. The student may also choose any unlocked module themselves.
 _Avoid_: tutor, assistant, bot, instructor
 
-**Co-learner**:
-The diagnostic step that examines a verified failure and sends a short checked analysis to the Teacher. The Teacher chooses the move and speaks to the student. The Co-learner has no student-facing reply.
+**Co-learner agent**:
+The second agent, beside the Teacher. It examines a verified failure (or the student's own work in a chat message) and writes a short Mistake analysis for the Teacher. It proposes no move and has no student-facing reply: the Teacher chooses the move and speaks to the student. Its output passes the VerifyShield's analysis check before it reaches the Teacher or storage, and each check is a decision in the Decision log. It may run on its own language model.
+_Avoid_: diagnostic step, deskmate, classmate
 
 **Administrator**:
 The person who reviews what the VerifyShield decided, switches it on or off, and chooses the language model. Also sees every student by name, student number and email, and is the only person who can change a student number or a student's campus, or delete one student and every record of theirs (including the staff access entries about them). No one can edit a single row of a ledger. May open any student's records for review (see **Staff review**) and reads the **Staff access log**, which only an administrator can read. Never sees a student's mastery. Does not manage courses: that is the lecturer.
@@ -119,7 +120,14 @@ Up to three brief, evidence-linked observations for the Teacher, with an optiona
 One accepted observation linked to its original Submission, activity event or student message, with a kind and confidence. Several observations can describe the same failure. The failure still counts once toward a weak spot.
 
 **Co-learner run log**:
-One entry per Co-learner run: its source and target, how long the model call and the VerifyShield check took, the tokens used, whether it ended `ok`, timed out or was blocked, and the checked analysis. It keeps no prompt, student code or message. Staff read one student's runs on the **Staff review**, which writes the **Staff access log**; the administrator also sees the latest runs of every student for cost and failures, with no student named and no analysis.
+One entry per Co-learner run: its source and target, how long the model call and the VerifyShield check took, the tokens used, whether it ended `ok`, timed out or was blocked, the checked analysis, and the raw output: what the model returned before the VerifyShield screened it, which may quote code or an answer the check removed. It keeps no prompt or student message. Staff (the owning lecturer and the administrator) read one student's runs, raw output included, on the **Staff review**, which writes the **Staff access log**; the administrator also sees the latest runs of every student, with their raw output, on the **Agents page**, with no student named and no checked analysis.
+
+**Teacher run log**:
+One entry per Teacher call: a proposing turn (propose, the VerifyShield's ruling, the reply) or the plan asked for when a module opens. It records how long it took, the tokens used, the verdict, and whether the Teacher replied, stayed quiet, reached its step cap or failed. It keeps no prompt, reply or student work.
+_Avoid_: trace, transcript
+
+**Agents page**:
+The administrator's page of what each agent cost and how often it failed: totals over the last 30 days and over all time, then the latest runs of the Teacher and of the Co-learner across every student, with no student named.
 _Avoid_: trace, transcript
 
 **Hint ladder**:
@@ -277,7 +285,7 @@ The move the VerifyShield puts in place of a teacher move about a closed module 
 _Avoid_: refusal, decline
 
 **Decision log**:
-The record of every verdict the VerifyShield reached, with what it was proposed, what it knew (including the mastery threshold in force), the rule checks it made, and whether it was switched on. Each decision carries a hash of its content and of the decision before it, so an edit can be detected, and it records the code version and the course history entry that were in force. It records the system, never the student's work. Rows recorded when a second agent, the former Deskmate, took part keep its name, because the hash covers it.
+The record of every verdict the VerifyShield reached, with what it was proposed, what it knew (including the mastery threshold in force), the rule checks it made, and whether it was switched on. Each decision carries a hash of its content and of the decision before it, so an edit can be detected, and it records the code version and the course history entry that were in force. It records the system, never the student's work. The Teacher's moves are ruled allow, block or downgrade; each Co-learner analysis is a decision of its own, ruled allow, trim or block by the analysis check (evidence, shape, then each observation). Rows recorded when the former Deskmate took part keep its name, because the hash covers it.
 _Avoid_: audit log, history, evidence
 
 **Rule check**:

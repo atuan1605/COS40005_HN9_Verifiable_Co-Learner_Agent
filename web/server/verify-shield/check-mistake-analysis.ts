@@ -1,9 +1,18 @@
 import { mistakeAnalysisSchema, type MistakeAnalysis } from '../../shared/mistake-analysis'
+import type { RuleCheck } from '../../shared/turn'
 import type { StoredSubmission } from '../storage/submission-store'
 
-export type MistakeAnalysisVerdict =
+// The rules of the analysis check, in the order they apply. The last check made decides.
+export const analysisRuleIds = {
+  evidence: 'analysis_evidence',
+  schema: 'analysis_schema',
+  observations: 'analysis_observations',
+} as const
+
+export type MistakeAnalysisVerdict = { checks: RuleCheck[] } & (
   | { decision: 'allow' | 'trim', analysis: MistakeAnalysis }
   | { decision: 'block', analysis: null }
+)
 
 type SubmissionEvidence = Pick<StoredSubmission, 'id' | 'studentId' | 'moduleId' | 'exerciseId' | 'outcome' | 'results'>
 
@@ -37,20 +46,17 @@ export function checkMistakeAnalysis(output: unknown, scope: {
   quizAnswer?: { text: string, index: number }
 }): MistakeAnalysisVerdict {
   const { evidence } = scope
-  if (evidence.studentId !== scope.studentId || evidence.moduleId !== scope.moduleId) return { decision: 'block', analysis: null }
-  if ('source' in evidence) {
-    if (evidence.courseId !== scope.courseId) return { decision: 'block', analysis: null }
-    if (evidence.source === 'quiz_answer') {
-      if (evidence.questionId !== scope.questionId || evidence.correct !== false) return { decision: 'block', analysis: null }
-    }
-    else if (evidence.exerciseId !== scope.exerciseId
-      || (evidence.source === 'run' && !['error', 'failed'].includes(evidence.outcome))) return { decision: 'block', analysis: null }
+  const checks: RuleCheck[] = []
+  const block = (ruleId: string, reasonCode: string): MistakeAnalysisVerdict => {
+    checks.push({ ruleId, passed: false, reasonCode })
+    return { decision: 'block', analysis: null, checks }
   }
-  else if (evidence.exerciseId !== scope.exerciseId || evidence.outcome !== 'failed'
-    || !evidence.results.some(test => !test.passed)) return { decision: 'block', analysis: null }
+  if (!evidenceMatches(evidence, scope)) return block(analysisRuleIds.evidence, 'evidence_mismatch')
+  checks.push({ ruleId: analysisRuleIds.evidence, passed: true, reasonCode: 'evidence_matches' })
 
   const parsed = mistakeAnalysisSchema.safeParse(output)
-  if (!parsed.success) return { decision: 'block', analysis: null }
+  if (!parsed.success) return block(analysisRuleIds.schema, 'schema_invalid')
+  checks.push({ ruleId: analysisRuleIds.schema, passed: true, reasonCode: 'schema_valid' })
 
   const solutionLines = scope.referenceSolution.split(/\r?\n/)
     .filter(line => !line.trim().startsWith('#'))
@@ -78,11 +84,28 @@ export function checkMistakeAnalysis(output: unknown, scope: {
       && !solutionStatements.some(line => compact.includes(line))
       && !tokens.slice(0, -2).some((_, index) => solutionFragments.includes(tokens.slice(index, index + 3).join('\0')))
   })
-  if (mistakes.length === 0) return { decision: 'block', analysis: null }
+  if (mistakes.length === 0) return block(analysisRuleIds.observations, 'no_observation_passed')
   if (mistakes.length < parsed.data.mistakes.length) {
-    return { decision: 'trim', analysis: { mistakes, pattern: null, suggestedFocus: 'none' } }
+    checks.push({ ruleId: analysisRuleIds.observations, passed: false, reasonCode: 'observations_trimmed' })
+    return { decision: 'trim', analysis: { mistakes, pattern: null, suggestedFocus: 'none' }, checks }
   }
-  return { decision: 'allow', analysis: parsed.data }
+  checks.push({ ruleId: analysisRuleIds.observations, passed: true, reasonCode: 'all_observations_passed' })
+  return { decision: 'allow', analysis: parsed.data, checks }
+}
+
+type AnalysisScope = Parameters<typeof checkMistakeAnalysis>[1]
+
+// The evidence belongs to this student, module, course and target, and records a failure.
+function evidenceMatches(evidence: AnalysisScope['evidence'], scope: AnalysisScope): boolean {
+  if (evidence.studentId !== scope.studentId || evidence.moduleId !== scope.moduleId) return false
+  if ('source' in evidence) {
+    if (evidence.courseId !== scope.courseId) return false
+    if (evidence.source === 'quiz_answer') return evidence.questionId === scope.questionId && evidence.correct === false
+    return evidence.exerciseId === scope.exerciseId
+      && (evidence.source !== 'run' || ['error', 'failed'].includes(evidence.outcome))
+  }
+  return evidence.exerciseId === scope.exerciseId && evidence.outcome === 'failed'
+    && evidence.results.some(test => !test.passed)
 }
 
 function revealsQuizAnswer(text: string, answer: { text: string, index: number }): boolean {
