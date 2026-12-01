@@ -1,22 +1,22 @@
 <script setup lang="ts">
-// One turn through the VerifyShield: a student message, the two proposed moves,
+// One turn through the VerifyShield: a student message, the Teacher's move and the Co-learner's analysis,
 // the verdict, and the three ways it can go. Wording follows server/verify-shield/decide.ts.
 const proposals = [
   { name: 'Teacher', move: 'explain_concept', portrait: '/portraits/teacher.png', frame: 'border-brand-200 bg-brand-50' },
-  { name: 'Deskmate', move: 'peer_question', portrait: '/portraits/deskmate.png', frame: 'border-amber-200 bg-amber-50' },
+  { name: 'Co-learner', move: 'analysis', portrait: null, frame: 'border-amber-200 bg-amber-50 text-amber-700' },
 ] as const
 
 const lanes = [
   { verdict: 'Allow', text: 'In the agent’s role and in an unlocked module. The agent writes its reply.', ring: 'ring-emerald-200 bg-emerald-50 text-emerald-800' },
   { verdict: 'Downgrade', text: 'Teaching about a closed module or out of course becomes a redirect.', ring: 'ring-amber-200 bg-amber-50 text-amber-800' },
-  { verdict: 'Block', text: 'Outside the agent’s role, such as a deskmate explaining. Nothing is shown.', ring: 'ring-rose-200 bg-rose-50 text-rose-800' },
+  { verdict: 'Block', text: 'Outside the agent’s role, such as an analysis that gives away the solution. Nothing is shown.', ring: 'ring-rose-200 bg-rose-50 text-rose-800' },
 ] as const
 </script>
 
 <template>
   <div
     role="img"
-    aria-label="A student message goes to the teacher and deskmate, whose proposed moves pass through the VerifyShield, which allows, downgrades or blocks each one."
+    aria-label="A student message goes to the teacher, and a failed attempt to the co-learner; the move and the analysis pass through the VerifyShield, which allows, downgrades or blocks each one."
     class="grid gap-3 rounded-xl border border-default bg-ink-50/60 p-4 md:grid-cols-[1fr_auto_1.1fr_auto_1fr_auto_1.6fr] md:items-center md:gap-0 md:p-6"
   >
     <div class="rounded-lg border border-ink-200 bg-paper p-3 text-[13px] leading-5 shadow-xs">
@@ -37,7 +37,11 @@ const lanes = [
         class="flex items-center gap-2.5 rounded-lg border border-ink-200 bg-paper p-2.5 shadow-xs"
       >
         <span class="size-8 shrink-0 overflow-hidden rounded-[4px] border" :class="proposal.frame">
-          <img :src="proposal.portrait" alt="" width="32" height="32" class="size-full object-cover [image-rendering:pixelated]">
+          <img v-if="proposal.portrait" :src="proposal.portrait" alt="" width="32" height="32" class="size-full object-cover [image-rendering:pixelated]">
+          <svg v-else viewBox="0 0 24 24" width="32" height="32" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="size-full p-1.5">
+            <circle cx="11" cy="11" r="6" />
+            <path d="m20 20-4.5-4.5" />
+          </svg>
         </span>
         <span class="min-w-0">
           <span class="block text-[12px] font-semibold text-highlighted">{{ proposal.name }}</span>

@@ -18,8 +18,8 @@ flowchart LR
 
   subgraph parts["about components"]
     direction TB
-    sample["<b>SampleTurn.vue</b><br/>AboutSampleTurn<br/>A sample student, Deskmate<br/>and Teacher exchange"]:::comp
-    shield["<b>ShieldDiagram.vue</b><br/>AboutShieldDiagram<br/>One turn through the VerifyShield"]:::comp
+    sample["<b>SampleTurn.vue</b><br/>AboutSampleTurn<br/>A sample student<br/>and Teacher exchange"]:::comp
+    shield["<b>ShieldDiagram.vue</b><br/>AboutShieldDiagram<br/>One turn through the VerifyShield:<br/>Teacher move, Co-learner analysis"]:::comp
     roadmap["<b>LearningRoadmap.vue</b><br/>AboutLearningRoadmap<br/>A small copy of the workspace<br/>roadmap, with one unlock played"]:::comp
   end
 
