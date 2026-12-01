@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { courseFromSpec, parseCourseSpec, pythonCourseSpec, type CourseSpec, type ModuleContent } from '../server/course'
+import { courseFromSpec, normaliseCourseSpec, parseCourseSpec, pythonCourseSpec, type CourseSpec, type ModuleContent } from '../server/course'
 
 const someContent: ModuleContent = pythonCourseSpec.modules[0]!.content!
 
@@ -52,18 +52,6 @@ describe('a course built from its course spec', () => {
     }))).toThrow(/part/i)
   })
 
-  it('refuses a code misconception the module does not name', () => {
-    expect(() => courseFromSpec(specWith({
-      modules: [{
-        id: 'a',
-        name: 'A',
-        part: 'One',
-        summary: '',
-        keywords: [],
-        content: { ...someContent, codeMisconception: { id: 'invented', checks: ['unquoted_text'] } },
-      }],
-    }))).toThrow(/does not name/i)
-  })
 
   it('refuses modules that leave a part and come back to it', () => {
     expect(() => courseFromSpec(specWith({
@@ -217,14 +205,6 @@ describe('course spec parser', () => {
     expect(() => parseCourseSpec(JSON.stringify(raw))).toThrow()
   })
 
-  it('rejects a code check it does not know', () => {
-    const raw = JSON.parse(JSON.stringify(pythonCourseSpec)) as {
-      modules: { content?: { codeMisconception?: { id: string, checks: unknown[] } } }[]
-    }
-    raw.modules[0]!.content!.codeMisconception = { id: 'missing_quotes', checks: ['guessing'] }
-    expect(() => parseCourseSpec(JSON.stringify(raw))).toThrow()
-  })
-
   it('includes an image with alt text and a video in the seeded Python spec', () => {
     const blocks = pythonCourseSpec.modules.flatMap(module => module.content?.materials ?? [])
     expect(blocks).toContainEqual({
@@ -240,6 +220,64 @@ describe('course spec parser', () => {
   })
 })
 
+
+// A spec as it was stored before the misconception library was retired (ADR 0015):
+// the first question's wrong choices 0 and 2 name a misconception, choice 2 already
+// has the lecturer's own feedback, and the module reads its code with a static check.
+function legacySpec(): Record<string, unknown> & { modules: { content: Record<string, unknown> & { quiz: Record<string, unknown>[] } }[] } {
+  const raw = JSON.parse(JSON.stringify(pythonCourseSpec))
+  const content = raw.modules[0].content
+  content.quiz[0].misconceptions = { 0: 'missing_quotes', 2: 'missing_quotes' }
+  content.quiz[0].choiceFeedback = { 2: 'The hash starts a comment.' }
+  content.misconceptionResponses = [{ id: 'missing_quotes', response: 'Put the text between quotes.' }]
+  content.codeMisconception = { id: 'missing_quotes', checks: ['unquoted_text'] }
+  return raw
+}
+
+describe('the retired misconception library', () => {
+  it('refuses an imported spec with misconception responses, naming the module and what to write instead', () => {
+    const raw = legacySpec()
+    delete raw.modules[0]!.content.quiz[0]!.misconceptions
+    delete raw.modules[0]!.content.codeMisconception
+    expect(() => parseCourseSpec(JSON.stringify(raw)))
+      .toThrow('Module getting_started: misconceptionResponses is no longer part of a course spec. Write feedback on the exercise tests and choiceFeedback on the quiz choices instead.')
+  })
+
+  it('refuses an imported spec with a code misconception', () => {
+    const raw = legacySpec()
+    delete raw.modules[0]!.content.quiz[0]!.misconceptions
+    delete raw.modules[0]!.content.misconceptionResponses
+    expect(() => parseCourseSpec(JSON.stringify(raw))).toThrow(/codeMisconception is no longer part/)
+  })
+
+  it('refuses an imported spec whose quiz question names misconceptions', () => {
+    const raw = legacySpec()
+    delete raw.modules[0]!.content.misconceptionResponses
+    delete raw.modules[0]!.content.codeMisconception
+    expect(() => parseCourseSpec(JSON.stringify(raw)))
+      .toThrow('Module getting_started, quiz question print-text: misconceptions is no longer part of a course spec. Write choiceFeedback on the quiz choices instead.')
+  })
+
+  it('reads a stored spec migrated: a named misconception becomes the choice\'s feedback, the lecturer\'s own feedback is kept', () => {
+    const spec = normaliseCourseSpec(legacySpec())
+    const content = spec.modules[0]!.content!
+    expect(content.quiz[0]!.choiceFeedback).toEqual({ 0: 'Put the text between quotes.', 2: 'The hash starts a comment.' })
+    expect(content.quiz[0]).not.toHaveProperty('misconceptions')
+    expect(content).not.toHaveProperty('misconceptionResponses')
+    expect(content).not.toHaveProperty('codeMisconception')
+  })
+
+  it('builds a course from a stored spec, and imports it again once exported', () => {
+    const legacy = legacySpec()
+    const course = courseFromSpec(legacy as unknown as CourseSpec)
+    expect(course.studyModules[0]!.quiz[0]!.choiceFeedback?.[0]).toBe('Put the text between quotes.')
+    expect(parseCourseSpec(JSON.stringify(normaliseCourseSpec(legacy)))).toEqual(normaliseCourseSpec(legacy))
+  })
+
+  it('leaves a stored spec that never named a misconception as it was', () => {
+    expect(normaliseCourseSpec(pythonCourseSpec)).toEqual(pythonCourseSpec)
+  })
+})
 
 describe('the failures before a plan revision', () => {
   it('is three unless the course spec says otherwise', () => {

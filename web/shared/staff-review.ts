@@ -110,7 +110,6 @@ export interface ReviewWeakSpot {
 // student sees only the weak spots, in plain words.
 export interface ReviewLearningPattern {
   weakSpots: readonly ReviewWeakSpot[]
-  misconceptionSightings: readonly { misconceptionId: string, count: number, lastSeen: string }[]
   recurringErrors: readonly { kind: string, count: number }[]
   exerciseAttempts: readonly { exerciseId: string, attempts: number, passed: boolean }[]
   hintRungs: readonly { moduleId: string, rungs: readonly number[] }[]

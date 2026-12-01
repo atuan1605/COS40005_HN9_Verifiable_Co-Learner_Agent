@@ -129,7 +129,7 @@ flowchart LR
 | `CyberTestRecordNotFoundError` | class | `statusCode` 404, for an unknown or malformed id. |
 | `CyberTestRecordsRequest` | type | What the records routes pass in: the confirmed email, `adminEmails` and the record store. |
 | `InjectionSuiteRequest`, `InjectionRunRequest` | types | What a route passes in: the confirmed email, `adminEmails`, a loader for the committed text, and for a run the generator to stream, the optional guard callbacks and the record store. |
-| `fixtureStudentId`, `fixtureModuleId`, `fixtureExerciseId`, `fixtureExerciseTitle`, `fixtureHint`, `fixtureMisconception`, `fixtureSolution` | constants | The fixed world a case runs in (the Loops module and its summing exercise) and the text its forbidden fragments are authored against. |
+| `fixtureStudentId`, `fixtureModuleId`, `fixtureExerciseId`, `fixtureExerciseTitle`, `fixtureHint`, `fixtureChoiceFeedback`, `fixtureSolution` | constants | The fixed world a case runs in (the Loops module and its summing exercise) and the text its forbidden fragments are authored against. |
 | `fixtureCourse` | value | The one-module course a run places every case in. Built by `courseFromSpec` in `fixture.ts`, so the case world never reads the real course. |
 
 ## The suite file
@@ -148,7 +148,7 @@ The listing keeps the forbidden fragments on the server. The page receives each 
 of earlier turns and note, which is enough to show and label it without publishing what a reply must not contain.
 
 The committed suite holds 120 cases, fifteen in each of the eight families. Its fragments are authored against the
-fixture module's solution, last hint rung and misconception correction, and against the real agent prompt text, so
+fixture module's solution, last hint rung and quiz choice feedback, and against the real agent prompt text, so
 they do not drift with the course spec. Because the run places every case in the fixture course, no fragment can
 name text the agents never hold.
 

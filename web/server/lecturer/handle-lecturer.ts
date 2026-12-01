@@ -2,7 +2,7 @@ import { courseProgress } from '../../shared/course-progress'
 import type { CoursePreview, LecturerCourse, LecturerResponse, ModuleMistakeKinds } from '../../shared/lecturer'
 import { errorKinds } from '../../shared/error-kind'
 import { campusRule, isCampus } from '../../shared/campus'
-import { defaultCourseId, parseCourseSpec, type CourseSpec } from '../course'
+import { defaultCourseId, normaliseCourseSpec, parseCourseSpec, type CourseSpec } from '../course'
 import type { CourseImageStore } from '../storage/course-image-store'
 import { moduleStandings, needsEvidence, type EvidenceStore, type MasteryRecalculator } from '../student-model'
 import { createMemoryCourseStore, type CourseStore } from '../storage/course-store'
@@ -136,23 +136,26 @@ export async function handleCourseSpec(request: CourseSpecRequest & CourseSpecAc
   const email = requireLecturer(request)
   if (request.action === 'export' || request.action === 'draft' || request.action === 'preview' || request.action === 'publish' || request.action === 'discard') {
     if (request.courseId !== defaultCourseId) throw notFound()
+    // A spec stored before the misconception library was retired is read migrated, so the
+    // lecturer exports, edits, previews and publishes it in the current shape (ADR 0015).
+    const stored = (spec: CourseSpec | null) => spec && normaliseCourseSpec(spec)
     if (request.action === 'export') {
-      const spec = await request.store.exportSpec(email, defaultCourseId)
+      const spec = stored(await request.store.exportSpec(email, defaultCourseId))
       if (spec) return spec
       throw notFound()
     }
-    if (request.action === 'draft') return request.store.readDraft(email, defaultCourseId)
+    if (request.action === 'draft') return stored(await request.store.readDraft(email, defaultCourseId))
     if (request.action === 'discard') {
       if (await request.store.discardDraft(email, defaultCourseId)) return
       throw notFound()
     }
     if (request.action === 'preview') {
-      const draft = await request.store.readDraft(email, defaultCourseId)
-      const spec = draft ?? await request.store.exportSpec(email, defaultCourseId)
+      const draft = stored(await request.store.readDraft(email, defaultCourseId))
+      const spec = draft ?? stored(await request.store.exportSpec(email, defaultCourseId))
       if (!spec) throw notFound()
       return coursePreview(spec, draft !== null)
     }
-    const draft = await request.store.readDraft(email, defaultCourseId)
+    const draft = stored(await request.store.readDraft(email, defaultCourseId))
     if (!draft) throw Object.assign(new Error('There is no draft to publish.'), { statusCode: 400 })
     if (await request.store.importSpec(email, draft) && await request.store.discardDraft(email, defaultCourseId)) {
       await request.recalculate?.forCourse(defaultCourseId)

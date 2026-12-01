@@ -47,6 +47,11 @@ describe('the move contract', () => {
     expect(parses({ type: 'explain_mistake', misconceptionId: 'reset_in_loop', scope: 'loops' })).toBe(false)
   })
 
+  it('cannot propose a plan step for a misconception, whose library is retired', () => {
+    expect(parses({ type: 'propose_plan', steps: [{ kind: 'misconception', ref: 'reset_in_loop' }] })).toBe(false)
+    expect(parses({ type: 'propose_plan', steps: [{ kind: 'review_mistakes', ref: '' }] })).toBe(true)
+  })
+
   it.each([0, 4, 1.5])('rejects a hint level of %s', (level) => {
     expect(parses({ type: 'hint_level_N', level, scope: 'loops' })).toBe(false)
   })

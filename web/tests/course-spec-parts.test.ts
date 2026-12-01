@@ -55,18 +55,13 @@ describe('the parts 1 to 3 draft course spec', () => {
     }
   })
 
-  it('answers every quiz mistake and resolves its misconception', () => {
+  it('answers every wrong quiz choice with feedback', () => {
     for (const module of spec.modules) {
       const content = contentOf(module)
-      const responseIds = new Set(content.misconceptionResponses.map(response => response.id))
       for (const question of content.quiz) {
         for (const choice of [0, 1, 2, 3] as const) {
           if (choice === question.correctIndex) continue
           expect(question.choiceFeedback?.[choice]?.trim(), `${module.id}/${question.id}/${choice}`).toBeTruthy()
-          const misconception = question.misconceptions?.[choice]
-          if (misconception) {
-            expect(responseIds.has(misconception), `${module.id}/${question.id}/${misconception}`).toBe(true)
-          }
         }
       }
     }

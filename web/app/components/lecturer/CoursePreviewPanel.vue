@@ -57,10 +57,6 @@ onMounted(async () => {
         <li v-for="(rung, index) in module.hintLadder.rungs" :key="index">{{ rung }}</li>
       </ol>
     </div>
-    <div v-if="module.misconceptionResponses.length">
-      <h2 class="text-sm font-semibold">Misconception responses <span class="rounded-full bg-amber-100 px-2 py-0.5 text-xs text-amber-900">Teacher only</span></h2>
-      <p v-for="response in module.misconceptionResponses" :key="response.id" class="text-sm">{{ response.response }}</p>
-    </div>
     <PracticePanel
       v-if="exercise"
       :key="module.id"

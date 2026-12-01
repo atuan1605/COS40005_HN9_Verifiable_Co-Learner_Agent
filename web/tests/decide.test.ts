@@ -31,9 +31,7 @@ function snapshot(overrides: Partial<TurnSnapshot> = {}): TurnSnapshot {
       materials: 1,
       exerciseIds: ['sum_of_a_list', 'count_the_even_numbers', 'count_the_items'],
       questionIds: ['running-total', 'skip-pass', 'while-condition'],
-      misconceptionIds: ['accumulator_reset_inside_loop'],
     },
-    seenMisconceptionIds: [],
     planInForce: false,
     planTriggers: [],
     moduleWeakSpot: false,
@@ -729,7 +727,7 @@ describe('decide', () => {
 })
 
 describe('decide on a learning plan', () => {
-  const plan = (steps: { kind: 'materials' | 'quiz' | 'exercise' | 'misconception' | 'review_mistakes', ref: string }[]) =>
+  const plan = (steps: { kind: 'materials' | 'quiz' | 'exercise' | 'review_mistakes', ref: string }[]) =>
     ({ agent: 'teacher' as const, move: { type: 'propose_plan' as const, steps } })
 
   it('allows a plan whose steps all point at the module', () => {
@@ -803,19 +801,6 @@ describe('decide on a learning plan', () => {
     }])
   })
 
-  it('keeps a misconception step only when the learning pattern has seen that misconception', () => {
-    const steps = [{ kind: 'misconception' as const, ref: 'accumulator_reset_inside_loop' }]
-    expect(decide([plan(steps)], snapshot(), roleTable, course)[0]).toMatchObject({
-      decision: 'block',
-      reasonCode: 'PLAN_NO_STEPS_IN_MODULE',
-    })
-    expect(decide(
-      [plan(steps)],
-      snapshot({ seenMisconceptionIds: ['accumulator_reset_inside_loop'] }),
-      roleTable,
-      course,
-    )[0]).toMatchObject({ decision: 'allow', move: { type: 'propose_plan', steps } })
-  })
 
   it('keeps the review step only while the module is a weak spot', () => {
     const steps = [{ kind: 'review_mistakes' as const, ref: '' }, { kind: 'exercise' as const, ref: 'sum_of_a_list' }]
@@ -879,7 +864,7 @@ describe('decide on a learning plan', () => {
 })
 
 describe('decide on revising a plan and checking in', () => {
-  const revise = (steps: { kind: 'materials' | 'quiz' | 'exercise' | 'misconception' | 'approach' | 'try' | 'review_mistakes', ref: string }[]) =>
+  const revise = (steps: { kind: 'materials' | 'quiz' | 'exercise' | 'approach' | 'try' | 'review_mistakes', ref: string }[]) =>
     ({ agent: 'teacher' as const, move: { type: 'revise_plan' as const, steps } })
   const steps = [{ kind: 'exercise' as const, ref: 'sum_of_a_list' }]
 

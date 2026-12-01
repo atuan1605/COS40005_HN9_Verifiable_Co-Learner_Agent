@@ -87,7 +87,7 @@ export const gettingStartedModule: ModuleContent = {
       ],
       correctIndex: 1,
       explanation: 'Quotes make Hello literal text. print() displays that text.',
-      misconceptions: { 0: 'missing_quotes' },
+      choiceFeedback: { 0: 'The words are missing their quotes, so Python looks for a variable instead of using the text. Put the text between quotes.' },
     },
     {
       id: 'comment-line',
@@ -119,11 +119,4 @@ export const gettingStartedModule: ModuleContent = {
     'Join two pieces of text with +. A space is text as well: " ".',
     'Return the text you built. A comment starts with # and does not change what is returned.',
   ],
-  misconceptionResponses: [
-    {
-      id: 'missing_quotes',
-      response: 'The words are missing their quotes, so Python looks for a variable instead of using the text. Put the text between quotes.',
-    },
-  ],
-  codeMisconception: { id: 'missing_quotes', checks: ['unquoted_text'] },
 }

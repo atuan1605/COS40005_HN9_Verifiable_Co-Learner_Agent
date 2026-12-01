@@ -388,14 +388,11 @@ describe('the plan and the pattern a review shows', () => {
 
   it('shows the whole learning pattern, not only the weak spots the student sees', async () => {
     const parts = setup()
-    await parts.submissions.record({ studentId: 'an-id', moduleId: 'loops', exerciseId: 'sum', code: 'x', results: [], outcome: 'failed', message: null, findings: ['off_by_one'] })
+    await parts.submissions.record({ studentId: 'an-id', moduleId: 'loops', exerciseId: 'sum', code: 'x', results: [], outcome: 'failed', message: null })
 
     const review = await open('lecturer@example.com', 'SWB0001', parts).result
 
     expect(review.learningPattern.weakSpots).toEqual([])
-    expect(review.learningPattern.misconceptionSightings).toEqual([
-      { misconceptionId: 'off_by_one', count: 1, lastSeen: expect.any(String) },
-    ])
     expect(review.learningPattern.recurringErrors).toEqual([{ kind: 'failed', count: 1 }])
   })
 

@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { createFakeAgents } from '../server/agents'
 import { pythonCourse, studyModule } from '../server/course'
 import { createMemoryConversationStore } from '../server/storage/conversation-store'
+import { createMemoryDecisionLogStore } from '../server/storage/decision-log'
 import { createMemorySubmissionStore } from '../server/storage/submission-store'
 import { createFakeSandbox, libraryRefusal, printedTooMuch, tookTooLong, usedTooMuchMemory, type SandboxRequest } from '../server/sandbox'
 import { createMemoryEvidenceStore, createMemoryUnlockStore } from '../server/student-model'
@@ -138,46 +139,24 @@ describe('a submission counted by the sandbox', () => {
     ])
   })
 
-  it('keeps the misconception the submitted code shows, and none for code that is right', async () => {
+  it('keeps the code, the results and the outcome, and reads nothing more from the code', async () => {
     const submissions = createMemorySubmissionStore()
     const conversation = store()
     const sandbox = createFakeSandbox({ outcome: 'checked', results: forgedPass() })
     const misquoted = 'def hello(name):\n    return Hello, name\n'
-    const correct = 'def hello(name):\n    return "Hello, " + name\n'
-    for (const submitted of [misquoted, correct]) {
-      await handleTurn({
-        sessionStudentId: student,
-        body: { event: 'submission', code: submitted, results: forgedPass() },
-      }, conversation, teacher(), { evidence: createMemoryEvidenceStore(), sandbox, submissions })
-    }
-
-    const saved = await submissions.forStudent(student)
-    expect(saved.map(submission => [submission.code, submission.findings])).toEqual([
-      [misquoted, ['missing_quotes']],
-      [correct, []],
-    ])
-  })
-
-  it('keeps the misconception the refused code shows, though it records no pass', async () => {
-    const submissions = createMemorySubmissionStore()
-    const code = 'def hello(name):\n    return Hello, name\n'
     await handleTurn({
       sessionStudentId: student,
-      body: { event: 'submission', code, results: forgedPass() },
-    }, store(), teacher(), {
-      evidence: createMemoryEvidenceStore(),
-      submissions,
-      sandbox: createFakeSandbox({ outcome: 'refused', message: libraryRefusal('os') }),
-    })
+      body: { event: 'submission', code: misquoted, results: forgedPass() },
+    }, conversation, teacher(), { evidence: createMemoryEvidenceStore(), sandbox, submissions })
 
-    const saved = await submissions.forStudent(student)
-    expect(saved.map(submission => [submission.outcome, submission.findings])).toEqual([
-      ['refused', ['missing_quotes']],
-    ])
+    const [saved] = await submissions.forStudent(student)
+    expect(saved).toMatchObject({ code: misquoted, outcome: 'passed' })
+    expect(saved).not.toHaveProperty('findings')
   })
 
-  it('reports a pass won with sum instead of a loop as the loops misconception', async () => {
+  it('judges a pass won with sum instead of a loop by its tests alone, so there is no mistake to explain', async () => {
     const submissions = createMemorySubmissionStore()
+    const decisions = createMemoryDecisionLogStore()
     const unlocks = createMemoryUnlockStore()
     await unlocks.record(student, ['getting_started', 'variables', 'strings', 'conditionals', 'loops'])
     const conversation = store()
@@ -198,13 +177,16 @@ describe('a submission counted by the sandbox', () => {
       evidence: createMemoryEvidenceStore(),
       unlocks,
       submissions,
+      decisions,
       sandbox: createFakeSandbox({ outcome: 'checked', results: passed }),
     })
 
-    const saved = await submissions.forStudent(student)
-    expect(saved.map(submission => [submission.outcome, submission.findings])).toEqual([
-      ['passed', ['accumulator_reset_inside_loop']],
-    ])
+    expect((await submissions.forStudent(student)).map(submission => submission.outcome)).toEqual(['passed'])
+    expect(await decisions.list({ studentId: student })).toContainEqual(expect.objectContaining({
+      proposedMove: 'explain_mistake',
+      verdict: 'downgrade',
+      reasonCode: 'MISTAKE_NOT_SHOWN',
+    }))
   })
 
   it('shows the sandbox message and records no pass when the submission is stopped or refused', async () => {

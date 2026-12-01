@@ -141,17 +141,15 @@ function presentDecision(row: DecisionRow): DecisionRecord {
   }
 }
 
-function patternFrom(value: unknown): LearningPattern {
+// A decision row's learning pattern snapshot, from any version of the row.
+export function patternFrom(value: unknown): LearningPattern {
   if (typeof value !== 'object' || value === null) {
     throw new Error('A decision row has a learning pattern that is not a record.')
   }
   const pattern = value as Record<string, unknown>
   return {
+    // A row from before ADR 0015 also holds misconception sightings; the snapshot no longer has them.
     weakSpots: listOf(pattern.weakSpots, 'weak spot'),
-    // A row from before misconception sightings were recorded holds no list: none were seen under that name.
-    misconceptionSightings: pattern.misconceptionSightings === undefined
-      ? []
-      : listOf(pattern.misconceptionSightings, 'misconception sighting'),
     recurringErrors: listOf(pattern.recurringErrors, 'recurring error'),
     exerciseAttempts: listOf(pattern.exerciseAttempts, 'exercise attempt'),
     hintRungs: listOf(pattern.hintRungs, 'hint rungs'),

@@ -38,9 +38,6 @@ export function coursePreview(spec: CourseSpec, draft: boolean): CoursePreview {
       hintLadder: module.content
         ? { rungs: module.content.hintLadder, teacherOnly: true as const }
         : null,
-      misconceptionResponses: module.content
-        ? module.content.misconceptionResponses.map(response => ({ ...response, teacherOnly: true as const }))
-        : [],
     })),
   }
 }

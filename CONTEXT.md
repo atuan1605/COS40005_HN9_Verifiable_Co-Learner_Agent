@@ -51,7 +51,7 @@ A student's membership of a course. A student studies only the courses they are 
 _Avoid_: registration, subscription
 
 **Course spec**:
-The single file that declares everything a course contains: its parts, modules in order, and each module's materials, quiz, exercises, hint ladder and misconception responses, plus what counts as out of course. A test or a quiz choice may also carry the lecturer's optional feedback. A lecturer edits it as a course draft or imports it whole, and it takes effect only when published whole; the course is whatever its published spec says.
+The single file that declares everything a course contains: its parts, modules in order, and each module's materials, quiz, exercises and hint ladder, plus what counts as out of course. A test or a quiz choice may also carry the lecturer's optional **Test feedback**. A lecturer edits it as a course draft or imports it whole, and it takes effect only when published whole; the course is whatever its published spec says.
 _Avoid_: syllabus, course file, curriculum
 
 **Course draft**:
@@ -102,9 +102,9 @@ _Avoid_: assertion, test case
 A verified failure made in the turn just taken: a failed Test in the code the student submitted, or a wrong Quiz answer they just gave. It is what the teacher agent may explain; earlier work, and a classmate's diagnosis on its own, is not a Mistake.
 _Avoid_: error, bug, misconception
 
-**Misconception**:
-A specific wrong idea that explains a student's mistake, such as setting a running total back to zero inside the loop. Only the teacher agent names or corrects one to the student.
-_Avoid_: bug, error, mistake
+**Test feedback**:
+The lecturer's optional note in the course spec on one Test of an exercise, or on one choice of a quiz question, such as why setting a running total to zero inside the loop fails. The teacher agent may quote it only when the student's Submission just failed that Test or the student just picked that choice; it never invents feedback that was not written. It replaced the misconception library, so no list of named wrong ideas or static code check exists.
+_Avoid_: misconception, misconception response, hint
 
 **Weak spot**:
 A module in which two or more failures remain unresolved. A failed Run, failed Submission, wrong Quiz answer or student message with a checked Mistake analysis counts once on its exercise or question. A passing Submission or right Quiz answer clears earlier failures on the same target. The student sees the module and count. The Teacher also sees the targets. The count is independent of mastery and unlocks.
@@ -238,7 +238,7 @@ What a student sees of their own progress, under the course roadmap: each module
 _Avoid_: dashboard, report card
 
 **Learning plan**:
-The Teacher's suggestion, for one module, of what the student should do there and in what order: one to five steps. The student agrees to it with Start, and from then on it is in progress, with one step current. A plan is kept as revisions, each a new record rather than an edit, and the newest revision is the one in force. A step is done only when the student's verified records show it: a sandbox result, a quiz answer, a run, or time on the materials. The Teacher may revise a plan only after something new: the same exercise failed three times (the course spec may say otherwise), a wrong quiz answer, a misconception found in the code, a finished step, or the module becoming a weak spot that the current revision does not review; a revision with nothing new behind it becomes a check-in. Each revision records what brought it about and the decision-log entry that ruled on it. It never changes mastery or opens a module.
+The Teacher's suggestion, for one module, of what the student should do there and in what order: one to five steps. The student agrees to it with Start, and from then on it is in progress, with one step current. A plan is kept as revisions, each a new record rather than an edit, and the newest revision is the one in force. A step is done only when the student's verified records show it: a sandbox result, a quiz answer, a run, or time on the materials. The Teacher may revise a plan only after something new: the same exercise failed three times (the course spec may say otherwise), a wrong quiz answer, a finished step, or the module becoming a weak spot that the current revision does not review; a revision with nothing new behind it becomes a check-in. Each revision records what brought it about and the decision-log entry that ruled on it. It never changes mastery or opens a module.
 _Avoid_: roadmap, syllabus, to-do list
 
 **Approach**:
@@ -254,7 +254,7 @@ The one next step a student is shown, drawn from how they have actually been stu
 _Avoid_: nudge, alert, learning plan
 
 **Plan step**:
-One item of a learning plan: the module's materials, one of its quiz questions, one of its exercises, one of its misconception responses that the student's learning pattern has seen, or a review of the module's unresolved mistakes while that module is a weak spot. A step the module no longer holds, a misconception the pattern has not seen, or a review while the module is not a weak spot is dropped or refuses the plan, so a plan never points outside its module or answers a weakness that is not there.
+One item of a learning plan: the module's materials, one of its quiz questions, one of its exercises, or a review of the module's unresolved mistakes while that module is a weak spot. A step the module no longer holds, or a review while the module is not a weak spot is dropped or refuses the plan, so a plan never points outside its module or answers a weakness that is not there.
 _Avoid_: task, milestone
 
 ### VerifyShield

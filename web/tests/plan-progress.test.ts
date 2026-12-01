@@ -22,10 +22,10 @@ function records(overrides: Partial<PlanRecords> = {}): PlanRecords {
   return { quizAnswers: [], submissions: [], activity: [], materialsSeconds: 0, weakSpot: false, ...overrides }
 }
 
-const failed = (exerciseId: string, seconds: number, findings: string[] = []) =>
-  ({ exerciseId, outcome: 'failed' as const, findings, time: later(seconds) })
-const passed = (exerciseId: string, seconds: number, findings: string[] = []) =>
-  ({ exerciseId, outcome: 'passed' as const, findings, time: later(seconds) })
+const failed = (exerciseId: string, seconds: number) =>
+  ({ exerciseId, outcome: 'failed' as const, time: later(seconds) })
+const passed = (exerciseId: string, seconds: number) =>
+  ({ exerciseId, outcome: 'passed' as const, time: later(seconds) })
 
 describe('plan progress: a step is done only from verified records', () => {
   const steps = [
@@ -80,12 +80,6 @@ describe('plan progress: a step is done only from verified records', () => {
     expect(planProgress(plan(steps), records({ submissions: [passed('ex1', 5)] }), 3).done[4]).toBe(true)
   })
 
-  it('marks a weak-spot step done by a later pass whose code no longer shows it', () => {
-    const weak = plan([{ kind: 'misconception', ref: 'reset' }])
-    expect(planProgress(weak, records({ submissions: [passed('ex1', 5, ['reset'])] }), 3).done[0]).toBe(false)
-    expect(planProgress(weak, records({ submissions: [passed('ex1', 5)] }), 3).done[0]).toBe(true)
-  })
-
   it('makes the first step not done the current one, past the end when all are done', () => {
     const two = plan([{ kind: 'materials', ref: '' }, { kind: 'quiz', ref: 'q1' }])
     const quizOnly = records({ quizAnswers: [{ questionId: 'q1', correct: true, time: later(1) }] })
@@ -112,11 +106,9 @@ describe('plan progress: what happened since the last revision', () => {
     expect(planProgress(one, old, 3).triggers).toEqual([])
   })
 
-  it('sees a wrong quiz answer and a detected misconception', () => {
+  it('sees a wrong quiz answer', () => {
     expect(planProgress(one, records({ quizAnswers: [{ questionId: 'q1', correct: false, time: later(1) }] }), 3).triggers)
       .toEqual(['wrong_quiz_answer'])
-    expect(planProgress(one, records({ submissions: [failed('ex1', 1, ['reset'])] }), 3).triggers)
-      .toEqual(['misconception'])
   })
 
   it('sees a step finished since the revision wrote its current step', () => {
