@@ -10,7 +10,7 @@ repository is licensed separately and is not affected by it.
 - Course: Programming MOOC 2026, University of Helsinki, https://programming-26.mooc.fi/
 - Credits page: https://programming-26.mooc.fi/credits/
 - Source code of the material: https://github.com/rage/programming-26
-- Edition used: the 2026 edition, parts 1 to 7
+- Edition used: the 2026 edition, parts 1 to 5 (sections 1.1 to 5.4, without 4.1 on Visual Studio Code)
 
 ### Creators
 
@@ -33,27 +33,50 @@ The terms that apply to this adaptation:
 
 ### What was adapted
 
-The modules follow the topic order of parts 1 to 7: getting started, variables, arithmetic,
-conditionals, loops, strings and functions (parts 1 to 3), then lists and tuples, dictionaries, file
-handling, error handling, and modules and the standard library (parts 4 to 7). The materials, quiz
-questions, exercises, tests, hint ladders and feedback were written for this course on that basis.
-No source text is reproduced word for word. The modules already in the repository's earlier course
-(getting started, variables, conditionals, loops, strings) were carried over with their exercise ids
-and extended.
+The course follows parts 1 to 5 of the source in ten modules over five parts:
 
-Scope decisions:
+| Part | Modules | Source sections |
+|---|---|---|
+| Part 1: First programs | getting started, variables, arithmetic | 1.1 to 1.4 |
+| Part 2: Choices and loops | conditionals, loops | 1.5, 2.1 to 2.4, 3.1, 3.3 |
+| Part 3: Strings and functions | strings, functions | 3.2, 3.4, 4.2 |
+| Part 4: Lists | lists | 4.3 to 4.6 |
+| Part 5: More data structures | references and more lists, dictionaries and tuples | 5.1 to 5.4 |
 
-- The module on dictionaries is `dictionaries`, replacing the earlier listed `dictionaries_and_sets`:
-  parts 4 to 7 do not teach sets. The earlier module had no content, so no student evidence refers
-  to it.
-- Nested lists (section 5.1) appear only as plain lists, and data processing (section 7.4) is left
-  out.
-- The exercise checks run in the browser sandbox, which has no files on disk. File content arrives
-  as strings: the materials teach opening and writing files, and the exercises check the processing
-  that follows.
-- Random results and an own module file cannot be checked by a fixed test in the sandbox. They are
-  taught and quizzed, and the exercises check the math and date functions that share the importing
-  skill.
+The materials are condensed rewrites of those sections: the explanations, code examples and key
+points were written for this course on the source's topics and order, and no section is reproduced
+word for word. Section 4.1 (Visual Studio Code) is left out because practice runs in the course's own
+sandbox. Parts 6 and 7 (files, errors, modules and the standard library) are no longer part of the
+course.
+
+The source's exercises are checked by its own test system and its quizzes live in a separate quiz
+service; neither is in the source repository. So every exercise test, reference solution, quiz
+question, hint ladder and feedback text was written for this course. Each module keeps three
+exercises, checked by expressions the browser sandbox evaluates, so the source's input and output
+exercises were adapted into functions (for example "The longest string", "Remove the smallest" and
+"The oldest person" from part 5). Exercises already in the repository's earlier course keep their
+ids so students' evidence still counts.
+
+### Adapted images
+
+Twelve diagrams from the source are used, converted to WebP and stored in the `course-images`
+bucket under `intro_python/helsinki/`. Each is shown with alt text and the caption "Diagram adapted
+from the University of Helsinki MOOC, CC BY-NC-SA 4.0".
+
+| File | Source | Module |
+|---|---|---|
+| `1_4_1.webp` | part 1, section 4: operands and operators | arithmetic |
+| `1_5_1.webp` | part 1, section 5: an if block | conditionals |
+| `2_2_2.webp` | part 2, section 2: if, elif and else | conditionals |
+| `3_1_1.webp` | part 3, section 1: a while loop | loops |
+| `3_3_1.webp` | part 3, section 3: break and continue | loops |
+| `3_2_1.webp` | part 3, section 2: string indexes | strings |
+| `3_2_3.webp` | part 3, section 2: a slice | strings |
+| `4_3_1.webp` | part 4, section 3: list indexes | lists |
+| `4_3_2.webp` | part 4, section 3: inserting an item | lists |
+| `4_4_1.webp` | part 4, section 4: a for loop over a list | lists |
+| `5_2_1.webp` | part 5, section 2: a reference | references and more lists |
+| `5_2_5.webp` | part 5, section 2: two references to one list | references and more lists |
 
 ## Corpus sources for future work
 

@@ -31,16 +31,15 @@ const contentOf = (module: (typeof spec.modules)[number]) => {
 }
 
 describe('the refreshed Python course spec', () => {
-  it('is one course over Helsinki MOOC parts 1 to 7 with every module available', () => {
+  it('is one course over Helsinki MOOC parts 1 to 5 with every module available', () => {
     expect(spec.courseId).toBe(defaultCourseId)
     expect(spec.masteryThreshold).toBe(0.9)
     expect(spec.parts).toEqual([
-      'Getting started',
-      'Control flow',
-      'Functions and data',
-      'Data structures',
-      'Files and errors',
-      'Modules and libraries',
+      'Part 1: First programs',
+      'Part 2: Choices and loops',
+      'Part 3: Strings and functions',
+      'Part 4: Lists',
+      'Part 5: More data structures',
     ])
     expect(course.modules.map(module => module.id)).toEqual([
       'getting_started',
@@ -51,10 +50,8 @@ describe('the refreshed Python course spec', () => {
       'strings',
       'functions',
       'lists_and_tuples',
+      'more_lists',
       'dictionaries',
-      'file_handling',
-      'error_handling',
-      'modules_and_library',
     ])
     expect(course.modules.every(module => module.available)).toBe(true)
     const partIndexes = course.modules.map(module => spec.parts.indexOf(module.part))
@@ -68,7 +65,7 @@ describe('the refreshed Python course spec', () => {
       expect(content.materials.some(block => block.type === 'text'), module.id).toBe(true)
       expect(content.materials.some(block => block.type === 'code'), module.id).toBe(true)
       expect(content.quiz.length, module.id).toBe(3)
-      expect(content.exercises.length, module.id).toBeGreaterThanOrEqual(3)
+      expect(content.exercises.length, module.id).toBe(3)
       expect(content.hintLadder.length, module.id).toBe(3)
       for (const exercise of content.exercises) {
         expect(exercise.referenceSolution.trim(), `${module.id}/${exercise.id}`).not.toBe('')
@@ -80,6 +77,27 @@ describe('the refreshed Python course spec', () => {
           expect(question.choiceFeedback?.[choice]?.trim(), `${module.id}/${question.id}/${choice}`).toBeTruthy()
         }
       }
+    }
+  })
+
+  it('keeps the materials condensed, with credited Helsinki diagrams', () => {
+    for (const module of spec.modules) {
+      const size = JSON.stringify(contentOf(module).materials).length
+      expect(size, module.id).toBeGreaterThan(2000)
+      expect(size, module.id).toBeLessThan(7000)
+    }
+    const images = spec.modules.flatMap(module => contentOf(module).materials.filter(block => block.type === 'image'))
+    expect(images.length).toBeGreaterThanOrEqual(10)
+    expect(images.length).toBeLessThanOrEqual(15)
+    for (const module of spec.modules) {
+      const blocks = contentOf(module).materials
+      blocks.forEach((block, index) => {
+        if (block.type !== 'image') return
+        expect(block.url, module.id).toMatch(/\/course-images\/intro_python\/helsinki\/[\w-]+\.webp$/)
+        expect(block.alt.trim(), module.id).not.toBe('')
+        const caption = blocks[index + 1]
+        expect(caption?.type === 'text' && caption.markdown, `${module.id} caption`).toContain('University of Helsinki MOOC, CC BY-NC-SA 4.0')
+      })
     }
   })
 
@@ -104,7 +122,7 @@ describe('the refreshed Python course spec', () => {
   it('records the edition, attribution, licence and corpus sources in the licensing note', () => {
     for (const text of [
       'https://programming-26.mooc.fi/credits/',
-      '2026 edition, parts 1 to 7',
+      '2026 edition, parts 1 to 5',
       'CC BY-NC-SA 4.0',
       'Erkki Kaila',
       'Antti Laaksonen',

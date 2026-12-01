@@ -63,7 +63,7 @@ const resources = [
     name: 'Programming MOOC 2026, University of Helsinki',
     href: 'https://programming-26.mooc.fi/',
     credit: 'By the Agile Education Research group, University of Helsinki. Material and exercises by Erkki Kaila, Antti Laaksonen and Matti Luukkainen; some exercises by Arto Hellas.',
-    use: 'Parts 1 to 7 are the basis of the course modules, adapted for this course.',
+    use: 'Parts 1 to 5 are the basis of the course modules, adapted for this course, with some of its diagrams.',
     licence: 'CC BY-NC-SA 4.0',
     licenceHref: 'https://creativecommons.org/licenses/by-nc-sa/4.0/',
   },
