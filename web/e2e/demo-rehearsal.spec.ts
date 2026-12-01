@@ -4,7 +4,6 @@ import { demoAccountsAreClear, resetDemoAccounts } from './reset-demo-accounts'
 
 const anAccount = demoAccounts.find(account => account.displayName === 'An')
 const teacherReply = 'A running total has to be created before the loop, so each pass can add to the same number.'
-const maiReply = 'wait, does the total live outside the loop? i\'m lost too.'
 const studentMessage = 'Where does the total live?'
 const resumedExercise = 'Join two words'
 const helloThatPrints = [
@@ -83,7 +82,7 @@ test('rehearses the supervisor demo as An', async ({ page }) => {
     await expect(conversation(page)).toContainText('3/3 tests passed', { timeout: 60_000 })
   })
 
-  await test.step('a message shows a Teacher message followed by a Mai message, styled differently', async () => {
+  await test.step('a message shows the student question and one Teacher reply', async () => {
     await page.getByRole('textbox', { name: 'Message' }).fill(studentMessage)
     let releaseMessage = () => {}
     const messageHeld = new Promise<void>((resolve) => {
@@ -99,7 +98,7 @@ test('rehearses the supervisor demo as An', async ({ page }) => {
       return response.url().endsWith('/turn') && body.includes('"event":"message"')
     })
     await page.getByRole('button', { name: 'Send', exact: true }).click()
-    const pending = conversation(page).locator('ol > li').last()
+    const pending = conversation(page).locator('ol > li').filter({ hasText: studentMessage }).last()
     try {
       await expect(pending).toContainText(anAccount.displayName)
       await expect(pending).toContainText(studentMessage)
@@ -114,39 +113,34 @@ test('rehearses the supervisor demo as An', async ({ page }) => {
     await expect.poll(async () => {
       const texts = await items.allInnerTexts()
       const index = texts.findIndex(text => text.includes(studentMessage))
-      return index < 0 ? [] : texts.slice(index, index + 3)
+      return index < 0 ? [] : texts.slice(index, index + 2)
     }, { timeout: 60_000 }).toEqual([
       expect.stringContaining(studentMessage),
       expect.stringContaining(teacherReply),
-      expect.stringContaining(maiReply),
     ])
 
     const texts = await items.allInnerTexts()
     const index = texts.findIndex(text => text.includes(studentMessage))
     const student = items.nth(index)
     const teacher = items.nth(index + 1)
-    const mai = items.nth(index + 2)
     const label = (item: Locator) => item.locator('p').first()
     await expect(label(student)).toContainText(anAccount.displayName)
     await expect(label(student)).toContainText('Student')
     await expect(label(teacher)).toContainText('Teacher')
     await expect(label(teacher)).toContainText('Explanation')
     await expect(label(teacher)).not.toContainText('Instructor')
-    await expect(label(mai)).toContainText('Mai')
-    await expect(label(mai)).toContainText('Deskmate')
-    expect(await background(teacher.locator('article'))).not.toBe(await background(mai.locator('article')))
+    await expect(conversation(page).locator('[data-portrait="deskmate"]')).toHaveCount(0)
     expect(await background(teacher.locator('article'))).not.toBe('rgba(0, 0, 0, 0)')
 
     // Each speaker's message carries that speaker's own portrait, on the
     // side the bubble leans to.
-    for (const [item, who, file] of [[student, 'student', 'student'], [teacher, 'teacher', 'teacher'], [mai, 'deskmate', 'deskmate']] as const) {
+    for (const [item, who, file] of [[student, 'student', 'student'], [teacher, 'teacher', 'teacher']] as const) {
       const portrait = item.locator(`[data-portrait="${who}"]`)
       await expect(portrait).toBeVisible()
       await expect(portrait.locator('img')).toHaveAttribute('src', `/portraits/${file}.png`)
       await expect(portrait.locator('img')).toHaveAttribute('alt', '')
       await expect(portrait).toHaveAttribute('aria-hidden', 'true')
     }
-    expect(await background(teacher.locator('[data-portrait]'))).not.toBe(await background(mai.locator('[data-portrait]')))
     const box = async (locator: Locator) => (await locator.boundingBox())!
     const studentPortrait = await box(student.locator('[data-portrait]'))
     const studentBubble = await box(student.locator('article'))

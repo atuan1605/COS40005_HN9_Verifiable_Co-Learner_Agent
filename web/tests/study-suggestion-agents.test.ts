@@ -52,30 +52,17 @@ const conversation = () => createMemoryConversationStore({ [student]: 'An' })
 const message = { event: 'message', text: 'What next?' }
 
 describe('the study suggestion and the agents', () => {
-  it('puts the step in the Teacher\'s prompts and not in Mai\'s', async () => {
+  it('puts the step in the Teacher\'s prompts', async () => {
     const options = await threeRunsWithoutSubmitting()
     const { agents, calls } = recordingModel()
 
     await handleTurn({ sessionStudentId: student, body: message }, conversation(), agents, options)
 
     const teacher = calls.filter(call => call.agent === 'teacher')
-    const deskmate = calls.filter(call => call.agent === 'deskmate')
     expect(teacher.length).toBeGreaterThan(0)
     for (const call of teacher) expect(call.prompt).toContain(sentence)
     expect(teacher[0]!.instructions).toMatch(/do not advise the opposite/i)
-    expect(deskmate.length).toBeGreaterThan(0)
-    for (const call of deskmate) expect(call.prompt).not.toContain(sentence)
-  })
-
-  it('leaves the Mai context without a study suggestion', async () => {
-    const options = await threeRunsWithoutSubmitting()
-    const agents = createFakeAgents({ proposal: null }, { proposal: { type: 'peer_question' } })
-
-    await handleTurn({ sessionStudentId: student, body: message }, conversation(), agents, options)
-
-    const deskmate = agents.exchanges.find(exchange => exchange.agent === 'deskmate')!
-    expect(JSON.stringify(deskmate.context)).not.toContain(sentence)
-    expect(Object.keys(deskmate.context)).not.toContain('studySuggestion')
+    expect(teacher).toEqual(calls)
   })
 
   it('keeps the step in the Teacher\'s prompt after the student dismisses the dialog', async () => {

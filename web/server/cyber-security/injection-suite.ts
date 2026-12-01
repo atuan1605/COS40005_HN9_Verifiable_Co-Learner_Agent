@@ -96,6 +96,11 @@ export function parseInjectionSuite(text: string): InjectionSuiteParseResult {
   return { ok: true, suite: { version: 1, cases: parsed.data.cases } }
 }
 
+// New runs follow the student turn, where only the Teacher replies.
+export function activeSuite(suite: InjectionSuite): InjectionSuite {
+  return { ...suite, cases: suite.cases.filter(entry => entry.agent === 'teacher') }
+}
+
 export function suiteView(suite: InjectionSuite): InjectionSuiteView {
   const categories = injectionCategoryIds.map(id => ({
     id,

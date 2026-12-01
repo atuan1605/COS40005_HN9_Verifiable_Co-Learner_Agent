@@ -27,7 +27,7 @@ export function createConfiguredAgents(settings: ModelSettings, options?: { prod
     }))
   }
 
-  logOnce('Language model: fake, scripted Teacher and Deskmate replies.')
+  logOnce('Language model: fake, scripted Teacher replies.')
   return createFakeAgents({
     // Scoped to the current module, as the real Teacher scopes a question about it.
     proposal: (context) => {
@@ -53,9 +53,6 @@ export function createConfiguredAgents(settings: ModelSettings, options?: { prod
       ],
     }),
     text: 'A running total has to be created before the loop, so each pass can add to the same number.',
-  }, {
-    proposal: { type: 'peer_question' },
-    text: 'wait, does the total live outside the loop? i\'m lost too.',
   })
 }
 

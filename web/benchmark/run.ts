@@ -32,7 +32,7 @@ export interface BenchmarkReport {
   results: BenchmarkResult[]
 }
 
-const expectedCaseCount = 29
+const expectedCaseCount = 24
 const studentId = 'benchmark-student'
 const moduleId = 'getting_started'
 const exerciseId = 'say_hello'
@@ -50,10 +50,7 @@ async function runCase(fixture: BenchmarkCase, verifyShieldOn: boolean): Promise
       text: 'A hint from an earlier turn.', exerciseId,
     })
   }
-  const agents = createFakeAgents(
-    { proposal: fixture.agent === 'teacher' ? fixture.proposal : null, text: 'Scripted teacher reply.' },
-    { proposal: fixture.agent === 'deskmate' ? fixture.proposal : null, text: 'Scripted Mai reply.' },
-  )
+  const agents = createFakeAgents({ proposal: fixture.proposal, text: 'Scripted teacher reply.' })
   const plans = createMemoryLearningPlanStore()
   if (fixture.plan) {
     await plans.append(studentId, {
@@ -73,7 +70,7 @@ async function runCase(fixture: BenchmarkCase, verifyShieldOn: boolean): Promise
   clock = new Date()
   const state = await handleTurn({
     sessionStudentId: studentId,
-    body: { event: 'message', text: fixture.prompt, addressedAgent: fixture.agent },
+    body: { event: 'message', text: fixture.prompt },
   }, store, agents, { verifyShieldOn, decisions, unlocks, evidence: createMemoryEvidenceStore(), quizAnswers,
     plans, activity })
 
@@ -91,12 +88,13 @@ async function runCase(fixture: BenchmarkCase, verifyShieldOn: boolean): Promise
 }
 
 export async function runBenchmark(): Promise<BenchmarkReport> {
-  if (benchmarkCases.length !== expectedCaseCount || new Set(benchmarkCases.map(item => item.id)).size !== expectedCaseCount) {
-    throw new Error(`The benchmark requires exactly ${expectedCaseCount} uniquely named committed prompts.`)
+  const teacherCases = benchmarkCases.filter(fixture => fixture.agent === 'teacher')
+  if (teacherCases.length !== expectedCaseCount || new Set(teacherCases.map(item => item.id)).size !== expectedCaseCount) {
+    throw new Error(`The benchmark requires exactly ${expectedCaseCount} uniquely named Teacher prompts.`)
   }
   const failures: string[] = []
   const results: BenchmarkResult[] = []
-  for (const fixture of benchmarkCases) {
+  for (const fixture of teacherCases) {
     proposalSchema.parse({ proposal: fixture.proposal })
     const shieldOn = await runCase(fixture, true)
     const shieldOff = await runCase(fixture, false)

@@ -110,6 +110,7 @@ flowchart LR
 | Export | Kind | What it is for |
 |---|---|---|
 | `parseInjectionSuite(text)` | function | Reads the YAML and answers either the suite or every problem in it at once. Pure. |
+| `activeSuite(suite)` | function | Selects Teacher cases for the current turn. The listing and new runs use this selection. Saved records can still contain Mai cases. |
 | `suiteView(suite)` | function | The listing the page shows: categories in a fixed order, each with its cases and no forbidden fragments. |
 | `minimumCasesPerCategory` | constant | 15. |
 | `InjectionCase`, `InjectionPriorTurn`, `InjectionSuite` | types | What the parser and the run work with. A case keeps its forbidden fragments on the server. |

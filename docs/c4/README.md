@@ -29,7 +29,7 @@ Components are ordered the way a request travels through them (server) or the wa
 | [03-verify-shield.md](03-components/server/03-verify-shield.md) | verify-shield | VerifyShield: allow, block or downgrade each move, and the on/off switch |
 | [04-course.md](03-components/server/04-course.md) | course | Course modules, study content, roadmap |
 | [05-student-model.md](03-components/server/05-student-model.md) | student-model | Evidence ledger, Bayesian Knowledge Tracing, the unlock chain and where the student stands |
-| [06-agents.md](03-components/server/06-agents.md) | agents | Teacher and Deskmate: moves, role table, prompts, and the agents built on a language model |
+| [06-agents.md](03-components/server/06-agents.md) | agents | Teacher prompts, moves, role table and model wiring |
 | [07-language-model.md](03-components/server/07-language-model.md) | language-model | The real language model and the choice of model settings |
 | [08-storage.md](03-components/server/08-storage.md) | storage | Store interfaces and their Supabase versions |
 | [09-admin.md](03-components/server/09-admin.md) | admin | Administrator handler: model, shield, decisions |

@@ -15,12 +15,11 @@ const hanoiMorning = new Date('2026-11-19T03:00:00.000Z')
 // 23:59:59 in Hanoi on 19 November, then 00:00:00 on 20 November.
 const hanoiDayEnd = new Date('2026-11-19T16:59:59.000Z')
 const hanoiNextDay = new Date('2026-11-19T17:00:00.000Z')
-const dailyTurnNotice = 'You have used your 60 turns for today. The agents will answer again tomorrow.'
+const dailyTurnNotice = 'You have used your 60 turns for today. The Teacher will answer again tomorrow.'
 
 function agents() {
   return createFakeAgents(
     { proposal: { type: 'explain_concept', scope: 'getting_started' }, text: 'Teacher says hi.' },
-    { proposal: { type: 'peer_question' }, text: 'Mai wonders.' },
   )
 }
 
@@ -46,10 +45,10 @@ function harness(names: Readonly<Record<string, string>> = { [an]: 'An' }) {
   }
 }
 
-function message(studentId: string, text: string, addressedAgent?: 'teacher' | 'deskmate'): TurnRequest {
+function message(studentId: string, text: string): TurnRequest {
   return {
     sessionStudentId: studentId,
-    body: { event: 'message', text, ...(addressedAgent ? { addressedAgent } : {}) },
+    body: { event: 'message', text },
   }
 }
 
@@ -58,10 +57,9 @@ async function sendMessages(
   studentId: string,
   store: ReturnType<typeof harness>['store'],
   options: TurnOptions,
-  addressedAgent?: 'teacher' | 'deskmate',
 ): Promise<void> {
   for (let number = 1; number <= count; number++) {
-    await handleTurn(message(studentId, `Turn ${number}`, addressedAgent), store, agents(), options)
+    await handleTurn(message(studentId, `Turn ${number}`), store, agents(), options)
   }
 }
 
@@ -86,13 +84,11 @@ describe('daily proposing turns', () => {
       options,
     )
     expect(sixtieth.exchanges.map(exchange => `${exchange.agent} ${exchange.phase}`).sort()).toEqual([
-      'deskmate propose',
-      'deskmate render',
       'teacher propose',
       'teacher render',
     ])
     expect(allowed.notice).toBeUndefined()
-    expect(allowed.conversation.at(-1)).toMatchObject({ author: 'deskmate', text: 'Mai wonders.' })
+    expect(allowed.conversation.at(-1)).toMatchObject({ author: 'teacher', text: 'Teacher says hi.' })
 
     const before = (await decisions.list()).map(record => record.turnId)
     const refusedAgents = agents()
@@ -107,28 +103,13 @@ describe('daily proposing turns', () => {
     expect(refused.notice).toBe(dailyTurnNotice)
     expect(refused.conversation.at(-1)).toMatchObject({ author: 'student', text: 'One more' })
     expect(refused.conversation.filter(message => message.author === 'teacher')).toHaveLength(60)
-    expect(refused.conversation.filter(message => message.author === 'deskmate')).toHaveLength(60)
+    expect(refused.conversation.filter(message => message.author === 'deskmate')).toHaveLength(0)
     expect((await decisions.list()).map(record => record.turnId)).toEqual(before)
 
     const again = agents()
     const repeated = await handleTurn(message(an, 'And another'), store, again, options)
     expect(again.exchanges).toEqual([])
     expect(repeated.notice).toBe(dailyTurnNotice)
-  })
-
-  it('counts a turn addressed only to Mai as one turn', async () => {
-    const { store, options } = harness()
-    await sendMessages(59, an, store, options, 'deskmate')
-
-    const sixtieth = agents()
-    const allowed = await handleTurn(message(an, 'Mai?', 'deskmate'), store, sixtieth, options)
-    expect(sixtieth.exchanges.map(exchange => exchange.agent)).toEqual(['deskmate', 'deskmate'])
-    expect(allowed.notice).toBeUndefined()
-
-    const refusedAgents = agents()
-    const refused = await handleTurn(message(an, 'Mai again?', 'deskmate'), store, refusedAgents, options)
-    expect(refusedAgents.exchanges).toEqual([])
-    expect(refused.notice).toBe(dailyTurnNotice)
   })
 
   it('counts a first visit, a wrong quiz answer and a submission, and ignores turns that ask no agent', async () => {
@@ -164,7 +145,7 @@ describe('daily proposing turns', () => {
     expect(submitted.conversation.some(entry => entry.text === '0/1 tests passed')).toBe(true)
 
     // These ask no agent: a later visit, a right answer, a repeat of an answered question,
-    // choosing an exercise, and switching Mai off.
+    // and choosing an exercise.
     const quiet = agents()
     await handleTurn({ sessionStudentId: an, body: { event: 'open' } }, store, quiet, options)
     await handleTurn({
@@ -176,7 +157,6 @@ describe('daily proposing turns', () => {
       body: { event: 'quiz_answer', moduleId: 'getting_started', questionId: 'print-text', choice: 1 },
     }, store, quiet, options)
     await handleTurn({ sessionStudentId: an, body: { event: 'select_exercise', exerciseId: 'join_words' } }, store, quiet, options)
-    await handleTurn({ sessionStudentId: an, body: { event: 'deskmate_switch', on: false } }, store, quiet, options)
     expect(quiet.exchanges).toEqual([])
 
     // The three proposing turns above plus 56 messages make 59.
@@ -274,7 +254,7 @@ describe('daily proposing turns', () => {
     const allowed = await handleTurn(message(an, 'A new day'), store, morning, options)
     expect(morning.exchanges.some(exchange => exchange.phase === 'propose')).toBe(true)
     expect(allowed.notice).toBeUndefined()
-    expect(allowed.conversation.at(-1)).toMatchObject({ author: 'deskmate', text: 'Mai wonders.' })
+    expect(allowed.conversation.at(-1)).toMatchObject({ author: 'teacher', text: 'Teacher says hi.' })
   })
 
   it('leaves another student able to take a turn when this student is at the limit', async () => {
@@ -291,7 +271,7 @@ describe('daily proposing turns', () => {
     expect(binhAgents.exchanges.some(exchange => exchange.phase === 'propose')).toBe(true)
     expect(allowed.notice).toBeUndefined()
     expect(allowed.displayName).toBe('Bình')
-    expect(allowed.conversation.at(-1)).toMatchObject({ author: 'deskmate' })
+    expect(allowed.conversation.at(-1)).toMatchObject({ author: 'teacher' })
 
     const anAgain = agents()
     const stillRefused = await handleTurn(message(an, 'Still me'), store, anAgain, options)
