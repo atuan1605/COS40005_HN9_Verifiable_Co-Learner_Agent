@@ -1343,7 +1343,6 @@ function initialsOf(name: string): string {
         :modules="workspace.courseRoadmap"
         :mastery-threshold="workspace.masteryThreshold"
         :progress="workspace.progress"
-        :weak-spots="workspace.weakSpots"
         :pending-module-id="pendingModuleId"
         :selecting-module-id="selectingModuleId"
         @select-module="selectModule"
