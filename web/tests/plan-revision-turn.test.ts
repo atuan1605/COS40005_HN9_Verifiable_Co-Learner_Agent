@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { createFakeAgents, type FakeAgentScript } from '../server/agents'
 import { createMemoryActivityLog } from '../server/activity-recorder'
 import type { PlanStep } from '../server/learning-plan'
+import { planStepTitle } from '../server/learning-plan'
 import { createFakeSandbox } from '../server/sandbox'
 import { createMemoryConversationStore } from '../server/storage/conversation-store'
 import { createMemoryDecisionLogStore } from '../server/storage/decision-log'
@@ -13,6 +14,7 @@ import type { TeacherContext } from '../server/agents'
 import { handleTurn } from '../server/turn/handle-turn'
 
 const student = '6f1b0c1e-3333-4333-8333-333333333333'
+const reviewTitle = planStepTitle({ kind: 'review_mistakes', ref: '' }, { materials: [], quiz: [], exercises: [], misconceptionResponses: [] })
 const failing = [
   { name: 'greeting for An', passed: false, expected: 'Hello, An', actual: '' },
   { name: 'greeting for Mai', passed: false, expected: 'Hello, Mai', actual: '' },
@@ -65,10 +67,9 @@ const revise: FakeAgentScript<TeacherContext> = {
 }
 const practise: PlanStep[] = [{ kind: 'exercise', ref: 'say_hello' }]
 
-describe('revising the plan after failed submissions', () => {
-  it('turns a revision into a check-in until the exercise has failed three times', async () => {
+describe('revising the plan as failures pile up', () => {
+  it('turns a revision into a check-in while one failure is not yet a weak spot', async () => {
     const { turn, submit, plans, decisions } = world(practise, revise)
-    await submit()
     await submit()
 
     expect(await plans.latest(student, 'getting_started')).toMatchObject({ revision: 1 })
@@ -81,36 +82,80 @@ describe('revising the plan after failed submissions', () => {
     await turn({ event: 'open' })
   })
 
-  it('revises after the third failure, recording the trigger and the decision it came from', async () => {
+  it('revises once a second failure makes the module a weak spot, recording the trigger and the decision', async () => {
     const { submit, plans, decisions } = world(practise, revise)
-    await submit()
     await submit()
     const state = await submit()
 
     const latest = await plans.latest(student, 'getting_started')
-    expect(latest).toMatchObject({ revision: 2, trigger: 'failed_submissions', steps: [{ kind: 'exercise', ref: 'join_words' }] })
+    expect(latest).toMatchObject({ revision: 2, trigger: 'repeated_mistakes', steps: [{ kind: 'exercise', ref: 'join_words' }] })
     expect(state.learningPlan).toMatchObject({ revision: 2, steps: [{ id: 'exercise:join_words' }] })
     const ruled = (await decisions.list({ studentId: student })).filter(decision => decision.turnId === latest!.decisionTurnId)
     expect(ruled).toContainEqual(expect.objectContaining({ proposedMove: 'revise_plan', verdict: 'allow' }))
   })
 
-  it('answers a fourth failure with a check-in, because the revision used up the trigger', async () => {
+  it('keeps nudging a revision that still does not review the mistakes', async () => {
     const { submit, plans } = world(practise, revise)
-    for (let count = 0; count < 3; count += 1) await submit()
+    await submit()
+    await submit()
     await new Promise(resolve => setTimeout(resolve, 5))
     await submit()
 
-    expect(await plans.latest(student, 'getting_started')).toMatchObject({ revision: 2 })
+    expect(await plans.latest(student, 'getting_started')).toMatchObject({ revision: 3, trigger: 'repeated_mistakes' })
   })
 
-  it('does not count failures of different exercises together', async () => {
+  it('counts failures of different exercises towards the same module weak spot', async () => {
     const { turn, plans } = world(practise, revise)
-    for (const exerciseId of ['say_hello', 'join_words', 'sign_the_program']) {
+    for (const exerciseId of ['say_hello', 'join_words']) {
       await turn({ event: 'select_exercise', exerciseId })
       await turn({ event: 'submission', code: 'x', results: failing })
     }
 
+    expect(await plans.latest(student, 'getting_started')).toMatchObject({ revision: 2, trigger: 'repeated_mistakes' })
+  })
+})
+
+describe('revising the plan when the module becomes a weak spot', () => {
+  const review: FakeAgentScript<TeacherContext> = {
+    proposal: { type: 'revise_plan', steps: [{ kind: 'review_mistakes', ref: '' }] },
+    text: 'Let us review the mistakes still open here.',
+  }
+
+  it('turns a review revision into a check-in while the module is not yet a weak spot', async () => {
+    const { submit, plans, decisions } = world(practise, review)
+    await submit()
+
     expect(await plans.latest(student, 'getting_started')).toMatchObject({ revision: 1 })
+    expect(await decisions.list({ studentId: student })).toContainEqual(expect.objectContaining({
+      proposedMove: 'revise_plan',
+      verdict: 'downgrade',
+      reasonCode: 'PLAN_NO_TRIGGER',
+    }))
+  })
+
+  it('revises onto the review step once two mistakes stay unresolved in the module', async () => {
+    const { submit, plans, decisions } = world(practise, review)
+    await submit()
+    const state = await submit()
+
+    const latest = await plans.latest(student, 'getting_started')
+    expect(latest).toMatchObject({ revision: 2, trigger: 'repeated_mistakes', steps: [{ kind: 'review_mistakes', ref: '' }] })
+    expect(state.learningPlan).toMatchObject({
+      revision: 2,
+      steps: [{ id: 'review_mistakes', title: reviewTitle, done: false }],
+    })
+    const ruled = (await decisions.list({ studentId: student })).filter(decision => decision.turnId === latest!.decisionTurnId)
+    expect(ruled).toContainEqual(expect.objectContaining({ proposedMove: 'revise_plan', verdict: 'allow' }))
+  })
+
+  it('answers a later failure with a check-in, because the revision already reviews the mistakes', async () => {
+    const { submit, plans } = world(practise, review)
+    await submit()
+    await submit()
+    await new Promise(resolve => setTimeout(resolve, 5))
+    await submit()
+
+    expect(await plans.latest(student, 'getting_started')).toMatchObject({ revision: 2 })
   })
 })
 

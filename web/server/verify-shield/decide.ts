@@ -1,6 +1,6 @@
 import type { AddressedAgent, RuleCheck } from '../../shared/turn'
 import type { Move, RoleTable } from '../agents'
-import { planStepKey, planStepLimit, type PlanStep } from '../learning-plan'
+import { planStepKey, planStepLimit, type PlanStep, type PlanTrigger } from '../learning-plan'
 
 export interface ModuleMastery {
   moduleId: string
@@ -42,7 +42,10 @@ export interface TurnSnapshot {
   // Whether a plan is in force for the module, and what happened since its
   // latest revision that a revision could answer.
   planInForce: boolean
-  planTriggers: readonly string[]
+  planTriggers: readonly PlanTrigger[]
+  // Whether the learning pattern calls the module a weak spot, so the plan may
+  // review the unresolved mistakes there.
+  moduleWeakSpot: boolean
   // The student wrote their approach to this exercise and has run or submitted
   // nothing since: the approach has not yet been tried.
   approachAwaitingTry: boolean
@@ -251,6 +254,8 @@ function stepFits(
 ): boolean {
   const targets = snapshot.planTargets
   if (step.kind === 'materials') return targets.materials > 0
+  // The review step points at the module, so it carries no target of its own.
+  if (step.kind === 'review_mistakes') return snapshot.moduleWeakSpot && step.ref === ''
   if (step.kind === 'quiz') return targets.questionIds.includes(step.ref)
   if (step.kind === 'exercise' || step.kind === 'approach' || step.kind === 'try') return targets.exerciseIds.includes(step.ref)
   return targets.misconceptionIds.includes(step.ref) && snapshot.seenMisconceptionIds.includes(step.ref)

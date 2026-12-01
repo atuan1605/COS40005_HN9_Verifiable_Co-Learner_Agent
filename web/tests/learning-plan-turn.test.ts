@@ -1,11 +1,43 @@
 import { describe, expect, it } from 'vitest'
-import { createFakeAgents } from '../server/agents'
+import { createMemoryActivityLog } from '../server/activity-recorder'
+import { createConfiguredAgents, createFakeAgents } from '../server/agents'
+import { planStepTitle } from '../server/learning-plan'
 import { createMemoryConversationStore } from '../server/storage/conversation-store'
 import { createMemoryDecisionLogStore } from '../server/storage/decision-log'
 import { createMemoryLearningPlanStore } from '../server/storage/learning-plan-store'
+import { createMemorySubmissionStore } from '../server/storage/submission-store'
+import { createFakeSandbox } from '../server/sandbox'
+import { createMemoryEvidenceStore } from '../server/student-model'
 import { handleTurn } from '../server/turn/handle-turn'
 
 const student = '6f1b0c1e-2222-4222-8222-222222222222'
+
+const failedResults = [
+  { name: 'greeting for An', passed: false, expected: 'Hello, An', actual: '' },
+  { name: 'greeting for Mai', passed: false, expected: 'Hello, Mai', actual: '' },
+  { name: 'greeting for world', passed: false, expected: 'Hello, world', actual: '' },
+]
+
+const passedResults = failedResults.map(result => ({ ...result, passed: true, actual: result.expected }))
+
+// The scripted model the rehearsal runs on: its own weak-spot plan and revision.
+function scripted() {
+  return createConfiguredAgents({ provider: 'fake', apiKey: '', baseUrl: '', modelName: '' })
+}
+
+const reviewTitle = planStepTitle({ kind: 'review_mistakes', ref: '' }, { materials: [], quiz: [], exercises: [], misconceptionResponses: [] })
+
+function submit(code: string, conversation = store(), options: Parameters<typeof handleTurn>[3] = {}) {
+  return handleTurn({
+    sessionStudentId: student,
+    body: { event: 'submission', code, results: failedResults },
+  }, conversation, scripted(), {
+    evidence: createMemoryEvidenceStore(),
+    sandbox: createFakeSandbox({ outcome: 'checked', results: failedResults }),
+    submissions: createMemorySubmissionStore(),
+    ...options,
+  })
+}
 
 function store() {
   return createMemoryConversationStore({ [student]: 'An' })
@@ -151,6 +183,121 @@ describe('the learning plan in the turn', () => {
 
     expect(state.learningPlan).toMatchObject({ revision: 1, steps: [] })
     expect(await planStore.latest(student, 'getting_started')).toMatchObject({ revision: 1, agreedAt: null })
+  })
+
+  it('offers the review mistakes step first when the module is a weak spot', async () => {
+    const activity = createMemoryActivityLog()
+    for (let count = 0; count < 2; count += 1) {
+      await activity.record({
+        studentId: student,
+        courseId: 'intro_python',
+        type: 'run_finished',
+        payload: { exerciseId: 'say_hello', outcome: 'failed' },
+      })
+    }
+    const teacher = scripted()
+
+    const state = await handleTurn(
+      { sessionStudentId: student, body: { event: 'open' } },
+      store(),
+      teacher,
+      { plans: plans(), activity },
+    )
+
+    expect(state.learningPlan).toMatchObject({
+      revision: 1,
+      steps: [
+        { id: 'review_mistakes', title: reviewTitle, current: true, done: false },
+        { id: 'materials', current: false },
+        { id: expect.stringMatching(/^exercise:/), current: false },
+      ],
+    })
+  })
+
+  it('revises the agreed plan onto the review step once the module becomes a weak spot', async () => {
+    const conversation = store()
+    const planStore = plans()
+    const teacher = scripted()
+    const submissions = createMemorySubmissionStore()
+    const evidence = createMemoryEvidenceStore()
+    const options = { plans: planStore, submissions, evidence, sandbox: createFakeSandbox({ outcome: 'checked', results: failedResults }) }
+
+    await handleTurn({ sessionStudentId: student, body: { event: 'open' } }, conversation, teacher, options)
+    await handleTurn({ sessionStudentId: student, body: { event: 'plan_start' } }, conversation, teacher, options)
+    await submit('print(Hello)', conversation, options)
+    await submit('print(Hello)', conversation, options)
+
+    const state = await handleTurn({
+      sessionStudentId: student,
+      body: { event: 'message', text: 'What should I do next?' },
+    }, conversation, teacher, options)
+
+    expect(await planStore.latest(student, 'getting_started')).toMatchObject({
+      revision: 3,
+      trigger: expect.stringContaining('repeated_mistakes'),
+      steps: [{ kind: 'review_mistakes', ref: '' }],
+    })
+    expect(state.learningPlan).toMatchObject({
+      revision: 3,
+      agreed: true,
+      currentStep: 0,
+      steps: [{ id: 'review_mistakes', title: reviewTitle, current: true, done: false }],
+    })
+  })
+
+  it('marks the review step done once the module is no longer a weak spot', async () => {
+    const conversation = store()
+    const planStore = plans()
+    const teacher = scripted()
+    const submissions = createMemorySubmissionStore()
+    const evidence = createMemoryEvidenceStore()
+    const failing = { plans: planStore, submissions, evidence, sandbox: createFakeSandbox({ outcome: 'checked', results: failedResults }) }
+
+    await handleTurn({ sessionStudentId: student, body: { event: 'open' } }, conversation, teacher, failing)
+    await handleTurn({ sessionStudentId: student, body: { event: 'plan_start' } }, conversation, teacher, failing)
+    await submit('print(Hello)', conversation, failing)
+    await submit('print(Hello)', conversation, failing)
+    await handleTurn({ sessionStudentId: student, body: { event: 'message', text: 'What should I do next?' } }, conversation, teacher, failing)
+
+    const state = await handleTurn({
+      sessionStudentId: student,
+      body: { event: 'submission', code: 'def hello(name):\n    return "Hello, " + name\n', results: passedResults },
+    }, conversation, teacher, { ...failing, sandbox: createFakeSandbox({ outcome: 'checked', results: passedResults }) })
+
+    expect(state.weakSpots).toEqual([])
+    expect(state.learningPlan).toMatchObject({
+      revision: 3,
+      steps: [{ id: 'review_mistakes', title: reviewTitle, done: true, current: false }],
+    })
+  })
+
+  it('drops the review step when the module is not a weak spot', async () => {
+    const teacher = createFakeAgents({
+      proposal: { type: 'answer_question', scope: 'getting_started' },
+      text: 'Start with the materials.',
+      plan: {
+        type: 'propose_plan',
+        steps: [
+          { kind: 'review_mistakes', ref: '' },
+          { kind: 'materials', ref: '' },
+        ],
+      },
+    })
+    const decisions = createMemoryDecisionLogStore()
+
+    const state = await handleTurn(
+      { sessionStudentId: student, body: { event: 'open' } },
+      store(),
+      teacher,
+      { plans: plans(), decisions },
+    )
+
+    expect(state.learningPlan).toMatchObject({ revision: 1, steps: [{ id: 'materials' }] })
+    expect(await decisions.list({ studentId: student })).toContainEqual(expect.objectContaining({
+      proposedMove: 'propose_plan',
+      verdict: 'downgrade',
+      ruleId: 'plan_steps_in_module',
+    }))
   })
 
   it('never proposes a plan in a preview', async () => {    const planStore = plans()

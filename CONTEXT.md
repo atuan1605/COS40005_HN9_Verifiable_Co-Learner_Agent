@@ -225,7 +225,7 @@ What a student sees of their own progress, under the course roadmap: each module
 _Avoid_: dashboard, report card
 
 **Learning plan**:
-The Teacher's suggestion, for one module, of what the student should do there and in what order: one to five steps. The student agrees to it with Start, and from then on it is in progress, with one step current. A plan is kept as revisions, each a new record rather than an edit, and the newest revision is the one in force. A step is done only when the student's verified records show it: a sandbox result, a quiz answer, a run, or time on the materials. The Teacher may revise a plan only after something new: the same exercise failed three times (the course spec may say otherwise), a wrong quiz answer, a misconception found in the code, or a finished step; a revision with nothing new behind it becomes a check-in. Each revision records what brought it about and the decision-log entry that ruled on it. It never changes mastery or opens a module.
+The Teacher's suggestion, for one module, of what the student should do there and in what order: one to five steps. The student agrees to it with Start, and from then on it is in progress, with one step current. A plan is kept as revisions, each a new record rather than an edit, and the newest revision is the one in force. A step is done only when the student's verified records show it: a sandbox result, a quiz answer, a run, or time on the materials. The Teacher may revise a plan only after something new: the same exercise failed three times (the course spec may say otherwise), a wrong quiz answer, a misconception found in the code, a finished step, or the module becoming a weak spot that the current revision does not review; a revision with nothing new behind it becomes a check-in. Each revision records what brought it about and the decision-log entry that ruled on it. It never changes mastery or opens a module.
 _Avoid_: roadmap, syllabus, to-do list
 
 **Approach**:
@@ -241,7 +241,7 @@ The one next step a student is shown, drawn from how they have actually been stu
 _Avoid_: nudge, alert, learning plan
 
 **Plan step**:
-One item of a learning plan: the module's materials, one of its quiz questions, one of its exercises, or one of its misconception responses that the student's learning pattern has seen. A step the module no longer holds, or a misconception the pattern has not seen, is dropped or refuses the plan, so a plan never points outside its module.
+One item of a learning plan: the module's materials, one of its quiz questions, one of its exercises, one of its misconception responses that the student's learning pattern has seen, or a review of the module's unresolved mistakes while that module is a weak spot. A step the module no longer holds, a misconception the pattern has not seen, or a review while the module is not a weak spot is dropped or refuses the plan, so a plan never points outside its module or answers a weakness that is not there.
 _Avoid_: task, milestone
 
 ### VerifyShield

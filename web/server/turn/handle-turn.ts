@@ -32,6 +32,7 @@ import { decide, type Proposal, type TurnSnapshot, type Verdict } from '../verif
 import { planProgress, planStepTitle, planView, type LearningPlan, type PlanProgress, type PlanRecords, type PlanStepKind } from '../learning-plan'
 import { gatherLearningPattern } from '../learning-pattern/gather'
 import type { LearningPattern, MistakeTarget } from '../learning-pattern'
+import { weakSpotFor } from '../learning-pattern'
 import { showsCodeMisconception } from './code-findings'
 import { chooseStudyStep, studySuggestionKey, visibleStudySuggestion, type StudyStep } from '../study-suggestion'
 import type { StudySuggestionStore } from '../storage/study-suggestion-store'
@@ -778,6 +779,7 @@ function turnSnapshot(
     seenMisconceptionIds: context.learningPattern.misconceptionSightings.map(spot => spot.misconceptionId),
     planInForce: context.plan !== null,
     planTriggers: context.plan?.triggers ?? [],
+    moduleWeakSpot: weakSpotFor(context.learningPattern, placement.module.id),
     approachAwaitingTry: context.plan?.approachAwaitingTry ?? false,
     studyStepModuleId: context.studySuggestion?.moduleId ?? null,
   }
@@ -975,6 +977,7 @@ async function planRecordsFor(
       .filter(event => event.moduleId === moduleId || (typeof event.payload.exerciseId === 'string' && exerciseIds.has(event.payload.exerciseId)))
       .map(event => ({ type: event.type, time: event.time, payload: event.payload })),
     materialsSeconds: learned.materialsSeconds.find(item => item.moduleId === moduleId)?.seconds ?? 0,
+    weakSpot: weakSpotFor(learned, moduleId),
   }
 }
 

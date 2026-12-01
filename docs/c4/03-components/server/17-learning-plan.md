@@ -4,9 +4,10 @@
 
 `web/server/learning-plan/index.ts`, the Teacher's learning plan for one module: the steps, their wording,
 and the view the student sees. A plan is one to five steps, in the order the student should do them, each
-pointing at the module's own materials, one of its quiz questions, one of its exercises, or a misconception
-the learning pattern has seen. The student agrees before it starts, and agreeing is recorded as a
-new revision, so a plan is never rewritten. Part of [server/00-overview.md](00-overview.md).
+pointing at the module's own materials, one of its quiz questions, one of its exercises, a misconception
+the learning pattern has seen, or the module's unresolved mistakes while it is a weak spot. The student agrees before it
+starts, and agreeing is recorded as a new revision, so a plan is never rewritten. Part of
+[server/00-overview.md](00-overview.md).
 
 Legend: solid = runtime import, dashed = type-only import. Blue = this component, grey = other components.
 
@@ -36,12 +37,12 @@ flowchart LR
 
 | Part | Shape | Notes |
 |---|---|---|
-| Step kind | `materials`, `quiz`, `exercise`, `misconception`, `approach` or `try` | A `materials` step points at all of the module's materials and carries an empty ref |
+| Step kind | `materials`, `quiz`, `exercise`, `misconception`, `approach`, `try` or `review_mistakes` | A `materials` step points at all of the module's materials and a `review_mistakes` step at the module's own mistakes; both carry an empty ref |
 | Step ref | A question, exercise or misconception id | Only ids of the module the student opened |
 | Plan | Module id, revision, steps, current step, agreed time, created time, trigger, decision turn | The highest revision for a student and module is the plan in force |
 | Agreement | `agreedAt` | Null while the plan is only proposed; pressing Start appends a new revision with the time instead of updating the row |
 
-`planStepKey` is the step's stable id in its plan (`materials`, else `kind:ref`). `planStepTitle` reads the
+`planStepKey` is the step's stable id in its plan (`materials` or `review_mistakes`, else `kind:ref`). `planStepTitle` reads the
 step's words from the module content, so they always match what the step points at; a step whose target the
 module no longer has has no title. `planView` is what the student sees: `steps` (each with its id, title and
 whether it is the current one), `revision`, `agreed` and `currentStep`. A step that no longer matches the
@@ -62,12 +63,15 @@ step not done), the `triggers` since the plan's latest revision and whether the 
 | `try` | a run or a checked submission on the exercise at or after the approach |
 | `exercise` | a sandbox-verified pass |
 | `misconception` | a later sandbox-verified pass whose code no longer shows it |
+| `review_mistakes` | the module is no longer a weak spot: fewer than two mistakes stay unresolved |
 
-Nothing is done before the student agreed. Triggers, strictly after the revision's `createdAt`: `failed_submissions`
+Nothing is done before the student agreed. Triggers, mostly strictly after the revision's `createdAt`: `failed_submissions`
 (the same exercise failed `Course.failuresBeforeRevision` times, three unless the course spec's optional
 `failuresBeforeRevision` says otherwise), `wrong_quiz_answer`, `misconception` (a checked submission whose code
-shows one) and `step_done` (the current step moved past the one the revision recorded). A revision therefore
-resets the triggers. `revise_plan` is ruled only when a trigger is present; otherwise the VerifyShield turns it
+shows one) and `step_done` (the current step moved past the one the revision recorded). A revision clears those
+timed triggers. `repeated_mistakes` is the exception: the module being a weak spot is the student's state, not
+one timed event, so it is raised from the learning pattern's `weakSpots` while the latest revision has no
+`review_mistakes` step, and it survives a revision that leaves the step out. `revise_plan` is ruled only when a trigger is present; otherwise the VerifyShield turns it
 into a `continue_plan` check-in.
 
 A revision row records `trigger` (the triggers the server saw, never the model's claim) and `decisionTurnId`, the turn
@@ -101,5 +105,6 @@ whose decision-log entries ruled on it. A revised plan keeps `agreedAt`. Agreein
 - Type-only importers: `storage/learning-plan-store.ts` and `storage/supabase-learning-plan-store.ts`
   (`LearningPlan`, `PlanStep`, `PlanStepKind`).
 - Tests: `learning-plan.test.ts` (titles, keys, the view, a stale step left out), `learning-plan-turn.test.ts`
-  (propose once, agree as a new revision, survive reload, mastery untouched, previews never propose),
-  `learning-plans-migration.test.ts` (the table, the revision constraint and its grants, on PGlite), `plan-progress.test.ts` (each step kind's done rule and each trigger), `plan-revision-turn.test.ts` (revisions after three failures, a wrong answer, a misconception or a finished step; the approach; the quiet check-in) and `plan-revision-migration.test.ts` (the trigger and decision columns and the new activity events, on PGlite).
+  (propose once, agree as a new revision, survive reload, mastery untouched, previews never propose, the review
+  step offered, revised onto through the scripted Teacher and marked done once the weak spot clears),
+  `learning-plans-migration.test.ts` (the table, the revision constraint and its grants, on PGlite), `plan-progress.test.ts` (each step kind's done rule and each trigger, including a weak spot that is answered by the review step), `plan-revision-turn.test.ts` (revisions as failures make a weak spot, after a wrong answer, a misconception or a finished step; the approach; the quiet check-in; the review revision) and `plan-revision-migration.test.ts` (the trigger and decision columns and the new activity events, on PGlite).

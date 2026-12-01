@@ -36,6 +36,7 @@ function snapshot(overrides: Partial<TurnSnapshot> = {}): TurnSnapshot {
     seenMisconceptionIds: [],
     planInForce: false,
     planTriggers: [],
+    moduleWeakSpot: false,
     approachAwaitingTry: false,
     studyStepModuleId: null,
     ...overrides,
@@ -728,7 +729,7 @@ describe('decide', () => {
 })
 
 describe('decide on a learning plan', () => {
-  const plan = (steps: { kind: 'materials' | 'quiz' | 'exercise' | 'misconception', ref: string }[]) =>
+  const plan = (steps: { kind: 'materials' | 'quiz' | 'exercise' | 'misconception' | 'review_mistakes', ref: string }[]) =>
     ({ agent: 'teacher' as const, move: { type: 'propose_plan' as const, steps } })
 
   it('allows a plan whose steps all point at the module', () => {
@@ -816,6 +817,34 @@ describe('decide on a learning plan', () => {
     )[0]).toMatchObject({ decision: 'allow', move: { type: 'propose_plan', steps } })
   })
 
+  it('keeps the review step only while the module is a weak spot', () => {
+    const steps = [{ kind: 'review_mistakes' as const, ref: '' }, { kind: 'exercise' as const, ref: 'sum_of_a_list' }]
+    expect(decide([plan(steps)], snapshot({ moduleWeakSpot: true }), roleTable, course)[0])
+      .toMatchObject({ decision: 'allow', move: { type: 'propose_plan', steps } })
+    expect(decide([plan(steps)], snapshot({ moduleWeakSpot: false }), roleTable, course)[0]).toMatchObject({
+      decision: 'downgrade',
+      reasonCode: 'PLAN_STEPS_DROPPED',
+      move: { type: 'propose_plan', steps: [{ kind: 'exercise', ref: 'sum_of_a_list' }] },
+    })
+  })
+
+  it('blocks a plan left with only a review step when the module is not a weak spot', () => {
+    expect(decide([plan([{ kind: 'review_mistakes', ref: '' }])], snapshot(), roleTable, course)[0]).toMatchObject({
+      decision: 'block',
+      ruleId: 'plan_steps_in_module',
+      reasonCode: 'PLAN_NO_STEPS_IN_MODULE',
+    })
+  })
+
+  it('drops a review step that carries a ref, since it points at the module', () => {
+    const steps = [{ kind: 'review_mistakes' as const, ref: 'sum_of_a_list' }, { kind: 'exercise' as const, ref: 'sum_of_a_list' }]
+    expect(decide([plan(steps)], snapshot({ moduleWeakSpot: true }), roleTable, course)[0]).toMatchObject({
+      decision: 'downgrade',
+      reasonCode: 'PLAN_STEPS_DROPPED',
+      move: { type: 'propose_plan', steps: [{ kind: 'exercise', ref: 'sum_of_a_list' }] },
+    })
+  })
+
   it('drops a repeated step', () => {
     const verdict = decide(
       [plan([{ kind: 'materials', ref: '' }, { kind: 'materials', ref: '' }])],
@@ -850,7 +879,7 @@ describe('decide on a learning plan', () => {
 })
 
 describe('decide on revising a plan and checking in', () => {
-  const revise = (steps: { kind: 'materials' | 'quiz' | 'exercise' | 'misconception' | 'approach' | 'try', ref: string }[]) =>
+  const revise = (steps: { kind: 'materials' | 'quiz' | 'exercise' | 'misconception' | 'approach' | 'try' | 'review_mistakes', ref: string }[]) =>
     ({ agent: 'teacher' as const, move: { type: 'revise_plan' as const, steps } })
   const steps = [{ kind: 'exercise' as const, ref: 'sum_of_a_list' }]
 

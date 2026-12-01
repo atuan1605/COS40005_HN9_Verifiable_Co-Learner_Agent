@@ -1,4 +1,5 @@
 import { describe, expectTypeOf, it } from 'vitest'
+import type { PlanTrigger } from '../server/learning-plan'
 import { decide, type CourseScope, type TurnSnapshot } from '../server/verify-shield'
 
 // Leaving a snapshot field or the course scope out would silently skip a rule
@@ -24,7 +25,8 @@ describe('VerifyShield snapshot contract', () => {
       }
       seenMisconceptionIds: readonly string[]
       planInForce: boolean
-      planTriggers: readonly string[]
+      planTriggers: readonly PlanTrigger[]
+      moduleWeakSpot: boolean
       approachAwaitingTry: boolean
       studyStepModuleId: string | null
     }>()

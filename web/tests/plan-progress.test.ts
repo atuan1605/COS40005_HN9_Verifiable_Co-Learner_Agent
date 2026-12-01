@@ -19,7 +19,7 @@ function plan(steps: LearningPlan['steps'], overrides: Partial<LearningPlan> = {
 }
 
 function records(overrides: Partial<PlanRecords> = {}): PlanRecords {
-  return { quizAnswers: [], submissions: [], activity: [], materialsSeconds: 0, ...overrides }
+  return { quizAnswers: [], submissions: [], activity: [], materialsSeconds: 0, weakSpot: false, ...overrides }
 }
 
 const failed = (exerciseId: string, seconds: number, findings: string[] = []) =>
@@ -132,6 +132,31 @@ describe('plan progress: what happened since the last revision', () => {
     expect(planProgress(one, records({ activity: [approach] }), 3).approachAwaitingTry).toBe(true)
     expect(planProgress(one, records({ activity: [approach, run] }), 3).approachAwaitingTry).toBe(false)
     expect(planProgress(one, records(), 3).approachAwaitingTry).toBe(false)
+  })
+})
+
+describe('plan progress: a module that became a weak spot', () => {
+  const one = plan([{ kind: 'exercise', ref: 'ex1' }])
+
+  it('raises repeated_mistakes while the module is a weak spot and the plan does not review it yet', () => {
+    expect(planProgress(one, records({ weakSpot: true }), 3).triggers).toEqual(['repeated_mistakes'])
+  })
+
+  it('keeps repeated_mistakes quiet once the revision holds a review_mistakes step', () => {
+    const reviewing = plan([{ kind: 'review_mistakes', ref: '' }, { kind: 'exercise', ref: 'ex1' }])
+    expect(planProgress(reviewing, records({ weakSpot: true }), 3).triggers).toEqual([])
+  })
+
+  it('raises no repeated_mistakes on a plan that is not agreed', () => {
+    expect(planProgress(plan([{ kind: 'exercise', ref: 'ex1' }], { agreedAt: null }), records({ weakSpot: true }), 3).triggers)
+      .toEqual([])
+  })
+
+  it('marks a review step done only once the module is no longer a weak spot, and never before agreement', () => {
+    const review = plan([{ kind: 'review_mistakes', ref: '' }])
+    expect(planProgress(review, records({ weakSpot: true }), 3).done[0]).toBe(false)
+    expect(planProgress(review, records({ weakSpot: false }), 3).done[0]).toBe(true)
+    expect(planProgress(plan([{ kind: 'review_mistakes', ref: '' }], { agreedAt: null }), records(), 3).done[0]).toBe(false)
   })
 })
 
