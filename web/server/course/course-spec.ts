@@ -1,4 +1,4 @@
-import type { ExerciseCheck, ModuleMaterials } from '../../shared/turn'
+import type { CourseDescription, ExerciseCheck, ModuleMaterials } from '../../shared/turn'
 
 // The course spec: the one value that declares everything a course contains (ADR-0004). The
 // tuple types carry the counts every course keeps: a quiz of three questions with four choices
@@ -50,6 +50,8 @@ export interface CourseSpec {
   // How many failed submissions of one exercise let the Teacher revise the
   // learning plan; three when the spec leaves it out.
   failuresBeforeRevision?: number
+  // What the Syllabus shows under the title; a spec may leave it out.
+  description?: CourseDescription
   parts: readonly string[]
   // In course order: Module 1 first.
   modules: readonly ModuleSpec[]

@@ -1,4 +1,4 @@
-import type { ModuleState, RoadmapModule as StudentRoadmapModule } from '../../shared/turn'
+import type { CourseDescription, ModuleState, RoadmapModule as StudentRoadmapModule } from '../../shared/turn'
 import { moduleState, type CourseStanding } from '../student-model'
 import type { CourseScope } from '../verify-shield'
 import { defaultFailureLimit } from '../learning-plan'
@@ -29,6 +29,7 @@ export interface Course {
   masteryThreshold: number
   // Failed submissions of one exercise after which the learning plan may be revised.
   failuresBeforeRevision: number
+  description?: CourseDescription
   legacyUnlocks?: { before: string, threshold: number }
   modules: readonly CourseModule[]
   studyModules: readonly StudyModule[]
@@ -83,6 +84,7 @@ export function courseFromSpec(input: CourseSpec): Course {
     title: spec.title,
     masteryThreshold: spec.masteryThreshold,
     failuresBeforeRevision: spec.failuresBeforeRevision ?? defaultFailureLimit,
+    description: spec.description,
     modules,
     studyModules,
     scope: { modules, outOfCourseKeywords: spec.outOfCourseKeywords },

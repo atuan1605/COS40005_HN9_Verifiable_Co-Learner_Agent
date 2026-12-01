@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { RoadmapModule } from '#shared/turn'
+import type { CourseDescription, RoadmapModule } from '#shared/turn'
 import { groupByPart } from '~/workspace/course-parts'
 
 // The course's syllabus in the middle column, laid out like a module's Learn view but in
@@ -8,6 +8,7 @@ import { groupByPart } from '~/workspace/course-parts'
 // without content is not counted as teaching.
 const props = defineProps<{
   course: string
+  description?: CourseDescription
   modules: RoadmapModule[]
   masteryThreshold: number
 }>()
@@ -22,10 +23,18 @@ const parts = computed(() => {
 const teachingCount = computed(() => props.modules.filter(module => module.available).length)
 const thresholdPercent = computed(() => Math.round(props.masteryThreshold * 100))
 
+const descriptionGroups = computed(() => props.description
+  ? [
+      { label: 'What you will learn', items: props.description.learn },
+      { label: 'Who it is for', items: props.description.audience },
+      { label: 'Languages', items: props.description.languages },
+    ]
+  : [])
+
 const facts = computed(() => [
   { label: 'Parts', value: String(parts.value.length) },
   { label: 'Modules', value: String(teachingCount.value) },
-  { label: 'Mastery at', value: `${thresholdPercent.value}%` },
+  { label: 'Mastery threshold', value: `${thresholdPercent.value}%` },
 ])
 </script>
 
@@ -44,12 +53,31 @@ const facts = computed(() => [
     <div class="min-h-0 min-w-0 flex-1 overflow-x-hidden overflow-y-auto bg-ink-50 [scrollbar-gutter:stable_both-edges]">
       <article class="mx-auto flex w-full min-w-0 max-w-[720px] flex-col gap-4 px-4 py-6 md:p-8">
         <div class="rounded-lg bg-feature px-5 py-5 text-on-feature">
-          <p class="font-mono text-[11px] leading-4 font-medium tracking-[0.55px] text-feature-accent uppercase">
-            Course syllabus
-          </p>
           <h2 class="mt-1 text-xl leading-7 font-semibold tracking-[-0.3px] text-balance">
             {{ course }}
           </h2>
+          <div v-if="description" class="mt-3 flex flex-col gap-3">
+            <p class="font-mono text-[11px] leading-4 text-feature-accent">
+              Expected time to complete: about {{ description.expectedHours }} hours
+            </p>
+            <section
+              v-for="group in descriptionGroups"
+              :key="group.label"
+            >
+              <h3 class="text-[11px] leading-4 font-semibold tracking-[0.4px] text-feature-muted uppercase">
+                {{ group.label }}
+              </h3>
+              <ul class="mt-1 list-disc space-y-0.5 pl-5 text-sm leading-5 marker:text-feature-accent">
+                <li
+                  v-for="item in group.items"
+                  :key="item"
+                  class="text-pretty"
+                >
+                  {{ item }}
+                </li>
+              </ul>
+            </section>
+          </div>
           <dl class="mt-4 grid grid-cols-3 gap-3 border-t border-feature-line pt-4">
             <div
               v-for="fact in facts"
@@ -65,14 +93,6 @@ const facts = computed(() => [
           </dl>
         </div>
 
-        <section class="rounded-lg border border-ink-200 bg-paper px-5 py-4">
-          <h3 class="border-l-4 border-brand-500 pl-2.5 text-sm leading-5 font-semibold text-ink-900">
-            Assessment and mastery
-          </h3>
-          <p class="mt-2 text-sm leading-6 text-ink-700">
-            A module is mastered when your understanding reaches {{ thresholdPercent }}% and you have passed one of its exercises.
-          </p>
-        </section>
 
         <h3 class="mt-2 border-l-4 border-brand-500 pl-2.5 text-sm leading-5 font-semibold text-ink-900">
           Schedule of topics
@@ -84,9 +104,6 @@ const facts = computed(() => [
         >
           <h4 class="flex items-center justify-between gap-3 border-b border-ink-200 bg-brand-50 px-5 py-2.5 text-xs leading-4 font-semibold tracking-[0.4px] text-brand-900 uppercase">
             <span class="min-w-0 text-pretty">{{ part.label }}</span>
-            <span class="shrink-0 font-mono text-[10px] font-medium text-brand-700 normal-case">
-              {{ part.modules.length }} {{ part.modules.length === 1 ? 'module' : 'modules' }}
-            </span>
           </h4>
           <ol class="divide-y divide-ink-100">
             <li

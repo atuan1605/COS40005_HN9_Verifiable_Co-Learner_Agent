@@ -41,6 +41,7 @@ _Avoid_: teacher, instructor, admin, product owner
 
 **Course**:
 A subject taught through Python exercises with automatic tests, such as Introduction to Programming with Python. It is made of parts and modules, is owned by one lecturer, and has its own mastery threshold. A student's mastery, evidence, conversations and resume point all belong to one course.
+A course may carry a **Course description**: bullet lists of what it teaches, who it is for and which languages it uses, and the expected hours to complete, shown under the title in the Syllabus. It is part of the course spec, so a lecturer sets it by importing a spec.
 _Avoid_: subject, class, program
 
 **Enrollment**:

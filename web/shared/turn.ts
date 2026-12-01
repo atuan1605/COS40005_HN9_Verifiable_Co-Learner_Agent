@@ -1,5 +1,14 @@
 export type ModuleState = 'mastered' | 'open' | 'closed'
 
+// What the Syllabus says about the course in plain words: what it teaches, who it is for, the
+// languages it uses and about how long it takes.
+export interface CourseDescription {
+  learn: readonly string[]
+  audience: readonly string[]
+  languages: readonly string[]
+  expectedHours: number
+}
+
 interface RoadmapModuleBase {
   id: string
   name: string
@@ -246,6 +255,8 @@ export interface WeakSpotCard {
 export interface RedrawState {
   displayName: string
   course: string
+  // The course's description for the Syllabus, when its spec has one.
+  courseDescription?: CourseDescription
   courseRoadmap: RoadmapModule[]
   // Where the mark on every mastery bar sits, from the course spec.
   masteryThreshold: number

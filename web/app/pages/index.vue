@@ -1366,6 +1366,7 @@ function initialsOf(name: string): string {
         <SyllabusPanel
           v-if="syllabusOpen"
           :course="workspace.course"
+          :description="workspace.courseDescription"
           :modules="workspace.courseRoadmap"
           :mastery-threshold="workspace.masteryThreshold"
         />
