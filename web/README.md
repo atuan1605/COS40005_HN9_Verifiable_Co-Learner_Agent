@@ -7,7 +7,7 @@ pnpm install
 pnpm dev
 ```
 
-Copy `.env.example` to `.env` and fill in the keys for the team's Supabase project, `VerifiableCoLearnerAgents`. The secret key stays in that file on the server; the browser only receives the publishable key.
+Copy `.env.example` to `.env` and fill in the keys for the team's Sydney Supabase project, `itqerroaegphqacmivhv`. The secret key stays in that file on the server; the browser only receives the publishable key.
 
 Demo accounts, reproducible from `supabase/seed.sql`:
 
