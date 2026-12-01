@@ -7,7 +7,7 @@ const threshold = 80
 const start = 62
 const end = 86
 
-const loop = ['Learn with the teacher', 'Talk it through with your deskmate', 'Submit your own work']
+const loop = ['Learn with the teacher', 'Get your mistakes diagnosed', 'Submit your own work']
 
 const modules = [
   { name: 'Getting started', kind: 'mastered', mastery: 100 },

@@ -43,10 +43,10 @@ const roles = [
     text: 'Knows the full content of the module you are on. The only agent that teaches, explains a mistake you just made or suggests moving on.',
   },
   {
-    name: 'Deskmate agent',
-    portrait: '/portraits/deskmate.png',
-    frame: 'border-amber-200 bg-amber-50 shadow-[2px_2px_0_0_var(--color-amber-300)]',
-    text: 'Works at about your level and never sees the materials or solutions. It may ask a peer question or share its confusion, nothing more.',
+    name: 'Co-learner',
+    portrait: null,
+    frame: 'border-amber-200 bg-amber-50 text-amber-700 shadow-[2px_2px_0_0_var(--color-amber-300)]',
+    text: 'A step in the workflow, not a voice in the chat. When a submission, run or quiz answer goes wrong, it diagnoses the mistake and hands a short checked analysis to the Teacher, which decides how to teach it.',
   },
   {
     name: 'VerifyShield',
@@ -56,12 +56,41 @@ const roles = [
   },
 ] as const
 
+// The sources of the course content, with their original credits and their own licences
+// (web/course-specs/LICENSE.md).
+const resources = [
+  {
+    name: 'Programming MOOC 2026, University of Helsinki',
+    href: 'https://programming-26.mooc.fi/',
+    credit: 'By the Agile Education Research group, University of Helsinki. Material and exercises by Erkki Kaila, Antti Laaksonen and Matti Luukkainen; some exercises by Arto Hellas.',
+    use: 'Parts 1 to 7 are the basis of the course modules, adapted for this course.',
+    licence: 'CC BY-NC-SA 4.0',
+    licenceHref: 'https://creativecommons.org/licenses/by-nc-sa/4.0/',
+  },
+  {
+    name: 'Think Python, 3rd edition',
+    href: 'https://allendowney.github.io/ThinkPython/',
+    credit: 'By Allen B. Downey, published by O’Reilly Media.',
+    use: 'Reading material the agents may draw on in future work.',
+    licence: 'CC BY-NC-SA 4.0',
+    licenceHref: 'https://creativecommons.org/licenses/by-nc-sa/4.0/',
+  },
+  {
+    name: 'MIT 6.100L Introduction to CS and Programming using Python',
+    href: 'https://ocw.mit.edu/courses/6-100l-introduction-to-cs-and-programming-using-python-fall-2022/',
+    credit: 'By Dr. Ana Bell, MIT OpenCourseWare, Massachusetts Institute of Technology.',
+    use: 'Lecture notes the agents may draw on in future work.',
+    licence: 'MIT OpenCourseWare terms of use (CC BY-NC-SA 4.0)',
+    licenceHref: 'https://ocw.mit.edu/pages/privacy-and-terms-of-use/',
+  },
+] as const
+
 useHead({
   title: 'Home',
   meta: [
-    { name: 'description', content: 'Verifiable Co-Learner: a co-learner for university students at Swinburne, with a teacher agent, a deskmate agent and a VerifyShield that checks every reply.' },
+    { name: 'description', content: 'Verifiable Co-Learner: a co-learner for university students at Swinburne, with a teacher agent, a co-learner that diagnoses mistakes and a VerifyShield that checks every reply.' },
     { property: 'og:title', content: 'About Verifiable Co-Learner' },
-    { property: 'og:description', content: 'A co-learner for your course, with a teacher and a deskmate beside you.' },
+    { property: 'og:description', content: 'A co-learner for your course: a teacher beside you and a co-learner that diagnoses your mistakes.' },
   ],
 })
 
@@ -84,7 +113,7 @@ const secondaryButton = 'inline-flex min-h-11 items-center justify-center rounde
           <span class="max-sm:sr-only">Verifiable Co-Learner</span>
         </NuxtLink>
         <nav aria-label="Home" class="flex items-center gap-1 text-sm">
-          <a v-for="link in [{ href: '#how', label: 'How it works' }, { href: '#course', label: 'Course' }, { href: '#team', label: 'Team' }]" :key="link.href" :href="link.href" class="hidden min-h-10 items-center rounded-sm px-3 text-muted hover:bg-ink-100 hover:text-highlighted md:inline-flex">
+          <a v-for="link in [{ href: '#how', label: 'How it works' }, { href: '#course', label: 'Course' }, { href: '#resources', label: 'Resources' }, { href: '#team', label: 'Team' }]" :key="link.href" :href="link.href" class="hidden min-h-10 items-center rounded-sm px-3 text-muted hover:bg-ink-100 hover:text-highlighted md:inline-flex">
             {{ link.label }}
           </a>
             <NuxtLink :to="start.to" class="ml-2 inline-flex min-h-11 items-center rounded-sm bg-accent px-3.5 text-sm font-medium text-on-accent shadow-xs hover:bg-accent-hover md:min-h-9">
@@ -103,7 +132,7 @@ const secondaryButton = 'inline-flex min-h-11 items-center justify-center rounde
               Built for university courses
             </p>
             <h1 class="about-rise text-4xl/[1.08] font-semibold tracking-tight text-highlighted md:text-5xl/[1.05] xl:text-[3.25rem]/[1.05]" style="--i: 1">
-              A co-learner for your course, with a teacher and a deskmate beside you.
+              A co-learner for your course: a teacher beside you, and every mistake diagnosed.
             </h1>
             <div class="about-rise flex max-w-xl flex-col gap-3 text-lg/7 text-muted" style="--i: 2">
               <p>
@@ -147,10 +176,10 @@ const secondaryButton = 'inline-flex min-h-11 items-center justify-center rounde
         <div :class="wrap" class="flex flex-col gap-12">
           <div class="flex max-w-2xl flex-col gap-4">
             <h2 class="text-3xl/tight font-semibold tracking-tight text-highlighted md:text-4xl/tight">
-              Two agents answer you. One set of rules decides what they may say.
+              The Teacher answers you. One set of rules decides what it may say.
             </h2>
             <p class="text-base/7 text-muted">
-              Each agent proposes a move from a closed list. The VerifyShield rules on it, and only an approved move gets written out.
+              The Teacher proposes a move from a closed list, and the Co-learner's diagnosis of a mistake is checked the same way. The VerifyShield rules on each, and only what it approves gets through.
             </p>
           </div>
 
@@ -158,6 +187,10 @@ const secondaryButton = 'inline-flex min-h-11 items-center justify-center rounde
             <article v-for="role in roles" :key="role.name" class="flex flex-col gap-4 rounded-lg border border-default bg-default p-5 shadow-xs">
               <span class="grid size-12 place-items-center overflow-hidden rounded-[4px] border" :class="role.frame">
                 <img v-if="role.portrait" :src="role.portrait" alt="" width="48" height="48" class="size-full object-cover [image-rendering:pixelated]">
+                <svg v-else-if="role.name === 'Co-learner'" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <circle cx="11" cy="11" r="6" />
+                  <path d="m20 20-4.5-4.5" />
+                </svg>
                 <svg v-else viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                   <path d="M12 3 5 6v5c0 4.4 3 8.3 7 9.5 4-1.2 7-5.1 7-9.5V6l-7-3Z" />
                   <path d="m9 12 2 2 4-4" />
@@ -185,7 +218,7 @@ const secondaryButton = 'inline-flex min-h-11 items-center justify-center rounde
             </h2>
             <div class="flex flex-col gap-3 text-base/7 text-muted">
               <p>
-                Work through your course one module at a time. In each one you learn with the teacher, talk it through with your deskmate and submit your own work.
+                Work through your course one module at a time. In each one you learn with the teacher, submit your own work, and any mistake is diagnosed so the teacher can explain it.
               </p>
               <p>
                 Your mastery grows only from what you submit. When it reaches the threshold your lecturer sets, the next module opens. Questions outside the course get a redirect back to your module.
@@ -193,6 +226,36 @@ const secondaryButton = 'inline-flex min-h-11 items-center justify-center rounde
             </div>
           </div>
           <AboutLearningRoadmap />
+        </div>
+      </section>
+
+      <!-- Resources: where the course content comes from, with each source's own credits and licence. -->
+      <section id="resources" :class="section">
+        <div :class="wrap" class="flex flex-col gap-10">
+          <div class="grid gap-6 lg:grid-cols-2 lg:items-start lg:gap-16">
+            <h2 class="text-3xl/tight font-semibold tracking-tight text-highlighted md:text-4xl/tight">
+              Resources and credits.
+            </h2>
+            <p class="text-base/7 text-muted">
+              The Python course is adapted from open course material. Each source keeps its own authors and licence, and the app's code is licensed separately from the course content.
+            </p>
+          </div>
+          <ul class="grid gap-4 md:grid-cols-3">
+            <li v-for="source in resources" :key="source.name" class="flex flex-col gap-3 rounded-lg border border-default bg-default p-5 shadow-xs">
+              <h3 class="text-base font-semibold text-highlighted">
+                <a :href="source.href" class="underline decoration-ink-300 underline-offset-4 hover:decoration-primary-700">{{ source.name }}</a>
+              </h3>
+              <p class="text-sm/6 text-muted">
+                {{ source.credit }}
+              </p>
+              <p class="text-sm/6 text-muted">
+                {{ source.use }}
+              </p>
+              <p class="mt-auto text-xs/5 text-muted">
+                <a :href="source.licenceHref" class="font-medium text-primary-700 underline decoration-primary-300 underline-offset-4 hover:decoration-primary-700">{{ source.licence }}</a>
+              </p>
+            </li>
+          </ul>
         </div>
       </section>
 
