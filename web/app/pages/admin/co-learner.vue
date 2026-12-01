@@ -9,7 +9,7 @@ useHead({ title: 'Co-learner runs' })
 
 const requestFetch = useRequestFetch()
 const { data, error } = await useAsyncData(
-  'product-owner-co-learner-runs',
+  'administrator-co-learner-runs',
   () => requestFetch<AdminPayload>('/api/admin', { method: 'POST', body: { event: 'coLearnerRuns' } }),
 )
 
@@ -34,7 +34,7 @@ const totals = computed(() => data.value?.coLearnerRuns.totals)
             Co-learner runs
           </h1>
           <p class="max-w-prose text-sm text-muted">
-            The latest runs across every student, newest first, with what each cost and how it ended. No student, analysis, prompt or code is shown here; open a student's review to read their runs' analyses, which writes the access log.
+            The latest 200 runs across every student, newest first, with what each cost and how it ended. The totals count those runs only. No student, analysis, prompt or code is shown here; open a student's review to read their runs' analyses, which writes the access log.
           </p>
         </div>
         <dl class="grid grid-cols-2 gap-3 text-sm md:grid-cols-4">

@@ -630,6 +630,18 @@ describe('the Co-learner runs a review shows', () => {
     }
   })
 
+  it('refuses a caller with no session and never reads the runs', async () => {
+    const parts = setup({ coLearnerRuns: { 'an-id': [run('t1', {})] } })
+    let read = false
+    parts.store.coLearnerRuns = async () => {
+      read = true
+      return []
+    }
+
+    await expect(open(null, 'SWB0001', parts).result).rejects.toMatchObject({ statusCode: 401 })
+    expect(read).toBe(false)
+  })
+
   it('writes the staff access log before it reads the runs', async () => {
     const parts = setup()
     let loggedFirst = false

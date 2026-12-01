@@ -3,10 +3,15 @@ import type { ReviewCoLearnerRun } from '#shared/staff-review'
 type Run = Pick<ReviewCoLearnerRun, 'outcome' | 'verdict'>
 
 // A run's outcome as staff read it. A timeout or a block never reached the student: the Teacher
-// answered from the failed tests and the lecturer's feedback alone.
+// answered from the failed tests and the lecturer's feedback alone. A block with no verdict is an
+// answer that failed the analysis's shape before the VerifyShield ruled on it.
 export function runStatusText(run: Run): string {
   if (run.outcome === 'timeout') return 'Timed out: the Teacher answered without it'
-  if (run.outcome === 'blocked') return 'Blocked by the VerifyShield: the Teacher answered without it'
+  if (run.outcome === 'blocked') {
+    return run.verdict === 'block'
+      ? 'Blocked by the VerifyShield: the Teacher answered without it'
+      : 'Blocked as unusable: the Teacher answered without it'
+  }
   return run.verdict === 'trim' ? 'Checked, trimmed by the VerifyShield' : 'Checked'
 }
 
