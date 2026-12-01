@@ -5,8 +5,8 @@ import type { StaffReviewStore } from './staff-review-store'
 
 // The most activity read for one student, so a very long history cannot make one opening unbounded.
 const activityReadLimit = 5000
-// One page of messages; PostgREST returns at most 1000 rows a request.
-const messagePageSize = 500
+// One page of messages or Mistake records; PostgREST returns at most 1000 rows a request.
+const pageSize = 500
 
 export function createSupabaseStaffReviewStore({ url, secretKey }: { url: string, secretKey: string }): StaffReviewStore {
   const supabase = createClient(url, secretKey, {
@@ -99,6 +99,31 @@ export function createSupabaseStaffReviewStore({ url, secretKey }: { url: string
       if (result.error) throw new Error(result.error.message)
       return result.data.map(row => row.module_id)
     },
+    async mistakeRecords(studentId, courseId) {
+      const read = []
+      for (let offset = 0; ; offset += pageSize) {
+        const result = await supabase.from('mistake_records')
+          .select('id, source, module_id, exercise_id, question_id, evidence_ref, error_kind, observation, confidence, recorded_at')
+          .eq('student_id', studentId).eq('course_id', courseId)
+          .order('recorded_at', { ascending: false })
+          .order('id', { ascending: false })
+          .range(offset, offset + pageSize - 1)
+        if (result.error) throw new Error(result.error.message)
+        read.push(...result.data.map(row => ({
+          id: row.id,
+          source: row.source,
+          moduleId: row.module_id,
+          exerciseId: row.exercise_id,
+          questionId: row.question_id,
+          evidenceRef: row.evidence_ref,
+          errorKind: row.error_kind,
+          observation: row.observation,
+          confidence: row.confidence,
+          recordedAt: row.recorded_at,
+        })))
+        if (result.data.length < pageSize) return read
+      }
+    },
     async hasConversation(studentId, courseId, moduleId) {
       const result = await supabase.from('conversations').select('id')
         .eq('student_id', studentId).eq('course_id', courseId).eq('module_id', moduleId).limit(1)
@@ -132,16 +157,16 @@ export function createSupabaseStaffReviewStore({ url, secretKey }: { url: string
   // Page by page, so a long history is neither cut short nor miscounted.
   async function messagesOf(conversationIds: string[]) {
     const read = []
-    for (let offset = 0; ; offset += messagePageSize) {
+    for (let offset = 0; ; offset += pageSize) {
       const result = await supabase.from('messages')
         .select('id, conversation_id, sequence, author, text, exercise_id, created_at')
         .in('conversation_id', conversationIds)
         .order('sequence', { ascending: true })
         .order('id', { ascending: true })
-        .range(offset, offset + messagePageSize - 1)
+        .range(offset, offset + pageSize - 1)
       if (result.error) throw new Error(result.error.message)
       read.push(...result.data)
-      if (result.data.length < messagePageSize) return read
+      if (result.data.length < pageSize) return read
     }
   }
 }

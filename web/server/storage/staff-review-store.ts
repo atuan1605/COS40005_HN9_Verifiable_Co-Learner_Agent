@@ -4,6 +4,7 @@ import type {
   ReviewedStudent,
   ReviewEvent,
   ReviewMessage,
+  ReviewMistakeRecord,
   ReviewSubmission,
 } from '../../shared/staff-review'
 
@@ -18,6 +19,13 @@ export interface StaffReviewStudent extends ReviewedStudent {
 export interface ReviewConversation {
   moduleId: string
   messages: ReviewMessage[]
+}
+
+// A row of `mistake_records` as stored: its reference is still unchecked against what the review may show.
+export interface StoredMistakeRecord extends Pick<ReviewMistakeRecord,
+  'id' | 'source' | 'moduleId' | 'exerciseId' | 'questionId' | 'errorKind' | 'observation' | 'confidence'> {
+  evidenceRef: string
+  recordedAt: string
 }
 
 export interface StaffReviewStore {
@@ -37,6 +45,8 @@ export interface StaffReviewStore {
   masteries: (studentId: string, courseId: string) => Promise<StoredMastery[]>
   // The modules recorded as unlocked for the student in the course (ADR 0005), read with mastery.
   unlocks: (studentId: string, courseId: string) => Promise<string[]>
+  // The student's checked Mistake records in the course, newest first (ADR 0014).
+  mistakeRecords: (studentId: string, courseId: string) => Promise<StoredMistakeRecord[]>
 }
 
 export interface MemoryStaffReviewData {
@@ -49,6 +59,7 @@ export interface MemoryStaffReviewData {
   conversations?: Readonly<Record<string, readonly ReviewConversation[]>>
   masteries?: Readonly<Record<string, readonly StoredMastery[]>>
   unlocks?: Readonly<Record<string, readonly string[]>>
+  mistakeRecords?: Readonly<Record<string, readonly StoredMistakeRecord[]>>
 }
 
 export function createMemoryStaffReviewStore(data: MemoryStaffReviewData): StaffReviewStore {
@@ -75,6 +86,11 @@ export function createMemoryStaffReviewStore(data: MemoryStaffReviewData): Staff
     },
     async unlocks(studentId) {
       return [...(data.unlocks?.[studentId] ?? [])]
+    },
+    async mistakeRecords(studentId) {
+      return (data.mistakeRecords?.[studentId] ?? [])
+        .map(record => ({ ...record }))
+        .sort((left, right) => right.recordedAt.localeCompare(left.recordedAt) || right.id.localeCompare(left.id))
     },
     async hasConversation(studentId, _courseId, moduleId) {
       return (data.conversations?.[studentId] ?? []).some(conversation => conversation.moduleId === moduleId)

@@ -1,6 +1,7 @@
 import type { Campus } from './campus'
 import type { CourseProgress } from './course-progress'
 import type { MistakeTarget } from './learning-pattern'
+import type { MistakeAnalysis } from './mistake-analysis'
 import type { ModuleState, PracticeTestResult } from './turn'
 
 // What the staff review page shows about one student. Staff read it; a student
@@ -131,6 +132,31 @@ export interface ReviewMastery {
   modules: ReviewModuleMastery[]
 }
 
+// Where a Mistake record's evidence sits on the review: a Submission on the page, an activity
+// event of the Run or Quiz answer, or the student's message in a module's conversation.
+export type ReviewMistakeEvidence =
+  | { kind: 'submission', submissionId: string }
+  | { kind: 'event', eventId: number }
+  | { kind: 'message', moduleId: string, messageId: string }
+
+// One checked Mistake record (ADR 0014) as staff read it. It is the Co-learner's observation,
+// not a verdict, and never changes mastery.
+export interface ReviewMistakeRecord {
+  id: string
+  source: 'submission' | 'run' | 'quiz_answer' | 'student_message'
+  moduleId: string
+  // The module's name; its id when the course no longer has it.
+  moduleName: string
+  exerciseId: string | null
+  questionId: string | null
+  errorKind: MistakeAnalysis['mistakes'][number]['errorKind']
+  observation: string
+  confidence: MistakeAnalysis['mistakes'][number]['confidence']
+  time: string
+  // Null when the reference does not lead to this student's own work in the reviewed course.
+  evidence: ReviewMistakeEvidence | null
+}
+
 export interface StaffReview {
   student: ReviewedStudent
   courseId: string
@@ -142,6 +168,8 @@ export interface StaffReview {
   signals: ReviewSignal[]
   plans: ReviewPlan[]
   learningPattern: ReviewLearningPattern
+  // The checked Mistake records, newest first.
+  mistakeRecords: ReviewMistakeRecord[]
   // For the owning lecturer only; an administrator's review has none (ADR 0013).
   mastery?: ReviewMastery
 }
