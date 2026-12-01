@@ -30,7 +30,7 @@ export async function handleStaffReview(request: StaffReviewRequest): Promise<St
   await request.accessLog.record({ actorEmail: email, actorRole, studentId: student.id, courseId, opened: 'student_review' })
 
   const course = await request.courses.course(courseId)
-  const [events, submissions, conversations, plans, learningPattern, mistakeRecords] = await Promise.all([
+  const [events, submissions, conversations, plans, learningPattern, storedMistakes] = await Promise.all([
     request.store.activity(student.id, courseId),
     request.store.submissions(student.id, courseId),
     request.store.conversations(student.id, courseId),
@@ -39,7 +39,7 @@ export async function handleStaffReview(request: StaffReviewRequest): Promise<St
     request.store.mistakeRecords(student.id, courseId),
   ])
   const signals = reviewSignals(events)
-  const mistakes = reviewMistakes(mistakeRecords, { submissions, events, conversations }, course)
+  const mistakeRecords = reviewMistakes(storedMistakes, { submissions, events, conversations }, course)
   // Mastery is read for the owning lecturer only; an administrator who does not own the course never sees it (ADR 0013).
   const mastery = ownsCourse
     ? { mastery: await reviewMastery(request, student.id, courseId, course) }
@@ -47,13 +47,13 @@ export async function handleStaffReview(request: StaffReviewRequest): Promise<St
   return {
     student: { displayName: student.displayName, studentNumber: student.studentNumber, campus: student.campus, email: student.email },
     courseId,
-    activity: listedActivity(events, [...signals.flatMap(signal => signal.eventIds), ...linkedEventIds(mistakes)]),
+    activity: listedActivity(events, [...signals.flatMap(signal => signal.eventIds), ...linkedEventIds(mistakeRecords)]),
     submissions,
     conversations: conversationSummaries(conversations, course),
     signals,
     plans: reviewPlans(plans, course),
     learningPattern,
-    mistakes,
+    mistakeRecords,
     ...mastery,
   }
 }

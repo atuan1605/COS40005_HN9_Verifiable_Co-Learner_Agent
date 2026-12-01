@@ -43,17 +43,12 @@ function targetText(targets: readonly MistakeTarget[]): string {
   return targets.map(targetLabel).join(', ')
 }
 
-const mistakeSources: Record<ReviewMistakeRecord['source'], string> = {
-  submission: 'Submission',
-  run: 'Run',
-  quiz_answer: 'Quiz answer',
-  student_message: 'Chat message',
-}
-const evidenceLabels: Record<ReviewMistakeRecord['source'], string> = {
-  submission: 'Open the submission',
-  run: 'Open the run',
-  quiz_answer: 'Open the answer',
-  student_message: 'Open the message',
+// Each source's name, and the words of the link to its evidence.
+const mistakeSources: Record<ReviewMistakeRecord['source'], { name: string, link: string }> = {
+  submission: { name: 'Submission', link: 'Open the submission' },
+  run: { name: 'Run', link: 'Open the run' },
+  quiz_answer: { name: 'Quiz answer', link: 'Open the answer' },
+  student_message: { name: 'Chat message', link: 'Open the message' },
 }
 
 function mistakeTarget(record: ReviewMistakeRecord): string {
@@ -239,8 +234,8 @@ const activityTable = useTemplateRef<InstanceType<typeof LatestActivityTable>>('
           <p class="max-w-prose text-sm text-muted">
             The Co-learner's checked observations of failed work. They are a model's reading, not a finding, and never change mastery.
           </p>
-          <p v-if="!data.mistakes.length" class="text-sm text-muted">
-            No mistakes recorded yet.
+          <p v-if="!data.mistakeRecords.length" class="text-sm text-muted">
+            No Mistake records yet.
           </p>
           <div v-else class="overflow-x-auto rounded-lg border border-default bg-default shadow-xs">
             <table class="w-full text-left text-sm">
@@ -248,7 +243,7 @@ const activityTable = useTemplateRef<InstanceType<typeof LatestActivityTable>>('
                 <tr>
                   <th scope="col" class="px-3 py-2">When</th>
                   <th scope="col" class="px-3 py-2">Source</th>
-                  <th scope="col" class="px-3 py-2">Module · exercise</th>
+                  <th scope="col" class="px-3 py-2">Module · exercise or question</th>
                   <th scope="col" class="px-3 py-2">Observation</th>
                   <th scope="col" class="px-3 py-2">Kind</th>
                   <th scope="col" class="px-3 py-2">Confidence</th>
@@ -256,11 +251,11 @@ const activityTable = useTemplateRef<InstanceType<typeof LatestActivityTable>>('
                 </tr>
               </thead>
               <tbody>
-                <tr v-for="record in data.mistakes" :key="record.id" class="border-b border-default align-top last:border-b-0">
+                <tr v-for="record in data.mistakeRecords" :key="record.id" class="border-b border-default align-top last:border-b-0">
                   <td class="px-3 py-2 text-xs whitespace-nowrap text-muted">
                     <time :datetime="record.time">{{ timeText(record.time) }}</time>
                   </td>
-                  <td class="px-3 py-2 whitespace-nowrap text-default">{{ mistakeSources[record.source] }}</td>
+                  <td class="px-3 py-2 whitespace-nowrap text-default">{{ mistakeSources[record.source].name }}</td>
                   <td class="px-3 py-2 text-default">
                     {{ record.moduleName }}
                     <span class="block font-mono text-xs text-muted">{{ mistakeTarget(record) }}</span>
@@ -273,18 +268,18 @@ const activityTable = useTemplateRef<InstanceType<typeof LatestActivityTable>>('
                       v-if="record.evidence?.kind === 'submission'"
                       :href="`#submission-${record.evidence.submissionId}`"
                       class="font-medium text-brand-700 underline underline-offset-4"
-                    >{{ evidenceLabels[record.source] }}</a>
+                    >{{ mistakeSources[record.source].link }}</a>
                     <a
                       v-else-if="record.evidence?.kind === 'event'"
                       :href="`#event-${record.evidence.eventId}`"
                       @click.exact.prevent="activityTable?.show(record.evidence.eventId)"
                       class="font-medium text-brand-700 underline underline-offset-4"
-                    >{{ evidenceLabels[record.source] }}</a>
+                    >{{ mistakeSources[record.source].link }}</a>
                     <NuxtLink
                       v-else-if="record.evidence?.kind === 'message'"
                       :to="`/review/${studentNumber}/conversations/${record.evidence.moduleId}#message-${record.evidence.messageId}`"
                       class="font-medium text-brand-700 underline underline-offset-4"
-                    >{{ evidenceLabels[record.source] }}</NuxtLink>
+                    >{{ mistakeSources[record.source].link }}</NuxtLink>
                     <span v-else class="text-muted">Not available</span>
                   </td>
                 </tr>

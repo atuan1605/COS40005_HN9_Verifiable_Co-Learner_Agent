@@ -1,6 +1,7 @@
 import type { Campus } from './campus'
 import type { CourseProgress } from './course-progress'
 import type { MistakeTarget } from './learning-pattern'
+import type { MistakeAnalysis } from './mistake-analysis'
 import type { ModuleState, PracticeTestResult } from './turn'
 
 // What the staff review page shows about one student. Staff read it; a student
@@ -148,9 +149,9 @@ export interface ReviewMistakeRecord {
   moduleName: string
   exerciseId: string | null
   questionId: string | null
-  errorKind: 'syntax' | 'runtime' | 'logic' | 'concept' | 'strategy' | 'slip'
+  errorKind: MistakeAnalysis['mistakes'][number]['errorKind']
   observation: string
-  confidence: 'low' | 'medium' | 'high'
+  confidence: MistakeAnalysis['mistakes'][number]['confidence']
   time: string
   // Null when the reference does not lead to this student's own work in the reviewed course.
   evidence: ReviewMistakeEvidence | null
@@ -168,7 +169,7 @@ export interface StaffReview {
   plans: ReviewPlan[]
   learningPattern: ReviewLearningPattern
   // The checked Mistake records, newest first.
-  mistakes: ReviewMistakeRecord[]
+  mistakeRecords: ReviewMistakeRecord[]
   // For the owning lecturer only; an administrator's review has none (ADR 0013).
   mastery?: ReviewMastery
 }

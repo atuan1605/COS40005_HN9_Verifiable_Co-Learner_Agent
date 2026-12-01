@@ -464,7 +464,7 @@ describe('the Mistake records a review shows', () => {
       mistakeRecords: { 'an-id': [checked('r1', {})] },
     })).result
 
-    expect(review.mistakes).toEqual([{
+    expect(review.mistakeRecords).toEqual([{
       id: 'r1',
       source: 'submission',
       moduleId: 'loops',
@@ -491,7 +491,7 @@ describe('the Mistake records a review shows', () => {
       ] },
     })).result
 
-    expect(review.mistakes.map(record => [record.id, record.evidence])).toEqual([
+    expect(review.mistakeRecords.map(record => [record.id, record.evidence])).toEqual([
       ['r-quiz', { kind: 'event', eventId: 4 }],
       ['r-run', { kind: 'event', eventId: 3 }],
     ])
@@ -503,7 +503,7 @@ describe('the Mistake records a review shows', () => {
       mistakeRecords: { 'an-id': [checked('r-chat', { source: 'student_message', evidenceRef: 'm1' })] },
     })).result
 
-    expect(review.mistakes[0]!.evidence).toEqual({ kind: 'message', moduleId: 'loops', messageId: 'm1' })
+    expect(review.mistakeRecords[0]!.evidence).toEqual({ kind: 'message', moduleId: 'loops', messageId: 'm1' })
   })
 
   it.each([
@@ -520,7 +520,7 @@ describe('the Mistake records a review shows', () => {
       mistakeRecords: { 'an-id': [checked('r1', record)] },
     })).result
 
-    expect(review.mistakes).toMatchObject([{ id: 'r1', evidence: null }])
+    expect(review.mistakeRecords).toMatchObject([{ id: 'r1', evidence: null }])
   })
 
   it('refuses a lecturer outside the student\'s enrolment and never reads the records', async () => {
@@ -539,7 +539,7 @@ describe('the Mistake records a review shows', () => {
   it('lists none for a student with no history, and still logs the opening', async () => {
     const { result, parts } = open('lecturer@example.com', 'SWB0001')
 
-    expect((await result).mistakes).toEqual([])
+    expect((await result).mistakeRecords).toEqual([])
     expect(parts.accessLog.rows).toMatchObject([{ opened: 'student_review', studentId: 'an-id' }])
   })
 })
