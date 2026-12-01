@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import type { MistakeTarget } from '#shared/learning-pattern'
+import { targetLabel } from '#shared/learning-pattern'
 import type { StaffReview } from '#shared/staff-review'
 import ConversationList from '~/components/review/ConversationList.vue'
 import CourseProgressSection from '~/components/review/CourseProgressSection.vue'
@@ -35,6 +37,10 @@ const backTo = computed(() => administrator.value ? '/admin/students' : '/lectur
 function duration(seconds: number): string {
   const minutes = Math.floor(seconds / 60)
   return minutes === 0 ? `${seconds}s` : `${minutes}m ${seconds % 60}s`
+}
+
+function targetText(targets: readonly MistakeTarget[]): string {
+  return targets.map(targetLabel).join(', ')
 }
 
 const outcomes: Record<string, string> = { passed: 'Passed', failed: 'Failed', refused: 'Not checked' }
@@ -162,7 +168,16 @@ const activityTable = useTemplateRef<InstanceType<typeof LatestActivityTable>>('
               <h3 class="mb-2 border-b border-default pb-1.5 text-xs font-semibold tracking-wide text-highlighted uppercase">Weak spots</h3>
               <p v-if="!data.learningPattern.weakSpots.length" class="text-muted">None seen.</p>
               <ul v-else class="mt-1">
-                <li v-for="spot in data.learningPattern.weakSpots" :key="spot.misconceptionId">
+                <li v-for="spot in data.learningPattern.weakSpots" :key="spot.moduleId">
+                  {{ spot.moduleId }} · {{ spot.count }} open · on {{ targetText(spot.targets) }} · last {{ timeText(spot.lastSeen) }}
+                </li>
+              </ul>
+            </div>
+            <div class="rounded-lg border border-default bg-default p-3 text-sm shadow-xs">
+              <h3 class="mb-2 border-b border-default pb-1.5 text-xs font-semibold tracking-wide text-highlighted uppercase">Misconceptions seen</h3>
+              <p v-if="!data.learningPattern.misconceptionSightings.length" class="text-muted">None seen.</p>
+              <ul v-else class="mt-1">
+                <li v-for="spot in data.learningPattern.misconceptionSightings" :key="spot.misconceptionId">
                   {{ spot.misconceptionId }} · {{ spot.count }}× · last {{ timeText(spot.lastSeen) }}
                 </li>
               </ul>

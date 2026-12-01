@@ -148,6 +148,10 @@ function patternFrom(value: unknown): LearningPattern {
   const pattern = value as Record<string, unknown>
   return {
     weakSpots: listOf(pattern.weakSpots, 'weak spot'),
+    // A row from before misconception sightings were recorded holds no list: none were seen under that name.
+    misconceptionSightings: pattern.misconceptionSightings === undefined
+      ? []
+      : listOf(pattern.misconceptionSightings, 'misconception sighting'),
     recurringErrors: listOf(pattern.recurringErrors, 'recurring error'),
     exerciseAttempts: listOf(pattern.exerciseAttempts, 'exercise attempt'),
     hintRungs: listOf(pattern.hintRungs, 'hint rungs'),

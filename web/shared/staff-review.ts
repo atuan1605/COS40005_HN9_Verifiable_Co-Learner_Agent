@@ -1,5 +1,6 @@
 import type { Campus } from './campus'
 import type { CourseProgress } from './course-progress'
+import type { MistakeTarget } from './learning-pattern'
 import type { ModuleState, PracticeTestResult } from './turn'
 
 // What the staff review page shows about one student. Staff read it; a student
@@ -95,10 +96,20 @@ export interface ReviewPlan {
   revisions: ReviewPlanRevision[]
 }
 
+// A module where two or more mistakes are unresolved, with the exercise or
+// question each sits on, sorted by kind then id.
+export interface ReviewWeakSpot {
+  moduleId: string
+  count: number
+  targets: readonly MistakeTarget[]
+  lastSeen: string
+}
+
 // The whole learning pattern, including the habits the student never sees: the
 // student sees only the weak spots, in plain words.
 export interface ReviewLearningPattern {
-  weakSpots: readonly { misconceptionId: string, count: number, lastSeen: string }[]
+  weakSpots: readonly ReviewWeakSpot[]
+  misconceptionSightings: readonly { misconceptionId: string, count: number, lastSeen: string }[]
   recurringErrors: readonly { kind: string, count: number }[]
   exerciseAttempts: readonly { exerciseId: string, attempts: number, passed: boolean }[]
   hintRungs: readonly { moduleId: string, rungs: readonly number[] }[]

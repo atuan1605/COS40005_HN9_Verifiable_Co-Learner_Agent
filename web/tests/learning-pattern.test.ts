@@ -4,9 +4,10 @@ import { learningPattern } from '../server/learning-pattern'
 // Records in, pattern out. The same records always give the same pattern, in
 // whatever order the stores hand them over.
 
-function records(overrides: Parameters<typeof learningPattern>[0] = {}) {
+function records(overrides: Partial<Parameters<typeof learningPattern>[0]> = {}) {
   return {
     evidence: [],
+    exercises: [],
     submissions: [],
     quizAnswers: [],
     activity: [],
@@ -15,10 +16,38 @@ function records(overrides: Parameters<typeof learningPattern>[0] = {}) {
   }
 }
 
+const courses = [
+  { moduleId: 'getting_started', exerciseId: 'say_hello' },
+  { moduleId: 'getting_started', exerciseId: 'store_the_name' },
+  { moduleId: 'loops', exerciseId: 'sum_of_a_list' },
+]
+
+function failedSubmission(time: string, moduleId: string, exerciseId: string, findings: string[] = []) {
+  return { time, moduleId, exerciseId, outcome: 'failed' as const, findings }
+}
+
+function run(time: string, exerciseId: string, outcome: string) {
+  return {
+    time,
+    type: 'run_finished',
+    moduleId: null,
+    payload: { exerciseId, outcome, errorType: outcome === 'error' ? 'NameError' : null },
+  }
+}
+
+function quizRow(time: string, moduleId: string, questionId: string, correct: boolean, misconceptionId: string | null = null) {
+  return { time, moduleId, questionId, correct, misconceptionId }
+}
+
+function quizAnswered(time: string, moduleId: string, questionId: string, correct: boolean, repeat = false) {
+  return { time, type: 'quiz_answered', moduleId: null, payload: { moduleId, questionId, correct, ...(repeat ? { repeat: true } : {}) } }
+}
+
 describe('the learning pattern', () => {
   it('is empty for a student with no records', () => {
     expect(learningPattern(records())).toEqual({
       weakSpots: [],
+      misconceptionSightings: [],
       recurringErrors: [],
       exerciseAttempts: [],
       hintRungs: [],
@@ -26,7 +55,7 @@ describe('the learning pattern', () => {
     })
   })
 
-  it('counts a weak spot once per submission that shows it, and notes when last seen', () => {
+  it('counts a misconception sighting once per submission that shows it, and notes when last seen', () => {
     const pattern = learningPattern(records({
       submissions: [
         { time: '2026-11-19T08:00:00Z', moduleId: 'getting_started', exerciseId: 'say_hello', outcome: 'failed', findings: ['missing_quotes'] },
@@ -34,7 +63,7 @@ describe('the learning pattern', () => {
         { time: '2026-11-19T10:00:00Z', moduleId: 'getting_started', exerciseId: 'sign_the_program', outcome: 'failed', findings: [] },
       ],
     }))
-    expect(pattern.weakSpots).toEqual([
+    expect(pattern.misconceptionSightings).toEqual([
       { misconceptionId: 'missing_quotes', count: 2, lastSeen: '2026-11-19T09:00:00Z' },
     ])
   })
@@ -45,16 +74,16 @@ describe('the learning pattern', () => {
         { time: '2026-11-19T08:00:00Z', moduleId: 'getting_started', exerciseId: 'say_hello', outcome: 'failed', findings: ['missing_quotes'] },
       ],
       quizAnswers: [
-        { time: '2026-11-19T11:00:00Z', moduleId: 'getting_started', misconceptionId: 'missing_quotes' },
-        { time: '2026-11-19T07:00:00Z', moduleId: 'getting_started', misconceptionId: 'missing_quotes' },
+        quizRow('2026-11-19T11:00:00Z', 'getting_started', 'print-text', false, 'missing_quotes'),
+        quizRow('2026-11-19T07:00:00Z', 'getting_started', 'print-text', false, 'missing_quotes'),
       ],
     }))
-    expect(pattern.weakSpots).toEqual([
+    expect(pattern.misconceptionSightings).toEqual([
       { misconceptionId: 'missing_quotes', count: 3, lastSeen: '2026-11-19T11:00:00Z' },
     ])
   })
 
-  it('orders weak spots by how often, then by id', () => {
+  it('orders misconception sightings by how often, then by id', () => {
     const pattern = learningPattern(records({
       submissions: [
         { time: '2026-11-19T08:00:00Z', moduleId: 'loops', exerciseId: 'sum_of_a_list', outcome: 'failed', findings: ['sum_instead_of_loop'] },
@@ -62,10 +91,210 @@ describe('the learning pattern', () => {
         { time: '2026-11-19T10:00:00Z', moduleId: 'loops', exerciseId: 'count_items', outcome: 'failed', findings: ['accumulator_reset_inside_loop'] },
       ],
     }))
-    expect(pattern.weakSpots.map(spot => spot.misconceptionId)).toEqual([
+    expect(pattern.misconceptionSightings.map(spot => spot.misconceptionId)).toEqual([
       'accumulator_reset_inside_loop',
       'sum_instead_of_loop',
     ])
+  })
+
+  it('counts every failed run, failed submission and wrong quiz answer once for its module', () => {
+    const pattern = learningPattern(records({
+      exercises: courses,
+      submissions: [failedSubmission('2026-11-19T08:00:00Z', 'getting_started', 'say_hello')],
+      quizAnswers: [quizRow('2026-11-19T09:00:00Z', 'getting_started', 'print-text', false)],
+      activity: [run('2026-11-19T10:00:00Z', 'say_hello', 'error')],
+    }))
+
+    expect(pattern.weakSpots).toEqual([{
+      moduleId: 'getting_started',
+      count: 3,
+      targets: [
+        { kind: 'exercise', id: 'say_hello' },
+        { kind: 'question', id: 'print-text' },
+      ],
+      lastSeen: '2026-11-19T10:00:00Z',
+    }])
+  })
+
+  it('counts several failed tests or findings in one submission as one mistake', () => {
+    const pattern = learningPattern(records({
+      exercises: courses,
+      submissions: [failedSubmission('2026-11-19T08:00:00Z', 'getting_started', 'say_hello', ['unquoted_text', 'text_plus_number'])],
+      activity: [run('2026-11-19T09:00:00Z', 'say_hello', 'stopped')],
+    }))
+
+    expect(pattern.weakSpots).toEqual([{
+      moduleId: 'getting_started',
+      count: 2,
+      targets: [{ kind: 'exercise', id: 'say_hello' }],
+      lastSeen: '2026-11-19T09:00:00Z',
+    }])
+  })
+
+  it('never counts a refused submission as a mistake', () => {
+    const pattern = learningPattern(records({
+      exercises: courses,
+      submissions: [
+        { time: '2026-11-19T08:00:00Z', moduleId: 'getting_started', exerciseId: 'say_hello', outcome: 'refused', findings: [] },
+        failedSubmission('2026-11-19T09:00:00Z', 'getting_started', 'store_the_name'),
+      ],
+    }))
+
+    expect(pattern.weakSpots).toEqual([])
+  })
+
+  it('makes a module a weak spot only at two unresolved mistakes', () => {
+    const one = learningPattern(records({
+      exercises: courses,
+      submissions: [failedSubmission('2026-11-19T08:00:00Z', 'getting_started', 'say_hello')],
+    }))
+    const two = learningPattern(records({
+      exercises: courses,
+      submissions: [
+        failedSubmission('2026-11-19T08:00:00Z', 'getting_started', 'say_hello'),
+        failedSubmission('2026-11-19T09:00:00Z', 'getting_started', 'say_hello'),
+      ],
+    }))
+
+    expect(one.weakSpots).toEqual([])
+    expect(two.weakSpots).toEqual([{
+      moduleId: 'getting_started',
+      count: 2,
+      targets: [{ kind: 'exercise', id: 'say_hello' }],
+      lastSeen: '2026-11-19T09:00:00Z',
+    }])
+  })
+
+  it('resolves a failed run and every failed submission on the exercise a later pass clears', () => {
+    const pattern = learningPattern(records({
+      exercises: courses,
+      activity: [run('2026-11-19T08:00:00Z', 'say_hello', 'stopped')],
+      submissions: [
+        failedSubmission('2026-11-19T09:00:00Z', 'getting_started', 'say_hello'),
+        failedSubmission('2026-11-19T10:00:00Z', 'getting_started', 'say_hello'),
+        { time: '2026-11-19T11:00:00Z', moduleId: 'getting_started', exerciseId: 'say_hello', outcome: 'passed', findings: [] },
+        // One failure after the pass is a new unresolved mistake.
+        failedSubmission('2026-11-19T12:00:00Z', 'getting_started', 'say_hello'),
+      ],
+    }))
+
+    expect(pattern.weakSpots).toEqual([])
+  })
+
+  it('keeps the mistakes of another exercise and another question unresolved', () => {
+    const pattern = learningPattern(records({
+      exercises: courses,
+      submissions: [
+        failedSubmission('2026-11-19T08:00:00Z', 'getting_started', 'say_hello'),
+        { time: '2026-11-19T09:00:00Z', moduleId: 'getting_started', exerciseId: 'say_hello', outcome: 'passed', findings: [] },
+        failedSubmission('2026-11-19T10:00:00Z', 'getting_started', 'store_the_name'),
+      ],
+      quizAnswers: [quizRow('2026-11-19T11:00:00Z', 'getting_started', 'print-text', false)],
+    }))
+
+    expect(pattern.weakSpots).toEqual([{
+      moduleId: 'getting_started',
+      count: 2,
+      targets: [
+        { kind: 'exercise', id: 'store_the_name' },
+        { kind: 'question', id: 'print-text' },
+      ],
+      lastSeen: '2026-11-19T11:00:00Z',
+    }])
+  })
+
+  it('resolves a wrong quiz answer when a later answer to the same question is right', () => {
+    const wrongFirst = quizRow('2026-11-19T08:00:00Z', 'getting_started', 'print-text', false)
+    const otherWrong = quizRow('2026-11-19T08:30:00Z', 'getting_started', 'store-name', false)
+    const pattern = learningPattern(records({
+      exercises: courses,
+      quizAnswers: [wrongFirst, otherWrong],
+      activity: [
+        quizAnswered('2026-11-19T08:01:00Z', 'getting_started', 'print-text', false),
+        // A repeat of the same wrong answer adds nothing; the right repeat clears
+        // the question.
+        quizAnswered('2026-11-19T09:00:00Z', 'getting_started', 'print-text', false, true),
+        quizAnswered('2026-11-19T10:00:00Z', 'getting_started', 'print-text', true, true),
+      ],
+    }))
+
+    expect(pattern.weakSpots).toEqual([])
+  })
+
+  it('counts a stored wrong answer once, not beside the event that records it', () => {
+    const pattern = learningPattern(records({
+      exercises: courses,
+      quizAnswers: [quizRow('2026-11-19T08:00:00Z', 'getting_started', 'print-text', false)],
+      activity: [quizAnswered('2026-11-19T08:00:01Z', 'getting_started', 'print-text', false)],
+    }))
+
+    expect(pattern.weakSpots).toEqual([])
+  })
+
+  it('counts a wrong repeat after a right answer as a new mistake', () => {
+    const pattern = learningPattern(records({
+      exercises: courses,
+      quizAnswers: [quizRow('2026-11-19T08:00:00Z', 'getting_started', 'print-text', true)],
+      activity: [
+        quizAnswered('2026-11-19T09:00:00Z', 'getting_started', 'print-text', false, true),
+        quizAnswered('2026-11-19T10:00:00Z', 'getting_started', 'print-text', false, true),
+      ],
+    }))
+
+    expect(pattern.weakSpots).toEqual([{
+      moduleId: 'getting_started',
+      count: 2,
+      targets: [{ kind: 'question', id: 'print-text' }],
+      lastSeen: '2026-11-19T10:00:00Z',
+    }])
+  })
+
+  it('leaves a passing run unable to resolve a failed one', () => {
+    const pattern = learningPattern(records({
+      exercises: courses,
+      activity: [
+        run('2026-11-19T08:00:00Z', 'say_hello', 'failed'),
+        run('2026-11-19T09:00:00Z', 'say_hello', 'completed'),
+        run('2026-11-19T10:00:00Z', 'say_hello', 'error'),
+      ],
+    }))
+
+    expect(pattern.weakSpots).toEqual([{
+      moduleId: 'getting_started',
+      count: 2,
+      targets: [{ kind: 'exercise', id: 'say_hello' }],
+      lastSeen: '2026-11-19T10:00:00Z',
+    }])
+  })
+
+  it('ignores a run whose exercise the course does not hold', () => {
+    const pattern = learningPattern(records({
+      exercises: courses,
+      activity: [
+        run('2026-11-19T08:00:00Z', 'not_an_exercise', 'error'),
+        run('2026-11-19T09:00:00Z', 'say_hello', 'error'),
+      ],
+    }))
+
+    expect(pattern.weakSpots).toEqual([])
+  })
+
+  it('does not depend on the error kind or on time passing', () => {
+    const pattern = learningPattern(records({
+      exercises: courses,
+      activity: [
+        run('2026-01-01T08:00:00Z', 'say_hello', 'error'),
+        run('2026-11-19T08:00:00Z', 'say_hello', 'stopped'),
+        run('2026-11-19T08:01:00Z', 'say_hello', 'failed'),
+      ],
+    }))
+
+    expect(pattern.weakSpots).toEqual([{
+      moduleId: 'getting_started',
+      count: 3,
+      targets: [{ kind: 'exercise', id: 'say_hello' }],
+      lastSeen: '2026-11-19T08:01:00Z',
+    }])
   })
 
   it('tallies the error kinds runs and failed submissions name', () => {
@@ -146,23 +375,39 @@ describe('the learning pattern', () => {
 
   it('gives the same pattern for the same records in a different order', () => {
     const submissions = [
-      { time: '2026-11-19T08:00:00Z', moduleId: 'getting_started', exerciseId: 'say_hello', outcome: 'failed' as const, findings: ['missing_quotes'] },
-      { time: '2026-11-19T09:00:00Z', moduleId: 'getting_started', exerciseId: 'say_hello', outcome: 'passed' as const, findings: ['missing_quotes'] },
+      failedSubmission('2026-11-19T08:00:00Z', 'getting_started', 'say_hello', ['missing_quotes']),
+      { time: '2026-11-19T09:00:00Z', moduleId: 'getting_started', exerciseId: 'say_hello', outcome: 'passed' as const, findings: [] },
+      failedSubmission('2026-11-19T10:00:00Z', 'getting_started', 'store_the_name'),
     ]
     const activity = [
-      { time: '2026-11-19T08:00:00Z', type: 'module_opened', moduleId: 'getting_started', payload: {} },
-      { time: '2026-11-19T08:10:00Z', type: 'mode_switched', moduleId: null, payload: { mode: 'practice' } },
+      run('2026-11-19T07:00:00Z', 'say_hello', 'error'),
+      quizAnswered('2026-11-19T11:00:00Z', 'getting_started', 'print-text', false),
+      { time: '2026-11-19T12:00:00Z', type: 'module_opened', moduleId: 'getting_started', payload: {} },
+      { time: '2026-11-19T12:10:00Z', type: 'mode_switched', moduleId: null, payload: { mode: 'practice' } },
     ]
+    const quizAnswers = [quizRow('2026-11-19T11:00:00Z', 'getting_started', 'print-text', false)]
     const decisions = [
       { moduleId: 'getting_started', ruledMove: 'hint_level_1' },
       { moduleId: 'getting_started', ruledMove: 'answer_question' },
     ]
-    const first = learningPattern(records({ submissions, activity, decisions }))
+    const first = learningPattern(records({ exercises: courses, submissions, quizAnswers, activity, decisions }))
     const second = learningPattern(records({
+      exercises: courses,
       submissions: [...submissions].reverse(),
+      quizAnswers: [...quizAnswers].reverse(),
       activity: [...activity].reverse(),
       decisions: [...decisions].reverse(),
     }))
     expect(second).toEqual(first)
+  })
+
+  it('gives the same pattern when it is read again', () => {
+    const data = records({
+      exercises: courses,
+      submissions: [failedSubmission('2026-11-19T08:00:00Z', 'getting_started', 'say_hello')],
+      activity: [run('2026-11-19T09:00:00Z', 'say_hello', 'error')],
+    })
+
+    expect(learningPattern(data)).toEqual(learningPattern(data))
   })
 })

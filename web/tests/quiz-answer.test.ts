@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { createMemoryActivityLog } from '../server/activity-recorder'
 import { createMemoryConversationStore } from '../server/storage/conversation-store'
 import { createMemoryQuizAnswerStore, type QuizAnswerStore } from '../server/storage/quiz-answer-store'
 import { handleTurn } from '../server/turn/handle-turn'
@@ -105,5 +106,71 @@ describe('quiz answer in Learn mode', () => {
     expect(second.conversation.filter(message => message.author === 'event')).toHaveLength(
       first.conversation.filter(message => message.author === 'event').length,
     )
+  })
+
+  it('records a correcting repeat as an activity row, without a ledger row or a message', async () => {
+    const store = memoryStore()
+    const quiz = createMemoryQuizAnswerStore()
+    const activity = createMemoryActivityLog()
+    const options = { quizAnswers: quiz, activity }
+
+    await handleTurn(answer({ questionId: 'print-text', choice: 0 }), store, undefined, options)
+    const second = await handleTurn(answer({ questionId: 'print-text', choice: 1 }), store, undefined, options)
+
+    const rows = (await activity.forStudent(signedInStudent)).filter(row => row.type === 'quiz_answered')
+    expect(rows.map(row => row.payload)).toEqual([
+      { moduleId: 'getting_started', questionId: 'print-text', correct: false },
+      { moduleId: 'getting_started', questionId: 'print-text', correct: true, repeat: true },
+    ])
+    expect((await quiz.forStudentModule(signedInStudent, 'getting_started')).map(row => row.choice)).toEqual([0])
+    expect(second.conversation.filter(message => message.author === 'event')).toHaveLength(1)
+  })
+
+  it('records nothing when a wrong answer is repeated', async () => {
+    const store = memoryStore()
+    const quiz = createMemoryQuizAnswerStore()
+    const activity = createMemoryActivityLog()
+    const options = { quizAnswers: quiz, activity }
+
+    await handleTurn(answer({ questionId: 'print-text', choice: 0 }), store, undefined, options)
+    await handleTurn(answer({ questionId: 'print-text', choice: 2 }), store, undefined, options)
+
+    const rows = (await activity.forStudent(signedInStudent)).filter(row => row.type === 'quiz_answered')
+    expect(rows.map(row => row.payload)).toEqual([
+      { moduleId: 'getting_started', questionId: 'print-text', correct: false },
+    ])
+  })
+
+  it('records a wrong answer given after a right one as a new event', async () => {
+    const store = memoryStore()
+    const quiz = createMemoryQuizAnswerStore()
+    const activity = createMemoryActivityLog()
+    const options = { quizAnswers: quiz, activity }
+
+    await handleTurn(answer({ questionId: 'print-text', choice: 1 }), store, undefined, options)
+    await handleTurn(answer({ questionId: 'print-text', choice: 0 }), store, undefined, options)
+
+    const rows = (await activity.forStudent(signedInStudent)).filter(row => row.type === 'quiz_answered')
+    expect(rows.map(row => row.payload)).toEqual([
+      { moduleId: 'getting_started', questionId: 'print-text', correct: true },
+      { moduleId: 'getting_started', questionId: 'print-text', correct: false, repeat: true },
+    ])
+  })
+
+  it('records a correction once however many times the right answer is repeated', async () => {
+    const store = memoryStore()
+    const quiz = createMemoryQuizAnswerStore()
+    const activity = createMemoryActivityLog()
+    const options = { quizAnswers: quiz, activity }
+
+    await handleTurn(answer({ questionId: 'print-text', choice: 0 }), store, undefined, options)
+    await handleTurn(answer({ questionId: 'print-text', choice: 1 }), store, undefined, options)
+    await handleTurn(answer({ questionId: 'print-text', choice: 1 }), store, undefined, options)
+
+    const rows = (await activity.forStudent(signedInStudent)).filter(row => row.type === 'quiz_answered')
+    expect(rows.map(row => row.payload)).toEqual([
+      { moduleId: 'getting_started', questionId: 'print-text', correct: false },
+      { moduleId: 'getting_started', questionId: 'print-text', correct: true, repeat: true },
+    ])
   })
 })

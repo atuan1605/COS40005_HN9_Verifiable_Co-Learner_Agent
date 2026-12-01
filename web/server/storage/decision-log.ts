@@ -106,7 +106,8 @@ function copyDecision(record: DecisionRecord): DecisionRecord {
 
 function copyPattern(pattern: LearningPattern): LearningPattern {
   return {
-    weakSpots: pattern.weakSpots.map(spot => ({ ...spot })),
+    weakSpots: pattern.weakSpots.map(spot => ({ ...spot, targets: spot.targets.map(target => ({ ...target })) })),
+    misconceptionSightings: pattern.misconceptionSightings.map(spot => ({ ...spot })),
     recurringErrors: pattern.recurringErrors.map(error => ({ ...error })),
     exerciseAttempts: pattern.exerciseAttempts.map(attempts => ({ ...attempts })),
     hintRungs: pattern.hintRungs.map(rungs => ({ moduleId: rungs.moduleId, rungs: [...rungs.rungs] })),

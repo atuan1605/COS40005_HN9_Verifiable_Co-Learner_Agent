@@ -5,7 +5,7 @@
 `web/server/learning-plan/index.ts`, the Teacher's learning plan for one module: the steps, their wording,
 and the view the student sees. A plan is one to five steps, in the order the student should do them, each
 pointing at the module's own materials, one of its quiz questions, one of its exercises, or a misconception
-the learning pattern calls a weak spot. The student agrees before it starts, and agreeing is recorded as a
+the learning pattern has seen. The student agrees before it starts, and agreeing is recorded as a
 new revision, so a plan is never rewritten. Part of [server/00-overview.md](00-overview.md).
 
 Legend: solid = runtime import, dashed = type-only import. Blue = this component, grey = other components.

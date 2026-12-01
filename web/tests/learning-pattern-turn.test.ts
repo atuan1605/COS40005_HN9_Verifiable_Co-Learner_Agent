@@ -43,10 +43,12 @@ function submit(code: string, conversation = store(), options: Parameters<typeof
 
 describe('the learning pattern in the turn', () => {
   it('shows the student their weak spots in plain words', async () => {
-    const state = await submit(misquoted)
+    const submissions = createMemorySubmissionStore()
+    await submit(misquoted, store(), { submissions })
+    const state = await submit(misquoted, store(), { submissions })
 
     expect(state.weakSpots).toEqual([
-      'The words are missing their quotes, so Python looks for a variable instead of using the text. Put the text between quotes.',
+      'In Getting Started with Programming and Python: 2 mistakes still open, on the exercise "Say hello".',
     ])
   })
 
@@ -72,7 +74,8 @@ describe('the learning pattern in the turn', () => {
     expect(recorded).not.toEqual([])
     for (const decision of recorded) {
       expect(decision.moduleId).toBe('getting_started')
-      expect(decision.learningPattern?.weakSpots).toEqual([
+      expect(decision.learningPattern?.weakSpots).toEqual([])
+      expect(decision.learningPattern?.misconceptionSightings).toEqual([
         { misconceptionId: 'missing_quotes', count: 1, lastSeen: expect.any(String) },
       ])
     }
