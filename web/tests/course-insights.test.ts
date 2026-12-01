@@ -118,5 +118,6 @@ describe('moduleMistakes', () => {
     expect(moduleMistakes(modules, kinds, 'm3')).toMatchObject({ total: 0, kinds: [] })
     const empty = modules.map(({ id }) => ({ moduleId: id, total: 0, counts: none }))
     expect(moduleMistakes(modules, empty, null)).toMatchObject({ module: { id: 'm1' }, total: 0, kinds: [] })
+    expect(moduleMistakes([], [], null)).toEqual({ module: null, total: 0, kinds: [] })
   })
 })

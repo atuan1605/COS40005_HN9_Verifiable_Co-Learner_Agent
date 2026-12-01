@@ -63,13 +63,10 @@ export async function handleLecturer(request: LecturerIdentity & {
   }
   const records = await request.store.forLecturer(email)
   const courses = await Promise.all(records.map(async (record) => {
-    const course = await withProgress(record, request.courses ?? createMemoryCourseStore(), request.evidence)
-    const cohort = record.students.filter(student => campus === '' || student.campus === campus).map(student => student.id)
-    return {
-      ...course,
-      students: campus === '' ? course.students : course.students.filter(student => student.campus === campus),
-      mistakeKinds: mistakeKinds(course.modules, record.mistakes, new Set(cohort)),
-    }
+    // The students shown: all enrolled, or those of one campus. The counts are over them too.
+    const shown = { ...record, students: record.students.filter(student => campus === '' || student.campus === campus) }
+    const course = await withProgress(shown, request.courses ?? createMemoryCourseStore(), request.evidence)
+    return { ...course, mistakeKinds: mistakeKinds(course.modules, record.mistakes, new Set(shown.students.map(student => student.id))) }
   }))
   return { courses }
 }

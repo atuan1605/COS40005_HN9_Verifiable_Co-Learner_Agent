@@ -10,7 +10,7 @@ const props = defineProps<{ course: LecturerCourse }>()
 const chosen = ref<string | null>(null)
 const view = computed(() => moduleMistakes(props.course.modules, props.course.mistakeKinds, chosen.value))
 const anyRecorded = computed(() => props.course.mistakeKinds.some(item => item.total > 0))
-const most = computed(() => Math.max(1, ...view.value.kinds.map(item => item.count)))
+const largestCount = computed(() => Math.max(1, ...view.value.kinds.map(item => item.count)))
 const selectId = useId()
 </script>
 
@@ -22,7 +22,7 @@ const selectId = useId()
     </p>
 
     <p v-if="!anyRecorded" class="text-sm text-muted" role="status">No mistakes have been recorded in this course yet.</p>
-    <template v-else>
+    <template v-else-if="view.module">
       <label :for="selectId" class="mb-1 block text-xs font-medium text-muted">Module</label>
       <select
         :id="selectId"
@@ -42,7 +42,7 @@ const selectId = useId()
           <li v-for="item in view.kinds" :key="item.kind" class="grid grid-cols-[6rem_minmax(0,1fr)_2.5rem] items-center gap-3">
             <span class="text-sm text-highlighted">{{ item.label }}</span>
             <span class="h-2.5 rounded-full bg-ink-100" aria-hidden="true">
-              <span class="block h-full rounded-full bg-brand-500" :style="{ width: `${(item.count / most) * 100}%` }" />
+              <span class="block h-full rounded-full bg-brand-500" :style="{ width: `${(item.count / largestCount) * 100}%` }" />
             </span>
             <span class="text-right text-sm tabular-nums text-muted">{{ item.count }}</span>
           </li>

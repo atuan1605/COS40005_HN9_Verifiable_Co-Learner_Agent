@@ -84,20 +84,20 @@ const errorKindLabels: Record<ErrorKind, string> = {
 
 // One module's common mistakes: its Mistake records by error kind, most common first, leaving out
 // kinds with none. With no module chosen, or one the course no longer lists, the module with the
-// most records shows (the earlier when equal), so a course with none starts on its first module.
+// most records shows (the earlier when equal), so a course with none starts on its first module. A course listing no modules has none to show.
 export function moduleMistakes(modules: LecturerCourse['modules'], kinds: readonly ModuleMistakeKinds[], chosen: string | null) {
   const listed = modules.map(({ id, name }, index) => ({
     module: { id, name, number: index + 1 },
     counts: kinds.find(item => item.moduleId === id),
   }))
-  const most = listed.reduce<typeof listed[number] | undefined>(
+  const busiest = listed.reduce<typeof listed[number] | undefined>(
     (best, item) => !best || (item.counts?.total ?? 0) > (best.counts?.total ?? 0) ? item : best, undefined)
-  const shown = listed.find(item => item.module.id === chosen) ?? most!
+  const shown = listed.find(item => item.module.id === chosen) ?? busiest
   return {
-    module: shown.module,
-    total: shown.counts?.total ?? 0,
+    module: shown?.module ?? null,
+    total: shown?.counts?.total ?? 0,
     kinds: errorKinds
-      .map(kind => ({ kind, label: errorKindLabels[kind], count: shown.counts?.counts[kind] ?? 0 }))
+      .map(kind => ({ kind, label: errorKindLabels[kind], count: shown?.counts?.counts[kind] ?? 0 }))
       .filter(item => item.count > 0)
       .sort((left, right) => right.count - left.count),
   }
