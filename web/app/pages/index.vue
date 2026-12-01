@@ -827,16 +827,14 @@ async function answerQuiz(answer: QuizSelection) {
   answering.value = answer
   selectError.value = ''
   try {
-    showWorkspace(await $fetch<RedrawState>('/turn', {
-      method: 'POST',
-      body: {
-        event: 'quiz_answer',
-        moduleId: current.workingArea.moduleId,
-        questionId: answer.questionId,
-        choice: answer.choice,
-        ...(practiceEventId ? { practiceEventId } : { firstAnswer: true }),
-      },
-    }))
+    const shown = await readTurn({
+      event: 'quiz_answer',
+      moduleId: current.workingArea.moduleId,
+      questionId: answer.questionId,
+      choice: answer.choice,
+      ...(practiceEventId ? { practiceEventId } : { firstAnswer: true }),
+    })
+    if (!shown) throw new Error('The Quiz turn returned no state.')
     if (answer.practice) pendingQuizPractice = null
   }
   catch {
@@ -845,6 +843,8 @@ async function answerQuiz(answer: QuizSelection) {
   finally {
     selecting.value = false
     answering.value = null
+    submissionStage.value = null
+    streamingTeacher.value = ''
   }
 }
 
@@ -972,14 +972,22 @@ function onPasted(characters: number) {
 function onRunFinished(run: FinishedRun) {
   if (!run.exerciseId) return
   void reportActivity({ event: 'code_run', exerciseId: run.exerciseId })
-  void reportActivity({
+  const result = {
     event: 'run_finished',
     moduleId: run.moduleId,
     exerciseId: run.exerciseId,
     outcome: run.outcome,
     errorType: run.errorType,
     eventId: crypto.randomUUID(),
-  })
+  } as const
+  const area = workspace.value?.workingArea
+  if ((run.outcome === 'error' || run.outcome === 'failed') && area?.moduleId === run.moduleId
+    && area.exercise.id === run.exerciseId && !sending.value && !selecting.value) {
+    void streamAgentTurn({ ...result, errorMessage: run.errorMessage }, 'The Teacher could not review that Run.')
+      .then(shown => { if (!shown) return reportActivity(result) })
+    return
+  }
+  void reportActivity(result)
 }
 
 function onSelectionChange() {
@@ -1320,7 +1328,7 @@ function initialsOf(name: string): string {
           :asking-approach="askingApproach"
           :trace="latestTrace"
           :notice="workspace.notice"
-          :sending="sending"
+          :sending="sending || answering !== null"
           :send-error="sendError"
           :streaming-teacher="streamingTeacher"
           :submission-progress="submissionProgress"

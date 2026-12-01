@@ -136,13 +136,13 @@ The shield-off reason code is `VERIFYSHIELD_OFF`. Set `NUXT_VERIFYSHELD` to conf
 
 ## Co-learner observations
 
-`checkMistakeAnalysis` is a separate check from `decide`. It accepts only observations about the owned, failed Submission in the current course and exercise. It validates the structured shape and screens each observation for source code and known reference-solution statements. It allows the complete result, trims unsafe entries, or blocks an empty or invalid result. This check applies even when the move shield is disabled. Analysis alone never satisfies `MISTAKE_SHOWN`.
+`checkMistakeAnalysis` checks observations against the owned, failed evidence for the current exercise or Quiz question. It validates the structured shape and screens each observation for source code, reference-solution statements and Quiz answer disclosure. It allows the complete result, trims unsafe entries, or blocks an empty or invalid result. This check applies even when the move shield is disabled. An observed Run error and its analysis supply no failed test to `MISTAKE_SHOWN`.
 
 ## Verified imports
 
 - Imports: types only from `agents` (`Move`, `RoleTable`), and one runtime import from
   [`learning-plan`](17-learning-plan.md) (`planStepLimit`). It has no I/O and no clock.
-- `check-mistake-analysis.ts` imports the shared analysis schema and the stored Submission type. `turn/submission-analysis.ts` calls the check through `index.ts`.
+- `check-mistake-analysis.ts` imports the shared analysis schema and the stored Submission type. `turn/mistake-analysis.ts` calls the check through `index.ts`.
 - Runtime importers, all through `index.ts`: `turn/handle-turn.ts` (`decide`), `routes/turn.post.ts` (`verifyShieldForTurn`), `admin/handle-admin.ts` (`verifyShieldEnabled`).
 - Type-only importers: `course/course.ts` (`CourseScope`), `storage/supabase-verify-shield-store.ts` (`VerifyShieldStore`).
 - Tests: `decide.test.ts` (also imports `course` and `agents` for `roleTable`), `verify-shield-contract.test-d.ts` (types only), `verify-shield.test.ts`, `admin-handler.test.ts`. All import from `server/verify-shield`. `turn-endpoint.test.ts` checks that each verdict reaches the decision log.

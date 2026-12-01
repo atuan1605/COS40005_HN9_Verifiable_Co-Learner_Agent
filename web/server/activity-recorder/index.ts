@@ -55,7 +55,7 @@ export interface ActivityRow {
 }
 
 export interface ActivityRecorder {
-  record: (event: ActivityEvent) => Promise<void>
+  record: (event: ActivityEvent) => Promise<'stored' | 'replayed' | void>
   // The student's events oldest first; what the learning pattern computes from.
   forStudent: (studentId: string) => Promise<ActivityRow[]>
 }
@@ -76,7 +76,7 @@ export function createMemoryActivityLog(now: () => Date = () => new Date()): Act
       const eventId = event.payload.eventId
       if ((event.type === 'run_finished' || event.type === 'quiz_answered' || event.type === 'submitted') && typeof eventId === 'string'
         && rows.some(row => row.event.studentId === event.studentId && row.event.courseId === event.courseId
-          && row.event.type === event.type && row.event.payload.eventId === eventId)) return
+          && row.event.type === event.type && row.event.payload.eventId === eventId)) return 'replayed'
       const stored: ActivityEvent = {
         studentId: event.studentId,
         courseId: event.courseId,
@@ -85,6 +85,7 @@ export function createMemoryActivityLog(now: () => Date = () => new Date()): Act
       }
       events.push(stored)
       rows.push({ id: rows.length + 1, event: stored, time: now().toISOString() })
+      return 'stored'
     },
     async forStudent(studentId) {
       return rows

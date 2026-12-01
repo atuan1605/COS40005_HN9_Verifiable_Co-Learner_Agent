@@ -13,8 +13,9 @@ export function createSupabaseActivityLog(options: { url: string, secretKey: str
         event_type: event.type,
         payload: activityPayload(event.payload),
       })
-      if (result.error?.code === '23505' && result.error.message.includes('activity_log_learning_event_unique')) return
+      if (result.error?.code === '23505' && result.error.message.includes('activity_log_learning_event_unique')) return 'replayed'
       if (result.error) throw new Error(result.error.message)
+      return 'stored'
     },
     async forStudent(studentId) {
       const events: ActivityRow[] = []

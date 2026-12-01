@@ -139,6 +139,7 @@ export interface FinishedRun {
   exerciseId: string
   outcome: 'completed' | 'error' | 'stopped' | 'failed'
   errorType: string | null
+  errorMessage?: string
 }
 
 export interface PracticeTestResult {
@@ -249,6 +250,7 @@ export interface RedrawState {
   trace?: TurnTrace
   // A short note about the turn, e.g. that a message to Mai went to the Teacher.
   notice?: string
+  mistakePattern?: 'resolved'
 }
 
 // One tool an agent called while it worked out its move: the tool name, what the model asked for,

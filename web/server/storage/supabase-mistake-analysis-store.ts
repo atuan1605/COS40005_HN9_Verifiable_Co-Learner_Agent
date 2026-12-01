@@ -11,6 +11,7 @@ export function createSupabaseMistakeAnalysisStore({ url, secretKey }: { url: st
         course_id: run.courseId,
         module_id: run.moduleId,
         exercise_id: run.exerciseId,
+        ...(run.questionId ? { question_id: run.questionId } : {}),
         source: run.source,
         evidence_ref: run.evidenceRef,
         started_at: run.startedAt,

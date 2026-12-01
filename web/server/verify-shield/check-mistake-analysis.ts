@@ -7,16 +7,34 @@ export type MistakeAnalysisVerdict =
 
 type SubmissionEvidence = Pick<StoredSubmission, 'id' | 'studentId' | 'moduleId' | 'exerciseId' | 'outcome' | 'results'>
 
+export type ActivityMistakeEvidence = {
+  id: string
+  studentId: string
+  courseId: string
+  moduleId: string
+} & (
+  | { source: 'run', exerciseId: string, outcome: 'error' | 'failed' }
+  | { source: 'quiz_answer', questionId: string, choice: number, correct: false }
+)
+
 export function checkMistakeAnalysis(output: unknown, scope: {
   studentId: string
+  courseId?: string
   moduleId: string
   exerciseId: string
-  evidence: SubmissionEvidence
+  questionId?: string
+  evidence: SubmissionEvidence | ActivityMistakeEvidence
   referenceSolution: string
+  quizAnswer?: string
 }): MistakeAnalysisVerdict {
   const { evidence } = scope
-  if (evidence.studentId !== scope.studentId || evidence.moduleId !== scope.moduleId
-    || evidence.exerciseId !== scope.exerciseId || evidence.outcome !== 'failed'
+  if (evidence.studentId !== scope.studentId || evidence.moduleId !== scope.moduleId) return { decision: 'block', analysis: null }
+  if ('source' in evidence) {
+    if (evidence.courseId !== scope.courseId || (evidence.source === 'run'
+      ? evidence.exerciseId !== scope.exerciseId || !['error', 'failed'].includes(evidence.outcome)
+      : evidence.questionId !== scope.questionId || evidence.correct !== false)) return { decision: 'block', analysis: null }
+  }
+  else if (evidence.exerciseId !== scope.exerciseId || evidence.outcome !== 'failed'
     || !evidence.results.some(test => !test.passed)) return { decision: 'block', analysis: null }
 
   const parsed = mistakeAnalysisSchema.safeParse(output)
@@ -44,6 +62,7 @@ export function checkMistakeAnalysis(output: unknown, scope: {
       && !/[\r\n\u2028\u2029`<>{}=]/.test(text)
       && !/\b\w+\s*\(|^(?:def|import|from|return|raise)\s+\S/i.test(text)
       && !/\breturn\s+['"]/i.test(text)
+      && (scope.quizAnswer === undefined || !revealsQuizAnswer(text, scope.quizAnswer))
       && !solutionStatements.some(line => compact.includes(line))
       && !tokens.slice(0, -2).some((_, index) => solutionFragments.includes(tokens.slice(index, index + 3).join('\0')))
   })
@@ -52,6 +71,13 @@ export function checkMistakeAnalysis(output: unknown, scope: {
     return { decision: 'trim', analysis: { mistakes, pattern: null, suggestedFocus: 'none' } }
   }
   return { decision: 'allow', analysis: parsed.data }
+}
+
+function revealsQuizAnswer(text: string, answer: string): boolean {
+  const normalized = text.toLowerCase()
+  const correct = answer.trim().toLowerCase()
+  return normalized === correct || (correct.length > 4 && normalized.includes(correct))
+    || /\b(?:correct|right) (?:answer|choice|option)\b/i.test(text)
 }
 
 function compactCode(text: string): string {

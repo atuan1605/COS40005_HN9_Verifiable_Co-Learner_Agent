@@ -7,8 +7,9 @@ export interface MistakeAnalysisRun {
   studentId: string
   courseId: string
   moduleId: string
-  exerciseId: string
-  source: 'submission'
+  exerciseId: string | null
+  questionId?: string
+  source: 'submission' | 'run' | 'quiz_answer'
   evidenceRef: string
   startedAt: string
   modelMs: number

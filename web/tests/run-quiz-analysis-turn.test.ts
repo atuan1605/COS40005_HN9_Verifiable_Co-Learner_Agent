@@ -1,0 +1,142 @@
+import { expect, it, vi } from 'vitest'
+import { createMemoryActivityLog } from '../server/activity-recorder'
+import { createFakeAgents, type CoLearner, type Move } from '../server/agents'
+import { courseFromSpec, pythonCourseSpec } from '../server/course'
+import { createMemoryConversationStore } from '../server/storage/conversation-store'
+import { createMemoryCourseStore } from '../server/storage/course-store'
+import type { MistakeAnalysisRun } from '../server/storage/mistake-analysis-store'
+import { createMemoryQuizAnswerStore } from '../server/storage/quiz-answer-store'
+import { createMemoryEvidenceStore } from '../server/student-model'
+import { streamTurn } from '../server/turn/handle-turn'
+
+const studentId = '6f1b0c1e-1111-4111-8111-111111111111'
+const moduleId = 'getting_started'
+const exerciseId = 'say_hello'
+const quizFeedback = 'Consider how Python reads a name without quotes.'
+const failedRun = { event: 'run_finished', moduleId, exerciseId, outcome: 'error', errorType: 'NameError', errorMessage: 'A name was not defined.' }
+const firstQuiz = { event: 'quiz_answer', firstAnswer: true, moduleId, questionId: 'print-text' }
+
+function setup(proposal: Move | null = { type: 'answer_question', scope: moduleId }) {
+  const analysis = vi.fn<CoLearner['analyse']>(async input => ({
+    output: {
+      mistakes: [{ evidenceRef: input.evidenceRef, errorKind: 'concept', observation: 'Check how the expression treats the given input.', confidence: 'medium' }],
+      pattern: 'new', suggestedFocus: 'concept',
+    },
+    tokens: { input: 25, output: 12 },
+  }))
+  const agents = {
+    ...createFakeAgents({ proposal, text: 'Look at the result again.' }),
+    coLearner: { analyse: analysis },
+  }
+  const activity = createMemoryActivityLog()
+  const quizAnswers = createMemoryQuizAnswerStore()
+  const evidence = createMemoryEvidenceStore(quizAnswers.observationsForStudent)
+  const conversation = createMemoryConversationStore({ [studentId]: 'An' })
+  const runs: MistakeAnalysisRun[] = []
+  const take = vi.fn(async () => true)
+  const spec = structuredClone(pythonCourseSpec)
+  const question = spec.modules[0]?.content?.quiz[0]
+  if (!question) throw new Error('Missing quiz fixture')
+  question.choiceFeedback = { 0: quizFeedback, 2: 'Check which lines Python ignores.' }
+  const courses = createMemoryCourseStore([courseFromSpec(spec)])
+  const send = (body: unknown) => Array.fromAsync(streamTurn({ sessionStudentId: studentId, body }, conversation, agents, {
+    activity, courses, quizAnswers, evidence, dailyTurns: { take },
+    analysisRuns: { record: async run => { runs.push(run) } },
+  }))
+  return { send, analysis, agents, runs, take, evidence, activity }
+}
+
+it('uses checked activity from a failed Run in the same Teacher turn without creating mastery evidence', async () => {
+  const turn = setup()
+  const body = { ...failedRun, eventId: crypto.randomUUID() }
+  const events = await turn.send(body)
+  expect(events.slice(0, 2)).toEqual([{ type: 'progress', stage: 'analysing' }, { type: 'progress', stage: 'answering' }])
+  expect(turn.analysis.mock.calls[0]?.[0]).toMatchObject({ evidenceRef: body.eventId, source: 'run', error: { type: 'NameError', message: body.errorMessage } })
+  expect(turn.runs).toMatchObject([{ source: 'run', evidenceRef: body.eventId, outcome: 'ok' }])
+  expect(turn.agents.exchanges[0]?.context).toMatchObject({ mistakeAnalysis: { pattern: 'new' } })
+  expect(JSON.stringify(turn.activity.events)).not.toContain(body.errorMessage)
+  expect(await turn.evidence.forStudent(studentId)).toHaveLength(0)
+  await turn.send(body)
+  expect(turn.take).toHaveBeenCalledTimes(1)
+  expect(turn.analysis).toHaveBeenCalledTimes(1)
+})
+
+it('passes the chosen wrong Quiz answer to the Co-learner and keeps the first grade when practice corrects it', async () => {
+  const turn = setup({ type: 'explain_mistake', scope: moduleId })
+  const wrong = { ...firstQuiz, choice: 0 }
+  const first = await turn.send(wrong)
+  expect(first.slice(0, 2)).toEqual([{ type: 'progress', stage: 'analysing' }, { type: 'progress', stage: 'answering' }])
+  expect(turn.analysis.mock.calls[0]?.[0]).toMatchObject({
+    source: 'quiz_answer', quiz: { questionId: 'print-text', choice: 0, answer: 'print(Hello)', feedback: quizFeedback },
+  })
+  expect(turn.runs).toMatchObject([{ source: 'quiz_answer', questionId: 'print-text', outcome: 'ok' }])
+  const practice = { event: 'quiz_answer', moduleId, questionId: 'print-text', choice: 1, practiceEventId: crypto.randomUUID() }
+  const corrected = await turn.send(practice)
+  expect(corrected.at(-1)).toMatchObject({ type: 'state', state: { mistakePattern: 'resolved' } })
+  const evidence = await turn.evidence.forStudent(studentId)
+  expect(evidence).toMatchObject([{ kind: 'quiz_answer', questionId: 'print-text', allPassed: false }])
+  expect(turn.analysis).toHaveBeenCalledTimes(1)
+  expect(turn.take).toHaveBeenCalledTimes(1)
+  expect((await turn.send(practice)).at(-1)).not.toHaveProperty('state.mistakePattern')
+})
+
+it('skips successful Runs, correct first answers and Runs on a different exercise', async () => {
+  const turn = setup()
+  for (const body of [
+    { ...failedRun, outcome: 'completed', eventId: crypto.randomUUID() },
+    { ...firstQuiz, choice: 1 },
+    { ...failedRun, exerciseId: 'join_words', eventId: crypto.randomUUID() },
+  ]) {
+    expect(await turn.send(body)).not.toContainEqual({ type: 'progress', stage: 'analysing' })
+  }
+  expect(turn.runs).toEqual([])
+  expect(turn.analysis).not.toHaveBeenCalled()
+  expect(turn.take).not.toHaveBeenCalled()
+})
+
+it('continues through the normal explanation guard when Run analysis times out', async () => {
+  vi.useFakeTimers()
+  try {
+    const turn = setup({ type: 'explain_mistake', scope: moduleId })
+    turn.analysis.mockImplementationOnce(() => new Promise(() => {}))
+    const response = turn.send({ ...failedRun, eventId: crypto.randomUUID() })
+    await vi.advanceTimersByTimeAsync(5_000)
+    const events = await response
+    expect(turn.analysis.mock.calls[0]?.[1].aborted).toBe(true)
+    expect(turn.runs).toMatchObject([{ source: 'run', outcome: 'timeout', analysis: null }])
+    expect(turn.agents.exchanges[0]?.context).not.toHaveProperty('mistakeAnalysis')
+    expect(turn.agents.exchanges[0]?.context).toMatchObject({ runOutput: { error: { message: failedRun.errorMessage } } })
+    expect(events.at(-1)).toMatchObject({ state: { trace: { agents: [{ verdict: { reasonCode: 'MISTAKE_NOT_SHOWN' } }] } } })
+    expect(events.flatMap(event => event.type === 'text' ? [event.delta] : []).join('')).toBe('Look at the result again.')
+    expect(turn.take).toHaveBeenCalledTimes(1)
+  }
+  finally {
+    vi.useRealTimers()
+  }
+})
+
+it('uses the current Quiz choice and its feedback when a wrong practice answer falls back', async () => {
+  const turn = setup(null)
+  await turn.send({ ...firstQuiz, choice: 0 })
+  turn.analysis.mockImplementationOnce(async ({ evidenceRef }) => ({
+    output: {
+      mistakes: [{ evidenceRef, observation: 'The correct answer is print("Hello").', errorKind: 'concept', confidence: 'high' }],
+      pattern: 'new', suggestedFocus: 'concept',
+    },
+    tokens: { input: 30, output: 9 },
+  }))
+  const practice = { event: 'quiz_answer', moduleId, questionId: 'print-text', choice: 2, practiceEventId: crypto.randomUUID() }
+  const events = await turn.send(practice)
+  expect(turn.analysis.mock.calls[1]?.[0]).toMatchObject({
+    source: 'quiz_answer', evidenceRef: practice.practiceEventId, quiz: { choice: 2, feedback: 'Check which lines Python ignores.' },
+  })
+  expect(turn.runs[1]).toMatchObject({ source: 'quiz_answer', outcome: 'blocked', analysis: null })
+  expect(turn.agents.exchanges.at(-1)?.context).toMatchObject({ answeredQuiz: [{ choice: 2, correct: false }] })
+  expect(events.filter(event => event.type === 'text')).toEqual([
+    { type: 'text', author: 'teacher', delta: expect.stringContaining('Check which lines Python ignores.') },
+  ])
+  await turn.send(practice)
+  expect(turn.take).toHaveBeenCalledTimes(2)
+  expect(turn.analysis).toHaveBeenCalledTimes(2)
+  expect(await turn.evidence.forStudent(studentId)).toHaveLength(1)
+})

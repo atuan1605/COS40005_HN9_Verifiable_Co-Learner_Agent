@@ -257,7 +257,7 @@ function formatRun(run: TeacherContext['runOutput']): string {
   return [
     `stdout: ${asData(run.stdout)}`,
     `stderr: ${asData(run.stderr)}`,
-    run.error ? `Line ${run.error.line}: ${asData(run.error.message)}` : 'No error.',
+    run.error ? `${run.error.line > 0 ? `Line ${run.error.line}` : 'Run error'}: ${asData(run.error.message)}` : 'No error.',
   ].join('\n')
 }
 
