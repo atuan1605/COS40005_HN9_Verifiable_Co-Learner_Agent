@@ -44,14 +44,20 @@ describe('planStepTitle', () => {
       .toBe('Work on: The total resets inside the loop.')
   })
 
+  it('names the review step for the module the student is on', () => {
+    expect(planStepTitle({ kind: 'review_mistakes', ref: '' }, module))
+      .toBe('Review the mistakes still open in this module')
+  })
+
   it('has no words for a step that points at nothing', () => {
     expect(planStepTitle({ kind: 'quiz', ref: 'string-slicing' }, module)).toBe('')
   })
 })
 
 describe('planStepKey', () => {
-  it('is the kind alone for the materials step, and kind and ref otherwise', () => {
+  it('is the kind alone for the module-level steps, and kind and ref otherwise', () => {
     expect(planStepKey({ kind: 'materials', ref: '' })).toBe('materials')
+    expect(planStepKey({ kind: 'review_mistakes', ref: '' })).toBe('review_mistakes')
     expect(planStepKey({ kind: 'exercise', ref: 'sum_of_a_list' })).toBe('exercise:sum_of_a_list')
   })
 })
@@ -72,6 +78,18 @@ describe('planView', () => {
 
   it('marks an agreed plan as agreed', () => {
     expect(planView(plan({ agreedAt: '2026-11-19T10:00:00.000Z' }), module).agreed).toBe(true)
+  })
+
+  it('shows the review step first when the plan opens with it', () => {
+    const viewed = planView(plan({
+      steps: [{ kind: 'review_mistakes', ref: '' }, { kind: 'exercise', ref: 'sum_of_a_list' }],
+    }), module)
+    expect(viewed.steps[0]).toEqual({
+      id: 'review_mistakes',
+      title: 'Review the mistakes still open in this module',
+      current: true,
+      done: false,
+    })
   })
 
   it('leaves out a step that no longer matches the module', () => {

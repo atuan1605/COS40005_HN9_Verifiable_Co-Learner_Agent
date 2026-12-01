@@ -73,7 +73,13 @@ meets, so the result never depends on row order.
   the hint rungs per module and the seconds on materials per module. The Deskmate's context never
   carries it.
 - The VerifyShield's snapshot carries the misconception ids the pattern has seen
-  (`seenMisconceptionIds`), so a plan's misconception step may revisit one of those and nothing else.
+  (`seenMisconceptionIds`), so a plan's misconception step may revisit one of those and nothing else,
+  and whether the placed module is a weak spot (`moduleWeakSpot`), so a plan may review that module's
+  mistakes.
+- The plan reads the same weak spots: while the module is a weak spot and the plan's latest revision
+  does not review it, `planProgress` raises the `repeated_mistakes` trigger, and a `review_mistakes`
+  step counts done only once the module is no longer a weak spot. See
+  [learning plan](17-learning-plan.md).
 - Every decision the turn records carries the turn's module id and the pattern snapshot the Teacher
   saw (`module_id` and `learning_pattern` on `decisions`), for audit against the hash chain.
 - The student sees the weak spots, in plain words: for each weak spot, the module's name, the count

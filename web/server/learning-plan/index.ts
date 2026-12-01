@@ -26,15 +26,18 @@ export interface PlanModule {
   misconceptionResponses: readonly { id: string, response: string }[]
 }
 
-// A step's stable id within its plan.
+// A step's stable id within its plan. The module-level steps point at no
+// content, so their kind is the whole id.
 export function planStepKey(step: PlanStep): string {
-  return step.kind === 'materials' ? step.kind : `${step.kind}:${step.ref}`
+  if (step.kind === 'materials' || step.kind === 'review_mistakes') return step.kind
+  return `${step.kind}:${step.ref}`
 }
 
 // The step in the student's words, read from the module content so the title
 // always matches what the step points at.
 export function planStepTitle(step: PlanStep, module: PlanModule): string {
   if (step.kind === 'materials') return 'Read the module materials'
+  if (step.kind === 'review_mistakes') return 'Review the mistakes still open in this module'
   if (step.kind === 'quiz') {
     const question = module.quiz.find(item => item.id === step.ref)
     return question ? `Answer the quiz question: ${question.prompt}` : ''

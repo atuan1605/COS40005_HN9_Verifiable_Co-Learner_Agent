@@ -1,11 +1,13 @@
 // `approach` is the student writing their approach to an exercise in plain
 // words; `try` is running or submitting code on that exercise afterwards.
-export type PlanStepKind = 'materials' | 'quiz' | 'exercise' | 'misconception' | 'approach' | 'try'
+// `review_mistakes` reviews the module's own mistakes once they add up to a
+// weak spot, so it points at the module rather than at one piece of content.
+export type PlanStepKind = 'materials' | 'quiz' | 'exercise' | 'misconception' | 'approach' | 'try' | 'review_mistakes'
 
 export interface PlanStep {
   kind: PlanStepKind
   // The module content the step points at: a quiz question, exercise or
-  // misconception id. Empty for the materials step.
+  // misconception id. Empty for the materials and review steps.
   ref: string
 }
 

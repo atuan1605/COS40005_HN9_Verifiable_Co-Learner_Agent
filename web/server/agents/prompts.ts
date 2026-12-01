@@ -5,6 +5,7 @@ import type { AnsweredQuizResult, DeskmateContext, DeskmateQuizResult, Submissio
 import { moveKey, scopedMoveTypes, type Move } from './moves'
 import { roleTable } from './role-table'
 import { planStepTitle } from '../learning-plan'
+import { weakSpotFor } from '../learning-pattern'
 
 // "a, b, or c": moves as a prompt names them.
 function listMoves(moves: readonly string[], conjunction: 'or' | 'and' = 'or'): string {
@@ -45,6 +46,7 @@ export const teacherProposeInstructions = [
   'When the prompt shows a Study suggestion, the student has been told that next step. Keep teaching, hinting and naming misconceptions, but do not advise the opposite, and propose advance_to_module only to another module the suggestion itself names, and not at all when it keeps the student on this module.',
   'Propose revise_plan, with the steps of the new plan, only when that section lists a trigger, and use only ids the prompt lists.',
   'Propose continue_plan to check in on the current step of the plan, for example when the student has been quiet.',
+  'Propose a review_mistakes step, with an empty ref, only when the prompt shows this module as a weak spot.',
   'While the student has written an approach and not yet run or submitted code, let them try it: propose continue_plan, not a hint or a correction.',
   'Propose explain_mistake only when this turn carries a verified mistake: a failed test in the code the student just submitted, or the wrong quiz answer they just made. Earlier work, or a classmate\'s diagnosis on its own, does not count. Quote the lecturer\'s feedback shown for that test or choice when the prompt has it, and never invent feedback.',
   'Use out_of_course for anything this course does not cover, including small talk.',
@@ -64,6 +66,7 @@ export const teacherPlanInstructions = [
   'A plan has one to five steps, in the order the student should do them.',
   'Each step has a kind and a ref. materials takes an empty ref. quiz takes a quiz question id. exercise takes an exercise id. misconception takes a misconception id.',
   'approach takes an exercise id and asks the student to write their approach to it in plain words before coding; try takes the same exercise id and asks them to run their approach. Put approach before try.',
+  'review_mistakes takes an empty ref and asks the student to revisit the unresolved mistakes in this module. Include it only when the learning pattern lists this module as a weak spot.',
   'Use only ids listed in the prompt.',
   'Choose a route for this student: use their learning pattern, and leave room for practice.',
   'Include a misconception step only for a misconception the learning pattern lists as a weak spot.',
@@ -249,6 +252,9 @@ function planLines(context: TeacherContext, move?: Move): string[] {
     'Ids a revised plan may use:',
     ...context.exercises.map(exercise => `exercise, approach or try ${exercise.id}`),
     ...context.quiz.map(question => `quiz ${question.id}`),
+    ...(weakSpotFor(context.learningPattern, context.moduleId)
+      ? ['review_mistakes, with an empty ref, for the unresolved mistakes in this module']
+      : []),
     ...context.misconceptionResponses.map(response => `misconception ${response.id}`),
   ]
 }

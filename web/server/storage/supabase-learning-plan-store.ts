@@ -5,7 +5,7 @@ import type { LearningPlanStore } from './learning-plan-store'
 export const learningPlanColumns = 'module_id, revision, steps, current_step, agreed_at, created_at, trigger, decision_turn_id'
 
 const studentIdPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
-const kinds: readonly PlanStepKind[] = ['materials', 'quiz', 'exercise', 'misconception', 'approach', 'try']
+const kinds: readonly PlanStepKind[] = ['materials', 'quiz', 'exercise', 'misconception', 'approach', 'try', 'review_mistakes']
 
 // Scoped to one course: it reads and writes only that course's rows.
 export function createSupabaseLearningPlanStore(options: {

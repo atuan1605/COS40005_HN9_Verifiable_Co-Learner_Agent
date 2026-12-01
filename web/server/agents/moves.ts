@@ -11,7 +11,7 @@ const scope = z.string().min(1)
 // materials step). The VerifyShield drops a step the module or the learning
 // pattern does not support.
 export const planStepSchema = z.object({
-  kind: z.enum(['materials', 'quiz', 'exercise', 'misconception', 'approach', 'try']),
+  kind: z.enum(['materials', 'quiz', 'exercise', 'misconception', 'approach', 'try', 'review_mistakes']),
   ref: z.string(),
 })
 

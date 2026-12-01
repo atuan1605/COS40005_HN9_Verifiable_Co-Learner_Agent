@@ -97,6 +97,12 @@ export interface LearningPatternRecords {
   }[]
 }
 
+// Whether the pattern holds this module as a weak spot, which the plan's
+// repeated_mistakes trigger and review step answer.
+export function weakSpotFor(pattern: LearningPattern, moduleId: string): boolean {
+  return pattern.weakSpots.some(spot => spot.moduleId === moduleId)
+}
+
 export function learningPattern(records: LearningPatternRecords): LearningPattern {
   return {
     weakSpots: unresolvedMistakes(records),

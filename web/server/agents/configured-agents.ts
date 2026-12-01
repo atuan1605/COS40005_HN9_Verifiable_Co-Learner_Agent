@@ -1,4 +1,5 @@
 import { createRealLanguageModel, modelAddressLocked, resolveModelChoice, type ModelSettings } from '../language-model'
+import { weakSpotFor } from '../learning-pattern'
 import type { ModelSettingsStore } from '../storage/model-settings-store'
 import type { Agents } from './agents'
 import { createAgents } from './create-agents'
@@ -31,6 +32,11 @@ export function createConfiguredAgents(settings: ModelSettings, options?: { prod
   return createFakeAgents({
     // Scoped to the current module, as the real Teacher scopes a question about it.
     proposal: (context) => {
+      // A weak spot is answered by reviewing the module's own mistakes, so a rehearsal can walk
+      // that revision too; the VerifyShield still rules the move.
+      if (context.plan?.agreed && context.plan.triggers.includes('repeated_mistakes')) {
+        return { type: 'revise_plan', steps: [{ kind: 'review_mistakes', ref: '' }] }
+      }
       // A plan that keeps failing is revised onto an exercise it does not hold yet, so a rehearsal
       // can walk the revision. Only an agreed plan with that trigger is revised; the VerifyShield
       // still rules the move.
@@ -45,9 +51,13 @@ export function createConfiguredAgents(settings: ModelSettings, options?: { prod
       }
     },
     // The module's materials, then its first exercise, as a real plan would.
+    // A module the pattern calls a weak spot opens with the review step.
     plan: context => ({
       type: 'propose_plan',
       steps: [
+        ...(weakSpotFor(context.learningPattern, context.moduleId)
+          ? [{ kind: 'review_mistakes' as const, ref: '' }]
+          : []),
         { kind: 'materials', ref: '' },
         ...(context.exercises[0] ? [{ kind: 'exercise' as const, ref: context.exercises[0].id }] : []),
       ],

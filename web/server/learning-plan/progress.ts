@@ -19,10 +19,13 @@ export interface PlanRecords {
   activity: readonly { type: string, time: string, payload: Record<string, unknown> }[]
   // Seconds the activity log puts on the module's materials.
   materialsSeconds: number
+  // Whether the learning pattern calls this module a weak spot; see
+  // LearningPattern.weakSpots for the threshold.
+  weakSpot: boolean
 }
 
 // What may make the Teacher revise the plan.
-export type PlanTrigger = 'failed_submissions' | 'wrong_quiz_answer' | 'misconception' | 'step_done'
+export type PlanTrigger = 'failed_submissions' | 'wrong_quiz_answer' | 'misconception' | 'step_done' | 'repeated_mistakes'
 
 export interface PlanProgress {
   // Whether each step is done.
@@ -62,6 +65,7 @@ export function planProgress(plan: LearningPlan, records: PlanRecords, failureLi
   const done = plan.steps.map((step): boolean => {
     if (plan.agreedAt === null) return false
     if (step.kind === 'materials') return records.materialsSeconds >= materialsSecondsNeeded
+    if (step.kind === 'review_mistakes') return !records.weakSpot
     if (step.kind === 'quiz') return records.quizAnswers.some(answer => answer.questionId === step.ref && answer.correct)
     if (step.kind === 'exercise') return records.submissions.some(item => item.exerciseId === step.ref && item.outcome === 'passed')
     if (step.kind === 'approach') return approachOn(step.ref).length > 0
@@ -82,6 +86,9 @@ export function planProgress(plan: LearningPlan, records: PlanRecords, failureLi
   if (records.quizAnswers.some(answer => !answer.correct && afterRevision(answer.time))) triggers.push('wrong_quiz_answer')
   if (recent.some(item => item.outcome !== 'refused' && item.findings.length > 0)) triggers.push('misconception')
   if (currentStep > plan.currentStep) triggers.push('step_done')
+  // A weak spot is the module's state, not one timed event, so it raises the
+  // trigger until a revision adds the review step that answers it.
+  if (records.weakSpot && !plan.steps.some(step => step.kind === 'review_mistakes')) triggers.push('repeated_mistakes')
 
   const latest = approaches
     .filter(event => Date.parse(event.time) > agreedFrom && typeof event.payload.exerciseId === 'string')

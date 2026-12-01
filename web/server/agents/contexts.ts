@@ -1,5 +1,6 @@
 import type { ExerciseCheck, ModuleMaterials, ModuleState, PracticeTestResult, RunOutput } from '../../shared/turn'
 import type { LearningPattern } from '../learning-pattern'
+import type { PlanStepKind, PlanTrigger } from '../learning-plan'
 
 export interface SubmissionCheck {
   code: string
@@ -73,15 +74,15 @@ export interface TeacherContext {
     revision: number
     agreed: boolean
     steps: readonly {
-      kind: 'materials' | 'quiz' | 'exercise' | 'misconception' | 'approach' | 'try'
+      kind: PlanStepKind
       ref: string
       title: string
       done: boolean
       current: boolean
     }[]
-    // What may make the Teacher revise the plan: a failure count reached, a wrong quiz answer,
-    // a misconception in the code, or a finished step, each since the last revision.
-    triggers: readonly string[]
+    // What may make the Teacher revise the plan: a trigger the plan's records raised,
+    // including the module becoming a weak spot whose mistakes the plan does not review yet.
+    triggers: readonly PlanTrigger[]
     // The student wrote their approach and has run or submitted nothing since.
     approachAwaitingTry: boolean
   } | null
