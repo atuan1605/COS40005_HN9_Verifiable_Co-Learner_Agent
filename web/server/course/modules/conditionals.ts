@@ -86,7 +86,7 @@ export const conditionalsModule: ModuleContent = {
       ],
       correctIndex: 3,
       explanation: 'Python runs the first matching branch and skips the rest of the chain.',
-      misconceptions: { 2: 'every_branch_runs' },
+      choiceFeedback: { 2: 'Only the first true branch runs. elif and else are skipped once an earlier condition matched.' },
     },
     {
       id: 'else-branch',
@@ -118,11 +118,4 @@ export const conditionalsModule: ModuleContent = {
     'age < 12 is the child case. The next check can be age < 18, because 11 has already returned.',
     'if not submitted comes before the score check, or a missing paper could be marked as a pass.',
   ],
-  misconceptionResponses: [
-    {
-      id: 'every_branch_runs',
-      response: 'Only the first true branch runs. elif and else are skipped once an earlier condition matched.',
-    },
-  ],
-  codeMisconception: { id: 'every_branch_runs', checks: ['separate_branches'] },
 }

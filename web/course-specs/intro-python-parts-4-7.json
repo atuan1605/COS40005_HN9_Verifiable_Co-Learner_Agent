@@ -143,9 +143,6 @@
             ],
             "correctIndex": 0,
             "explanation": "Indexing starts at 0, so numbers[0] is the first item.",
-            "misconceptions": {
-              "1": "index_starts_at_one"
-            },
             "choiceFeedback": {
               "1": "Index 1 is the second item. The first item sits at index 0.",
               "2": "A negative index counts from the end, so -2 is the second last item.",
@@ -163,9 +160,6 @@
             ],
             "correctIndex": 1,
             "explanation": "append adds one item to the end of a list.",
-            "misconceptions": {
-              "0": "insert_added_at_front"
-            },
             "choiceFeedback": {
               "0": "insert takes a position first, so this puts 4 at the front.",
               "2": "remove deletes a matching item. It does not add one.",
@@ -183,9 +177,6 @@
             ],
             "correctIndex": 1,
             "explanation": "A tuple is a fixed sequence. It keeps its order and its length.",
-            "misconceptions": {
-              "0": "tuple_is_mutable"
-            },
             "choiceFeedback": {
               "0": "A tuple has no append. Use a list when items have to change.",
               "2": "A tuple can hold text, numbers or any other values.",
@@ -197,27 +188,7 @@
           "Indexing starts at 0: the first item is values[0] and the second is values[1].",
           "Build a new list by joining a copy with a one-item list: values + [item].",
           "To average, divide the total sum(values) by the count len(values)."
-        ],
-        "misconceptionResponses": [
-          {
-            "id": "index_starts_at_one",
-            "response": "Indexing starts at 0. values[0] is the first item, so values[1] is the second."
-          },
-          {
-            "id": "insert_added_at_front",
-            "response": "insert takes the position before the item. insert(0, item) adds at the front, while append adds at the end."
-          },
-          {
-            "id": "tuple_is_mutable",
-            "response": "A tuple is fixed. It cannot grow or shrink after creation, so use a list when items change."
-          }
-        ],
-        "codeMisconception": {
-          "id": "index_starts_at_one",
-          "checks": [
-            "index_from_one"
-          ]
-        }
+        ]
       }
     },
     {
@@ -354,9 +325,6 @@
             ],
             "correctIndex": 1,
             "explanation": "get returns the default when the key is absent, while square brackets raise KeyError.",
-            "misconceptions": {
-              "0": "missing_key_raises"
-            },
             "choiceFeedback": {
               "0": "Square brackets raise KeyError when the key is missing.",
               "2": "values() returns all stored values, not one looked-up value.",
@@ -374,9 +342,6 @@
             ],
             "correctIndex": 1,
             "explanation": "Assignment with a key adds the entry or changes it.",
-            "misconceptions": {
-              "0": "dict_has_no_add"
-            },
             "choiceFeedback": {
               "0": "A dictionary has no add method. Assign with ages[key] = value.",
               "2": "get only reads. It never stores a new entry.",
@@ -394,9 +359,6 @@
             ],
             "correctIndex": 2,
             "explanation": "items() gives the pairs, and each pair unpacks into a key name and a value name.",
-            "misconceptions": {
-              "0": "items_gives_keys"
-            },
             "choiceFeedback": {
               "0": "The keys alone come from the dictionary itself or from keys().",
               "1": "The values alone come from values().",
@@ -408,20 +370,6 @@
           "Square brackets look up one key. get returns a default instead of raising.",
           "Create a copy with dict(ages) before you add the new entry.",
           "values() gives the stored numbers, and sum() adds them."
-        ],
-        "misconceptionResponses": [
-          {
-            "id": "missing_key_raises",
-            "response": "Square brackets raise KeyError when the key is absent. Use get(key, default) when a missing key is allowed."
-          },
-          {
-            "id": "dict_has_no_add",
-            "response": "A dictionary has no add method. Store an entry with ages[key] = value."
-          },
-          {
-            "id": "items_gives_keys",
-            "response": "items() gives key and value pairs. keys() gives the keys alone."
-          }
         ]
       }
     },
@@ -559,9 +507,6 @@
             ],
             "correctIndex": 2,
             "explanation": "\"w\" starts a new file and replaces old content.",
-            "misconceptions": {
-              "1": "append_keeps_old"
-            },
             "choiceFeedback": {
               "0": "\"r\" reads an existing file.",
               "1": "\"a\" adds to the end and keeps the old content.",
@@ -579,9 +524,6 @@
             ],
             "correctIndex": 1,
             "explanation": "with closes the file when the block ends, even when a line fails.",
-            "misconceptions": {
-              "0": "with_is_about_speed"
-            },
             "choiceFeedback": {
               "0": "with is about closing the file reliably, not speed.",
               "2": "Lines keep the newlines the file already holds.",
@@ -599,9 +541,6 @@
             ],
             "correctIndex": 1,
             "explanation": "Each line keeps its newline, so strip() is usually the next step.",
-            "misconceptions": {
-              "0": "line_has_no_newline"
-            },
             "choiceFeedback": {
               "0": "The newline is still there until strip() removes it.",
               "2": "None appears only when the file is exhausted.",
@@ -613,20 +552,6 @@
           "splitlines() gives the lines without their newline characters.",
           "Convert each line with int() before adding it to a total.",
           "write does not add a newline, so end the returned text with a newline."
-        ],
-        "misconceptionResponses": [
-          {
-            "id": "append_keeps_old",
-            "response": "Mode \"a\" adds to the end and keeps the old content. Mode \"w\" replaces the file."
-          },
-          {
-            "id": "with_is_about_speed",
-            "response": "with is about closing the file reliably when the block ends, not about speed."
-          },
-          {
-            "id": "line_has_no_newline",
-            "response": "A line read from a file keeps its newline character. Call strip() before converting or comparing."
-          }
         ]
       }
     },
@@ -764,9 +689,6 @@
             ],
             "correctIndex": 0,
             "explanation": "The text is the right type but not a valid number, so int() raises ValueError.",
-            "misconceptions": {
-              "1": "wrong_error_type"
-            },
             "choiceFeedback": {
               "1": "TypeError appears when the type itself is wrong, such as adding text to a number.",
               "2": "KeyError comes from a missing dictionary key.",
@@ -784,9 +706,6 @@
             ],
             "correctIndex": 0,
             "explanation": "except names the error it handles and runs only when that error is raised.",
-            "misconceptions": {
-              "2": "except_raises"
-            },
             "choiceFeedback": {
               "1": "The program carries on after the matching except block.",
               "2": "except handles an error. It does not raise one.",
@@ -804,9 +723,6 @@
             ],
             "correctIndex": 0,
             "explanation": "A bare except hides every mistake, so a typo looks like a handled case.",
-            "misconceptions": {
-              "1": "bare_except_slower"
-            },
             "choiceFeedback": {
               "1": "The problem is the errors it hides, not speed.",
               "2": "Closing files is the job of with, not except.",
@@ -818,20 +734,6 @@
           "Wrap the risky call in try and name only the error you expect.",
           "Return the fallback from inside except, so the function still returns a value.",
           "ZeroDivisionError comes from a zero denominator. IndexError comes from a missing position."
-        ],
-        "misconceptionResponses": [
-          {
-            "id": "wrong_error_type",
-            "response": "int(\"ten\") raises ValueError, because the text is not a valid number. TypeError is for a wrong type, such as adding text to a number."
-          },
-          {
-            "id": "except_raises",
-            "response": "except handles an error that was raised. It never raises one itself."
-          },
-          {
-            "id": "bare_except_slower",
-            "response": "The cost of a bare except is hidden bugs, not speed. Name the error you can recover from."
-          }
         ]
       }
     },
@@ -973,9 +875,6 @@
             ],
             "correctIndex": 1,
             "explanation": "from math import sqrt brings one name into the file.",
-            "misconceptions": {
-              "0": "attribute_needs_module"
-            },
             "choiceFeedback": {
               "0": "sqrt is a name inside math, so import math and use math.sqrt, or use the from form.",
               "2": "A dot is used to reach a name after import, not inside the import line.",
@@ -993,9 +892,6 @@
             ],
             "correctIndex": 1,
             "explanation": "randint includes both ends, so 1, 2 and 3 are all possible.",
-            "misconceptions": {
-              "0": "randint_excludes_end"
-            },
             "choiceFeedback": {
               "0": "randint includes the last value as well as the first.",
               "2": "The range starts at the first argument, which is 1 here.",
@@ -1013,9 +909,6 @@
             ],
             "correctIndex": 1,
             "explanation": "Subtracting dates gives a timedelta, and its days field is the number of whole days.",
-            "misconceptions": {
-              "2": "timedelta_has_no_days"
-            },
             "choiceFeedback": {
               "0": "The subtraction gives a timedelta, not a number you can compare directly.",
               "2": "A date has no days field. The timedelta from the subtraction does.",
@@ -1027,20 +920,6 @@
           "Import with import math and call math.sqrt, or import the name with from math import sqrt.",
           "random.randint includes both ends, so randint(1, 6) can reach 6.",
           "Subtract two dates to get a timedelta, then read its days field."
-        ],
-        "misconceptionResponses": [
-          {
-            "id": "attribute_needs_module",
-            "response": "sqrt lives inside math. Either import math and call math.sqrt, or import the name with from math import sqrt."
-          },
-          {
-            "id": "randint_excludes_end",
-            "response": "random.randint includes both ends, so randint(1, 3) can return 1, 2 or 3."
-          },
-          {
-            "id": "timedelta_has_no_days",
-            "response": "A date has no days field. Subtracting two dates gives a timedelta, and that object has the days field."
-          }
         ]
       }
     }

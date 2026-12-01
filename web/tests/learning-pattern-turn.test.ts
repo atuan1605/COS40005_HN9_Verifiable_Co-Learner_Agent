@@ -154,9 +154,7 @@ describe('the learning pattern in the turn', () => {
     for (const decision of recorded) {
       expect(decision.moduleId).toBe('getting_started')
       expect(decision.learningPattern?.weakSpots).toEqual([])
-      expect(decision.learningPattern?.misconceptionSightings).toEqual([
-        { misconceptionId: 'missing_quotes', count: 1, lastSeen: expect.any(String) },
-      ])
+      expect(decision.learningPattern).not.toHaveProperty('misconceptionSightings')
     }
   })
 
@@ -222,6 +220,7 @@ describe('the learning pattern in the turn', () => {
     const submissions = createMemorySubmissionStore()
     const conversation = store()
     await submit(misquoted, conversation, { submissions })
+    await submit(misquoted, conversation, { submissions })
     await handleTurn({
       sessionStudentId: student,
       body: { event: 'message', text: 'Why does print(Hello) fail?' },
@@ -231,6 +230,7 @@ describe('the learning pattern in the turn', () => {
     })
 
     expect(prompts[0]).toContain('Learning pattern')
-    expect(prompts[0]).toContain('missing_quotes')
+    expect(prompts[0]).toContain('getting_started, 2 unresolved')
+    expect(prompts[0]).not.toContain('Misconception')
   })
 })

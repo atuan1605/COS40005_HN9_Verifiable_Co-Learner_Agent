@@ -731,12 +731,7 @@ describe('turn endpoint', () => {
         'Join two pieces of text with +. A space is text as well: " ".',
         'Return the text you built. A comment starts with # and does not change what is returned.',
       ])
-      expect(exchange.context.misconceptionResponses).toEqual([
-        {
-          id: 'missing_quotes',
-          response: 'The words are missing their quotes, so Python looks for a variable instead of using the text. Put the text between quotes.',
-        },
-      ])
+      expect(exchange.context).not.toHaveProperty('misconceptionResponses')
       expect(exchange.context.exercise).toEqual({
         id: 'say_hello',
         title: 'Say hello',
@@ -1555,8 +1550,7 @@ describe('turn endpoint', () => {
     // advance only towards a module the course has and the student is not in.
     // The resume point keeps the student on Getting Started all the same.
     const evidence = createMemoryEvidenceStore()
-    // The misconception reply below names one the quiz answers show, so the
-    // VerifyShield approves it as asked.
+    // A wrong quiz answer from earlier; none of the replies below explains it.
     const quizAnswers = createMemoryQuizAnswerStore()
     await quizAnswers.record({
       studentId: signedInStudent,

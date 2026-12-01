@@ -1,11 +1,11 @@
 import { createClient } from '@supabase/supabase-js'
-import type { LearningPlan, PlanStep, PlanStepKind } from '../learning-plan'
+import { planStepKey, type LearningPlan, type PlanStep, type PlanStepKind } from '../learning-plan'
 import type { LearningPlanStore } from './learning-plan-store'
 
 export const learningPlanColumns = 'module_id, revision, steps, current_step, agreed_at, created_at, trigger, decision_turn_id'
 
 const studentIdPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
-const kinds: readonly PlanStepKind[] = ['materials', 'quiz', 'exercise', 'misconception', 'approach', 'try', 'review_mistakes']
+const kinds: readonly PlanStepKind[] = ['materials', 'quiz', 'exercise', 'approach', 'try', 'review_mistakes']
 
 // Scoped to one course: it reads and writes only that course's rows.
 export function createSupabaseLearningPlanStore(options: {
@@ -64,27 +64,52 @@ export interface LearningPlanRow {
 }
 
 export function presentPlan(row: LearningPlanRow): LearningPlan {
+  const stored = stepsFrom(row.steps)
+  const { steps, currentStep } = currentSteps(stored, Number(row.current_step))
   return {
     moduleId: row.module_id,
     revision: Number(row.revision),
-    steps: stepsFrom(row.steps),
-    currentStep: Number(row.current_step),
+    steps,
+    currentStep,
     agreedAt: row.agreed_at,
     createdAt: row.created_at,
     trigger: row.trigger,
     decisionTurnId: row.decision_turn_id,
+    ...(stored.length > 0 && steps.length === 0 ? { allStepsRetired: true as const } : {}),
   }
 }
 
-function stepsFrom(value: unknown): PlanStep[] {
+// A step kept before the misconception library was retired (ADR 0015). It
+// pointed at content that no longer exists, so it is left out when the plan is
+// read rather than standing in for a review the plan never made.
+const retiredKind = 'misconception'
+
+// The steps a stored plan still has, each once, and the current step counted
+// over them: the steps before it that are left out no longer count.
+function currentSteps(stored: readonly (PlanStep | null)[], currentStep: number): { steps: PlanStep[], currentStep: number } {
+  const steps: PlanStep[] = []
+  const seen = new Set<string>()
+  let current = 0
+  stored.forEach((step, index) => {
+    if (!step || seen.has(planStepKey(step))) return
+    seen.add(planStepKey(step))
+    steps.push(step)
+    if (index < currentStep) current += 1
+  })
+  return { steps, currentStep: current }
+}
+
+// A retired step reads as null, for currentSteps to leave out.
+function stepsFrom(value: unknown): (PlanStep | null)[] {
   if (!Array.isArray(value)) throw new Error('A learning plan row has steps that are not a list.')
   return value.map((item) => {
     if (typeof item !== 'object' || item === null) throw new Error('A learning plan row has a step that is not a record.')
-    if (!('kind' in item) || typeof item.kind !== 'string' || !kinds.includes(item.kind as PlanStepKind)) {
-      throw new Error('A learning plan row has a step with an unexpected kind.')
-    }
     if (!('ref' in item) || typeof item.ref !== 'string') {
       throw new Error('A learning plan row has a step without its ref.')
+    }
+    if ('kind' in item && item.kind === retiredKind) return null
+    if (!('kind' in item) || typeof item.kind !== 'string' || !kinds.includes(item.kind as PlanStepKind)) {
+      throw new Error('A learning plan row has a step with an unexpected kind.')
     }
     return { kind: item.kind as PlanStepKind, ref: item.ref }
   })

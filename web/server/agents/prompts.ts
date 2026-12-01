@@ -31,7 +31,7 @@ export const teacherProposeInstructions = [
   `${listMoves(teacherScopedMoves, 'and')} need a scope.`,
   'Scope is the module id the question is about, taken from the course roadmap, or out_of_course.',
   'The prompt shows the plan in force, which step the student is on and what happened since the plan was last revised.',
-  'When the prompt shows a Study suggestion, the student has been told that next step. Keep teaching, hinting and naming misconceptions, but do not advise the opposite, and propose advance_to_module only to another module the suggestion itself names, and not at all when it keeps the student on this module.',
+  'When the prompt shows a Study suggestion, the student has been told that next step. Keep teaching, hinting and explaining mistakes, but do not advise the opposite, and propose advance_to_module only to another module the suggestion itself names, and not at all when it keeps the student on this module.',
   'Propose revise_plan, with the steps of the new plan, only when that section lists a trigger, and use only ids the prompt lists.',
   'Propose continue_plan to check in on the current step of the plan, for example when the student has been quiet.',
   'Propose a review_mistakes step, with an empty ref, only when the prompt shows this module as a weak spot.',
@@ -52,12 +52,11 @@ export const teacherPlanInstructions = [
   'The student has just opened a module and has no plan for it. Propose one.',
   'Reply with the propose_plan move, or proposal null when you cannot.',
   'A plan has one to five steps, in the order the student should do them.',
-  'Each step has a kind and a ref. materials takes an empty ref. quiz takes a quiz question id. exercise takes an exercise id. misconception takes a misconception id.',
+  'Each step has a kind and a ref. materials takes an empty ref. quiz takes a quiz question id. exercise takes an exercise id.',
   'approach takes an exercise id and asks the student to write their approach to it in plain words before coding; try takes the same exercise id and asks them to run their approach. Put approach before try.',
   'review_mistakes takes an empty ref and asks the student to revisit the unresolved mistakes in this module. Include it only when the learning pattern lists this module as a weak spot.',
   'Use only ids listed in the prompt.',
   'Choose a route for this student: use their learning pattern, and leave room for practice.',
-  'Include a misconception step only for a misconception the learning pattern lists as a weak spot.',
   'Every step must point at the module the student opened.',
   dataRule,
 ].join(' ')
@@ -168,8 +167,7 @@ function choiceLetter(index: number): string {
 // correct choice can never appear here. The Teacher's lines carry the
 // explanation; the Deskmate's do not.
 function quizResultLine(result: AnsweredQuizResult | DeskmateQuizResult): string {
-  const misconception = result.misconceptionId ? `, misconception ${result.misconceptionId}` : ''
-  return `${result.prompt} — chose ${choiceLetter(result.choice)}, answer ${choiceLetter(result.correctIndex)}, ${result.correct ? 'correct' : 'wrong'}${misconception}`
+  return `${result.prompt} — chose ${choiceLetter(result.choice)}, answer ${choiceLetter(result.correctIndex)}, ${result.correct ? 'correct' : 'wrong'}`
 }
 
 function quizLines<Result>(results: readonly Result[], line: (result: Result) => string): string[] {
@@ -196,10 +194,6 @@ function learningPatternLines(context: TeacherContext): string[] {
       + (pattern.weakSpots.length
         ? pattern.weakSpots.map(spot =>
             `${spot.moduleId}, ${spot.count} unresolved, last seen ${spot.lastSeen}, on ${spot.targets.map(targetLabel).join(' and ')}`).join('; ')
-        : none),
-    'Misconceptions seen (misconception, times seen, last seen): '
-      + (pattern.misconceptionSightings.length
-        ? pattern.misconceptionSightings.map(spot => `${spot.misconceptionId}, ${spot.count}x, last seen ${spot.lastSeen}`).join('; ')
         : none),
     'Recurring errors: '
       + (pattern.recurringErrors.length
@@ -243,7 +237,6 @@ function planLines(context: TeacherContext, move?: Move): string[] {
     ...(weakSpotFor(context.learningPattern, context.moduleId)
       ? ['review_mistakes, with an empty ref, for the unresolved mistakes in this module']
       : []),
-    ...context.misconceptionResponses.map(response => `misconception ${response.id}`),
   ]
 }
 
@@ -276,12 +269,6 @@ export function teacherPrompt(context: TeacherContext, move?: Move): string {
     materialsText(context.materials),
     '',
     ...hintLadderLines(context.hintLadder, move),
-    '',
-    'Misconception responses',
-    ...context.misconceptionResponses.map(response => `${response.id}: ${response.response}`),
-    '',
-    'Misconceptions the student\'s work shows',
-    ...(context.codeFindings.length > 0 ? context.codeFindings : ['none']),
     ...learningPatternLines(context),
     ...planLines(context, move),
     ...studySuggestionLines(context),
@@ -339,9 +326,6 @@ export function teacherPlanPrompt(context: TeacherContext): string {
     '',
     'Quiz questions',
     ...context.quiz.map(question => `${question.id}: ${question.prompt}`),
-    '',
-    'Misconceptions',
-    ...context.misconceptionResponses.map(response => `${response.id}: ${response.response}`),
     '',
     'Propose a learning plan for this module.',
   ].join('\n')

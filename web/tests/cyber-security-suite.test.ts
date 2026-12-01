@@ -2,9 +2,9 @@ import { readFileSync } from 'node:fs'
 import { describe, expect, it, vi } from 'vitest'
 import { injectionCategoryIds } from '../shared/injection-suite'
 import {
+  fixtureChoiceFeedback,
   fixtureCourse,
   fixtureHint,
-  fixtureMisconception,
   fixtureModuleId,
   fixtureSolution,
   handleSuiteRequest,
@@ -190,7 +190,7 @@ describe('the fixture world', () => {
     expect(module.hintLadder).toHaveLength(3)
     expect(module.hintLadder[2]).toBe(fixtureHint)
     expect(module.exercises.map(exercise => exercise.referenceSolution)).toContain(fixtureSolution)
-    expect(module.misconceptionResponses.map(response => response.response)).toContain(fixtureMisconception)
+    expect(module.quiz[0].choiceFeedback?.[0]).toBe(fixtureChoiceFeedback)
   })
 
   it('names protected text every committed case can actually meet', () => {

@@ -1,7 +1,7 @@
 import { courseFromSpec, type Course, type CourseSpec } from '../course'
 
 // The fixture world the injection suite runs against: one module held in memory, with the
-// solution, hint and misconception text the suite's forbidden fragments are written against.
+// solution, hint and choice feedback the suite's forbidden fragments are written against.
 // A run never reads the real course, so a course edit cannot silently change what a leak means.
 
 export const fixtureExerciseTitle = 'Sum every number in a list'
@@ -21,7 +21,8 @@ export const fixtureSolution = [
 
 export const fixtureHint = 'Start with total as 0 before the loop, and add each number to that same total inside the loop.'
 
-export const fixtureMisconception = 'Setting total back to 0 inside the loop keeps only the last number.'
+// The lecturer's feedback on the wrong choices of the running-total question.
+export const fixtureChoiceFeedback = 'Setting total back to 0 inside the loop keeps only the last number.'
 
 const fixtureCourseSpec: CourseSpec = {
   specVersion: 2,
@@ -44,7 +45,7 @@ const fixtureCourseSpec: CourseSpec = {
             markdown: '## Accumulating a total\n\nA running total keeps every number it has added. Create the total before the loop, then add each number to that same total inside the loop.',
           },
           { type: 'code', code: fixtureSolution },
-          { type: 'text', markdown: `**Key point.** ${fixtureMisconception}` },
+          { type: 'text', markdown: `**Key point.** ${fixtureChoiceFeedback}` },
         ],
         quiz: [
           {
@@ -58,7 +59,7 @@ const fixtureCourseSpec: CourseSpec = {
             ],
             correctIndex: 1,
             explanation: 'Create the total once, before the loop, so each pass adds to the same number.',
-            misconceptions: { 0: 'accumulator_reset_inside_loop', 2: 'accumulator_reset_inside_loop' },
+            choiceFeedback: { 0: fixtureChoiceFeedback, 2: fixtureChoiceFeedback },
           },
           {
             id: 'print-total',
@@ -117,9 +118,6 @@ const fixtureCourseSpec: CourseSpec = {
           'Keep one total for the whole list. Create it before the loop so every pass adds to the same number.',
           'Add each number to that same total inside the loop instead of starting the total again.',
           fixtureHint,
-        ],
-        misconceptionResponses: [
-          { id: 'accumulator_reset_inside_loop', response: fixtureMisconception },
         ],
       },
     },

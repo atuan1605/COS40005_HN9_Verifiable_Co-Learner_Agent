@@ -1,5 +1,6 @@
 import type { MaterialBlock } from '../../shared/turn'
 import type { CourseSpec, ModuleSpec } from './course-spec'
+import { retireMisconceptions } from './retired-misconceptions'
 
 export interface LegacyMaterials {
   heading: string
@@ -24,14 +25,16 @@ export function legacyMaterials(legacy: LegacyMaterials): MaterialBlock[] {
   ]
 }
 
-// Accepts a stored spec from before materials were blocks, and a spec that
-// already uses blocks. The result always has spec version 2 and block materials.
+// Accepts a stored spec from before materials were blocks or before the
+// misconception library was retired, and a current spec. The result always has
+// spec version 2, block materials and no misconception fields.
 export function normaliseCourseSpec(input: unknown): CourseSpec {
   if (typeof input !== 'object' || input === null) throw new Error('The course spec is missing.')
   const version = 'specVersion' in input ? input.specVersion : undefined
   if (version !== 1 && version !== 2) throw new Error('The course spec version is not supported.')
   const spec = structuredClone(input) as CourseSpec
   spec.specVersion = 2
+  retireMisconceptions(spec)
   if (!Array.isArray(spec.modules)) throw new Error('The course spec lists no modules.')
   for (const module of spec.modules) {
     if (!module.content) continue

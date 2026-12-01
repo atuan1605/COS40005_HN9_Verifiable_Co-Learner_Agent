@@ -13,7 +13,6 @@ export interface PlanTargets {
   materials: number
   exerciseIds: readonly string[]
   questionIds: readonly string[]
-  misconceptionIds: readonly string[]
 }
 
 // Every field is required: a rule that read an optional field would be
@@ -36,9 +35,6 @@ export interface TurnSnapshot {
   // What the current module holds, so a plan step that points at nothing or at
   // another module is dropped.
   planTargets: PlanTargets
-  // The misconceptions the student's learning pattern keeps meeting. A plan
-  // step may revisit one of these, and only one of these.
-  seenMisconceptionIds: readonly string[]
   // Whether a plan is in force for the module, and what happened since its
   // latest revision that a revision could answer.
   planInForce: boolean
@@ -163,8 +159,8 @@ function rule(
 
 // A plan has one to five steps, and every step must point at the module the
 // student is on: its materials, one of its quiz questions, one of its
-// exercises, or a misconception the module names and the learning pattern
-// calls a weak spot. A step that points elsewhere is dropped; a plan with no
+// exercises, or a review of its unresolved mistakes while the learning pattern
+// calls it a weak spot. A step that points elsewhere is dropped; a plan with no
 // steps left, like one that was empty or too long to begin with, is blocked.
 function planDowngrade(
   proposal: Proposal,
@@ -257,8 +253,7 @@ function stepFits(
   // The review step points at the module, so it carries no target of its own.
   if (step.kind === 'review_mistakes') return snapshot.moduleWeakSpot && step.ref === ''
   if (step.kind === 'quiz') return targets.questionIds.includes(step.ref)
-  if (step.kind === 'exercise' || step.kind === 'approach' || step.kind === 'try') return targets.exerciseIds.includes(step.ref)
-  return targets.misconceptionIds.includes(step.ref) && snapshot.seenMisconceptionIds.includes(step.ref)
+  return targets.exerciseIds.includes(step.ref)
 }
 
 function scopeDowngrade(

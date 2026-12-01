@@ -40,7 +40,7 @@ const roles = [
     name: 'Teacher agent',
     portrait: '/portraits/teacher.png',
     frame: 'border-brand-200 bg-brand-50 shadow-[2px_2px_0_0_var(--color-brand-300)]',
-    text: 'Knows the full content of the module you are on. The only agent that explains, corrects a misconception or suggests moving on.',
+    text: 'Knows the full content of the module you are on. The only agent that teaches, explains a mistake you just made or suggests moving on.',
   },
   {
     name: 'Deskmate agent',

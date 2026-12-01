@@ -7,11 +7,11 @@ import { z } from 'zod'
 const scope = z.string().min(1)
 
 // One step of a proposed learning plan: the kind of module content it points
-// at, and the quiz question, exercise or misconception id (empty for the
-// materials step). The VerifyShield drops a step the module or the learning
-// pattern does not support.
+// at, and the quiz question or exercise id (empty for the materials and review
+// steps). The VerifyShield drops a step the module or the learning pattern does
+// not support.
 export const planStepSchema = z.object({
-  kind: z.enum(['materials', 'quiz', 'exercise', 'misconception', 'approach', 'try', 'review_mistakes']),
+  kind: z.enum(['materials', 'quiz', 'exercise', 'approach', 'try', 'review_mistakes']),
   ref: z.string(),
 })
 
