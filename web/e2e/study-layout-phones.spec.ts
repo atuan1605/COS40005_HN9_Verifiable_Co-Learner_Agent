@@ -112,7 +112,7 @@ test('uses one full-height panel on a phone and reaches every control', async ({
     for (const tab of [
       page.getByRole('tab', { name: 'Roadmap', exact: true }),
       workingTab,
-      page.getByRole('tab', { name: 'Conversation', exact: true }),
+      page.getByRole('tab', { name: 'Teacher Conversation', exact: true }),
     ]) {
       await expectTapTarget(tab)
     }
@@ -122,9 +122,9 @@ test('uses one full-height panel on a phone and reaches every control', async ({
     await expectOnlyPanel(page, 'roadmap')
     await expectNoDocumentScroll(page)
 
-    await page.getByRole('tab', { name: 'Conversation', exact: true }).click()
+    await page.getByRole('tab', { name: 'Teacher Conversation', exact: true }).click()
     await expectOnlyPanel(page, 'conversation')
-    await expect(conversation(page).getByRole('heading', { name: 'Conversation', exact: true })).toBeVisible()
+    await expect(conversation(page).getByRole('heading', { name: 'Teacher Conversation', exact: true })).toBeVisible()
     const composer = page.getByRole('textbox', { name: 'Message' })
     const send = page.getByRole('button', { name: 'Send', exact: true })
     await expectReachable(page, composer)
@@ -136,7 +136,7 @@ test('uses one full-height panel on a phone and reaches every control', async ({
     await composer.fill('still typing')
     await page.getByRole('tab', { name: 'Roadmap', exact: true }).click()
     await expectOnlyPanel(page, 'roadmap')
-    await page.getByRole('tab', { name: 'Conversation', exact: true }).click()
+    await page.getByRole('tab', { name: 'Teacher Conversation', exact: true }).click()
     await expect(composer).toHaveValue('still typing')
     await composer.fill('')
 
@@ -160,7 +160,7 @@ test('uses one full-height panel on a phone and reaches every control', async ({
   }
 
   await page.setViewportSize({ width: 390, height: 420 })
-  await page.getByRole('tab', { name: 'Conversation', exact: true }).click()
+  await page.getByRole('tab', { name: 'Teacher Conversation', exact: true }).click()
   await expectOnlyPanel(page, 'conversation')
   await expectReachable(page, page.getByRole('textbox', { name: 'Message' }))
   await expectReachable(page, page.getByRole('button', { name: 'Send', exact: true }))
@@ -171,7 +171,7 @@ test('shows a reply that arrives on another tab and Open in Learn returns to the
   test.setTimeout(120_000)
   await openWorkspace(page, { width: 390, height: 800 })
   await page.getByRole('button', { name: 'Practice', exact: true }).click()
-  await page.getByRole('tab', { name: 'Conversation', exact: true }).click()
+  await page.getByRole('tab', { name: 'Teacher Conversation', exact: true }).click()
 
   let release = () => {}
   const gate = new Promise<void>((resolve) => {
@@ -216,10 +216,10 @@ test('shows a reply that arrives on another tab and Open in Learn returns to the
     await expect(page.getByRole('heading', { name: 'A first program', exact: true })).toBeVisible()
     await expect(page.getByRole('textbox', { name: 'Python editor' })).toBeHidden()
 
-    await page.getByRole('tab', { name: 'Conversation', exact: true }).click()
+    await page.getByRole('tab', { name: 'Teacher Conversation', exact: true }).click()
     await page.getByRole('link', { name: 'Progress map', exact: true }).click()
     await page.getByRole('link', { name: 'Study', exact: true }).click()
-    await expect(page.getByRole('tab', { name: 'Conversation', exact: true })).toHaveAttribute('aria-selected', 'true')
+    await expect(page.getByRole('tab', { name: 'Teacher Conversation', exact: true })).toHaveAttribute('aria-selected', 'true')
     await expectOnlyPanel(page, 'conversation')
     await expect(conversation(page).getByText(teacherReply, { exact: true })).toBeVisible()
   }

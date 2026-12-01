@@ -1,6 +1,7 @@
 export const workspaceLayouts = [
   { id: 'study', name: 'Study' },
   { id: 'mindmap', name: 'Progress map' },
+  { id: 'weak-spots', name: 'Weak spots' },
 ] as const
 
 export type WorkspaceLayoutId = (typeof workspaceLayouts)[number]['id']

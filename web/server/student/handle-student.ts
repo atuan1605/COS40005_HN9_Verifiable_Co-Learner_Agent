@@ -125,7 +125,7 @@ export async function handleStudent(request: StudentHandlerRequest): Promise<Stu
   }
   if (event === 'layout_switched') {
     const layout = field(body, 'layout')
-    if (layout !== 'study' && layout !== 'mindmap') throw new StudentRequestError('Choose the Study layout or the Mindmap layout.')
+    if (layout !== 'study' && layout !== 'mindmap' && layout !== 'weak-spots') throw new StudentRequestError('Choose the Study, Mindmap or Weak spots layout.')
     await recordActivity(request, studentId, 'layout_switched', { layout }, request.courseId)
     return present(request, studentId)
   }
