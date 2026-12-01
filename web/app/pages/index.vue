@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import ConversationPanel from '~/components/workspace/ConversationPanel.vue'
 import CourseRoadmap from '~/components/workspace/CourseRoadmap.vue'
+import WeakSpotsBoard from '~/components/workspace/WeakSpotsBoard.vue'
 import MindmapNotes, { type NoteDraft } from '~/components/workspace/MindmapNotes.vue'
 import { shrinkImage } from '~/utils/shrink-image'
 import MindmapCanvas from '~/components/workspace/MindmapCanvas.vue'
@@ -314,7 +315,7 @@ const phonePanels = computed(() => layout.value === 'mindmap'
   : [
       { id: 'roadmap' as const, name: 'Roadmap' },
       { id: 'working' as const, name: 'Working area' },
-      { id: 'conversation' as const, name: 'Conversation' },
+      { id: 'conversation' as const, name: 'Teacher Conversation' },
     ])
 const phonePanel = ref<(typeof phonePanels.value)[number]['id']>('working')
 
@@ -337,6 +338,13 @@ function noteReply() {
 function choosePanel(panel: (typeof phonePanels.value)[number]['id']) {
   phonePanel.value = panel
   if (panel === 'conversation') conversationUnread.value = false
+}
+
+// Opening a module from the Weak spots layout goes back to Study on that module.
+async function openWeakSpotModule(moduleId: string) {
+  phonePanel.value = 'working'
+  await navigateTo(layoutTarget('study'))
+  await selectModule(moduleId)
 }
 
 async function openInLearn() {
@@ -641,7 +649,14 @@ function withCurrentModule(state: RedrawState, moduleId: string): RedrawState {
   }
 }
 
-function showWorkspace(state: RedrawState) {
+// Every state the page shows comes through here, so this is the one place that
+// fills in weak-spot cards a server from before the Weak spots layout did not send.
+function withWeakSpotCards(state: RedrawState): RedrawState {
+  return Array.isArray(state.weakSpotCards) ? state : { ...state, weakSpotCards: [] }
+}
+
+function showWorkspace(incoming: RedrawState) {
+  const state = withWeakSpotCards(incoming)
   if (workspace.value?.workingArea.moduleId !== state.workingArea.moduleId) pendingQuizPractice = null
   if (workspace.value?.workingArea.moduleId !== state.workingArea.moduleId
     || workspace.value?.workingArea.exercise.id !== state.workingArea.exercise.id) pendingSubmission = null
@@ -1204,6 +1219,7 @@ function initialsOf(name: string): string {
         </NuxtLink>
       </nav>
       <div class="flex shrink-0 items-center gap-2 md:gap-4 md:justify-self-end">
+        <NuxtLink to="/course-outline" class="inline-flex min-h-11 items-center text-xs font-medium leading-4 text-ink-700 underline-offset-2 hover:underline md:min-h-0">Course outline</NuxtLink>
         <div class="flex items-center gap-2 border-r border-ink-200 pr-2 md:pr-[13px]">
           <img
             v-if="portraitUrl"
@@ -1234,6 +1250,7 @@ function initialsOf(name: string): string {
       </div>
     </header>
     <div
+      v-show="layout !== 'weak-spots'"
       class="flex shrink-0 border-b border-ink-200 bg-paper md:hidden"
       role="tablist"
       aria-label="Panels"
@@ -1257,7 +1274,15 @@ function initialsOf(name: string): string {
         />
       </button>
     </div>
+    <WeakSpotsBoard
+      v-if="layout === 'weak-spots'"
+      class="min-h-0 min-w-0 flex-1"
+      :cards="workspace.weakSpotCards"
+      :selecting-module-id="selectingModuleId"
+      @open-module="openWeakSpotModule"
+    />
     <div
+      v-show="layout !== 'weak-spots'"
       class="min-h-0 min-w-0 flex-1"
       :class="layout === 'study'
         ? 'relative grid grid-cols-1 grid-rows-[minmax(0,1fr)] md:grid-cols-2 md:grid-rows-[auto_minmax(0,1fr)] lg:grid-cols-[var(--roadmap-width)_minmax(0,1fr)_var(--conversation-width)] lg:grid-rows-[minmax(0,1fr)]'

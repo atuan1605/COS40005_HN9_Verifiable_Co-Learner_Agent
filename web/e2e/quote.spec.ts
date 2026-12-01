@@ -64,7 +64,7 @@ test.describe('on a phone', () => {
     const ask = page.getByRole('button', { name: 'Ask', exact: true })
     await expect(ask).toBeVisible()
     await ask.tap()
-    await page.getByRole('tab', { name: 'Conversation', exact: true }).click()
+    await page.getByRole('tab', { name: 'Teacher Conversation', exact: true }).click()
     await expect(page.getByRole('button', { name: 'Remove quote' })).toBeVisible()
     expect(await sidewaysScroll(page)).toBe(false)
     expect(quoted.length).toBeGreaterThan(0)

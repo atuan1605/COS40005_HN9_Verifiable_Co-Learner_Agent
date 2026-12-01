@@ -61,6 +61,7 @@ describe('student handler', () => {
     { body: { event: 'module_opened', moduleId: 'getting_started' }, type: 'module_opened', payload: { moduleId: 'getting_started' } },
     { body: { event: 'mode_switched', mode: 'practice' }, type: 'mode_switched', payload: { mode: 'practice' } },
     { body: { event: 'layout_switched', layout: 'mindmap' }, type: 'layout_switched', payload: { layout: 'mindmap' } },
+    { body: { event: 'layout_switched', layout: 'weak-spots' }, type: 'layout_switched', payload: { layout: 'weak-spots' } },
   ] as const)('records one $type event', async ({ body, type, payload }) => {
     const { activity, call } = setup()
     await call(body)

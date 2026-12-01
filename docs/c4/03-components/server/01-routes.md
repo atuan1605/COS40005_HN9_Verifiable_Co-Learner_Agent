@@ -26,6 +26,7 @@ flowchart LR
     deleteRoute["<b>api/admin/security-records/[id].delete.ts</b><br/>DELETE /api/admin/security-records/:id"]:::comp
     outlineRoute["<b>routes/course-outline.get.ts</b><br/>GET /course-outline"]:::comp
     studentRoute["<b>api/student.post.ts</b><br/>POST /api/student"]:::comp
+    outlineRoute["<b>api/course-outline.get.ts</b><br/>GET /api/course-outline"]:::comp
     submissionRoute["<b>api/submission.post.ts</b><br/>POST /api/submission"]:::comp
   end
 
@@ -52,6 +53,8 @@ flowchart LR
   spa ==>|"read a submission"| submissionRoute
 
   turnRoute -->|"sessionStudentId"| studentId
+  outlineRoute -->|"sessionStudentId"| studentId
+  outlineRoute -->|"courseOutline, defaultCourseId"| course
   studentRoute -->|"sessionStudentId, sessionEmail"| studentId
   turnRoute -->|"handleTurn, streamTurn,<br/>UnknownExerciseError"| handleTurn
   studentRoute -->|"handleStudent,<br/>SignInRequiredError,<br/>StudentRequestError"| handleStudent
@@ -101,6 +104,7 @@ flowchart LR
 | File | Responsibility (from the code) |
 |---|---|
 | `routes/turn.post.ts` | Returns 401 when there is no session. Exercise selection and module preview skip model and shield settings. `message` and `submission` return an NDJSON stream. `run_finished` and `quiz_answer` stream when the client requests NDJSON and otherwise return JSON. The route passes the Supabase stores and running commit to `handleTurn` or `streamTurn`. For eligible messages it uses Vercel `waitUntil` to keep the invocation alive for analysis after the response finishes. The database stamps the course history entry on decisions. |
+| `api/course-outline.get.ts` | Returns 401 when there is no session; otherwise the published course's `courseOutline`. Reads nothing about the student and records nothing. |
 | `api/student.post.ts` | Returns 401 when there is no session and 400 for a rejected report. Builds the activity log, course, profile, mindmap and student-file stores and passes them to `handleStudent`. A preview is not selected here. |
 | `api/admin.post.ts` | Builds the admin request once (the confirmed email from the user record, read with the secret key, `adminEmails`, the env model settings, `verifyShield` and six Supabase stores, including the staff access log and the course store that names its modules) and dispatches on the body: a `role` event goes to `checkAdminRole` before the request is built, a `testConnection` event to `handleConnectionTest`, everything else to `handleAdmin`. A JWT email claim, the request body and user metadata are not the email. Maps `SignInRequiredError`, `ProductOwnerRequiredError`, `ModelSettingsError`, `AdminRequestError` and `AdminNotFoundError` to their `statusCode`. |
 | `api/staff/conversation.get.ts` | `GET ?studentNumber=&moduleId=`. Reads the confirmed email, builds the staff review, staff access log and course stores and calls `handleStaffConversation`; maps `StaffReviewError` to its status (401, 403, 404). Sent `Cache-Control: private, no-store`. See [server/15-staff-review.md](15-staff-review.md). |

@@ -240,6 +240,15 @@ export interface StudySuggestionView {
   action: StudySuggestionAction
 }
 
+// One weak spot as the student sees it: the module, how many mistakes are still
+// open there, and the exercises or quiz questions they sit on, in plain words.
+export interface WeakSpotCard {
+  moduleId: string
+  moduleName: string
+  count: number
+  targets: readonly string[]
+}
+
 export interface RedrawState {
   displayName: string
   course: string
@@ -250,6 +259,8 @@ export interface RedrawState {
   conversation: ConversationMessage[]
   // The learning pattern's weak spots in plain words, so the student knows what to work on.
   weakSpots: readonly string[]
+  // The same weak spots as cards for the Weak spots layout: one per module.
+  weakSpotCards: readonly WeakSpotCard[]
   progress: ProgressView
   // The plan the Teacher proposed for the current module, or null when there is none.
   learningPlan: LearningPlanView | null
