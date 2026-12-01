@@ -75,6 +75,7 @@ describe('model settings boundary', () => {
         apiKey: boundaryKey,
         baseUrl: 'https://example.test',
         modelName: 'boundary-model',
+        mode: 'shared',
       })
     }
     finally {

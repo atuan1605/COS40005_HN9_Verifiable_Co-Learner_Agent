@@ -32,7 +32,7 @@ test('marks Study as the current layout on the first visit', async ({ page }) =>
   await expect(mindmapCanvas).not.toHaveAttribute('aria-current', 'page')
   await expectIde(page)
 
-  await page.getByRole('heading', { name: 'Course roadmap', exact: true }).click()
+  await page.getByRole('complementary', { name: 'Course roadmap' }).getByRole('heading').first().click()
   await page.keyboard.press('ArrowRight')
   await page.keyboard.press('ArrowLeft')
   await expect(ide).toHaveAttribute('aria-current', 'page')
@@ -683,7 +683,9 @@ interface Box {
 
 async function panelBoxes(page: Page, layout: 'study' | 'mindmap') {
   const mindmap = layout === 'mindmap'
-  const mapHeading = page.getByRole('heading', { name: mindmap ? 'Progress map' : 'Course roadmap', exact: true })
+  const mapHeading = mindmap
+    ? page.getByRole('heading', { name: 'Progress map', exact: true })
+    : page.getByRole('complementary', { name: 'Course roadmap' }).getByRole('heading').first()
   const conversationPanel = mindmap
     ? page.getByRole('complementary', { name: 'Mindmap panel' })
     : page.getByRole('region', { name: 'Conversation', exact: true })

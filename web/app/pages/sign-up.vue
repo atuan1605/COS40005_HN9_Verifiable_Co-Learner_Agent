@@ -1,11 +1,11 @@
 <script setup lang="ts">
-import { isStudentEmail, studentEmailRule } from '#shared/student-email'
+import { isSignUpEmail, signUpEmailRule } from '#shared/sign-up-email'
 import { campuses, type Campus } from '#shared/campus'
 import { recordStudentActivity } from '~/activity/record'
 
 useHead({ title: 'Sign up' })
 
-// A new student signs up with their Swinburne student email: the server sends a
+// A new student signs up with any email address: the server sends a
 // 6-digit code there, and the account is made when the code is verified.
 const unreachableMessage = 'The sign-up service could not be reached. Check your connection and try again.'
 const wrongCodeMessage = 'That code is wrong or has expired. Codes last 5 minutes; ask for a new one.'
@@ -20,7 +20,7 @@ const confirmPassword = ref('')
 const minimumPasswordLength = 8
 
 function detailsProblem(): string {
-  if (!isStudentEmail(email.value)) return studentEmailRule
+  if (!isSignUpEmail(email.value)) return signUpEmailRule
   if (displayName.value.trim().length === 0) return 'Enter your name.'
   if (campus.value === '') return 'Choose your campus.'
   if (password.value.length < minimumPasswordLength) return `Use a password of at least ${minimumPasswordLength} characters.`
@@ -118,7 +118,7 @@ async function verifyCode() {
             Sign up
           </h1>
           <p v-if="step === 'email'" class="text-sm/5 text-muted">
-            Only Swinburne student emails ending in @student.swin.edu.au can sign up. We will email you a 6-digit code to confirm it.
+            Sign up with your email. We will email you a 6-digit code to confirm it.
           </p>
           <p v-else class="text-sm/5 text-muted">
             We emailed a 6-digit code to <strong class="font-medium text-default [overflow-wrap:anywhere]">{{ email }}</strong>. It expires after 5 minutes.
@@ -140,13 +140,13 @@ async function verifyCode() {
         </p>
         <div class="flex flex-col gap-4">
           <label v-if="step === 'email'" class="flex flex-col gap-1.5 text-xs font-medium leading-4 text-default">
-            <span>Student email</span>
+            <span>Email</span>
             <UInput
               v-model="email"
               type="email"
-              name="student-email"
+              name="email"
               autocomplete="email"
-              placeholder="104123456@student.swin.edu.au"
+              placeholder="you@example.com"
               required
               color="neutral"
               fixed

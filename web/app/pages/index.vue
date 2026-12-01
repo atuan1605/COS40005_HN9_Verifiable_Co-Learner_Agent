@@ -13,7 +13,7 @@ import { sessionStudentId, studentIdFromAuth } from '#shared/student-id'
 import { createDraftStore } from '~/drafts/store'
 import { type Arrangement, type Point } from '~/mindmap/arrangement'
 import { recordStudentActivity } from '~/activity/record'
-import { resolveWorkspaceLayout, workspaceLayoutCookie, workspaceLayoutCookieOptions, workspaceLayoutFrom, workspaceLayouts, type WorkspaceLayoutId } from '~/workspace/layout'
+import { clampStudyPanelWidth, initialStudyPanelWidths, resolveWorkspaceLayout, studyPanelBounds, type StudyPanel, workspaceLayoutCookie, workspaceLayoutCookieOptions, workspaceLayoutFrom, workspaceLayouts, type WorkspaceLayoutId } from '~/workspace/layout'
 
 interface SubmissionPayload {
   code: string
@@ -27,6 +27,7 @@ definePageMeta({
 async function signOut() {
   await useNuxtApp().$supabase.auth.signOut()
   portraitUrl.value = null
+  studyPanelWidths.value = initialStudyPanelWidths()
   await navigateTo('/sign-in')
 }
 
@@ -267,6 +268,43 @@ const submissionProgress = computed(() => {
 const liveDraft = ref<string | null>(null)
 const latestRun = ref<RunOutput | null>(null)
 const workingAreaExpanded = ref(true)
+// Session-only column widths: never saved or logged, reset on sign-out.
+const studyPanelWidths = useState('study-panel-widths', initialStudyPanelWidths)
+let panelDrag: { panel: StudyPanel, startX: number, startWidth: number } | null = null
+
+function setPanelWidth(panel: StudyPanel, value: number) {
+  studyPanelWidths.value = { ...studyPanelWidths.value, [panel]: clampStudyPanelWidth(panel, value) }
+}
+
+function startPanelResize(panel: StudyPanel, event: PointerEvent) {
+  panelDrag = { panel, startX: event.clientX, startWidth: studyPanelWidths.value[panel] }
+  ;(event.currentTarget as HTMLElement).setPointerCapture(event.pointerId)
+}
+
+function movePanelResize(event: PointerEvent) {
+  if (!panelDrag) return
+  // The roadmap grows rightwards; the conversation, on the right edge, grows leftwards.
+  const moved = event.clientX - panelDrag.startX
+  setPanelWidth(panelDrag.panel, panelDrag.startWidth + (panelDrag.panel === 'roadmap' ? moved : -moved))
+}
+
+function endPanelResize() {
+  panelDrag = null
+}
+
+function nudgePanelWidth(panel: StudyPanel, event: KeyboardEvent) {
+  const step = (event.shiftKey ? 40 : 10) * (panel === 'roadmap' ? 1 : -1)
+  const width = studyPanelWidths.value[panel]
+  if (event.key === 'ArrowLeft') setPanelWidth(panel, width - step)
+  else if (event.key === 'ArrowRight') setPanelWidth(panel, width + step)
+  else return
+  event.preventDefault()
+}
+
+const panelHandles = computed(() => [
+  { panel: 'roadmap' as const, label: 'Resize course roadmap', left: 'var(--roadmap-width)' },
+  { panel: 'conversation' as const, label: 'Resize conversation', left: 'calc(100% - var(--conversation-width))' },
+])
 const mindmapPanelChrome = 'lg:overflow-hidden lg:rounded-2xl lg:bg-paper lg:shadow-[0_0_0_1px_var(--color-ink-200),0px_12px_36px_-6px_rgba(15,23,42,0.12),0px_4px_12px_-2px_rgba(15,23,42,0.04)]'
 const phonePanels = computed(() => layout.value === 'mindmap'
   ? [
@@ -1222,10 +1260,34 @@ function initialsOf(name: string): string {
     <div
       class="min-h-0 min-w-0 flex-1"
       :class="layout === 'study'
-        ? 'grid grid-cols-1 grid-rows-[minmax(0,1fr)] md:grid-cols-2 md:grid-rows-[auto_minmax(0,1fr)] lg:grid-cols-[220px_minmax(0,1fr)_360px] lg:grid-rows-[minmax(0,1fr)]'
+        ? 'relative grid grid-cols-1 grid-rows-[minmax(0,1fr)] md:grid-cols-2 md:grid-rows-[auto_minmax(0,1fr)] lg:grid-cols-[var(--roadmap-width)_minmax(0,1fr)_var(--conversation-width)] lg:grid-rows-[minmax(0,1fr)]'
         : ['relative grid grid-cols-1 grid-rows-[minmax(0,1fr)] overflow-hidden bg-ink-50 md:grid-cols-2 lg:block',
            mindmapPanelOpen ? 'md:grid-rows-[minmax(17rem,45%)_minmax(0,1fr)]' : 'md:grid-rows-[minmax(0,1fr)]']"
+      :style="{ '--roadmap-width': `${studyPanelWidths.roadmap}px`, '--conversation-width': `${studyPanelWidths.conversation}px` }"
     >
+      <template v-if="layout === 'study'">
+        <div
+          v-for="handle in panelHandles"
+          :key="handle.panel"
+          role="separator"
+          aria-orientation="vertical"
+          :aria-label="handle.label"
+          :aria-valuenow="studyPanelWidths[handle.panel]"
+          :aria-valuemin="studyPanelBounds[handle.panel].min"
+          :aria-valuemax="studyPanelBounds[handle.panel].max"
+          tabindex="0"
+          class="group absolute inset-y-0 z-20 hidden w-2 -translate-x-1/2 cursor-col-resize touch-none outline-none lg:block"
+          :style="{ left: handle.left }"
+          @pointerdown="startPanelResize(handle.panel, $event)"
+          @pointermove="movePanelResize"
+          @pointerup="endPanelResize"
+          @pointercancel="endPanelResize"
+          @dblclick="setPanelWidth(handle.panel, studyPanelBounds[handle.panel].initial)"
+          @keydown="nudgePanelWidth(handle.panel, $event)"
+        >
+          <span class="mx-auto block h-full w-px bg-transparent transition-colors group-hover:bg-ink-300 group-focus-visible:bg-ink-500" />
+        </div>
+      </template>
       <MindmapCanvas
         v-if="layout === 'mindmap'"
         :modules="workspace.courseRoadmap"
@@ -1252,6 +1314,7 @@ function initialsOf(name: string): string {
         v-else
         class="md:col-span-2 md:row-start-1 lg:col-span-1 lg:col-start-1 lg:row-start-1"
         :class="phonePanel === 'roadmap' ? 'max-md:flex' : 'max-md:hidden'"
+        :course="workspace.course"
         :modules="workspace.courseRoadmap"
         :mastery-threshold="workspace.masteryThreshold"
         :progress="workspace.progress"

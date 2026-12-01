@@ -23,3 +23,23 @@ export function workspaceLayoutFrom(value: unknown): WorkspaceLayoutId | null {
 export function resolveWorkspaceLayout(requested: unknown, remembered: unknown): WorkspaceLayoutId {
   return workspaceLayoutFrom(requested) ?? workspaceLayoutFrom(remembered) ?? 'study'
 }
+
+// In the study layout the course roadmap and conversation columns can be dragged
+// wider or narrower on large screens. The widths live only in memory for the
+// session: they are not saved or logged, and signing out restores the defaults.
+export const studyPanelBounds = {
+  roadmap: { initial: 220, min: 180, max: 480 },
+  conversation: { initial: 360, min: 280, max: 640 },
+} as const
+
+export type StudyPanel = keyof typeof studyPanelBounds
+
+export function clampStudyPanelWidth(panel: StudyPanel, value: number): number {
+  const { initial, min, max } = studyPanelBounds[panel]
+  if (!Number.isFinite(value)) return initial
+  return Math.round(Math.min(max, Math.max(min, value)))
+}
+
+export function initialStudyPanelWidths(): Record<StudyPanel, number> {
+  return { roadmap: studyPanelBounds.roadmap.initial, conversation: studyPanelBounds.conversation.initial }
+}

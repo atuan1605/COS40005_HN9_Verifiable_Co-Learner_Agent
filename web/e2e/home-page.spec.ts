@@ -51,21 +51,21 @@ test('the About page fits every width and its controls are big enough to tap', a
   }
 })
 
-// Sign-up takes the student's details first and refuses a non-student address
+// Sign-up takes the student's details first and refuses a malformed address
 // before any code is sent.
-test('sign-up asks for name, campus and password, and only takes a student email', async ({ page }) => {
+test('sign-up asks for name, campus and password, and only takes a valid email', async ({ page }) => {
   await page.goto('/sign-in')
   await page.getByRole('link', { name: 'New student? Sign up' }).click()
   await expect(page.getByRole('heading', { name: 'Sign up' })).toBeVisible()
-  await page.getByLabel('Student email').fill('someone@gmail.com')
+  await page.getByLabel('Email', { exact: true }).fill('someone@gmail')
   await page.getByLabel('Name').fill('Test Student')
   await page.getByLabel('Campus').selectOption('Hanoi')
   await page.getByLabel('Password', { exact: true }).fill('long-enough-1')
   await page.getByLabel('Confirm password').fill('long-enough-1')
   await page.getByRole('button', { name: 'Send code' }).click()
-  await expect(page.getByRole('alert')).toContainText('@student.swin.edu.au')
+  await expect(page.getByRole('alert')).toContainText('Enter a valid email address')
 
-  await page.getByLabel('Student email').fill('104123456@student.swin.edu.au')
+  await page.getByLabel('Email', { exact: true }).fill('104123456@student.swin.edu.au')
   await page.getByLabel('Confirm password').fill('different-1')
   await page.getByRole('button', { name: 'Send code' }).click()
   await expect(page.getByRole('alert')).toHaveText('The two passwords do not match.')

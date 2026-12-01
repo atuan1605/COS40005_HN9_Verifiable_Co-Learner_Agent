@@ -5,6 +5,8 @@ import { courseProgress } from '#shared/course-progress'
 import ProgressPanel from './ProgressPanel.vue'
 
 const props = defineProps<{
+  // The course's name, shown as the panel's heading.
+  course: string
   modules: RoadmapModule[]
   masteryThreshold: number
   progress: ProgressView
@@ -63,11 +65,11 @@ function cardClass(module: RoadmapModule): string {
 </script>
 
 <template>
-  <aside class="h-full min-h-0 min-w-0 flex-col border-r border-ink-200 bg-ink-50/80 md:max-lg:block md:max-lg:h-auto md:max-lg:overflow-x-auto md:max-lg:overflow-y-hidden md:max-lg:border-r-0 md:max-lg:border-b lg:flex">
+  <aside aria-label="Course roadmap" class="h-full min-h-0 min-w-0 flex-col border-r border-ink-200 bg-ink-50/80 md:max-lg:block md:max-lg:h-auto md:max-lg:overflow-x-auto md:max-lg:overflow-y-hidden md:max-lg:border-r-0 md:max-lg:border-b lg:flex">
     <div class="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto p-4 md:max-lg:w-max md:max-lg:min-w-full md:max-lg:flex-none md:max-lg:flex-row md:max-lg:items-center md:max-lg:overflow-visible lg:gap-3 lg:px-3 lg:pt-0">
       <div class="flex items-center justify-between gap-2 md:max-lg:w-36 md:max-lg:shrink-0 md:max-lg:flex-col md:max-lg:items-start lg:sticky lg:top-0 lg:z-10 lg:-mx-3 lg:h-14 lg:shrink-0 lg:flex-col lg:items-start lg:justify-center lg:gap-0.5 lg:border-b lg:border-ink-200 lg:bg-paper lg:px-6">
-        <h2 class="text-xs leading-4 font-semibold tracking-[-0.2px] text-ink-800">
-          Course roadmap
+        <h2 class="max-w-full truncate text-xs leading-4 font-semibold tracking-[-0.2px] text-ink-800" :title="course">
+          {{ course }}
         </h2>
         <!-- On lg the count and the bar share one line, so the header keeps h-14 like its neighbours. -->
         <div class="flex min-w-0 shrink-0 flex-col gap-1 md:max-lg:w-full lg:w-full lg:flex-row lg:items-center lg:gap-2">
