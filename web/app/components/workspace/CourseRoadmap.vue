@@ -10,7 +10,6 @@ const props = defineProps<{
   modules: RoadmapModule[]
   masteryThreshold: number
   progress: ProgressView
-  weakSpots: readonly string[]
   pendingModuleId?: string
   // The module a select turn is opening, shown with a spinner.
   selectingModuleId?: string
@@ -34,6 +33,12 @@ function masteryPercent(module: RoadmapModule): number {
   return module.state === 'closed' ? 0 : Math.round(module.mastery * 100)
 }
 
+// A course spec usually names its parts "Part 1: First programs" already. Prefix the
+// number only when the name does not carry one, so the label never reads "Part 1: Part 1:".
+function partLabel(part: string, number: number): string {
+  return /^part\s+\d+/i.test(part.trim()) ? part.trim() : `Part ${number}: ${part}`
+}
+
 const groups = computed(() => {
   const grouped: { part: string, label: string, modules: RoadmapModule[] }[] = []
   for (const module of props.modules) {
@@ -41,7 +46,7 @@ const groups = computed(() => {
     if (!last || last.part !== module.part) {
       grouped.push({
         part: module.part,
-        label: `Part ${grouped.length + 1}: ${module.part}`,
+        label: partLabel(module.part, grouped.length + 1),
         modules: [module],
       })
     }
@@ -50,6 +55,19 @@ const groups = computed(() => {
     }
   }
   return grouped
+})
+
+// The syllabus facts come from the roadmap itself: the parts, the modules in each, and the
+// mastery rule. A module the spec lists without content is not counted as teaching.
+const syllabus = computed(() => {
+  const teaching = props.modules.filter(module => module.available)
+  return {
+    parts: groups.value.map(group => ({
+      label: group.label,
+      modules: group.modules.map(module => ({ id: module.id, name: module.name, summary: module.summary })),
+    })),
+    moduleCount: teaching.length,
+  }
 })
 
 function cardClass(module: RoadmapModule): string {
@@ -71,30 +89,75 @@ function cardClass(module: RoadmapModule): string {
         <h2 class="max-w-full truncate text-xs leading-4 font-semibold tracking-[-0.2px] text-ink-800" :title="course">
           {{ course }}
         </h2>
-        <!-- On lg the count and the bar share one line, so the header keeps h-14 like its neighbours. -->
-        <div class="flex min-w-0 shrink-0 flex-col gap-1 md:max-lg:w-full lg:w-full lg:flex-row lg:items-center lg:gap-2">
-          <p class="shrink-0 font-mono text-[10px] leading-[15px] text-ink-400">
-            {{ progressSummary.mastered }}/{{ progressSummary.total }} modules mastered
-          </p>
-          <div class="flex min-w-0 items-center gap-2 lg:flex-1">
-            <div
-              class="h-1.5 min-w-12 flex-1 overflow-hidden rounded-full bg-ink-100"
-              role="progressbar"
-              aria-label="Course progress"
-              :aria-valuenow="progressSummary.percent"
-              aria-valuemin="0"
-              aria-valuemax="100"
-            >
-              <div
-                class="h-full rounded-full bg-brand-500 transition-[width]"
-                :style="{ width: `${progressSummary.percent}%` }"
-              />
-            </div>
-            <span class="font-mono text-[10px] leading-[15px] text-ink-500">{{ progressSummary.percent }}%</span>
-          </div>
-        </div>
+        <p class="shrink-0 font-mono text-[10px] leading-[15px] text-ink-400">
+          Syllabus
+        </p>
       </div>
       <ul class="flex flex-col gap-1.5 md:max-lg:flex-row md:max-lg:flex-nowrap">
+        <li class="md:max-lg:w-72 md:max-lg:shrink-0">
+          <section
+            aria-label="Syllabus"
+            class="rounded-[6px] bg-paper px-3 py-3 shadow-[inset_0_0_0_1px_color-mix(in_oklab,var(--color-ink-200)_90%,transparent),0px_1px_1px_rgba(0,0,0,0.02)]"
+          >
+            <p class="font-mono text-[10px] leading-[15px] font-semibold tracking-[0.4px] text-ink-400 uppercase">
+              Syllabus
+            </p>
+            <h3 class="mt-0.5 text-xs leading-4 font-semibold text-ink-900 text-pretty">
+              {{ course }}
+            </h3>
+            <dl class="mt-2 grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1 text-[11px] leading-4">
+              <dt class="text-ink-500">
+                Structure
+              </dt>
+              <dd class="text-ink-800">
+                {{ syllabus.parts.length }} {{ syllabus.parts.length === 1 ? 'part' : 'parts' }}, {{ syllabus.moduleCount }} {{ syllabus.moduleCount === 1 ? 'module' : 'modules' }}
+              </dd>
+              <dt class="text-ink-500">
+                Mastery
+              </dt>
+              <dd class="text-ink-800">
+                {{ thresholdPercent }}% understanding and one passed exercise per module
+              </dd>
+              <dt class="text-ink-500">
+                Progress
+              </dt>
+              <dd class="flex min-w-0 items-center gap-2 text-ink-800">
+                <span class="shrink-0 font-mono text-[10px]">{{ progressSummary.mastered }}/{{ progressSummary.total }}</span>
+                <span
+                  class="h-1.5 min-w-8 flex-1 overflow-hidden rounded-full bg-ink-100"
+                  role="progressbar"
+                  aria-label="Course progress"
+                  :aria-valuenow="progressSummary.percent"
+                  aria-valuemin="0"
+                  aria-valuemax="100"
+                >
+                  <span
+                    class="block h-full rounded-full bg-brand-500 transition-[width]"
+                    :style="{ width: `${progressSummary.percent}%` }"
+                  />
+                </span>
+                <span class="shrink-0 font-mono text-[10px] text-ink-500">{{ progressSummary.percent }}%</span>
+              </dd>
+            </dl>
+            <h4 class="mt-3 text-[10px] font-semibold tracking-[0.4px] text-ink-400 uppercase">
+              Schedule of topics
+            </h4>
+            <ol class="mt-1 flex flex-col gap-1.5">
+              <li
+                v-for="part in syllabus.parts"
+                :key="part.label"
+                class="text-[11px] leading-4"
+              >
+                <p class="font-medium text-ink-800">
+                  {{ part.label }}
+                </p>
+                <p class="text-ink-500 text-pretty">
+                  {{ part.modules.map(module => module.name).join(' · ') }}
+                </p>
+              </li>
+            </ol>
+          </section>
+        </li>
         <template
           v-for="group in groups"
           :key="group.label"
@@ -208,10 +271,7 @@ function cardClass(module: RoadmapModule): string {
           </li>
         </template>
       </ul>
-      <ProgressPanel
-        :progress="progress"
-        :weak-spots="weakSpots"
-      />
+      <ProgressPanel :progress="progress" />
     </div>
   </aside>
 </template>

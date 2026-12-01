@@ -2,11 +2,10 @@
 import type { ProgressView } from '#shared/turn'
 
 // What the student has finished and where to focus. Mastery per module is the
-// roadmap's bar above; this adds the passed exercises with their attempts and the
-// weak spots in plain words. It shows nothing of the review signals or the activity log.
+// roadmap's bar above; this adds the passed exercises with their attempts. It shows
+// nothing of the review signals or the activity log.
 defineProps<{
   progress: ProgressView
-  weakSpots: readonly string[]
 }>()
 
 function attemptsLabel(attempts: number): string {
@@ -46,29 +45,6 @@ function attemptsLabel(attempts: number): string {
             <span class="block text-ink-400">{{ item.moduleName }}</span>
           </span>
           <span class="shrink-0 font-mono text-[10px] text-ink-500 tabular-nums">{{ attemptsLabel(item.attempts) }}</span>
-        </li>
-      </ul>
-    </div>
-    <div class="flex flex-col gap-1.5 lg:px-1">
-      <h4 class="text-xs leading-4 font-semibold text-ink-800">
-        Weak spots
-      </h4>
-      <p
-        v-if="weakSpots.length === 0"
-        class="text-[11px] leading-4 text-ink-500"
-      >
-        None found in your work so far.
-      </p>
-      <ul
-        v-else
-        class="flex flex-col gap-1.5"
-      >
-        <li
-          v-for="spot in weakSpots"
-          :key="spot"
-          class="rounded-[4px] border border-amber-200 bg-amber-50 px-2 py-1.5 text-[11px] leading-4 text-ink-700 text-pretty"
-        >
-          {{ spot }}
         </li>
       </ul>
     </div>
