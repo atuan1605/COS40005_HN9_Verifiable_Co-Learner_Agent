@@ -9,7 +9,7 @@ import type { StaffAccessEntry } from '../../shared/staff-review'
 import { verifyShieldEnabled, type VerifyShieldStore } from '../verify-shield'
 import { campusRule, isCampus, type Campus } from '../../shared/campus'
 import { isStudentNumber, studentNumberRule } from '../../shared/student-number'
-import type { ModelMode } from '../../shared/model-settings'
+import type { ModelMode, ModelSettingsView } from '../../shared/model-settings'
 
 export class SignInRequiredError extends Error {
   readonly statusCode = 401
@@ -56,17 +56,6 @@ export class AdminNotFoundError extends Error {
   }
 }
 
-export interface AdminModelView {
-  provider: 'real' | 'fake'
-  apiKeyMask: string
-  baseUrl: string
-  modelName: string
-  mode: ModelMode
-  teacherModelName?: string
-  coLearnerModelName?: string
-  saved: boolean
-}
-
 export interface AdminRequest {
   email: string | null
   adminEmails: string
@@ -86,7 +75,7 @@ export interface AdminRequest {
 }
 
 export interface AdminResponse {
-  model: AdminModelView
+  model: ModelSettingsView
   verifyShieldOn: boolean
   decisions: DecisionRecord[]
   // The hash chain, and only whether it still holds. The broken row stays in the database command.
@@ -399,25 +388,23 @@ function resolveModelChoiceOrThrow(settings: ModelSettings, options: Parameters<
   }
 }
 
-async function present(store: ModelSettingsStore, env: ModelSettings): Promise<AdminModelView> {
+async function present(store: ModelSettingsStore, env: ModelSettings): Promise<ModelSettingsView> {
   const saved = await store.read()
   const settings = saved ?? env
   const provider = settings.provider.trim().toLowerCase() || 'real'
   if (provider !== 'real' && provider !== 'fake') {
     throw new ModelSettingsError(`The model provider is "${provider}": name one of real, fake.`)
   }
-  return {
+  const view = {
     provider,
     apiKeyMask: maskApiKey(settings.apiKey.trim()),
     baseUrl: settings.baseUrl.trim().replace(/\/+$/, ''),
     modelName: settings.modelName.trim(),
-    mode: settings.mode ?? 'shared',
-    ...(settings.mode === 'perAgent' ? {
-      teacherModelName: settings.teacherModelName?.trim(),
-      coLearnerModelName: settings.coLearnerModelName?.trim(),
-    } : {}),
     saved: saved !== null,
   }
+  return settings.mode === 'perAgent'
+    ? { ...view, mode: 'perAgent', teacherModelName: settings.teacherModelName?.trim() ?? '', coLearnerModelName: settings.coLearnerModelName?.trim() ?? '' }
+    : { ...view, mode: 'shared' }
 }
 
 // The first few and last few characters are enough to recognise a key. A short

@@ -2,8 +2,8 @@
 import AdminHeader from '~/components/admin/AdminHeader.vue'
 import BusySpinner from '~/components/BusySpinner.vue'
 import { messageFrom } from '~/admin/message'
-import type { ModelMode } from '#shared/model-settings'
-import type { AdminPayload, ConnectionCheckView, ConnectionReportView } from '~/admin/decisions'
+import type { ConnectionCheck, ConnectionReport, ModelMode } from '#shared/model-settings'
+import type { AdminPayload } from '~/admin/decisions'
 
 definePageMeta({
   middleware: 'signed-in',
@@ -21,7 +21,7 @@ const saveError = ref('')
 const savedNotice = ref('')
 const testing = ref(false)
 const testError = ref('')
-const report = ref<ConnectionReportView | null>(null)
+const report = ref<ConnectionReport | null>(null)
 const verifyShieldOn = ref(true)
 const switching = ref(false)
 const switchError = ref('')
@@ -111,7 +111,7 @@ async function testConnection() {
   testing.value = true
   const fields = modelFields.value
   try {
-    const result = await $fetch<ConnectionReportView>('/api/admin', { method: 'POST', body: { event: 'testConnection', ...fields } })
+    const result = await $fetch<ConnectionReport>('/api/admin', { method: 'POST', body: { event: 'testConnection', ...fields } })
     if (fields === modelFields.value) report.value = result
   }
   catch (caught) {
@@ -122,7 +122,7 @@ async function testConnection() {
   }
 }
 
-function checkText(label: string, check: ConnectionCheckView): string {
+function checkText(label: string, check: ConnectionCheck): string {
   return check.ok
     ? `${label} answered in ${check.ms} ms.`
     : `${label} failed after ${check.ms} ms: ${check.error ?? 'the provider did not answer.'}`

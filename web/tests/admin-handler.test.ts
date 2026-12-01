@@ -887,6 +887,19 @@ describe('admin connection test', () => {
     expect(await store.read()).toBeNull()
   })
 
+  it('rejects a separate configuration when the Teacher supplies no proposal after tool-choice fallback', async () => {
+    const store = createMemoryModelSettingsStore()
+    const fallback = Response.json({ error: { message: 'This model requires tool_choice auto.' } }, { status: 400 })
+    const provider = scriptedConnection(['Ready.', fallback, { toolCall: '{"proposal":null}' }, '{"status":"ok"}'])
+
+    await expect(handleAdmin(ownerRequest({
+      store, production: true,
+      body: { ...form, event: 'save', mode: 'perAgent', teacherModelName: 'teacher-test-model', coLearnerModelName: 'co-learner-test-model' },
+    }))).rejects.toMatchObject({ statusCode: 400, message: expect.stringContaining('Teacher') })
+    expect(provider.models).toEqual(['teacher-test-model', 'teacher-test-model', 'teacher-test-model', 'co-learner-test-model'])
+    expect(await store.read()).toBeNull()
+  })
+
   it.each(['shared', 'perAgent'] as const)('uses the saved %s model names for each role in a turn', async (mode) => {
     const store = createMemoryModelSettingsStore()
     const provider = scriptedConnection(['Ready.', { toolCall: '{"proposal":"checked"}' }, '{"status":"ok"}'])
