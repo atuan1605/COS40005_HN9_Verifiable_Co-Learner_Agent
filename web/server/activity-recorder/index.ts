@@ -55,7 +55,7 @@ export interface ActivityRow {
 }
 
 export interface ActivityRecorder {
-  record: (event: ActivityEvent) => Promise<'stored' | 'replayed' | void>
+  record: (event: ActivityEvent, signal?: AbortSignal) => Promise<'stored' | 'replayed' | void>
   // The student's events oldest first; what the learning pattern computes from.
   forStudent: (studentId: string) => Promise<ActivityRow[]>
 }

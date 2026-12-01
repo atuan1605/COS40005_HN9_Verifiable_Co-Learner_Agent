@@ -164,6 +164,7 @@ let workspaceVersion = 0
 const moduleLoads = new Map<string, Promise<RedrawState>>()
 let selectGeneration = 0
 const sending = ref(false)
+const pendingRunReviews: { run: FinishedRun, eventId: string }[] = []
 // Shared with the profile page, so a new picture shows here at once.
 const portraitUrl = useState<string | null>('student-picture-url', () => null)
 // Unknown until the profile opens; null means the student has not chosen one yet.
@@ -972,23 +973,42 @@ function onPasted(characters: number) {
 function onRunFinished(run: FinishedRun) {
   if (!run.exerciseId) return
   void reportActivity({ event: 'code_run', exerciseId: run.exerciseId })
-  const result = {
+  const eventId = crypto.randomUUID()
+  if (run.outcome === 'error' || run.outcome === 'failed') {
+    pendingRunReviews.push({ run, eventId })
+    reviewPendingRun()
+  }
+  else void reportActivity(runActivity(run, eventId))
+}
+
+function runActivity(run: FinishedRun, eventId: string) {
+  return {
     event: 'run_finished',
     moduleId: run.moduleId,
     exerciseId: run.exerciseId,
     outcome: run.outcome,
-    errorType: run.errorType,
-    eventId: crypto.randomUUID(),
-  } as const
-  const area = workspace.value?.workingArea
-  if ((run.outcome === 'error' || run.outcome === 'failed') && area?.moduleId === run.moduleId
-    && area.exercise.id === run.exerciseId && !sending.value && !selecting.value) {
-    void streamAgentTurn({ ...result, errorMessage: run.errorMessage }, 'The Teacher could not review that Run.')
-      .then(shown => { if (!shown) return reportActivity(result) })
-    return
+    errorType: run.outcome === 'error' ? run.errorType : null,
+    eventId,
   }
-  void reportActivity(result)
 }
+
+function reviewPendingRun() {
+  while (!sending.value && !selecting.value) {
+    const pending = pendingRunReviews.shift()
+    if (!pending) return
+    const { run, eventId } = pending
+    const result = runActivity(run, eventId)
+    const area = workspace.value?.workingArea
+    if (area?.moduleId === run.moduleId && area.exercise.id === run.exerciseId) {
+      void streamAgentTurn({ ...result, errorType: run.errorType, errorMessage: run.errorMessage }, 'The Teacher could not review that Run.')
+        .then(shown => { if (!shown) return reportActivity(result) })
+      return
+    }
+    void reportActivity(result)
+  }
+}
+
+watch([sending, selecting], reviewPendingRun)
 
 function onSelectionChange() {
   const selection = document.getSelection()

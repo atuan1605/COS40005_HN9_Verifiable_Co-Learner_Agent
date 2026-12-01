@@ -7,7 +7,7 @@ export type MistakeAnalysisVerdict =
 
 type SubmissionEvidence = Pick<StoredSubmission, 'id' | 'studentId' | 'moduleId' | 'exerciseId' | 'outcome' | 'results'>
 
-export type ActivityMistakeEvidence = {
+export type DiagnosticActivity = {
   id: string
   studentId: string
   courseId: string
@@ -23,9 +23,9 @@ export function checkMistakeAnalysis(output: unknown, scope: {
   moduleId: string
   exerciseId: string
   questionId?: string
-  evidence: SubmissionEvidence | ActivityMistakeEvidence
+  evidence: SubmissionEvidence | DiagnosticActivity
   referenceSolution: string
-  quizAnswer?: string
+  quizAnswer?: { text: string, index: number }
 }): MistakeAnalysisVerdict {
   const { evidence } = scope
   if (evidence.studentId !== scope.studentId || evidence.moduleId !== scope.moduleId) return { decision: 'block', analysis: null }
@@ -73,10 +73,12 @@ export function checkMistakeAnalysis(output: unknown, scope: {
   return { decision: 'allow', analysis: parsed.data }
 }
 
-function revealsQuizAnswer(text: string, answer: string): boolean {
+function revealsQuizAnswer(text: string, answer: { text: string, index: number }): boolean {
   const normalized = text.toLowerCase()
-  const correct = answer.trim().toLowerCase()
-  return normalized === correct || (correct.length > 4 && normalized.includes(correct))
+  const correct = answer.text.trim().toLowerCase()
+  const choice = 'abcd'[answer.index]
+  return (correct.length > 4 ? normalized.includes(correct) : normalized.split(/[^\p{L}\p{N}_]+/u).includes(correct))
+    || new RegExp(`\\b(?:answer|choice|option)\\s+${choice}\\b`, 'i').test(text)
     || /\b(?:correct|right) (?:answer|choice|option)\b/i.test(text)
 }
 

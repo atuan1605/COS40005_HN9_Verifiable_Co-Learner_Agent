@@ -179,7 +179,7 @@ function quizLines<Result>(results: readonly Result[], line: (result: Result) =>
 
 function teacherQuizLines(results: readonly AnsweredQuizResult[]): string[] {
   return quizLines(results, result =>
-    `${quizResultLine(result)}; ${result.explanation}${result.feedback ? `; lecturer feedback on their choice: ${result.feedback}` : ''}`)
+    `${quizResultLine(result)}; ${result.explanation}${result.chosenAnswer ? `; chosen answer: ${asData(result.chosenAnswer)}` : ''}${result.feedback ? `; lecturer feedback on their choice: ${result.feedback}` : ''}`)
 }
 
 function deskmateQuizLines(results: readonly DeskmateQuizResult[]): string[] {

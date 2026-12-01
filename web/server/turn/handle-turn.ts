@@ -1,11 +1,11 @@
-import type { ActivityRecorder } from '../activity-recorder'
-import type { StudySuggestionView, ConversationMessage, CurrentExercise, LearningPlanView, PracticeTestResult, ProgressView, QuizQuestionView, Quote, RedrawState, RunOutput, TurnEvent, TurnTrace } from '../../shared/turn'
+import type { ActivityEvent, ActivityRecorder } from '../activity-recorder'
+import type { StudySuggestionView, ConversationMessage, CurrentExercise, FinishedRun, LearningPlanView, PracticeTestResult, ProgressView, QuizQuestionView, Quote, RedrawState, RunOutput, TurnEvent, TurnTrace } from '../../shared/turn'
 import { createAgentTools, type TurnTools } from '../agent-tools'
 import { moveKey, roleTable, submissionCheckForResult, type Agents, type AnsweredQuizResult, type Move, type SubmissionCheck, type TeacherContext } from '../agents'
 import { canonicalModuleId, defaultCourseId, presentedRoadmap, redirectText, roadmapForStanding, studyModule, type Course, type Exercise, type StudyModule } from '../course'
 import { createMemoryCourseStore, type CourseStore } from '../storage/course-store'
 import type { AddressedAgent, ConversationStore, ResumePoint, StoredMessage } from '../storage/conversation-store'
-import { formerAssistantRole } from '../../shared/turn'
+import { formerAssistantRole, isRunErrorType, isRunOutcome } from '../../shared/turn'
 import { createMemoryQuizAnswerStore, type QuizAnswerRow, type QuizAnswerStore } from '../storage/quiz-answer-store'
 import {
   createMemoryEvidenceStore,
@@ -37,10 +37,12 @@ import { showsCodeMisconception } from './code-findings'
 import { chooseStudyStep, studySuggestionKey, visibleStudySuggestion, type StudyStep } from '../study-suggestion'
 import type { StudySuggestionStore } from '../storage/study-suggestion-store'
 import type { MistakeAnalysisStore } from '../storage/mistake-analysis-store'
-import { analyseTurnEvidence, type ActivityAnalysis } from './mistake-analysis'
+import { analyseTurnEvidence, recordDiagnosticActivity, type ActivityAnalysis } from './mistake-analysis'
 
 const teacherFallback = 'The Teacher could not answer just now. Please try again.'
 const dailyTurnLimitNotice = `You have used your ${dailyProposingTurnLimit} turns for today. The Teacher will answer again tomorrow.`
+const runReviewFallback = 'Start with the error shown for this Run. Check what the message points to before trying again.'
+const quizReviewFallback = 'Read the question again and compare what your chosen answer does with what the question asks.'
 
 type TurnState = Omit<RedrawState, 'notice'>
 type InnerEvent = Exclude<TurnEvent, { type: 'state' }> | { type: 'state', state: TurnState }
@@ -347,15 +349,16 @@ async function* turnBody(
 
   if (isRunFinished(body)) {
     if (body.moduleId === placement.module.id && body.exerciseId === placement.exercise.id) {
-      const type = typeof body.errorType === 'string' && /^[A-Za-z_]\w{0,63}$/.test(body.errorType) ? body.errorType : null
+      const type = isRunErrorType(body.errorType) ? body.errorType : null
       const message = typeof body.errorMessage === 'string' && body.errorMessage.trim()
         ? body.errorMessage.trim().slice(0, 1024)
         : 'The editor could not complete this Run.'
       const { course, module, exercise } = placement
-      const saved = await options?.activity?.record({
+      const saved = await recordDiagnosticActivity(options?.activity, {
         studentId, courseId: course.id, type: 'run_finished',
-        payload: { moduleId: module.id, exerciseId: exercise.id, eventId: body.eventId, outcome: body.outcome, errorType: type },
+        payload: { moduleId: module.id, exerciseId: exercise.id, eventId: body.eventId, outcome: body.outcome, errorType: body.outcome === 'error' ? type : null },
       })
+      if (saved === null && (body.outcome === 'error' || body.outcome === 'failed')) flags.notice = runReviewFallback
       if (agents && saved === 'stored' && (body.outcome === 'error' || body.outcome === 'failed')) {
         yield* answerMessage(studentId, placement, standing, {
           ...noSeenWork(),
@@ -376,10 +379,13 @@ async function* turnBody(
     const analysisEnabled = Boolean(agents?.coLearner && options?.analysisRuns)
     if (body.practiceEventId) {
       const practice = await recordQuizPractice(studentId, placement, quizStore, body, options, analysisEnabled)
+      if (practice?.activityUnavailable) flags.notice = quizReviewFallback
       if (practice?.resolved) flags.mistakePattern = 'resolved'
       if (practice?.analysis && agents) {
         yield* answerMessage(studentId, placement, standing, {
-          ...noSeenWork(), quizAnswer: { correct: false }, activityAnalysis: practice.analysis,
+          ...noSeenWork(),
+          quizAnswer: { correct: false, questionId: body.questionId, choice: body.choice },
+          activityAnalysis: practice.analysis,
         }, store, quizStore, agents, '', flags, options)
         return
       }
@@ -421,7 +427,7 @@ async function* turnBody(
     if (marked.stored && (!marked.correct || finishedStep) && agents) {
       yield* answerMessage(studentId, placement, standing, {
         ...noSeenWork(),
-        quizAnswer: { correct: marked.correct },
+        quizAnswer: { correct: marked.correct, questionId: body.questionId, choice: body.choice },
         activityAnalysis: diagnosis,
       }, store, quizStore, agents, '', flags, options)
       return
@@ -795,7 +801,7 @@ async function recordQuizPractice(
   event: QuizAnswerEvent,
   options: TurnOptions | undefined,
   analysisEnabled: boolean,
-): Promise<{ resolved: boolean, analysis?: ActivityAnalysis } | undefined> {
+): Promise<{ resolved: boolean, analysis?: ActivityAnalysis, activityUnavailable?: true } | undefined> {
   const { module, course } = placement
   const activity = options?.activity
   const eventId = event.practiceEventId
@@ -807,6 +813,7 @@ async function recordQuizPractice(
   const correct = event.choice === question.correctIndex
   const previousCorrect = correct && await answeredBefore(options, studentId, course.id, module.id, question.id, first.correct)
   const saved = await recordQuizActivity(studentId, placement, event, correct, true, activity, eventId, analysisEnabled && !correct)
+  if (saved === null) return { resolved: false, activityUnavailable: true }
   if (saved !== 'stored') return
   return {
     resolved: correct && !previousCorrect,
@@ -824,7 +831,7 @@ function recordQuizActivity(
   eventId?: string,
   keepChoice = Boolean(eventId),
 ) {
-  return activity?.record({
+  const entry: ActivityEvent = {
     studentId,
     courseId: placement.course.id,
     type: 'quiz_answered',
@@ -834,7 +841,8 @@ function recordQuizActivity(
       ...(eventId ? { eventId } : {}),
       ...(keepChoice ? { choice: event.choice } : {}),
     },
-  })
+  }
+  return keepChoice ? recordDiagnosticActivity(activity, entry) : activity?.record(entry)
 }
 
 function quizAnalysis(studentId: string, placement: Placement, event: QuizAnswerEvent, eventId: string): ActivityAnalysis | undefined {
@@ -984,10 +992,11 @@ async function* answerMessage(
   const context = await teacherContext(studentId, placement, standing, store, quizStore, seen, options)
   const turnId = crypto.randomUUID()
   let analysisUnavailable = false
-  if ((seen.submission || seen.activityAnalysis) && agents.coLearner && options?.analysisRuns) {
+  if ((seen.submission || seen.activityAnalysis || seen.quizAnswer?.correct === false) && agents.coLearner && options?.analysisRuns) {
     const evidence = seen.activityAnalysis ?? (seen.submissionEvidenceRef && options.submissions
       ? { evidenceRef: seen.submissionEvidenceRef, submissions: options.submissions }
       : null)
+    analysisUnavailable = seen.quizAnswer?.correct === false && !evidence
     if (evidence) {
       yield { type: 'progress', stage: 'analysing' }
       const analysis = await analyseTurnEvidence({
@@ -1024,17 +1033,20 @@ async function* answerMessage(
     await reviseTurnPlan(studentId, placement, quizStore, context, teacherVerdict.move.steps, turnId, options)
   }
 
-  const quiz = seen.activityAnalysis && 'question' in seen.activityAnalysis ? seen.activityAnalysis : null
-  if (analysisUnavailable && (seen.submission || quiz) && (!teacherVerdict?.move || teacherVerdict.decision === 'block')) {
+  const quizAnswer = seen.quizAnswer
+  const quizQuestion = quizAnswer && placement.module.quiz.find(item => item.id === quizAnswer.questionId)
+  if (analysisUnavailable && (!teacherVerdict?.move || teacherVerdict.decision === 'block')) {
     if (teacherSettled.status === 'rejected') logModelFailure('teacher propose', teacherSettled.reason)
     const failedIndex = seen.submission?.results.findIndex(test => !test.passed) ?? -1
     const test = seen.submission?.results[failedIndex]
-    const feedback = quiz
-      ? quiz.question.choiceFeedback?.[quiz.proof.choice as 0 | 1 | 2 | 3]
+    const feedback = quizQuestion && quizAnswer
+      ? quizQuestion.choiceFeedback?.[quizAnswer.choice as 0 | 1 | 2 | 3]
       : test && submissionCheckForResult(placement.exercise.tests, test, failedIndex)?.feedback
-    const guidance = quiz
-      ? 'Read the question again and compare what your chosen answer does with what the question asks.'
-      : 'Start with the first failed check. Compare the expected result with what your code produced.'
+    const guidance = quizQuestion
+      ? quizReviewFallback
+      : seen.submission
+        ? 'Start with the first failed check. Compare the expected result with what your code produced.'
+        : runReviewFallback
     const text = `${guidance}${feedback ? `\n\nLecturer feedback: ${feedback}` : ''}`
     yield { type: 'text', author: 'teacher', delta: text }
     await store.appendMessage(studentId, placement.module.id, {
@@ -1373,7 +1385,7 @@ async function teacherContext(
     })),
     // Mastery stays out: the Teacher looks it up with get_student_mastery.
     roadmap: roadmapForStanding(placement.course, standing).map(({ mastery: _mastery, ...module }) => module),
-    answeredQuiz: answeredQuiz(placement.module, quizAnswers, seen.activityAnalysis),
+    answeredQuiz: answeredQuiz(placement.module, quizAnswers, seen.quizAnswer),
     learningPattern: pattern,
     plan: planContext(placement.module, await planStateFor(studentId, placement, quizStore, options, pattern)),
     // Told even after the student has dismissed the dialog, for as long as the rules choose it.
@@ -1407,17 +1419,16 @@ function planContext(module: StudyModule, state: PlanState | null): TeacherConte
 function answeredQuiz(
   module: StudyModule,
   quizAnswers: readonly QuizAnswerRow[],
-  activity?: ActivityAnalysis,
+  current: SeenWork['quizAnswer'] = null,
 ): AnsweredQuizResult[] {
   return module.quiz.flatMap((question) => {
-    const proof = activity?.proof
-    const row = proof?.source === 'quiz_answer' && proof.questionId === question.id
-      ? proof
-      : quizAnswers.find(answer => answer.questionId === question.id)
+    const currentAnswer = current?.questionId === question.id ? current : null
+    const row = currentAnswer ?? quizAnswers.find(answer => answer.questionId === question.id)
     if (!row) return []
     return [{
       prompt: question.prompt,
       choice: row.choice,
+      ...(currentAnswer ? { chosenAnswer: question.choices[row.choice] } : {}),
       correctIndex: question.correctIndex,
       correct: row.correct,
       explanation: question.explanation,
@@ -1715,7 +1726,7 @@ interface SeenWork {
   activityAnalysis?: ActivityAnalysis
   // The quiz answer stored in this turn, null on any other event. Only the
   // answer just made can count as this turn's mistake.
-  quizAnswer: { correct: boolean } | null
+  quizAnswer: { correct: boolean, questionId: string, choice: number } | null
 }
 
 // The student saw and did nothing on this turn: the fields an opening turn or a
@@ -1914,7 +1925,7 @@ interface RunFinishedEvent {
   moduleId: string
   exerciseId: string
   eventId: string
-  outcome: 'completed' | 'error' | 'stopped' | 'failed'
+  outcome: FinishedRun['outcome']
   errorType?: unknown
   errorMessage?: unknown
 }
@@ -1925,7 +1936,7 @@ function isRunFinished(input: unknown): input is RunFinishedEvent {
     && 'moduleId' in input && typeof input.moduleId === 'string'
     && 'exerciseId' in input && typeof input.exerciseId === 'string'
     && 'eventId' in input && isLearningEventId(input.eventId)
-    && 'outcome' in input && (input.outcome === 'completed' || input.outcome === 'error' || input.outcome === 'stopped' || input.outcome === 'failed')
+    && 'outcome' in input && isRunOutcome(input.outcome)
 }
 
 interface QuizAnswerEvent {

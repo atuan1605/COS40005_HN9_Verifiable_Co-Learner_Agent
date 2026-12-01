@@ -147,8 +147,13 @@ async function onRun() {
     if (!alive || generation !== runGeneration) return
     outcome.value = null
     pythonReady.value = false
-    status.value = error instanceof RunStopped ? 'stopped' : 'failed'
-    finishRun(props.exercise.id, error instanceof RunStopped ? 'stopped' : 'failed')
+    const stopped = error instanceof RunStopped
+    status.value = stopped ? 'stopped' : 'failed'
+    if (stopped) finishRun(props.exercise.id, 'stopped')
+    else {
+      const observed = error instanceof Error ? error : null
+      finishRun(props.exercise.id, 'failed', observed?.name ?? null, observed?.message.slice(0, 1024))
+    }
   }
 }
 

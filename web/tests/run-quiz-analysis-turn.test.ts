@@ -8,6 +8,7 @@ import type { MistakeAnalysisRun } from '../server/storage/mistake-analysis-stor
 import { createMemoryQuizAnswerStore } from '../server/storage/quiz-answer-store'
 import { createMemoryEvidenceStore } from '../server/student-model'
 import { streamTurn } from '../server/turn/handle-turn'
+import { checkMistakeAnalysis } from '../server/verify-shield'
 
 const studentId = '6f1b0c1e-1111-4111-8111-111111111111'
 const moduleId = 'getting_started'
@@ -47,13 +48,14 @@ function setup(proposal: Move | null = { type: 'answer_question', scope: moduleI
 }
 
 it('uses checked activity from a failed Run in the same Teacher turn without creating mastery evidence', async () => {
-  const turn = setup()
+  const turn = setup({ type: 'explain_mistake', scope: moduleId })
   const body = { ...failedRun, eventId: crypto.randomUUID() }
   const events = await turn.send(body)
   expect(events.slice(0, 2)).toEqual([{ type: 'progress', stage: 'analysing' }, { type: 'progress', stage: 'answering' }])
   expect(turn.analysis.mock.calls[0]?.[0]).toMatchObject({ evidenceRef: body.eventId, source: 'run', error: { type: 'NameError', message: body.errorMessage } })
   expect(turn.runs).toMatchObject([{ source: 'run', evidenceRef: body.eventId, outcome: 'ok' }])
   expect(turn.agents.exchanges[0]?.context).toMatchObject({ mistakeAnalysis: { pattern: 'new' } })
+  expect(events.at(-1)).toMatchObject({ state: { trace: { agents: [{ verdict: { reasonCode: 'MISTAKE_NOT_SHOWN' } }] } } })
   expect(JSON.stringify(turn.activity.events)).not.toContain(body.errorMessage)
   expect(await turn.evidence.forStudent(studentId)).toHaveLength(0)
   await turn.send(body)
@@ -131,7 +133,7 @@ it('uses the current Quiz choice and its feedback when a wrong practice answer f
     source: 'quiz_answer', evidenceRef: practice.practiceEventId, quiz: { choice: 2, feedback: 'Check which lines Python ignores.' },
   })
   expect(turn.runs[1]).toMatchObject({ source: 'quiz_answer', outcome: 'blocked', analysis: null })
-  expect(turn.agents.exchanges.at(-1)?.context).toMatchObject({ answeredQuiz: [{ choice: 2, correct: false }] })
+  expect(turn.agents.exchanges.at(-1)?.context).toMatchObject({ answeredQuiz: [{ choice: 2, chosenAnswer: '# print("Hello")', correct: false }] })
   expect(events.filter(event => event.type === 'text')).toEqual([
     { type: 'text', author: 'teacher', delta: expect.stringContaining('Check which lines Python ignores.') },
   ])
@@ -139,4 +141,67 @@ it('uses the current Quiz choice and its feedback when a wrong practice answer f
   expect(turn.take).toHaveBeenCalledTimes(2)
   expect(turn.analysis).toHaveBeenCalledTimes(2)
   expect(await turn.evidence.forStudent(studentId)).toHaveLength(1)
+})
+
+it('shows Run-specific guidance when analysis is unavailable and the Teacher has no move', async () => {
+  const turn = setup(null)
+  turn.analysis.mockResolvedValueOnce({ output: null, tokens: { input: null, output: null } })
+  const events = await turn.send({ ...failedRun, eventId: crypto.randomUUID() })
+  expect(events.filter(event => event.type === 'text')).toEqual([
+    { type: 'text', author: 'teacher', delta: expect.stringContaining('the error shown for this Run') },
+  ])
+  expect(turn.runs).toMatchObject([{ outcome: 'blocked', analysis: null }])
+  expect(turn.take).toHaveBeenCalledTimes(1)
+})
+
+it('continues to the Teacher with the stored Quiz grade and chosen answer if activity cannot be saved', async () => {
+  const turn = setup()
+  const error = vi.spyOn(console, 'error').mockImplementation(() => {})
+  try {
+    vi.spyOn(turn.activity, 'record').mockRejectedValueOnce(new Error('Activity unavailable'))
+    const events = await turn.send({ ...firstQuiz, choice: 0 })
+    expect(events).not.toContainEqual({ type: 'progress', stage: 'analysing' })
+    expect(turn.agents.exchanges[0]?.context).toMatchObject({ answeredQuiz: [{ chosenAnswer: 'print(Hello)', feedback: quizFeedback }] })
+    expect(turn.analysis).not.toHaveBeenCalled()
+    expect(turn.take).toHaveBeenCalledTimes(1)
+    expect(await turn.evidence.forStudent(studentId)).toMatchObject([{ allPassed: false }])
+  }
+  finally {
+    error.mockRestore()
+  }
+})
+
+it('shows Run guidance without charging when its diagnostic activity times out', async () => {
+  vi.useFakeTimers()
+  const error = vi.spyOn(console, 'error').mockImplementation(() => {})
+  try {
+    const turn = setup()
+    const record = vi.spyOn(turn.activity, 'record').mockImplementationOnce(() => new Promise(() => {}))
+    const pending = turn.send({ ...failedRun, eventId: crypto.randomUUID() })
+    await vi.advanceTimersByTimeAsync(1_000)
+    const events = await pending
+    expect(record.mock.calls[0]?.[1]?.aborted).toBe(true)
+    expect(events.at(-1)).toMatchObject({ state: { notice: expect.stringContaining('the error shown for this Run') } })
+    expect(turn.analysis).not.toHaveBeenCalled()
+    expect(turn.take).not.toHaveBeenCalled()
+  }
+  finally {
+    error.mockRestore()
+    vi.useRealTimers()
+  }
+})
+
+it.each(['The condition expects Yes here.', 'Option B matches the condition.'])('filters a Quiz solution from a diagnostic observation', (observation) => {
+  const id = 'quiz-event'
+  const result = checkMistakeAnalysis({
+    mistakes: [{ evidenceRef: id, observation, errorKind: 'concept', confidence: 'high' }],
+    pattern: 'new',
+    suggestedFocus: 'concept',
+  }, {
+    studentId, courseId: 'intro_python', moduleId, exerciseId, questionId: 'example',
+    evidence: { source: 'quiz_answer', id, studentId, courseId: 'intro_python', moduleId, questionId: 'example', choice: 0, correct: false },
+    referenceSolution: '',
+    quizAnswer: { text: 'Yes', index: 1 },
+  })
+  expect(result).toEqual({ decision: 'block', analysis: null })
 })
