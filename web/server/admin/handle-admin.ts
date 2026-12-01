@@ -401,7 +401,7 @@ async function present(store: ModelSettingsStore, env: ModelSettings): Promise<M
     baseUrl: settings.baseUrl.trim().replace(/\/+$/, ''),
     modelName: settings.modelName.trim(),
     saved: saved !== null,
-  }
+  } as const
   return settings.mode === 'perAgent'
     ? { ...view, mode: 'perAgent', teacherModelName: settings.teacherModelName?.trim() ?? '', coLearnerModelName: settings.coLearnerModelName?.trim() ?? '' }
     : { ...view, mode: 'shared' }
