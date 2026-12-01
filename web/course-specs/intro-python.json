@@ -4,19 +4,18 @@
   "title": "Introduction to Programming with Python",
   "masteryThreshold": 0.9,
   "parts": [
-    "Getting started",
-    "Control flow",
-    "Functions and data",
-    "Data structures",
-    "Files and errors",
-    "Modules and libraries"
+    "Part 1: First programs",
+    "Part 2: Choices and loops",
+    "Part 3: Strings and functions",
+    "Part 4: Lists",
+    "Part 5: More data structures"
   ],
   "modules": [
     {
       "id": "getting_started",
       "name": "Getting Started with Programming and Python",
-      "part": "Getting started",
-      "summary": "What programming is, a first program with print(), and comments",
+      "part": "Part 1: First programs",
+      "summary": "What a program is, print(), syntax errors and comments",
       "keywords": [
         "Getting Started with Programming and Python"
       ],
@@ -24,23 +23,31 @@
         "materials": [
           {
             "type": "text",
-            "markdown": "## A first program\n\nA program is a list of steps the computer follows, one line after another. `print()` shows text on the screen. The text you show sits inside quotes, so `print(\"Hello\")` displays Hello, while `print(Hello)` asks Python for a name it does not know."
+            "markdown": "## What a program is\n\nA program is a list of commands the computer carries out one after another, from the top down. The first command most people meet is `print`, which shows something on the screen. Whatever you want to show goes inside the parentheses, and text goes inside quotation marks."
           },
           {
             "type": "code",
-            "code": "# A first program\nprint(\"Hello, world\")\nprint(\"A program runs line by line\")"
+            "code": "print(\"Hi there!\")\nprint(\"This program has two commands.\")\nprint(\"They run in order, top to bottom.\")"
           },
           {
             "type": "text",
-            "markdown": "## Comments are notes for people\n\nA comment begins with `#`. Python skips the rest of that line, so comments explain code to a reader. A `#` inside quotes is part of the text instead. You can see both kinds above and below."
+            "markdown": "Each command is its own line. The output appears in the same order as the commands, so moving a line moves its output too.\n\n## Text and numbers\n\nQuotation marks make text *literal*: Python prints exactly what is inside them. Without quotes, Python reads the contents as code. `print(2 + 3)` calculates and shows 5, while `print(\"2 + 3\")` shows the characters `2 + 3`. `print(Hello)` without quotes fails, because Python looks for something named `Hello` and finds nothing."
           },
           {
             "type": "code",
-            "code": "print(\"Hello\")  # Show a greeting\n# print(\"Not run\")\nprint(\"# This is text\")"
+            "code": "print(2 + 3)      # calculates: 5\nprint(\"2 + 3\")    # literal text: 2 + 3\nprint(7 * 24)     # hours in a week: 168"
           },
           {
             "type": "text",
-            "markdown": "**Key point.** Quotes make text literal, and a comment starts with `#` outside quotes."
+            "markdown": "## When something goes wrong\n\nA mistake in the rules of the language is a *syntax error*, and Python stops before running anything. A missing quotation mark or bracket is the usual cause. Read the error message from the bottom: it names the line and often points at the spot.\n\n## Comments\n\nA line or part of a line that starts with `#` is a *comment*. Python ignores it; it is a note for people who read the code. Comments explain why the code does what it does, and they are a quick way to switch a line off while you test. A `#` inside quotation marks is ordinary text, not a comment."
+          },
+          {
+            "type": "code",
+            "code": "# This program greets the user\nprint(\"Hello\")   # greeting\n# print(\"not shown\")\nprint(\"# this one is text\")"
+          },
+          {
+            "type": "text",
+            "markdown": "## From printing to returning\n\nIn this course the exercises are checked by tests that call a *function* you write and look at what it gives back. You will meet functions properly later; for now, a function starts with `def`, its body is indented, and `return` hands a value back to whoever called it. The starter code always gives you the first line.\n\n**Key points.** Commands run top to bottom. Quotes make text literal. `#` starts a comment outside quotes."
           }
         ],
         "exercises": [
@@ -189,8 +196,8 @@
     {
       "id": "variables",
       "name": "Variables, Data Types, and Input",
-      "part": "Getting started",
-      "summary": "Variables, types, converting input, and arithmetic operators",
+      "part": "Part 1: First programs",
+      "summary": "Variables, changing values, str, int and float, input() and f-strings",
       "keywords": [
         "Variables, Data Types, and Input"
       ],
@@ -198,23 +205,39 @@
         "materials": [
           {
             "type": "text",
-            "markdown": "## Names for values\n\nA variable is a name for a value. The name lets you use the value later without writing it again. A value has a type: a whole number is an `int`, a decimal number is a `float`, text is a `str`, and the two truth values are the `bool` values True and False."
+            "markdown": "## Storing values in variables\n\nA *variable* is a name that refers to a value. You create one with `=`, the assignment operator: the value on the right is stored under the name on the left. Later lines can use the name wherever the value is needed, as many times as they like."
           },
           {
             "type": "code",
-            "code": "age = 17\nname = \"An\"\nprice = 4.5\nprint(age, name, price)"
+            "code": "name = \"Ada\"\nprint(\"Hi, \" + name + \"!\")\nprint(name + \" is a nice name.\")"
           },
           {
             "type": "text",
-            "markdown": "## Reading input\n\n`input()` reads one line you type and always returns text. `int()` turns that text into a whole number and `float()` turns it into a decimal number. Convert before you calculate, or Python joins text to a number and complains."
+            "markdown": "A variable name may contain letters, digits and underscores, but it cannot start with a digit, and capital letters count as different letters. Pick names that say what the value means: `price` tells a reader more than `p`.\n\n## Changing a value\n\nAssigning to an existing name replaces its value; the old value is gone. A variable can even be updated from itself, which is how counters and totals work: the right side is worked out first, then stored."
           },
           {
             "type": "code",
-            "code": "years = int(input(\"Years of study: \"))\nprint(years + 1)"
+            "code": "count = 3\ncount = count + 1\nprint(count)   # 4"
           },
           {
             "type": "text",
-            "markdown": "**Key point.** `input()` gives you text. Use `int()` or `float()` before arithmetic."
+            "markdown": "## Types of values\n\nEvery value has a *type*. Text is a string (`str`), whole numbers are integers (`int`) and numbers with a decimal point are floating point numbers (`float`). The type decides what an operation does: `+` adds two numbers but joins two strings. Mixing them fails: `\"Age: \" + 30` is an error, so turn the number into text first with `str(30)`.\n\n## Reading input\n\n`input()` shows a prompt, waits for the user and returns what they typed, always as a string. To calculate with it, convert it: `int()` makes an integer and `float()` a decimal number."
+          },
+          {
+            "type": "code",
+            "code": "age = int(input(\"How old are you? \"))\nprint(\"Next year you will be\", age + 1)"
+          },
+          {
+            "type": "text",
+            "markdown": "## f-strings\n\nAn *f-string* starts with `f` before the quote. Anything inside curly brackets is worked out and placed into the text, so you do not need to convert or join pieces by hand."
+          },
+          {
+            "type": "code",
+            "code": "name = \"Ada\"\nage = 36\nprint(f\"{name} is {age} years old\")\nprice = 4.5\nprint(f\"Total: {price * 3}\")"
+          },
+          {
+            "type": "text",
+            "markdown": "**Key points.** `=` stores a value under a name. `input()` always gives a string; convert it with `int()` or `float()` before doing maths. An f-string places values into text."
           }
         ],
         "exercises": [
@@ -363,8 +386,8 @@
     {
       "id": "arithmetic",
       "name": "Arithmetic and Integer Operations",
-      "part": "Getting started",
-      "summary": "Operators, precedence, float division, floor division, and the remainder",
+      "part": "Part 1: First programs",
+      "summary": "Operators and their order, integer division and remainder, and numbers from input",
       "keywords": [
         "Arithmetic and Integer Operations"
       ],
@@ -372,23 +395,40 @@
         "materials": [
           {
             "type": "text",
-            "markdown": "## Numbers and operators\n\nPython does arithmetic with `+`, `-`, `*` and `/`. Multiplication and division happen before addition and subtraction, so `3 + 4 * 2` is 11. Parentheses change the order: `(3 + 4) * 2` is 14."
+            "markdown": "## Operands and operators\n\nA calculation is made of *operands*, the values, and *operators*, the symbols between them. Python follows the usual order: multiplication and division before addition and subtraction, and anything in parentheses first."
           },
           {
-            "type": "code",
-            "code": "total = 3 + 4 * 2\nprint(total)\nprint((3 + 4) * 2)"
-          },
-          {
-            "type": "text",
-            "markdown": "## Division and what is left over\n\n`/` always gives a decimal number, even when it divides evenly. `//` is floor division and throws away the fraction, so `7 // 2` is 3. `%` gives the remainder, so `7 % 2` is 1 and `40 % 10` is 0."
-          },
-          {
-            "type": "code",
-            "code": "print(7 / 2)\nprint(7 // 2)\nprint(7 % 2)\nprint(40 % 10)"
+            "type": "image",
+            "url": "https://itqerroaegphqacmivhv.supabase.co/storage/v1/object/public/course-images/intro_python/helsinki/1_4_1.webp",
+            "alt": "The expression 2 + 3 * 5 - 1.0 / 2, with the numbers labelled as operands and the symbols + * - / labelled as operators."
           },
           {
             "type": "text",
-            "markdown": "**Key point.** `/` gives a float, `//` gives a whole number, and `%` gives what is left over."
+            "markdown": "*Diagram adapted from the University of Helsinki MOOC, CC BY-NC-SA 4.0.*"
+          },
+          {
+            "type": "text",
+            "markdown": "| Operator | Meaning | Example | Result |\n|---|---|---|---|\n| `+` | addition | `2 + 4` | `6` |\n| `-` | subtraction | `10 - 2.5` | `7.5` |\n| `*` | multiplication | `-2 * 123` | `-246` |\n| `/` | division | `9 / 2` | `4.5` |\n| `//` | integer division | `9 // 2` | `4` |\n| `%` | remainder | `9 % 2` | `1` |\n| `**` | power | `2 ** 3` | `8` |\n\n## The type of the result\n\nAdding, subtracting or multiplying two integers gives an integer. If either operand is a float, the result is a float. Plain division `/` always gives a float, even when it divides evenly: `8 / 2` is `4.0`. Integer division `//` drops the part after the decimal point, and `%` gives what is left over, so together they split a quantity into whole groups and a remainder."
+          },
+          {
+            "type": "code",
+            "code": "minutes = 135\nhours = minutes // 60    # 2\nleft = minutes % 60      # 15\nprint(f\"{hours} h {left} min\")"
+          },
+          {
+            "type": "text",
+            "markdown": "The remainder is useful well beyond clocks: `n % 2` is 0 exactly when `n` is even, and `n % 10` is the last digit of a whole number.\n\n## Numbers from input\n\n`input()` returns text, so `\"3\" + \"4\"` would give `\"34\"`. Convert first, then calculate. Converting text that is not a number, such as `int(\"ten\")`, stops the program with a `ValueError`."
+          },
+          {
+            "type": "code",
+            "code": "first = int(input(\"First number: \"))\nsecond = int(input(\"Second number: \"))\nprint(\"Sum:\", first + second)\nprint(\"Mean:\", (first + second) / 2)"
+          },
+          {
+            "type": "text",
+            "markdown": "## Using variables in calculations\n\nStore intermediate results in well-named variables instead of writing one long expression. It makes the code easier to read and to check one step at a time.\n\n**Key points.** `/` always gives a float, `//` gives the whole part and `%` the remainder. Parentheses decide the order when you are unsure. Convert input before calculating."
+          },
+          {
+            "type": "code",
+            "code": "seconds_in_minute = 60\nseconds_in_day = 24 * 60 * seconds_in_minute\nprint(seconds_in_day * 7)   # seconds in a week"
           }
         ],
         "exercises": [
@@ -537,8 +577,8 @@
     {
       "id": "conditionals",
       "name": "Conditional Statements",
-      "part": "Getting started",
-      "summary": "if, elif and else, comparisons, and combining conditions",
+      "part": "Part 2: Choices and loops",
+      "summary": "if, elif and else, comparison and logical operators, indentation and nested conditions",
       "keywords": [
         "Conditional Statements"
       ],
@@ -546,23 +586,45 @@
         "materials": [
           {
             "type": "text",
-            "markdown": "## Choosing a path\n\n`if`, `elif` and `else` choose which steps run. Python checks the conditions from top to bottom and runs only the first branch that is true. A comparison such as `score >= 50` gives True or False."
+            "markdown": "## Choosing what runs\n\nA *conditional statement* runs a block of code only when a condition is true. The condition follows `if` and ends with a colon; the block below it is indented. When the condition is false, Python skips the block and carries on after it."
           },
           {
-            "type": "code",
-            "code": "if score >= 50:\n    print(\"pass\")\nelse:\n    print(\"try again\")"
-          },
-          {
-            "type": "text",
-            "markdown": "## Combining conditions\n\n`and` is true when both sides are true, `or` when at least one is, and `not` reverses a truth value. Parentheses make a long condition easier to read. A conditional can also sit inside another branch, and that is called nesting."
-          },
-          {
-            "type": "code",
-            "code": "if age >= 18 and has_ticket:\n    print(\"enter\")\nif not submitted:\n    print(\"missing\")"
+            "type": "image",
+            "url": "https://itqerroaegphqacmivhv.supabase.co/storage/v1/object/public/course-images/intro_python/helsinki/1_5_1.webp",
+            "alt": "A flowchart: a conditional expression; if True the block runs, then execution continues; if False the block is skipped."
           },
           {
             "type": "text",
-            "markdown": "**Key point.** Only the first true branch runs. The others are skipped."
+            "markdown": "*Diagram adapted from the University of Helsinki MOOC, CC BY-NC-SA 4.0.*"
+          },
+          {
+            "type": "text",
+            "markdown": "## Comparison operators\n\n| Operator | Condition | Example |\n|---|---|---|\n| `==` | equal to | `a == b` |\n| `!=` | not equal to | `a != b` |\n| `>` / `>=` | greater than / or equal | `a >= b` |\n| `<` / `<=` | less than / or equal | `a < b` |\n\nA comparison gives a *Boolean* value, `True` or `False`, and you can store it in a variable like any other value. Note the difference between `=`, which stores a value, and `==`, which compares two.\n\n## Indentation\n\nPython uses indentation to know which lines belong to a block: every line of the block is indented by the same amount, usually four spaces. The first line that is not indented ends the block."
+          },
+          {
+            "type": "code",
+            "code": "age = 20\nif age >= 18:\n    print(\"You are an adult\")\n    print(\"This line is in the block too\")\nprint(\"This line always runs\")"
+          },
+          {
+            "type": "text",
+            "markdown": "## else and elif\n\n`else` gives a second block that runs when the condition is false, so exactly one of the two runs. `elif`, short for *else if*, adds more conditions in between. Python checks them from the top and runs only the first block whose condition is true; the rest are skipped, so the order matters."
+          },
+          {
+            "type": "image",
+            "url": "https://itqerroaegphqacmivhv.supabase.co/storage/v1/object/public/course-images/intro_python/helsinki/2_2_2.webp",
+            "alt": "A flowchart of if, elif and else: expression 1 True runs block 1; otherwise expression 2 True runs block 2; otherwise block 3 runs; then execution continues."
+          },
+          {
+            "type": "text",
+            "markdown": "*Diagram adapted from the University of Helsinki MOOC, CC BY-NC-SA 4.0.*"
+          },
+          {
+            "type": "code",
+            "code": "points = 72\nif points >= 90:\n    grade = \"A\"\nelif points >= 70:\n    grade = \"B\"\nelse:\n    grade = \"C\"\nprint(grade)   # B"
+          },
+          {
+            "type": "text",
+            "markdown": "## Combining conditions\n\n`and` is true when both conditions are true, `or` when at least one is, and `not` flips a condition. A range check can be chained: `5 <= age <= 8` means the same as `age >= 5 and age <= 8`. Conditionals can also be *nested*: an `if` inside another `if` block is checked only when the outer condition holds.\n\n**Key points.** `==` compares and `=` stores. Only the first true branch of an `if`/`elif`/`else` runs. Indentation decides what belongs to a block."
           }
         ],
         "exercises": [
@@ -711,8 +773,8 @@
     {
       "id": "loops",
       "name": "Loops and Repetition",
-      "part": "Control flow",
-      "summary": "for and while loops, range(), break and continue, and running totals",
+      "part": "Part 2: Choices and loops",
+      "summary": "while loops, helper variables, break and continue, and debugging loops",
       "keywords": [
         "Loops and Repetition"
       ],
@@ -720,31 +782,53 @@
         "materials": [
           {
             "type": "text",
-            "markdown": "## Repeating steps\n\nA `for` loop walks through a collection and repeats its body once per item. `range(n)` builds the numbers from 0 up to n - 1, so `range(3)` gives 0, 1 and 2. A `while` loop repeats while its condition stays true, and stops when the condition becomes false."
+            "markdown": "## Repeating with while\n\nA `while` loop repeats its block as long as its condition is true. Python checks the condition before every pass: when it is true the block runs and execution jumps back to the check; when it is false the loop ends and the program continues after it."
           },
           {
-            "type": "code",
-            "code": "for number in range(3):\n    print(number)\ncount = 0\nwhile count < 2:\n    print(\"again\")\n    count = count + 1"
-          },
-          {
-            "type": "text",
-            "markdown": "## Leaving a loop early\n\n`break` leaves the loop entirely. `continue` skips the rest of the current pass and moves to the next one. Both only affect the loop they sit in."
-          },
-          {
-            "type": "code",
-            "code": "for number in [1, 2, 3, 4]:\n    if number == 3:\n        break\n    print(number)"
+            "type": "image",
+            "url": "https://itqerroaegphqacmivhv.supabase.co/storage/v1/object/public/course-images/intro_python/helsinki/3_1_1.webp",
+            "alt": "A flowchart of a while loop: the condition is checked; if True the block runs and returns to the condition; if False execution continues after the loop."
           },
           {
             "type": "text",
-            "markdown": "## A running total\n\nA total needs a variable that survives every pass of the loop, so create it before the loop starts. If it is created inside the loop, each pass starts again from zero and forgets every earlier number."
-          },
-          {
-            "type": "code",
-            "code": "# Create the total before the loop\ns = 0\nfor x in ds:\n    s = s + x"
+            "markdown": "*Diagram adapted from the University of Helsinki MOOC, CC BY-NC-SA 4.0.*"
           },
           {
             "type": "text",
-            "markdown": "**Key point.** Look at where `s = 0` is. If it were inside the loop, the total would forget the numbers before it."
+            "markdown": "A loop needs three things: an *initialisation* before it, a *condition* that is checked, and an *update* inside it that moves towards the end. Forget the update and the loop never ends."
+          },
+          {
+            "type": "code",
+            "code": "number = 1          # initialisation\nwhile number <= 5:   # condition\n    print(number)\n    number += 1      # update\nprint(\"Done\")"
+          },
+          {
+            "type": "text",
+            "markdown": "## Helper variables\n\nMany loops keep a *helper variable*: a running total, a count or the best value so far. Create it before the loop. A variable created inside the loop starts again on every pass and forgets what came before."
+          },
+          {
+            "type": "code",
+            "code": "total = 0\ncount = 0\nfor value in [4, 7, 1]:\n    total += value\n    count += 1\nprint(total, count)   # 12 3"
+          },
+          {
+            "type": "text",
+            "markdown": "The `for` loop above goes through a list one item at a time; `range(n)` gives the numbers 0 to n-1 for counting loops. You will use `for` loops with lists more in part 4.\n\n## break and continue\n\n`break` ends the loop at once and execution continues after it, which is handy for a `while True:` loop that waits for a stop signal. `continue` skips the rest of the current pass and goes straight back to the condition, so the next pass starts."
+          },
+          {
+            "type": "image",
+            "url": "https://itqerroaegphqacmivhv.supabase.co/storage/v1/object/public/course-images/intro_python/helsinki/3_3_1.webp",
+            "alt": "Two flowcharts: break jumps out of the loop to the code after it; continue jumps back to the loop condition."
+          },
+          {
+            "type": "text",
+            "markdown": "*Diagram adapted from the University of Helsinki MOOC, CC BY-NC-SA 4.0.*"
+          },
+          {
+            "type": "code",
+            "code": "while True:\n    command = input(\"Command: \")\n    if command == \"exit\":\n        break\n    if command == \"\":\n        continue\n    print(\"You typed\", command)"
+          },
+          {
+            "type": "text",
+            "markdown": "## Debugging loops\n\nWhen a loop gives the wrong answer, print the helper variables inside it to see how they change on each pass, and check the first and last pass by hand. Most loop bugs are off by one: `<` where `<=` was meant.\n\n**Key points.** Create totals and counters before the loop. Make sure each pass moves towards the end. `break` leaves the loop; `continue` starts the next pass."
           }
         ],
         "exercises": [
@@ -893,8 +977,8 @@
     {
       "id": "strings",
       "name": "Working with Strings",
-      "part": "Functions and data",
-      "summary": "Indexing, slicing, string methods, and f-strings",
+      "part": "Part 3: Strings and functions",
+      "summary": "String operators, indexes, slices, searching and string methods",
       "keywords": [
         "Working with Strings"
       ],
@@ -902,23 +986,53 @@
         "materials": [
           {
             "type": "text",
-            "markdown": "## Text, piece by piece\n\nA string is text. Indexing picks one character, and the first character is at 0. Slicing takes a stretch of the text between two positions. Methods such as `upper`, `split`, `replace` and `strip` return a new string and leave the original unchanged."
+            "markdown": "## Working with text\n\nStrings support their own operators. `+` joins two strings and `*` repeats one: `\"ab\" * 3` is `\"ababab\"`. `len()` gives the number of characters, spaces included."
           },
           {
             "type": "code",
-            "code": "word = \"Python\"\nprint(word[0])\nprint(word[1:4])\nprint(word.upper())"
+            "code": "word = \"python\"\nprint(len(word))        # 6\nprint(\"-\" * len(word))  # ------\nprint(word + \"!\")       # python!"
           },
           {
             "type": "text",
-            "markdown": "## Dropping values into text\n\nAn f-string starts with `f` before the opening quote. Braces inside the text mark where a value goes, so `f\"Hello, {name}\"` puts the value of `name` after the comma. Without the `f`, the braces stay as ordinary characters."
+            "markdown": "## Indexes\n\nEach character has an *index*, its position, counting from zero. `word[0]` is the first character and `word[len(word) - 1]` the last. Negative indexes count from the end: `word[-1]` is the last character and `word[-2]` the one before it. Asking for an index that does not exist stops the program with an `IndexError`."
+          },
+          {
+            "type": "image",
+            "url": "https://itqerroaegphqacmivhv.supabase.co/storage/v1/object/public/course-images/intro_python/helsinki/3_2_1.webp",
+            "alt": "A string with each character above its index, counting up from 0."
+          },
+          {
+            "type": "text",
+            "markdown": "*Diagram adapted from the University of Helsinki MOOC, CC BY-NC-SA 4.0.*"
+          },
+          {
+            "type": "text",
+            "markdown": "## Slices\n\n`text[a:b]` gives a *slice*: the characters from index `a` up to, but not including, index `b`. Leave out `a` to start at the beginning or `b` to go to the end. A slice never raises an error for indexes past the end; it just stops there."
+          },
+          {
+            "type": "image",
+            "url": "https://itqerroaegphqacmivhv.supabase.co/storage/v1/object/public/course-images/intro_python/helsinki/3_2_3.webp",
+            "alt": "A slice of a string: it starts at index a and stops just before index b."
+          },
+          {
+            "type": "text",
+            "markdown": "*Diagram adapted from the University of Helsinki MOOC, CC BY-NC-SA 4.0.*"
           },
           {
             "type": "code",
-            "code": "name = \"An\"\nprint(f\"Hello, {name}\")\nprint(\"Hello, {name}\")"
+            "code": "text = \"presentation\"\nprint(text[0:3])   # pre\nprint(text[3:])    # sentation\nprint(text[-3:])   # ion"
           },
           {
             "type": "text",
-            "markdown": "**Key point.** The first character is at index 0, not 1."
+            "markdown": "## Searching\n\nThe `in` operator checks whether one string is part of another: `\"ten\" in \"sentence\"` is `True`. The method `find` returns the index where a substring first appears, or `-1` when it is not there. Strings also have methods that return a changed copy, such as `upper()`, `lower()` and `replace()`; the original string never changes, because strings are *immutable*."
+          },
+          {
+            "type": "code",
+            "code": "sentence = \"the cat sat on the mat\"\nprint(\"cat\" in sentence)      # True\nprint(sentence.find(\"sat\"))   # 8\nprint(sentence.find(\"dog\"))   # -1\nprint(sentence.upper())"
+          },
+          {
+            "type": "text",
+            "markdown": "## Going through a string\n\nA loop can visit every character, by index with `range(len(text))` or directly with `for character in text:`. Build a new string with a helper variable that starts empty and grows on each pass.\n\n**Key points.** Indexes start at 0 and `-1` is the last character. A slice stops just before its end index. String methods return new strings."
           }
         ],
         "exercises": [
@@ -1067,8 +1181,8 @@
     {
       "id": "functions",
       "name": "Functions and Return Values",
-      "part": "Functions and data",
-      "summary": "Defining functions, parameters, return values, and local names",
+      "part": "Part 3: Strings and functions",
+      "summary": "Defining functions, parameters and arguments, return values and return versus print",
       "keywords": [
         "Functions and Return Values"
       ],
@@ -1076,23 +1190,31 @@
         "materials": [
           {
             "type": "text",
-            "markdown": "## Your own commands\n\nA function is a named block of steps you can run whenever you need it. `def` starts the definition, the name comes next, and the names in the parentheses are parameters that receive values. A call runs the function with arguments and gives back whatever the function returns."
+            "markdown": "## Defining a function\n\nA *function* is a named block of code you can run whenever you need it. `def` starts the definition, then the name, the *parameters* in parentheses and a colon. The indented body runs only when the function is *called*, by writing its name with parentheses."
           },
           {
             "type": "code",
-            "code": "def greet(name):\n    return \"Hello, \" + name\n\nmessage = greet(\"An\")\nprint(message)"
+            "code": "def greet(name):\n    print(\"Hi,\", name)\n\ngreet(\"Emily\")\ngreet(\"Ann\")"
           },
           {
             "type": "text",
-            "markdown": "## Return or print?\n\n`return` sends a value back to the caller so it can be stored or used in another expression. `print()` only displays text and gives back nothing useful. A function with no `return` gives back `None`."
+            "markdown": "## Parameters and arguments\n\nThe values in a call are *arguments*; inside the function they arrive in the *parameters*, in the same order. A function can take several parameters, and each call can pass different values, which is what makes a function reusable. A function should use its parameters, not variables defined outside it: code outside the function can change in ways the function cannot see.\n\n## Returning a value\n\n`return` ends the function and hands a value back to the caller. The caller can store it, print it or pass it to another function. A function that reaches its end without `return` gives back `None`."
           },
           {
             "type": "code",
-            "code": "def area(width, height):\n    return width * height\n\ntotal = area(3, 4) + 1\nprint(total)"
+            "code": "def larger(a, b):\n    if a > b:\n        return a\n    return b\n\nresult = larger(3, 8)\nprint(result * 2)               # 16\nprint(larger(larger(1, 9), 4))  # 9"
           },
           {
             "type": "text",
-            "markdown": "## Names inside a function\n\nA variable created inside a function belongs to that call. The name does not leak into the rest of the program, and a new call starts fresh."
+            "markdown": "## return is not print\n\n`print` shows a value to a person; `return` hands it to code. A function that only prints cannot be used in a calculation, and the tests in this course check what your functions return. If a test reports `None` where it expected a value, the function probably printed instead of returning, or forgot `return` on one branch.\n\n## Functions calling functions\n\nA function body can call other functions, including ones you wrote. Splitting a task into small functions, each with one job, makes the code easier to test: you can check each piece on its own before combining them."
+          },
+          {
+            "type": "code",
+            "code": "def line(length, character):\n    return character * length\n\ndef box(width, height):\n    rows = \"\"\n    for i in range(height):\n        rows += line(width, \"#\") + \"\\n\"\n    return rows\n\nprint(box(4, 2))"
+          },
+          {
+            "type": "text",
+            "markdown": "## The type of the argument\n\nPython does not check the types of arguments for you. A function written for numbers will fail, or do something surprising, when given text. Read the statement of an exercise for the types it promises.\n\n**Key points.** Parameters receive the arguments in order. `return` gives a value back and ends the function. Return values, do not print them, when a caller needs them."
           }
         ],
         "exercises": [
@@ -1240,41 +1362,68 @@
     },
     {
       "id": "lists_and_tuples",
-      "name": "Lists and Tuples",
-      "part": "Data structures",
-      "summary": "Creating, changing, indexing and looping over lists, and fixed tuples",
+      "name": "Lists",
+      "part": "Part 4: Lists",
+      "summary": "Creating and indexing lists, adding and removing items, for loops and range()",
       "keywords": [
-        "Lists and Tuples"
+        "Lists"
       ],
       "content": {
         "materials": [
           {
             "type": "text",
-            "markdown": "## Ordered sequences\n\nA list holds values in order. Square brackets create one, and indexing starts at 0, so `[10, 20, 30][0]` is 10. A negative index counts from the end, so index -1 is the last item."
+            "markdown": "## Lists\n\nA *list* holds many values in one variable, in order, between square brackets. The items are indexed just like the characters of a string: the first is at index 0 and the last at `len(values) - 1`, or `-1`."
           },
           {
-            "type": "code",
-            "code": "numbers = [3, 1, 4]\nprint(numbers[0])\nprint(numbers[-1])"
-          },
-          {
-            "type": "text",
-            "markdown": "## Growing and shrinking a list\n\n`append` adds one item to the end, `insert` puts an item at a position, and `remove` deletes the first matching item. `len()` tells how many items a list holds."
-          },
-          {
-            "type": "code",
-            "code": "names = [\"An\"]\nnames.append(\"Mai\")\nnames.insert(0, \"Lee\")\nnames.remove(\"An\")\nprint(names, len(names))"
+            "type": "image",
+            "url": "https://itqerroaegphqacmivhv.supabase.co/storage/v1/object/public/course-images/intro_python/helsinki/4_3_1.webp",
+            "alt": "A list with each item above its index, counting up from 0."
           },
           {
             "type": "text",
-            "markdown": "## Looping and references\n\nA `for` loop visits each item in order. Two names can point to the same list, so changing the list through one name shows through the other. A tuple is a fixed sequence: it cannot grow or shrink after it is created."
+            "markdown": "*Diagram adapted from the University of Helsinki MOOC, CC BY-NC-SA 4.0.*"
           },
           {
             "type": "code",
-            "code": "for name in names:\n    print(name)\npoint = (2, 5)\nx, y = point\nprint(x, y)"
+            "code": "numbers = [3, 6, 8, 10, 4, 2]\nprint(numbers[0])    # 3\nprint(numbers[-1])   # 2\nnumbers[1] = 7       # lists can be changed\nprint(numbers)"
           },
           {
             "type": "text",
-            "markdown": "**Key point.** Indexing starts at 0, `append` grows the end, and a tuple keeps its length once it exists."
+            "markdown": "## Adding and removing items\n\n`append(item)` adds an item at the end. `insert(index, item)` puts an item at a position and moves the later items one step right. `pop(index)` removes the item at a position and returns it, and `remove(value)` removes the first item equal to the value."
+          },
+          {
+            "type": "image",
+            "url": "https://itqerroaegphqacmivhv.supabase.co/storage/v1/object/public/course-images/intro_python/helsinki/4_3_2.webp",
+            "alt": "Inserting an item into a list: the items from that index onwards each move one place to the right."
+          },
+          {
+            "type": "text",
+            "markdown": "*Diagram adapted from the University of Helsinki MOOC, CC BY-NC-SA 4.0.*"
+          },
+          {
+            "type": "code",
+            "code": "names = [\"Ann\", \"Ben\"]\nnames.append(\"Cai\")\nnames.insert(0, \"Zoe\")\nprint(names)          # ['Zoe', 'Ann', 'Ben', 'Cai']\nnames.remove(\"Ben\")\nprint(len(names))     # 3"
+          },
+          {
+            "type": "text",
+            "markdown": "## Useful functions and methods\n\n`len`, `max`, `min` and `sum` work on a whole list. `sorted(values)` returns a new sorted list, while `values.sort()` sorts the list itself. Functions are written `len(values)`; methods belong to the value and are written `values.sort()`.\n\n## The for loop\n\nA `for` loop takes each item of a list in turn, stores it in the loop variable and runs the block. When every item has been processed, the loop ends."
+          },
+          {
+            "type": "image",
+            "url": "https://itqerroaegphqacmivhv.supabase.co/storage/v1/object/public/course-images/intro_python/helsinki/4_4_1.webp",
+            "alt": "A for loop over a list: on each pass the loop variable takes the next item, until every item has been used."
+          },
+          {
+            "type": "text",
+            "markdown": "*Diagram adapted from the University of Helsinki MOOC, CC BY-NC-SA 4.0.*"
+          },
+          {
+            "type": "code",
+            "code": "def mean(values):\n    total = 0\n    for value in values:\n        total += value\n    return total / len(values)\n\nprint(mean([2, 4, 9]))   # 5.0"
+          },
+          {
+            "type": "text",
+            "markdown": "`range(start, end)` gives the numbers from `start` up to but not including `end`, and `for i in range(len(values)):` visits every index when you need positions.\n\n## Finding the best item\n\nTo find the longest name, the largest number or similar, keep the best item so far in a helper variable, start it from the first item, and compare each item against it.\n\n**Key points.** Indexes start at 0. `append` adds to the end. Return a new list when the exercise says not to change the one passed in."
           }
         ],
         "exercises": [
@@ -1396,20 +1545,20 @@
             }
           },
           {
-            "id": "tuple-fixed",
-            "prompt": "Which statement about a tuple is true?",
+            "id": "for-each-item",
+            "prompt": "In for value in [4, 7]:, what is value on the second pass?",
             "choices": [
-              "A tuple can grow with append",
-              "A tuple keeps a fixed order and cannot be changed",
-              "A tuple can only hold numbers",
-              "A tuple is another name for a string"
+              "4",
+              "7",
+              "1",
+              "[4, 7]"
             ],
             "correctIndex": 1,
-            "explanation": "A tuple is a fixed sequence. It keeps its order and its length.",
+            "explanation": "The loop variable takes each item of the list in turn: 4, then 7.",
             "choiceFeedback": {
-              "0": "A tuple has no append. Use a list when items have to change.",
-              "2": "A tuple can hold text, numbers or any other values.",
-              "3": "A string is text. A tuple is a sequence of values."
+              "0": "That is the first pass.",
+              "2": "The loop variable holds the item, not its index.",
+              "3": "The loop variable is one item at a time, not the whole list."
             }
           }
         ],
@@ -1421,42 +1570,254 @@
       }
     },
     {
-      "id": "dictionaries",
-      "name": "Dictionaries",
-      "part": "Data structures",
-      "summary": "Storing values under keys, reading with get, adding and removing, and looping over pairs",
+      "id": "more_lists",
+      "name": "References and More Lists",
+      "part": "Part 5: More data structures",
+      "summary": "Lists within lists, references, copying, and functions that change a list",
       "keywords": [
-        "Dictionaries"
+        "References and More Lists"
       ],
       "content": {
         "materials": [
           {
             "type": "text",
-            "markdown": "## A key opens a value\n\nA dictionary stores values under keys. Curly braces create one, and a key in square brackets reads its value. A missing key raises KeyError, so `get` with a default is often safer."
+            "markdown": "## Lists of anything\n\nA list can hold any type of value: strings, numbers, Boolean values, even other lists. A list inside a list is how Python stores a table of rows, often called a *matrix*. `matrix[1][2]` is row 1, item 2."
           },
           {
             "type": "code",
-            "code": "ages = {\"An\": 17, \"Mai\": 18}\nprint(ages[\"An\"])\nprint(ages.get(\"Lee\", 0))"
+            "code": "matrix = [[1, 2, 3], [4, 5, 6]]\nprint(matrix[1][2])   # 6\nfor row in matrix:\n    print(sum(row))   # 6, then 15"
           },
           {
             "type": "text",
-            "markdown": "## Adding, changing and removing\n\nAssignment adds a new key or changes an existing one. `del` removes a key, `in` checks whether a key exists, and `len()` counts the pairs."
+            "markdown": "## Variables hold references\n\nA variable that holds a list does not contain the items themselves. It holds a *reference*: an arrow to where the list lives in memory."
+          },
+          {
+            "type": "image",
+            "url": "https://itqerroaegphqacmivhv.supabase.co/storage/v1/object/public/course-images/intro_python/helsinki/5_2_1.webp",
+            "alt": "A variable drawn as a box with an arrow pointing to the list it refers to."
+          },
+          {
+            "type": "text",
+            "markdown": "*Diagram adapted from the University of Helsinki MOOC, CC BY-NC-SA 4.0.*"
+          },
+          {
+            "type": "text",
+            "markdown": "So `b = a` does not copy a list. It copies the arrow, and both names now point at the same list. A change made through one name is seen through the other."
+          },
+          {
+            "type": "image",
+            "url": "https://itqerroaegphqacmivhv.supabase.co/storage/v1/object/public/course-images/intro_python/helsinki/5_2_5.webp",
+            "alt": "Two variables, a and b, with arrows to the same single list in memory."
+          },
+          {
+            "type": "text",
+            "markdown": "*Diagram adapted from the University of Helsinki MOOC, CC BY-NC-SA 4.0.*"
           },
           {
             "type": "code",
-            "code": "ages[\"Lee\"] = 16\ndel ages[\"Mai\"]\nprint(\"An\" in ages, len(ages))"
+            "code": "a = [1, 2, 3]\nb = a\nb.append(4)\nprint(a)   # [1, 2, 3, 4]: the same list\n\nc = a[:]   # a copy: a new list with the same items\nc.append(5)\nprint(a)   # still [1, 2, 3, 4]"
           },
           {
             "type": "text",
-            "markdown": "## Walking the pairs\n\nLooping over a dictionary gives the keys. `values()` gives the stored values, and `items()` gives a key and its value together, which unpacks into two names."
+            "markdown": "## Mutable and immutable\n\nStrings and numbers are *immutable*: an operation never changes them, it makes a new value and the variable points to that instead. Lists are *mutable*: `append`, `insert` and assigning to an index change the list in place, for everyone who refers to it.\n\n## Lists as arguments\n\nWhen you pass a list to a function, the parameter refers to the same list. A function that changes its parameter changes the caller's list: a *side effect*. Sometimes that is the job, like a function that removes an item; then say so in its name and statement. When the caller needs the original, make a copy inside the function, work on the copy and return it."
           },
           {
             "type": "code",
-            "code": "for name, age in ages.items():\n    print(name, age)"
+            "code": "def add_bonus(scores):\n    for i in range(len(scores)):\n        scores[i] += 5      # changes the caller's list\n\ndef with_bonus(scores):\n    result = scores[:]\n    for i in range(len(result)):\n        result[i] += 5\n    return result           # a new list\n\npoints = [10, 20]\nadd_bonus(points)\nprint(points)          # [15, 25]"
           },
           {
             "type": "text",
-            "markdown": "**Key point.** Square brackets read one key and raise KeyError when it is missing. get returns a default instead."
+            "markdown": "## Returning too early\n\nA `return` inside a loop ends the function on the first pass. When the answer depends on every item, return after the loop, once the helper variable has seen them all.\n\n**Key points.** `b = a` shares one list; `a[:]` copies it. A function can change a list passed to it, so change it only on purpose."
+          }
+        ],
+        "exercises": [
+          {
+            "id": "longest_string",
+            "title": "The longest string",
+            "statement": "Write longest(words) so it returns the longest string in the list. When two are equally long, return the first one. The list is never empty.",
+            "starterCode": "def longest(words):\n    pass\n",
+            "tests": [
+              {
+                "name": "longest in the middle",
+                "expression": "longest([\"hi\", \"hello\", \"hey\"])",
+                "expected": "hello",
+                "feedback": "Keep the longest word so far in a helper variable and compare each word with it."
+              },
+              {
+                "name": "a tie keeps the first",
+                "expression": "longest([\"abc\", \"xyz\", \"a\"])",
+                "expected": "abc",
+                "feedback": "Replace the best word only when a word is strictly longer, with >."
+              },
+              {
+                "name": "one word",
+                "expression": "longest([\"only\"])",
+                "expected": "only",
+                "feedback": "Start the helper variable from the first word, then return it after the loop."
+              }
+            ],
+            "referenceSolution": "def longest(words):\n    best = words[0]\n    for word in words:\n        if len(word) > len(best):\n            best = word\n    return best"
+          },
+          {
+            "id": "count_in_matrix",
+            "title": "Count in a matrix",
+            "statement": "Write count_in_matrix(matrix, item) so it returns how many times item appears in the list of lists matrix.",
+            "starterCode": "def count_in_matrix(matrix, item):\n    pass\n",
+            "tests": [
+              {
+                "name": "three ones",
+                "expression": "count_in_matrix([[1, 2, 1], [0, 3, 4], [1, 0, 0]], 1)",
+                "expected": "3",
+                "feedback": "Loop over the rows, and inside that loop over the items of each row."
+              },
+              {
+                "name": "none found",
+                "expression": "count_in_matrix([[2, 2], [2, 2]], 5)",
+                "expected": "0",
+                "feedback": "Create the count before the outer loop so it starts at zero once."
+              },
+              {
+                "name": "empty rows",
+                "expression": "count_in_matrix([[], [7]], 7)",
+                "expected": "1",
+                "feedback": "An empty row adds nothing; the inner loop simply does not run."
+              }
+            ],
+            "referenceSolution": "def count_in_matrix(matrix, item):\n    count = 0\n    for row in matrix:\n        for value in row:\n            if value == item:\n                count += 1\n    return count"
+          },
+          {
+            "id": "remove_smallest",
+            "title": "Remove the smallest",
+            "statement": "Write remove_smallest(numbers) so it removes the smallest number from the list it is given. It changes that list and returns nothing.",
+            "starterCode": "def remove_smallest(numbers):\n    pass\n",
+            "tests": [
+              {
+                "name": "the list loses its smallest",
+                "expression": "(lambda n: (remove_smallest(n), n)[1])([3, 1, 2])",
+                "expected": "[3, 2]",
+                "feedback": "Change the list you were given, for example with numbers.remove(min(numbers))."
+              },
+              {
+                "name": "nothing is returned",
+                "expression": "remove_smallest([5, 4])",
+                "expected": "None",
+                "feedback": "The change is the result: the function returns nothing."
+              },
+              {
+                "name": "only the first smallest goes",
+                "expression": "(lambda n: (remove_smallest(n), n)[1])([2, 7, 2])",
+                "expected": "[7, 2]",
+                "feedback": "remove takes away only the first item equal to the value."
+              }
+            ],
+            "referenceSolution": "def remove_smallest(numbers):\n    numbers.remove(min(numbers))"
+          }
+        ],
+        "quiz": [
+          {
+            "id": "shared-reference",
+            "prompt": "After a = [1, 2] and b = a, what does b.append(3) do to a?",
+            "choices": [
+              "Nothing: b is a copy",
+              "a becomes [1, 2, 3]",
+              "It raises an error",
+              "a becomes [3]"
+            ],
+            "correctIndex": 1,
+            "explanation": "b = a copies the reference, so both names point at the same list.",
+            "choiceFeedback": {
+              "0": "b = a copies the arrow, not the list. Use a[:] for a copy.",
+              "2": "Appending through either name is allowed.",
+              "3": "append adds to the end; it does not replace the list."
+            }
+          },
+          {
+            "id": "copy-list",
+            "prompt": "Which line makes b a separate copy of the list a?",
+            "choices": [
+              "b = a",
+              "b = a[:]",
+              "b == a",
+              "b = [a]"
+            ],
+            "correctIndex": 1,
+            "explanation": "A slice of the whole list builds a new list with the same items.",
+            "choiceFeedback": {
+              "0": "That shares one list under two names.",
+              "2": "== compares; it does not assign anything.",
+              "3": "That makes a list whose one item is the list a."
+            }
+          },
+          {
+            "id": "matrix-item",
+            "prompt": "With m = [[1, 2], [3, 4]], what is m[1][0]?",
+            "choices": [
+              "1",
+              "2",
+              "3",
+              "4"
+            ],
+            "correctIndex": 2,
+            "explanation": "m[1] is the second row, [3, 4], and its item 0 is 3.",
+            "choiceFeedback": {
+              "0": "m[0][0] is 1. Index 1 picks the second row.",
+              "1": "That is m[0][1].",
+              "3": "That is m[1][1]."
+            }
+          }
+        ],
+        "hintLadder": [
+          "A list inside a list is a row: loop over the rows, then over the items of each row.",
+          "b = a shares a list. To keep the original, work on a copy made with a[:].",
+          "When the exercise says the function changes the list, change the parameter itself and return nothing."
+        ]
+      }
+    },
+    {
+      "id": "dictionaries",
+      "name": "Dictionaries and Tuples",
+      "part": "Part 5: More data structures",
+      "summary": "Keys and values, missing keys, looping over a dictionary, and tuples",
+      "keywords": [
+        "Dictionaries and Tuples"
+      ],
+      "content": {
+        "materials": [
+          {
+            "type": "text",
+            "markdown": "## Dictionaries\n\nA *dictionary* stores values under *keys* instead of positions. It is written with curly brackets, each entry a key, a colon and a value. Looking up a key gives its value straight away, however many entries there are."
+          },
+          {
+            "type": "code",
+            "code": "ages = {\"Ann\": 31, \"Ben\": 18}\nprint(ages[\"Ann\"])      # 31\nages[\"Cai\"] = 25        # add a new entry\nages[\"Ben\"] = 19        # replace a value\nprint(len(ages))        # 3"
+          },
+          {
+            "type": "text",
+            "markdown": "Keys are unique: assigning to an existing key replaces its value. A key must be immutable, such as a string, a number or a tuple; a value can be anything, including a list or another dictionary.\n\n## Missing keys\n\nLooking up a key that is not there stops the program with a `KeyError`. Check first with `in`, or use `get(key, default)`, which returns the default instead."
+          },
+          {
+            "type": "code",
+            "code": "if \"Dan\" in ages:\n    print(ages[\"Dan\"])\nprint(ages.get(\"Dan\", 0))   # 0"
+          },
+          {
+            "type": "text",
+            "markdown": "## Going through a dictionary\n\nA `for` loop over a dictionary visits its keys. `values()` gives the values and `items()` gives each entry as a pair of key and value. A common use is counting: start each new key at 0 and add one each time it appears."
+          },
+          {
+            "type": "code",
+            "code": "def counts(words):\n    result = {}\n    for word in words:\n        if word not in result:\n            result[word] = 0\n        result[word] += 1\n    return result\n\nfor word, n in counts([\"a\", \"b\", \"a\"]).items():\n    print(word, n)"
+          },
+          {
+            "type": "text",
+            "markdown": "## Removing entries\n\n`del ages[\"Ann\"]` removes an entry, and `pop(key)` removes one and returns its value. Do not remove keys from a dictionary while looping over it; collect them first, then delete.\n\n## Tuples\n\nA *tuple* is like a list that cannot change: written with parentheses, indexed the same way, but with no `append` and no assignment to an index. Use one for a fixed group of values that belong together, such as a name and an age, or to return several values from a function. Because a tuple is immutable, it can be a dictionary key."
+          },
+          {
+            "type": "code",
+            "code": "person = (\"Ann\", 31)\nprint(person[0])          # Ann\nname, age = person        # unpacking\n\ndef min_max(values):\n    return min(values), max(values)   # a tuple\n\nlow, high = min_max([4, 1, 9])"
+          },
+          {
+            "type": "text",
+            "markdown": "**Key points.** Keys are unique and look up values directly. Use `get` or `in` for keys that may be missing. A tuple is a fixed group of values."
           }
         ],
         "exercises": [
@@ -1488,33 +1849,6 @@
             "referenceSolution": "def age_of(ages, name):\n    return ages[name]"
           },
           {
-            "id": "with_new_entry",
-            "title": "Add an entry",
-            "statement": "Write with_new_entry(ages, name, age) so it returns a new dictionary with every entry of ages and the new name set to age. Do not change the dictionary that was passed in.",
-            "starterCode": "def with_new_entry(ages, name, age):\n    pass\n",
-            "tests": [
-              {
-                "name": "add a second entry",
-                "expression": "with_new_entry({\"An\": 17}, \"Mai\", 18)",
-                "expected": "{'An': 17, 'Mai': 18}",
-                "feedback": "Copy with dict(ages) and then assign the new key."
-              },
-              {
-                "name": "add to an empty dictionary",
-                "expression": "with_new_entry({}, \"Lee\", 16)",
-                "expected": "{'Lee': 16}",
-                "feedback": "A copied empty dictionary takes one entry."
-              },
-              {
-                "name": "the original dictionary is untouched",
-                "expression": "(lambda original: (with_new_entry(original, \"Mai\", 18), original)[1])({\"An\": 17})",
-                "expected": "{'An': 17}",
-                "feedback": "Copy first with dict(ages), assign on the copy, and the dictionary you were given keeps its entries."
-              }
-            ],
-            "referenceSolution": "def with_new_entry(ages, name, age):\n    copied = dict(ages)\n    copied[name] = age\n    return copied"
-          },
-          {
             "id": "total_ages",
             "title": "Total of the values",
             "statement": "Write total_ages(ages) so it returns the sum of every value in the dictionary.",
@@ -1540,6 +1874,33 @@
               }
             ],
             "referenceSolution": "def total_ages(ages):\n    return sum(ages.values())"
+          },
+          {
+            "id": "oldest_person",
+            "title": "The oldest person",
+            "statement": "Write oldest(people) so it returns the name of the oldest person. Each person is a tuple of a name and an age. The list is never empty.",
+            "starterCode": "def oldest(people):\n    pass\n",
+            "tests": [
+              {
+                "name": "three people",
+                "expression": "oldest([(\"Ann\", 31), (\"Ben\", 45), (\"Cai\", 22)])",
+                "expected": "Ben",
+                "feedback": "Keep the oldest tuple so far and compare its age, item 1, with each person."
+              },
+              {
+                "name": "first is oldest",
+                "expression": "oldest([(\"Dan\", 80), (\"Eve\", 20)])",
+                "expected": "Dan",
+                "feedback": "Start from the first person so a list where the first is oldest still works."
+              },
+              {
+                "name": "one person",
+                "expression": "oldest([(\"Fay\", 9)])",
+                "expected": "Fay",
+                "feedback": "Return the name, item 0 of the tuple, not the whole tuple."
+              }
+            ],
+            "referenceSolution": "def oldest(people):\n    best = people[0]\n    for person in people:\n        if person[1] > best[1]:\n            best = person\n    return best[0]"
           }
         ],
         "quiz": [
@@ -1561,23 +1922,6 @@
             }
           },
           {
-            "id": "add-entry",
-            "prompt": "Which line adds the key Lee with the value 16 to the dictionary ages?",
-            "choices": [
-              "ages.add(\"Lee\", 16)",
-              "ages[\"Lee\"] = 16",
-              "ages.get(\"Lee\", 16)",
-              "ages + (\"Lee\", 16)"
-            ],
-            "correctIndex": 1,
-            "explanation": "Assignment with a key adds the entry or changes it.",
-            "choiceFeedback": {
-              "0": "A dictionary has no add method. Assign with ages[key] = value.",
-              "2": "get only reads. It never stores a new entry.",
-              "3": "A dictionary cannot be joined with a tuple."
-            }
-          },
-          {
             "id": "items-pairs",
             "prompt": "What does ages.items() give you?",
             "choices": [
@@ -1593,562 +1937,29 @@
               "1": "The values alone come from values().",
               "3": "The number of pairs is len(ages)."
             }
+          },
+          {
+            "id": "tuple-fixed",
+            "prompt": "Which statement about a tuple is true?",
+            "choices": [
+              "A tuple can grow with append",
+              "A tuple keeps a fixed order and cannot be changed",
+              "A tuple can only hold numbers",
+              "A tuple is another name for a string"
+            ],
+            "correctIndex": 1,
+            "explanation": "A tuple is a fixed sequence. It keeps its order and its length.",
+            "choiceFeedback": {
+              "0": "A tuple has no append. Use a list when items have to change.",
+              "2": "A tuple can hold text, numbers or any other values.",
+              "3": "A string is text. A tuple is a sequence of values."
+            }
           }
         ],
         "hintLadder": [
           "Square brackets look up one key. get returns a default instead of raising.",
-          "Create a copy with dict(ages) before you add the new entry.",
-          "values() gives the stored numbers, and sum() adds them."
-        ]
-      }
-    },
-    {
-      "id": "file_handling",
-      "name": "File Handling",
-      "part": "Files and errors",
-      "summary": "Writing, reading and processing text files: counting lines, splitting fields and formatting output",
-      "keywords": [
-        "File Handling"
-      ],
-      "content": {
-        "materials": [
-          {
-            "type": "text",
-            "markdown": "## Opening a file safely\n\n`with open(path) as file` opens a file and closes it when the block ends, even if a line fails. `read()` returns the whole text; looping over the file gives one line at a time, and each line keeps its newline character."
-          },
-          {
-            "type": "code",
-            "code": "with open(\"notes.txt\") as file:\n    for line in file:\n        print(line.strip())"
-          },
-          {
-            "type": "text",
-            "markdown": "## Writing\n\n`open(path, \"w\")` starts a new file and replaces old content. `open(path, \"a\")` adds to the end. `write` does not add a newline for you, so include a newline when each value belongs on its own line."
-          },
-          {
-            "type": "code",
-            "code": "with open(\"log.txt\", \"a\") as file:\n    file.write(\"run done\\n\")"
-          },
-          {
-            "type": "text",
-            "markdown": "## Processing lines\n\nText from a file arrives as strings. `strip()` removes the newline, `split(\",\")` breaks a line into fields, and `int()` converts a field before arithmetic."
-          },
-          {
-            "type": "code",
-            "code": "total = 0\nwith open(\"scores.csv\") as file:\n    for line in file:\n        total += int(line.strip())\nprint(total)"
-          },
-          {
-            "type": "text",
-            "markdown": "**Key point.** Use with so the file closes, strip the newline before converting, and choose w to replace or a to add."
-          }
-        ],
-        "exercises": [
-          {
-            "id": "line_count",
-            "title": "Count the lines",
-            "statement": "Write line_count(text) so it returns how many lines the text holds. A final newline does not add an empty line.",
-            "starterCode": "def line_count(text):\n    pass\n",
-            "tests": [
-              {
-                "name": "two lines with a final newline",
-                "expression": "line_count(\"a\\nb\\n\")",
-                "expected": "2",
-                "feedback": "splitlines() gives the lines without the last empty piece."
-              },
-              {
-                "name": "one line",
-                "expression": "line_count(\"one\")",
-                "expected": "1",
-                "feedback": "Text without a newline is still one line."
-              },
-              {
-                "name": "empty text",
-                "expression": "line_count(\"\")",
-                "expected": "0",
-                "feedback": "Empty text has no lines, so return 0."
-              }
-            ],
-            "referenceSolution": "def line_count(text):\n    return len(text.splitlines())"
-          },
-          {
-            "id": "total_of",
-            "title": "Total of the numbers",
-            "statement": "Write total_of(text) so it returns the sum of the whole numbers written on separate lines. Empty text sums to 0.",
-            "starterCode": "def total_of(text):\n    pass\n",
-            "tests": [
-              {
-                "name": "three numbers",
-                "expression": "total_of(\"1\\n2\\n3\\n\")",
-                "expected": "6",
-                "feedback": "Convert each line with int() and add it."
-              },
-              {
-                "name": "one number",
-                "expression": "total_of(\"5\\n\")",
-                "expected": "5",
-                "feedback": "One line gives one value to add."
-              },
-              {
-                "name": "empty text",
-                "expression": "total_of(\"\")",
-                "expected": "0",
-                "feedback": "Start the total at 0 so empty text returns 0."
-              }
-            ],
-            "referenceSolution": "def total_of(text):\n    total = 0\n    for line in text.splitlines():\n        total += int(line)\n    return total"
-          },
-          {
-            "id": "format_line",
-            "title": "Format a line",
-            "statement": "Write format_line(name, value) so it returns the name, an equals sign, the value and a newline, ready to write to a file.",
-            "starterCode": "def format_line(name, value):\n    pass\n",
-            "tests": [
-              {
-                "name": "score",
-                "expression": "format_line(\"score\", 3)",
-                "expected": "score=3\n",
-                "feedback": "Join the pieces and end with a newline."
-              },
-              {
-                "name": "level",
-                "expression": "format_line(\"level\", 1)",
-                "expected": "level=1\n",
-                "feedback": "The value is joined as text."
-              },
-              {
-                "name": "lives",
-                "expression": "format_line(\"lives\", 0)",
-                "expected": "lives=0\n",
-                "feedback": "Zero still becomes the text 0."
-              }
-            ],
-            "referenceSolution": "def format_line(name, value):\n    return name + \"=\" + str(value) + \"\\n\""
-          }
-        ],
-        "quiz": [
-          {
-            "id": "replace-mode",
-            "prompt": "Which mode replaces the old content of a file when it is opened?",
-            "choices": [
-              "\"r\"",
-              "\"a\"",
-              "\"w\"",
-              "\"x\""
-            ],
-            "correctIndex": 2,
-            "explanation": "\"w\" starts a new file and replaces old content.",
-            "choiceFeedback": {
-              "0": "\"r\" reads an existing file.",
-              "1": "\"a\" adds to the end and keeps the old content.",
-              "3": "\"x\" creates a new file and fails when it already exists."
-            }
-          },
-          {
-            "id": "with-close",
-            "prompt": "Why is with open(path) as file good practice?",
-            "choices": [
-              "It makes reading faster",
-              "It closes the file when the block ends",
-              "It adds newlines to every line",
-              "It converts every line to a number"
-            ],
-            "correctIndex": 1,
-            "explanation": "with closes the file when the block ends, even when a line fails.",
-            "choiceFeedback": {
-              "0": "with is about closing the file reliably, not speed.",
-              "2": "Lines keep the newlines the file already holds.",
-              "3": "Text from a file is still text. Convert with int() when needed."
-            }
-          },
-          {
-            "id": "line-newline",
-            "prompt": "A line read from a file ends with what?",
-            "choices": [
-              "Nothing extra",
-              "A newline character",
-              "The word None",
-              "A space"
-            ],
-            "correctIndex": 1,
-            "explanation": "Each line keeps its newline, so strip() is usually the next step.",
-            "choiceFeedback": {
-              "0": "The newline is still there until strip() removes it.",
-              "2": "None appears only when the file is exhausted.",
-              "3": "A space appears only when the file holds one."
-            }
-          }
-        ],
-        "hintLadder": [
-          "splitlines() gives the lines without their newline characters.",
-          "Convert each line with int() before adding it to a total.",
-          "write does not add a newline, so end the returned text with a newline."
-        ]
-      }
-    },
-    {
-      "id": "error_handling",
-      "name": "Error Handling",
-      "part": "Files and errors",
-      "summary": "Reading error messages, catching the right error, and returning a sensible fallback",
-      "keywords": [
-        "Error Handling"
-      ],
-      "content": {
-        "materials": [
-          {
-            "type": "text",
-            "markdown": "## When code fails\n\nAn error stops the running line and prints a traceback. The last line names the error type and message. `int(\"ten\")` raises ValueError, a missing dictionary key raises KeyError, and an index outside a list raises IndexError."
-          },
-          {
-            "type": "code",
-            "code": "print(int(\"ten\"))"
-          },
-          {
-            "type": "text",
-            "markdown": "## Handling an error\n\n`try` runs risky code and `except` runs when a named error is raised. Handle the error you expect and give a sensible fallback. `finally` runs whether or not an error happened."
-          },
-          {
-            "type": "code",
-            "code": "text = \"ten\"\ntry:\n    number = int(text)\nexcept ValueError:\n    number = 0\nprint(number)"
-          },
-          {
-            "type": "text",
-            "markdown": "## Which errors to catch\n\nCatch the specific error you can recover from. A bare except hides every mistake, including typos and bugs, so prefer a named error such as ValueError or ZeroDivisionError with a clear fallback."
-          },
-          {
-            "type": "code",
-            "code": "try:\n    print(1 / 0)\nexcept ZeroDivisionError:\n    print(\"Cannot divide by zero\")"
-          },
-          {
-            "type": "text",
-            "markdown": "**Key point.** Name the error you expect. A specific except keeps other bugs visible."
-          }
-        ],
-        "exercises": [
-          {
-            "id": "safe_int",
-            "title": "Text to number",
-            "statement": "Write safe_int(text, fallback) so it returns text as a whole number, and returns fallback when text is not a whole number.",
-            "starterCode": "def safe_int(text, fallback):\n    pass\n",
-            "tests": [
-              {
-                "name": "a number",
-                "expression": "safe_int(\"12\", 0)",
-                "expected": "12",
-                "feedback": "int() converts the text."
-              },
-              {
-                "name": "text instead of a number",
-                "expression": "safe_int(\"ten\", 0)",
-                "expected": "0",
-                "feedback": "Catch ValueError and return the fallback."
-              },
-              {
-                "name": "empty text",
-                "expression": "safe_int(\"\", -1)",
-                "expected": "-1",
-                "feedback": "Empty text raises ValueError, so the fallback is returned."
-              }
-            ],
-            "referenceSolution": "def safe_int(text, fallback):\n    try:\n        return int(text)\n    except ValueError:\n        return fallback"
-          },
-          {
-            "id": "safe_divide",
-            "title": "Safe division",
-            "statement": "Write safe_divide(a, b, fallback) so it returns a divided by b, and returns fallback when b is zero.",
-            "starterCode": "def safe_divide(a, b, fallback):\n    pass\n",
-            "tests": [
-              {
-                "name": "no error",
-                "expression": "safe_divide(6, 3, 0)",
-                "expected": "2.0",
-                "feedback": "The division runs, so the fallback is not used."
-              },
-              {
-                "name": "divide by zero",
-                "expression": "safe_divide(1, 0, 99)",
-                "expected": "99",
-                "feedback": "Catch ZeroDivisionError and return the fallback."
-              },
-              {
-                "name": "decimal result",
-                "expression": "safe_divide(5, 2, 0)",
-                "expected": "2.5",
-                "feedback": "Division with / gives a float."
-              }
-            ],
-            "referenceSolution": "def safe_divide(a, b, fallback):\n    try:\n        return a / b\n    except ZeroDivisionError:\n        return fallback"
-          },
-          {
-            "id": "safe_item",
-            "title": "Safe item",
-            "statement": "Write safe_item(values, index, fallback) so it returns the item at index, and returns fallback when the index is outside the list.",
-            "starterCode": "def safe_item(values, index, fallback):\n    pass\n",
-            "tests": [
-              {
-                "name": "a real index",
-                "expression": "safe_item([\"a\", \"b\"], 1, \"?\")",
-                "expected": "b",
-                "feedback": "Index 1 exists, so the item is returned."
-              },
-              {
-                "name": "an index too far",
-                "expression": "safe_item([\"a\"], 5, \"?\")",
-                "expected": "?",
-                "feedback": "Catch IndexError and return the fallback."
-              },
-              {
-                "name": "an empty list",
-                "expression": "safe_item([], 0, \"none\")",
-                "expected": "none",
-                "feedback": "There is no index 0 in an empty list."
-              }
-            ],
-            "referenceSolution": "def safe_item(values, index, fallback):\n    try:\n        return values[index]\n    except IndexError:\n        return fallback"
-          }
-        ],
-        "quiz": [
-          {
-            "id": "int-ten",
-            "prompt": "Which error does int(\"ten\") raise?",
-            "choices": [
-              "ValueError",
-              "TypeError",
-              "KeyError",
-              "FileNotFoundError"
-            ],
-            "correctIndex": 0,
-            "explanation": "The text is the right type but not a valid number, so int() raises ValueError.",
-            "choiceFeedback": {
-              "1": "TypeError appears when the type itself is wrong, such as adding text to a number.",
-              "2": "KeyError comes from a missing dictionary key.",
-              "3": "FileNotFoundError comes from opening a file that does not exist."
-            }
-          },
-          {
-            "id": "except-meaning",
-            "prompt": "What does except ValueError do?",
-            "choices": [
-              "Runs when the try block raises ValueError",
-              "Stops the program at once",
-              "Raises a new ValueError",
-              "Runs before the try block"
-            ],
-            "correctIndex": 0,
-            "explanation": "except names the error it handles and runs only when that error is raised.",
-            "choiceFeedback": {
-              "1": "The program carries on after the matching except block.",
-              "2": "except handles an error. It does not raise one.",
-              "3": "The try block runs first. except runs only when an error happens."
-            }
-          },
-          {
-            "id": "bare-except",
-            "prompt": "Why is a bare except a poor habit?",
-            "choices": [
-              "It catches every error, including bugs you did not expect",
-              "It is slower than one error name",
-              "It also closes every file",
-              "It only works with input()"
-            ],
-            "correctIndex": 0,
-            "explanation": "A bare except hides every mistake, so a typo looks like a handled case.",
-            "choiceFeedback": {
-              "1": "The problem is the errors it hides, not speed.",
-              "2": "Closing files is the job of with, not except.",
-              "3": "Any code can raise an error."
-            }
-          }
-        ],
-        "hintLadder": [
-          "Wrap the risky call in try and name only the error you expect.",
-          "Return the fallback from inside except, so the function still returns a value.",
-          "ZeroDivisionError comes from a zero denominator. IndexError comes from a missing position."
-        ]
-      }
-    },
-    {
-      "id": "modules_and_library",
-      "name": "Modules and the Standard Library",
-      "part": "Modules and libraries",
-      "summary": "Importing modules, using the standard library, random numbers and dates",
-      "keywords": [
-        "Modules and the Standard Library"
-      ],
-      "content": {
-        "materials": [
-          {
-            "type": "text",
-            "markdown": "## Importing code\n\nA module is a file of Python code. `import math` loads it, and the names inside are reached with a dot: `math.sqrt`. `from math import sqrt` brings one name into your file directly."
-          },
-          {
-            "type": "code",
-            "code": "import math\nprint(math.sqrt(16))"
-          },
-          {
-            "type": "text",
-            "markdown": "## Random numbers\n\n`random.randint(first, last)` returns a whole number from first to last, with both ends included. `random.choice(values)` picks one item from a list. Random results differ on every run, so tests usually check a range rather than one value."
-          },
-          {
-            "type": "code",
-            "code": "import random\nprint(random.randint(1, 6))\nprint(random.choice([\"red\", \"green\"]))"
-          },
-          {
-            "type": "text",
-            "markdown": "## Dates and times\n\n`datetime` holds dates. `date(2026, 1, 31)` builds one, `timedelta(days=1)` measures a length of time, and subtracting two dates gives a timedelta whose `days` you can read. `date.fromisoformat(\"2026-01-31\")` turns text into a date."
-          },
-          {
-            "type": "code",
-            "code": "from datetime import date, timedelta\nprint(date(2026, 1, 31) + timedelta(days=1))\nprint((date(2026, 1, 10) - date(2026, 1, 1)).days)"
-          },
-          {
-            "type": "text",
-            "markdown": "## Your own modules\n\nAny .py file can be imported by its name without the extension. A file tools.py next to your program is imported with `import tools`, and `tools.area()` reaches a function in it. Keep imports at the top so a reader sees the dependencies first."
-          },
-          {
-            "type": "text",
-            "markdown": "**Key point.** Import a module or one name from it, reach inside with a dot, and read a date difference with .days."
-          }
-        ],
-        "exercises": [
-          {
-            "id": "hypotenuse",
-            "title": "Hypotenuse",
-            "statement": "Write hypotenuse(a, b) so it returns the length of the hypotenuse of a right triangle with legs a and b, using the square root from the math module.",
-            "starterCode": "def hypotenuse(a, b):\n    pass\n",
-            "tests": [
-              {
-                "name": "three and four",
-                "expression": "hypotenuse(3, 4)",
-                "expected": "5.0",
-                "feedback": "Square both legs, add, then take the square root with math.sqrt."
-              },
-              {
-                "name": "six and eight",
-                "expression": "hypotenuse(6, 8)",
-                "expected": "10.0",
-                "feedback": "math.sqrt gives a float: 10.0."
-              },
-              {
-                "name": "five and twelve",
-                "expression": "hypotenuse(5, 12)",
-                "expected": "13.0",
-                "feedback": "25 plus 144 is 169, and its square root is 13.0."
-              }
-            ],
-            "referenceSolution": "from math import sqrt\n\ndef hypotenuse(a, b):\n    return sqrt(a * a + b * b)"
-          },
-          {
-            "id": "days_between",
-            "title": "Days between dates",
-            "statement": "Write days_between(first, second) so it returns how many whole days lie between two dates written as text such as \"2026-01-31\". The result is positive when second is later.",
-            "starterCode": "def days_between(first, second):\n    pass\n",
-            "tests": [
-              {
-                "name": "nine days",
-                "expression": "days_between(\"2026-01-01\", \"2026-01-10\")",
-                "expected": "9",
-                "feedback": "Turn both texts into dates with date.fromisoformat, then subtract."
-              },
-              {
-                "name": "the same day",
-                "expression": "days_between(\"2026-03-01\", \"2026-03-01\")",
-                "expected": "0",
-                "feedback": "A date minus itself is zero days."
-              },
-              {
-                "name": "across a month end",
-                "expression": "days_between(\"2026-02-28\", \"2026-03-01\")",
-                "expected": "1",
-                "feedback": "February 2026 ends on the 28th, so March 1 is the next day."
-              }
-            ],
-            "referenceSolution": "from datetime import date\n\ndef days_between(first, second):\n    return (date.fromisoformat(second) - date.fromisoformat(first)).days"
-          },
-          {
-            "id": "divide_up",
-            "title": "Round up a division",
-            "statement": "Write divide_up(total, size) so it returns how many whole groups of size are needed to hold total items. Use the ceiling from the math module.",
-            "starterCode": "def divide_up(total, size):\n    pass\n",
-            "tests": [
-              {
-                "name": "ten items in threes",
-                "expression": "divide_up(10, 3)",
-                "expected": "4",
-                "feedback": "Ten items need four groups of three, with one place left over."
-              },
-              {
-                "name": "an exact fit",
-                "expression": "divide_up(9, 3)",
-                "expected": "3",
-                "feedback": "Ceiling of 3.0 is 3."
-              },
-              {
-                "name": "one item",
-                "expression": "divide_up(1, 5)",
-                "expected": "1",
-                "feedback": "One item still needs one group."
-              }
-            ],
-            "referenceSolution": "import math\n\ndef divide_up(total, size):\n    return math.ceil(total / size)"
-          }
-        ],
-        "quiz": [
-          {
-            "id": "import-one-name",
-            "prompt": "Which line imports only sqrt from the math module?",
-            "choices": [
-              "import sqrt",
-              "from math import sqrt",
-              "import math.sqrt",
-              "math = import sqrt"
-            ],
-            "correctIndex": 1,
-            "explanation": "from math import sqrt brings one name into the file.",
-            "choiceFeedback": {
-              "0": "sqrt is a name inside math, so import math and use math.sqrt, or use the from form.",
-              "2": "A dot is used to reach a name after import, not inside the import line.",
-              "3": "The import statement does not need a name on the left."
-            }
-          },
-          {
-            "id": "randint-range",
-            "prompt": "Which values can random.randint(1, 3) return?",
-            "choices": [
-              "Only 1 and 3",
-              "1, 2 or 3",
-              "0, 1, 2 or 3",
-              "Any decimal number from 1 to 3"
-            ],
-            "correctIndex": 1,
-            "explanation": "randint includes both ends, so 1, 2 and 3 are all possible.",
-            "choiceFeedback": {
-              "0": "randint includes the last value as well as the first.",
-              "2": "The range starts at the first argument, which is 1 here.",
-              "3": "randint returns whole numbers only."
-            }
-          },
-          {
-            "id": "date-difference",
-            "prompt": "Which expression gives the number of days between two date values earlier and later?",
-            "choices": [
-              "later - earlier",
-              "(later - earlier).days",
-              "later.days - earlier.days",
-              "days(later, earlier)"
-            ],
-            "correctIndex": 1,
-            "explanation": "Subtracting dates gives a timedelta, and its days field is the number of whole days.",
-            "choiceFeedback": {
-              "0": "The subtraction gives a timedelta, not a number you can compare directly.",
-              "2": "A date has no days field. The timedelta from the subtraction does.",
-              "3": "There is no days function taking two dates."
-            }
-          }
-        ],
-        "hintLadder": [
-          "Import with import math and call math.sqrt, or import the name with from math import sqrt.",
-          "random.randint includes both ends, so randint(1, 6) can reach 6.",
-          "Subtract two dates to get a timedelta, then read its days field."
+          "values() gives the stored values, and sum() adds them.",
+          "A tuple is indexed like a list: item 0 is the name and item 1 the age."
         ]
       }
     }
