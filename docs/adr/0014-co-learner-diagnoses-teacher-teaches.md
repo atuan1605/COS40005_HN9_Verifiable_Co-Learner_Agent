@@ -8,7 +8,7 @@ The Co-learner makes one structured model call after a sandbox-checked failed Su
 
 VerifyShield checks the reference against the student's failed Submission or diagnostic activity for the current target. It accepts or trims up to three short observations and screens their text for solution disclosure. Reference solutions stay on the server. Invalid, blocked or timed-out analysis leaves the Teacher with the original result and any lecturer feedback. The Teacher chooses its own move. An editor Run supplies no failed test for the explanation rule. The verified mistake rule and mastery use the evidence described in ADR 0010 and ADR 0008.
 
-When the student shares code or a proposed answer in a message, the route starts analysis after the Teacher's response has finished sending. Vercel keeps the invocation alive for the bounded background call. The work uses the original student message as its reference and the same VerifyShield checks. On a later turn for that exercise, the Teacher can use the completed observation as advice. If delivery ends before the response finishes, a later attempt uses the existing conversation and the learner can send a new message.
+When the student shares code or a proposed answer in a message, the route starts analysis after the Teacher's response has been stored and its connection has finished sending or closed. Vercel keeps the invocation alive for the bounded background call. The work uses the original student message as its reference and the same VerifyShield checks. On a later turn for that exercise, the Teacher can use recent completed observations as advice. A replay of the message request uses the existing conversation.
 
 ## Considered options
 

@@ -21,10 +21,14 @@ flowchart LR
   contexts["<b>agents/contexts.ts</b>"]:::near
   decisionLog["<b>storage/decision-log.ts</b>"]:::near
   supabaseDecisionLog["<b>storage/supabase-decision-log.ts</b>"]:::near
+  analysisStore["<b>storage/mistake-analysis-store.ts</b>"]:::near
 
+  gather["<b>learning-pattern/gather.ts</b><br/>gatherLearningPattern"]:::comp
   pattern["<b>learning-pattern/index.ts</b><br/>learningPattern,<br/>LearningPattern"]:::comp
 
-  turn -->|"learningPattern"| pattern
+  turn -->|"gatherLearningPattern"| gather
+  gather -->|"learningPattern"| pattern
+  gather -->|"readCheckedChat"| analysisStore
   contexts -.->|"type: LearningPattern"| pattern
   decisionLog -.->|"type: LearningPattern"| pattern
   supabaseDecisionLog -.->|"type: LearningPattern"| pattern
@@ -36,7 +40,7 @@ Runs and quiz practice requests carry event ids. Submission and evidence rows sh
 
 | Part | Shape | Read from |
 |---|---|---|
-| Weak spots | Module id, unresolved mistakes, the exercise or question targets still carrying one, last seen | Each failed run (`run_finished` with outcome `error`, `stopped` or `failed`), each failed submission and each wrong quiz answer; a pass on the exercise or a right answer to the question clears what came before it (see below) |
+| Weak spots | Module id, unresolved mistakes, the exercise or question targets still carrying one, last seen | Failed Runs, failed Submissions, wrong Quiz answers and checked student-message analysis. A passing Submission or right Quiz answer clears earlier mistakes on its target. |
 | Misconceptions seen | Misconception id, times seen, last seen | Each finding kept with a submission, and each wrong quiz answer that names a misconception |
 | Recurring errors | Error kind, count | `run_finished` events (the error name, else the outcome) and failed submissions |
 | Attempts to pass | Exercise id, attempts, passed? | Submission evidence rows up to the first pass; rows after it are practice, not attempts |
@@ -45,11 +49,9 @@ Runs and quiz practice requests carry event ids. Submission and evidence rows sh
 
 ### Unresolved mistakes
 
-A mistake is a failed Run, a failed Submission or a wrong quiz answer; each counts once on its
-Exercise or question, however many tests or findings the one submission names. A refused submission
-is never a mistake. A passed Submission on the exercise, or a right answer to the question,
-clears the mistakes before it on that target only; other targets keep theirs. A passing Run clears
-nothing. The quiz ledger keeps the first answer. A practice answer appends `quiz_answered` activity with
+Failed Runs, failed Submissions, wrong Quiz answers and messages with checked mistakes each count
+once on their exercise or question. A passing Submission or right Quiz answer clears earlier mistakes
+on the same target. The Quiz ledger keeps the first answer. A practice answer appends `quiz_answered` activity with
 `repeat: true` and a stable event id. A retry of the first-answer request reuses its ledger row. The
 first answer's activity row contributes no additional count. A checked student message counts once by
 message id, even when several observations describe it. The original message time determines whether a

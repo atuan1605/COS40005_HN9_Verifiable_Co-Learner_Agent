@@ -123,7 +123,14 @@ export function createSupabaseConversationStore(options: {
         : messages.insert(row)
       const result = await insert.select(messageColumns).maybeSingle()
       if (result.error) throw new Error(result.error.message)
-      if (result.data) return presentRow(result.data)
+      if (result.data) {
+        const saved = presentRow(result.data)
+        // The Learning pattern orders diagnostic records against Submissions
+        // at database precision, while the conversation view uses ISO millis.
+        return saved.author === 'student' && result.data.created_at
+          ? { ...saved, recordedAt: result.data.created_at }
+          : saved
+      }
       if (!message.clientMessageId) throw new Error('Could not store the message.')
       const prior = await supabase.from('messages').select(messageColumns)
         .eq('conversation_id', id).eq('client_message_id', message.clientMessageId).single()

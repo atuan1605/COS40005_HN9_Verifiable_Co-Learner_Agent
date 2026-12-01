@@ -31,7 +31,7 @@ export type DeskmateQuizResult = Omit<AnsweredQuizResult, 'explanation' | 'feedb
 
 export interface TeacherContext {
   mistakeAnalysis?: MistakeAnalysis
-  previousChatAnalysis?: MistakeAnalysis
+  earlierMessageAnalyses?: readonly MistakeAnalysis[]
   materials: ModuleMaterials
   hintLadder: readonly string[]
   misconceptionResponses: readonly { id: string, response: string }[]

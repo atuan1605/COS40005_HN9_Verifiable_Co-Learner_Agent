@@ -562,11 +562,15 @@ async function* turnBody(
       yield { type: 'state', state: await redraw(studentId, placement, standing, store, quizStore, null, options) }
       return
     }
+    // The message is already committed. A lost activity insert should not
+    // strand its reply or make a retry of the request run it again.
     await options?.activity?.record({
       studentId,
       courseId: options.courseId ?? defaultCourseId,
       type: 'message_sent',
       payload: { moduleId: placement.module.id, hasQuote: quote !== null },
+    }).catch(() => {
+      console.error('Could not record the message activity.')
     })
     // While the agreed plan asks for the student's approach, their next message is it.
     const asking = await planStateFor(studentId, placement, quizStore, options)
@@ -588,7 +592,7 @@ async function* turnBody(
           source: 'student_message', id: message.id, studentId, courseId: placement.course.id,
           moduleId: placement.module.id, exerciseId: placement.exercise.id,
         },
-        time: message.createdAt,
+        time: message.recordedAt ?? message.createdAt,
         text: message.text.slice(0, 4_096),
       } : undefined,
     }, store, quizStore, agents, quote ? `${quote.text}\n${text}` : text, flags, options)
@@ -1081,6 +1085,7 @@ async function* answerMessage(
     const text = redirectText(placement.course, teacherVerdict.move.scope, snapshot.moduleId)
     yield { type: 'text', author: 'teacher', delta: text }
     await speakRedirect(studentId, placement, store, text)
+    teacherReplied = true
   }
   // A downgrade whose move is not a redirect (the hint ladder lowering a rung,
   // or an unknown misconception becoming a plain answer) is still spoken by
@@ -1396,12 +1401,14 @@ async function teacherContext(
     learningPatternFor(studentId, placement, options, chatSnapshot),
     chatSnapshot,
   ])
-  const previousChat = checkedChat
+  const earlierMessageAnalyses = checkedChat
     .filter(record => record.moduleId === placement.module.id && record.exerciseId === placement.exercise.id
       && record.evidenceRef !== seen.chatAnalysis?.message.id)
-    .sort((left, right) => Date.parse(right.time) - Date.parse(left.time))[0]
+    .sort((left, right) => Date.parse(right.checkedAt) - Date.parse(left.checkedAt) || right.checkedAt.localeCompare(left.checkedAt))
+    .slice(0, 3)
+    .map(record => record.analysis)
   return {
-    ...(previousChat ? { previousChatAnalysis: previousChat.analysis } : {}),
+    ...(earlierMessageAnalyses.length ? { earlierMessageAnalyses } : {}),
     moduleId: placement.module.id,
     exercises: placement.module.exercises.map(exercise => ({ id: exercise.id, title: exercise.title })),
     quiz: placement.module.quiz.map(question => ({ id: question.id, prompt: question.prompt })),

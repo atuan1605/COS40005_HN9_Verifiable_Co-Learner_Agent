@@ -9,7 +9,7 @@ it('keeps one request and atomically links checked observations to its owned stu
   const conversationId = '00000000-0000-4000-8000-000000000003'
   const requestId = '00000000-0000-4000-8000-000000000004'
   const teacherMessageId = '00000000-0000-4000-8000-000000000005'
-  const time = '2026-11-30T00:00:00.123Z'
+  const time = '2026-11-30T00:00:00.123456Z'
   try {
     await db.exec(`
       create role anon;
@@ -58,7 +58,7 @@ it('keeps one request and atomically links checked observations to its owned stu
     await expect(insert(other, 'python', message.id)).rejects.toMatchObject({ code: '23514' })
     await expect(insert(owner, 'other_course', message.id)).rejects.toMatchObject({ code: '23514' })
     await expect(insert(owner, 'python', teacherMessageId)).rejects.toMatchObject({ code: '23514' })
-    await expect(insert(owner, 'python', message.id, '2026-11-30T00:00:00.124Z')).rejects.toMatchObject({ code: '23514' })
+    await expect(insert(owner, 'python', message.id, '2026-11-30T00:00:00.123Z')).rejects.toMatchObject({ code: '23514' })
     expect((await db.query('select * from public.mistake_records')).rows).toEqual([])
     await insert(owner, 'python', message.id)
     await expect(insert(owner, 'python', message.id)).rejects.toMatchObject({ code: '23505' })

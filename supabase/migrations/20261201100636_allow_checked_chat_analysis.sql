@@ -49,7 +49,7 @@ begin
         and conversation.module_id = new.module_id
         and evidence.exercise_id = new.exercise_id
         and evidence.author = 'student'
-        and date_trunc('milliseconds', evidence.created_at) = new.evidence_at
+        and evidence.created_at = new.evidence_at
     ) then
       raise check_violation using message = 'Analysis requires a student message in this course and exercise.';
     end if;

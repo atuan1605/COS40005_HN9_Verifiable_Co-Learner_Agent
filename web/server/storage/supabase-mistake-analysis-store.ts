@@ -32,7 +32,7 @@ export function createSupabaseMistakeAnalysisStore({ url, secretKey }: { url: st
       const pageSize = 500
       for (let offset = 0; ; offset += pageSize) {
         const result = await supabase.from('co_learner_runs')
-          .select('evidence_ref, module_id, exercise_id, evidence_at, checked_analysis')
+          .select('evidence_ref, module_id, exercise_id, evidence_at, checked_analysis, mistake_records(recorded_at)')
           .eq('student_id', studentId).eq('course_id', courseId)
           .eq('source', 'student_message').eq('outcome', 'ok')
           .order('evidence_at', { ascending: true }).order('turn_id', { ascending: true })
@@ -41,11 +41,12 @@ export function createSupabaseMistakeAnalysisStore({ url, secretKey }: { url: st
         if (result.error) throw new Error(result.error.message)
         for (const row of result.data) {
           const parsed = mistakeAnalysisSchema.safeParse(row.checked_analysis)
-          if (!parsed.success || !row.exercise_id || !row.evidence_at
+          const checkedAt = row.mistake_records[0]?.recorded_at
+          if (!parsed.success || !row.exercise_id || !row.evidence_at || !checkedAt
             || parsed.data.mistakes.some(item => item.evidenceRef !== row.evidence_ref)) continue
           analyses.push({
             evidenceRef: row.evidence_ref, moduleId: row.module_id, exerciseId: row.exercise_id,
-            time: row.evidence_at, analysis: parsed.data,
+            time: row.evidence_at, checkedAt, analysis: parsed.data,
           })
         }
         if (result.data.length < pageSize) return analyses

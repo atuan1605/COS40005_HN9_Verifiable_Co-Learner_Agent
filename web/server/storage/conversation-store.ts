@@ -34,7 +34,7 @@ export interface NewMessage {
   clientMessageId?: string
 }
 
-type AppendedMessage = StoredMessage & { replayed?: true }
+type AppendedMessage = StoredMessage & { replayed?: true, recordedAt?: string }
 
 export interface ConversationStore {
   displayName: (studentId: string) => Promise<string>

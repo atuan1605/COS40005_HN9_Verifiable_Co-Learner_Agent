@@ -21,6 +21,7 @@ import { createSupabaseSubmissionStore } from '../storage/supabase-submission-st
 import { createSupabaseMistakeAnalysisStore } from '../storage/supabase-mistake-analysis-store'
 import { createSubmissionSandbox } from '../sandbox'
 import { currentCodeVersion } from '../code-version'
+import { afterResponse } from '../turn/after-response'
 import { handleTurn, streamTurn, UnknownExerciseError } from '../turn/handle-turn'
 
 export default defineEventHandler(async (event) => {
@@ -75,22 +76,7 @@ export default defineEventHandler(async (event) => {
     submissions: createSupabaseSubmissionStore(studentData),
     analysisRuns: createSupabaseMistakeAnalysisStore(connection),
     deferAfterReply(work: () => Promise<void>) {
-      const response = event.node.res
-      const finished = new Promise<boolean>(resolve => {
-        function complete() {
-          response.off('finish', complete)
-          response.off('close', complete)
-          resolve(response.writableFinished)
-        }
-        if (response.writableFinished || response.destroyed) {
-          complete()
-        }
-        else {
-          response.once('finish', complete)
-          response.once('close', complete)
-        }
-      })
-      waitUntil(finished.then(sent => sent ? work() : undefined).catch(() => {
+      waitUntil(afterResponse(event.node.res, work).catch(() => {
         console.error('Could not finish background Co-learner analysis.')
       }))
     },
