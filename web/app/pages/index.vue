@@ -1232,7 +1232,6 @@ function initialsOf(name: string): string {
         </NuxtLink>
       </nav>
       <div class="flex shrink-0 items-center gap-2 md:gap-4 md:justify-self-end">
-        <NuxtLink to="/course-outline" class="inline-flex min-h-11 items-center text-xs font-medium leading-4 text-ink-700 underline-offset-2 hover:underline md:min-h-0">Course outline</NuxtLink>
         <div class="flex items-center gap-2 border-r border-ink-200 pr-2 md:pr-[13px]">
           <img
             v-if="portraitUrl"

@@ -111,10 +111,6 @@ _Avoid_: weakness, gap
 The third workspace layout, beside Study and Progress map: one card per **Weak spot**, with its module, count and targets, and a button that opens that module in Study. It only reads; it changes no mastery and opens no module.
 _Avoid_: weakness page, review page
 
-**Course outline**:
-The read-only page at `/course-outline` that lists every part and module of the published course with its summary and how many quiz questions and exercises it holds, closed modules included. It shows no questions, tests or solutions.
-_Avoid_: syllabus
-
 **Mistake analysis**:
 Up to three brief, evidence-linked observations for the Teacher, with an optional pattern and a suggested focus. VerifyShield checks the reference and screens each observation before the analysis can reach the Teacher or the run log. Analysis does not change mastery.
 

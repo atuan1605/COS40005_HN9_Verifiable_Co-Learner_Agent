@@ -18,7 +18,6 @@ flowchart LR
 
   handleTurn["<b>turn/handle-turn.ts</b>"]:::near
   lecturer["<b>lecturer/handle-lecturer.ts</b>"]:::near
-  outline["<b>routes/course-outline.get.ts</b>"]:::near
   studentModel["<b>student-model/index.ts</b>"]:::near
   shield["<b>verify-shield/index.ts</b>"]:::near
   staffReview["<b>staff-review</b>"]:::near
@@ -40,7 +39,6 @@ flowchart LR
   handleTurn -->|"defaultCourseId, presentedRoadmap,<br/>redirectText, roadmapForStanding,<br/>studyModule, canonicalModuleId"| index
   handleTurn -.->|"types: Exercise, StudyModule"| index
   lecturer -->|"parseCourseSpec"| index
-  outline -->|"defaultCourseId"| index
   staffReview -->|"defaultCourseId, moduleName"| index
   admin -->|"moduleName"| index
   index --> courseFile
@@ -81,8 +79,7 @@ flowchart LR
 | `modules/*.ts` | The content of one module each: materials, exercises (3 tests each), three quiz questions drawn from the module materials, hint ladder, and the lecturer's feedback on the wrong quiz choices. Getting Started also has a diagram and a video. Each builds its older lessons with `legacyMaterials` and imports the `ModuleContent` type. |
 | `course.ts` | `Course` and `courseFromSpec(spec)`: numbers modules by their order, derives `available` from whether the spec gives a module content, collects `studyModules`, builds `scope` (the `CourseScope` the VerifyShield reads), and refuses a spec the server could not run: no modules, a first module without content, two modules with one id, a part the spec does not list or modules out of the parts' order, a mastery threshold outside (0, 1], `Course.failuresBeforeRevision` (the spec's, or `defaultFailureLimit`). `defaultCourseId` (`intro_python`, the course every student studies until enrollment exists). `pythonCourse`, the Python course built from the spec in code: the copy the in-memory course store holds for tests. `CourseModule` also lists each module's `exerciseIds` and `questionIds`, which the student model uses to ignore evidence for removed ones. `studyModule(course, id)`, and the roadmap and redirect functions, which all take the course: `roadmapForStanding`, `presentedRoadmap` (reads the course's mastery threshold), `redirectText`. `moduleName(course, moduleId)`, the name staff are shown for a module id (a legacy id included; the id itself when the course does not list it), used by staff-review and admin. |
 | `study-module.ts` | `StudyModule` (a module's content plus its id; a module has no name of its own, `CourseModule.name` is the only one) and `canonicalModuleId` (maps the old id `for_loop` to `loops`). |
-| `course-outline.ts` | `courseOutline(course)`: the Course outline (`shared/course-outline`): parts in order, each module's number, name, summary, availability and quiz and exercise counts. Reads no content, so no question, test or solution reaches it. |
-| `index.ts` | The interface: `courseFromSpec`, `courseOutline`, `normaliseCourseSpec`, `parseCourseSpec`, `defaultCourseId`, `pythonCourse`, `pythonCourseSpec`, `presentedRoadmap`, `redirectText`, `roadmapForStanding`, `studyModule`, `canonicalModuleId`, `moduleName`, and the types `Course`, `CourseModule`, `CourseSpec`, `ModuleSpec`, `ModuleContent`, `Exercise`, `QuizQuestion`, `StudyModule`. |
+| `index.ts` | The interface: `courseFromSpec`, `normaliseCourseSpec`, `parseCourseSpec`, `defaultCourseId`, `pythonCourse`, `pythonCourseSpec`, `presentedRoadmap`, `redirectText`, `roadmapForStanding`, `studyModule`, `canonicalModuleId`, `moduleName`, and the types `Course`, `CourseModule`, `CourseSpec`, `ModuleSpec`, `ModuleContent`, `Exercise`, `QuizQuestion`, `StudyModule`. |
 
 The learning parameters of the mastery estimate are not here; they are in [`student-model`](05-student-model.md),
 which takes the mastery threshold from the course. The role table (which agent may propose which move) is in
@@ -92,7 +89,7 @@ which takes the mastery threshold from the course. The role table (which agent m
 
 - Runtime: `course.ts` imports `python-course.ts`, `materials.ts` and `study-module.ts` (`canonicalModuleId`); `python-course.ts` imports the five `modules/*` files; those import `materials.ts`; `materials.ts` imports `retired-misconceptions.ts`; `parse-course-spec.ts` imports `course.ts`, `materials.ts`, `retired-misconceptions.ts` and `zod`. Nothing outside the folder reaches past `index.ts`.
 - Type only: `shared/turn`, `student-model` (`CourseStanding`), `verify-shield` (`CourseScope`), `course-spec` (from `course.ts`, `study-module.ts`, `python-course.ts` and the module files).
-- Runtime importers, through `index.ts`: `turn/handle-turn.ts`, `routes/turn.post.ts`, `routes/course-outline.get.ts`, `api/admin.post.ts` (`defaultCourseId`), `lecturer/handle-lecturer.ts` (`parseCourseSpec`, and `normaliseCourseSpec` for a stored spec or draft it hands back), `staff-review/` (`defaultCourseId`, `moduleName`), `admin/handle-admin.ts` (`moduleName`), `storage/course-store.ts` and `storage/supabase-course-store.ts` (`courseFromSpec`, which normalises a stored spec), and `cyber-security/fixture.ts` (`courseFromSpec`, building the one-module fixture course).
+- Runtime importers, through `index.ts`: `turn/handle-turn.ts`, `routes/turn.post.ts`, `api/admin.post.ts` (`defaultCourseId`), `lecturer/handle-lecturer.ts` (`parseCourseSpec`, and `normaliseCourseSpec` for a stored spec or draft it hands back), `staff-review/` (`defaultCourseId`, `moduleName`), `admin/handle-admin.ts` (`moduleName`), `storage/course-store.ts` and `storage/supabase-course-store.ts` (`courseFromSpec`, which normalises a stored spec), and `cyber-security/fixture.ts` (`courseFromSpec`, building the one-module fixture course).
 - Tests: `course-spec.test.ts` and `course-spec.test-d.ts` (the spec and the course built from it, and the refused and migrated misconception fields), `course-spec-intro-python.test.ts` (the refreshed course spec under `web/course-specs/`: its modules and content, kept exercise ids, its licensing note, the reference solutions, and preview and publish through the lecturer handler up to the student's opened workspace), `decide.test.ts` (`pythonCourse.scope`), `mastery.test.ts` and `course-roadmap.test.ts` (`pythonCourse`), `python-runner.test.ts` (`studyModule`, `pythonCourse.studyModules`), `study-module-quiz.test.ts` (the quiz content), `turn-endpoint.test.ts`, `lecturer-handler.test.ts`, all through `server/course`.
 
 ## Notes

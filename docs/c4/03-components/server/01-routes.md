@@ -24,9 +24,7 @@ flowchart LR
     recordsRoute["<b>api/admin/security-records.get.ts</b><br/>GET /api/admin/security-records"]:::comp
     recordRoute["<b>api/admin/security-records/[id].get.ts</b><br/>GET /api/admin/security-records/:id"]:::comp
     deleteRoute["<b>api/admin/security-records/[id].delete.ts</b><br/>DELETE /api/admin/security-records/:id"]:::comp
-    outlineRoute["<b>routes/course-outline.get.ts</b><br/>GET /course-outline"]:::comp
     studentRoute["<b>api/student.post.ts</b><br/>POST /api/student"]:::comp
-    outlineRoute["<b>api/course-outline.get.ts</b><br/>GET /api/course-outline"]:::comp
     submissionRoute["<b>api/submission.post.ts</b><br/>POST /api/submission"]:::comp
   end
 
@@ -48,13 +46,10 @@ flowchart LR
   spa ==>|"past Cyber test records"| recordsRoute
   spa ==>|"one Cyber test record"| recordRoute
   spa ==>|"delete a Cyber test record"| deleteRoute
-  spa ==>|"course outline"| outlineRoute
   spa ==>|"reported actions"| studentRoute
   spa ==>|"read a submission"| submissionRoute
 
   turnRoute -->|"sessionStudentId"| studentId
-  outlineRoute -->|"sessionStudentId"| studentId
-  outlineRoute -->|"courseOutline, defaultCourseId"| course
   studentRoute -->|"sessionStudentId, sessionEmail"| studentId
   turnRoute -->|"handleTurn, streamTurn,<br/>UnknownExerciseError"| handleTurn
   studentRoute -->|"handleStudent,<br/>SignInRequiredError,<br/>StudentRequestError"| handleStudent
@@ -88,7 +83,6 @@ flowchart LR
   deleteRoute -->|"2 error classes"| handleAdmin
   deleteRoute -->|"staffSessionEmail"| staffEmail
   deleteRoute -->|"the record store"| stores
-  outlineRoute -->|"defaultCourseId"| course
   studentRoute -->|"defaultCourseId"| course
   submissionRoute -->|"defaultCourseId"| course
   submissionRoute -->|"sessionStudentId"| studentId
@@ -104,7 +98,6 @@ flowchart LR
 | File | Responsibility (from the code) |
 |---|---|
 | `routes/turn.post.ts` | Returns 401 when there is no session. Exercise selection and module preview skip model and shield settings. `message` and `submission` return an NDJSON stream. `run_finished` and `quiz_answer` stream when the client requests NDJSON and otherwise return JSON. The route passes the Supabase stores and running commit to `handleTurn` or `streamTurn`. For eligible messages it uses Vercel `waitUntil` to keep the invocation alive for analysis after the response finishes. The database stamps the course history entry on decisions. |
-| `api/course-outline.get.ts` | Returns 401 when there is no session; otherwise the published course's `courseOutline`. Reads nothing about the student and records nothing. |
 | `api/student.post.ts` | Returns 401 when there is no session and 400 for a rejected report. Builds the activity log, course, profile, mindmap and student-file stores and passes them to `handleStudent`. A preview is not selected here. |
 | `api/admin.post.ts` | Builds the admin request once (the confirmed email from the user record, read with the secret key, `adminEmails`, the env model settings, `verifyShield` and six Supabase stores, including the staff access log and the course store that names its modules) and dispatches on the body: a `role` event goes to `checkAdminRole` before the request is built, a `testConnection` event to `handleConnectionTest`, everything else to `handleAdmin`. A JWT email claim, the request body and user metadata are not the email. Maps `SignInRequiredError`, `ProductOwnerRequiredError`, `ModelSettingsError`, `AdminRequestError` and `AdminNotFoundError` to their `statusCode`. |
 | `api/staff/conversation.get.ts` | `GET ?studentNumber=&moduleId=`. Reads the confirmed email, builds the staff review, staff access log and course stores and calls `handleStaffConversation`; maps `StaffReviewError` to its status (401, 403, 404). Sent `Cache-Control: private, no-store`. See [server/15-staff-review.md](15-staff-review.md). |
@@ -114,7 +107,6 @@ flowchart LR
 | `api/admin/security-records.get.ts` | Reads the confirmed email, builds the record store and calls `handleRecordsRequest`: 401 without a session, 403 for anyone but the administrator, and the stored records newest first without their case results. Sent `Cache-Control: private, no-store`. See [server/19-cyber-security.md](19-cyber-security.md). |
 | `api/admin/security-records/[id].get.ts` | Calls `handleRecordRequest` with the id from the path: 401, 403, that route's full record with cases and the per-family tally, or 404 for an unknown or malformed id. Sent `Cache-Control: private, no-store`. |
 | `api/admin/security-records/[id].delete.ts` | Calls `handleDeleteRecordRequest` with the id from the path: 401, 403, `{ deleted: true }`, or 404 for an unknown or malformed id. |
-| `routes/course-outline.get.ts` | Public course outline for the About page: number, name, part, summary, availability, of the course read through the Supabase course store. No student data and none of the teacher-only content. |
 | `api/submission.post.ts` | Returns 401 when there is no session. With an `id`, returns that submission to the session student, 403 when it belongs to someone else, and 404 when it does not exist. Without an `id`, returns the session student's submissions. |
 
 ## Verified imports
@@ -130,7 +122,6 @@ flowchart LR
 - `admin/security-records.get.ts`: `admin/handle-admin` (`SignInRequiredError`, `ProductOwnerRequiredError`), `auth/staff-session-email`, `cyber-security` (`handleRecordsRequest`), `storage/supabase-cyber-test-record-store`.
 - `admin/security-records/[id].get.ts`: the same, with `cyber-security` (`handleRecordRequest`, `parseRecordId`, `CyberTestRecordNotFoundError`).
 - `admin/security-records/[id].delete.ts`: the same, with `cyber-security` (`handleDeleteRecordRequest`, `parseRecordId`, `CyberTestRecordNotFoundError`).
-- `course-outline.get.ts`: `course` (`defaultCourseId`), `storage` (`supabase-course-store`).
 - `turn.post.ts` names the course of the turn (`defaultCourseId`: every student is enrolled in the Python course in sprint 1), creates the stores of student data for that course, including the store of stored mastery (ADR 0008), and passes the Supabase course store, the course id and the running commit to the turn handler.
 - Auto-imported, no import statement: `defineEventHandler`, `readBody`, `createError`, `sendStream`, `setResponseHeader`, `useRuntimeConfig`, `getRouterParam`.
 
