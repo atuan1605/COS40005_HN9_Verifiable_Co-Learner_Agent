@@ -372,12 +372,49 @@ describe('lecturer course spec', () => {
 
     // Clearing both boxes is just a spec without the fields.
     const cleared = structuredClone(pythonCourseSpec)
+    delete cleared.modules[0]!.content!.quiz[0]!.choiceFeedback
     await handleCourseSpec({ ...request, action: 'save', json: JSON.stringify(cleared) })
     const clearedPreview = await handleCourseSpec({ ...request, action: 'preview', courseId: python.id })
     expect(clearedPreview.modules[0]?.quiz[0]?.choiceFeedback).toBeUndefined()
     expect(clearedPreview.modules[0]?.exercises[0]?.tests[0]?.feedback).toBeUndefined()
     await handleCourseSpec({ ...request, action: 'publish', courseId: python.id })
-    expect(await download()).toEqual(pythonCourseSpec)
+    expect(await download()).toEqual(cleared)
+  })
+
+  // A published spec and a draft stored before the misconception library was retired (ADR 0015).
+  function legacySpec(title: string): CourseSpec {
+    const raw = JSON.parse(JSON.stringify({ ...pythonCourseSpec, title }))
+    const content = raw.modules[0].content
+    delete content.quiz[0].choiceFeedback
+    content.quiz[0].misconceptions = { 0: 'missing_quotes' }
+    content.misconceptionResponses = [{ id: 'missing_quotes', response: 'Put the text between quotes.' }]
+    content.codeMisconception = { id: 'missing_quotes', checks: ['unquoted_text'] }
+    return raw
+  }
+
+  it('hands a stored legacy spec and draft over migrated, and publishes the draft in the current shape', async () => {
+    const store = createMemoryLecturerStore([{ ...python, spec: legacySpec('Published') }])
+    const request = { email: 'lecturer@example.com', lecturerEmails, store }
+    await store.saveDraft(request.email, python.id, legacySpec('Draft'))
+
+    const exported = await handleCourseSpec({ ...request, action: 'export', courseId: python.id })
+    const draft = await handleCourseSpec({ ...request, action: 'draft', courseId: python.id })
+    const preview = await handleCourseSpec({ ...request, action: 'preview', courseId: python.id })
+    for (const spec of [exported, draft!]) {
+      expect(spec.modules[0]!.content!.quiz[0]!.choiceFeedback).toEqual({ 0: 'Put the text between quotes.' })
+      expect(JSON.stringify(spec)).not.toMatch(/misconception/i)
+    }
+    expect(preview.modules[0]?.quiz[0]?.choiceFeedback).toEqual({ 0: 'Put the text between quotes.' })
+
+    // What the lecturer exports imports again, though the legacy file itself is refused.
+    await expect(handleCourseSpec({ ...request, action: 'import', json: JSON.stringify(legacySpec('Old file')) }))
+      .rejects.toMatchObject({ statusCode: 400, message: expect.stringContaining('misconceptionResponses is no longer part of a course spec') })
+    await handleCourseSpec({ ...request, action: 'import', json: JSON.stringify(exported) })
+    expect(await handleCourseSpec({ ...request, action: 'draft', courseId: python.id })).toEqual(exported)
+
+    await store.saveDraft(request.email, python.id, legacySpec('Draft'))
+    await handleCourseSpec({ ...request, action: 'publish', courseId: python.id })
+    expect(await store.exportSpec(request.email, python.id)).toEqual(draft)
   })
 
   it('refuses to publish when there is no draft and writes no history', async () => {
@@ -411,7 +448,6 @@ describe('lecturer course spec', () => {
     expect(preview.title).toBe('Python Foundations')
     expect(preview.modules[0]?.quiz[0]).toMatchObject({ teacherOnly: true, correctIndex: expect.any(Number) })
     expect(preview.modules[0]?.hintLadder).toMatchObject({ teacherOnly: true })
-    expect(preview.modules[0]?.misconceptionResponses[0]).toMatchObject({ teacherOnly: true })
     expect(JSON.stringify(preview)).not.toContain('referenceSolution')
     // A course preview records no activity, so it advises nothing.
     expect(JSON.stringify(preview)).not.toContain('studySuggestion')

@@ -85,7 +85,10 @@ export const loopsModule: ModuleContent = {
       ],
       correctIndex: 1,
       explanation: 'Setting the total to zero before the loop lets each pass build on the previous total.',
-      misconceptions: { 0: 'accumulator_reset_inside_loop', 2: 'accumulator_reset_inside_loop' },
+      choiceFeedback: {
+        0: 'Setting the total to zero at the start of every pass makes each pass forget the numbers before it. Create the total once, before the loop starts.',
+        2: 'Setting the total to zero at the end of every pass throws away what that pass added. Create the total once, before the loop starts.',
+      },
     },
     {
       id: 'skip-pass',
@@ -117,12 +120,4 @@ export const loopsModule: ModuleContent = {
     'Add each number to that same total. Do not set the total back to zero inside the loop.',
     'When the loop finishes, return the total. It should hold every number you added.',
   ],
-  misconceptionResponses: [
-    {
-      id: 'accumulator_reset_inside_loop',
-      response:
-        'The total is set back to zero inside the loop, so each pass forgets the numbers before it. Create the total once, before the loop starts.',
-    },
-  ],
-  codeMisconception: { id: 'accumulator_reset_inside_loop', checks: ['accumulator_reset', 'sum_instead_of_loop'] },
 }

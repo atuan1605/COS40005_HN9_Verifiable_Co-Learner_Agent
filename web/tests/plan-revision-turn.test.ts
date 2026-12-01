@@ -14,7 +14,7 @@ import type { TeacherContext } from '../server/agents'
 import { handleTurn } from '../server/turn/handle-turn'
 
 const student = '6f1b0c1e-3333-4333-8333-333333333333'
-const reviewTitle = planStepTitle({ kind: 'review_mistakes', ref: '' }, { materials: [], quiz: [], exercises: [], misconceptionResponses: [] })
+const reviewTitle = planStepTitle({ kind: 'review_mistakes', ref: '' }, { materials: [], quiz: [], exercises: [] })
 const failing = [
   { name: 'greeting for An', passed: false, expected: 'Hello, An', actual: '' },
   { name: 'greeting for Mai', passed: false, expected: 'Hello, Mai', actual: '' },
@@ -159,7 +159,7 @@ describe('revising the plan when the module becomes a weak spot', () => {
   })
 })
 
-describe('revising the plan for a wrong answer or a misconception', () => {
+describe('revising the plan for a wrong answer', () => {
   it('revises after a wrong quiz answer', async () => {
     const { turn, plans } = world([{ kind: 'quiz', ref: 'print-text' }], revise)
     await turn({ event: 'quiz_answer', moduleId: 'getting_started', questionId: 'print-text', choice: 0 })
@@ -167,11 +167,11 @@ describe('revising the plan for a wrong answer or a misconception', () => {
     expect(await plans.latest(student, 'getting_started')).toMatchObject({ revision: 2, trigger: 'wrong_quiz_answer' })
   })
 
-  it('revises when the submitted code shows the module\'s misconception', async () => {
+  it('does not revise for how one submission is written: only its failed tests count, once', async () => {
     const { submit, plans } = world(practise, revise)
     await submit('print(Hello)\n')
 
-    expect(await plans.latest(student, 'getting_started')).toMatchObject({ revision: 2, trigger: 'misconception' })
+    expect(await plans.latest(student, 'getting_started')).toMatchObject({ revision: 1 })
   })
 
   it('brings the teacher in when a right answer finishes a step, and revises on it', async () => {

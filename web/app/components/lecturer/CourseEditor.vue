@@ -320,11 +320,6 @@ function moveBlock(index: number, delta: number) {
             </label>
           </div>
         </div>
-        <div v-for="response in selected.content.misconceptionResponses" :key="response.id">
-          <label class="text-sm">Misconception {{ response.id }}
-            <textarea v-model="response.response" rows="2" class="mt-1 w-full rounded-sm border border-ink-300 p-2" />
-          </label>
-        </div>
       </template>
       <p v-else class="text-sm text-ink-500">This module has no study content, so it stays closed as not available.</p>
     </div>

@@ -46,17 +46,11 @@ describe('study module content', () => {
         }
       })
 
-      it('resolves every misconception id to a misconception response', () => {
-        const known = module.misconceptionResponses.map(item => item.id)
-        if (known.length > 0) {
-          expect(module.quiz.some(question => Object.keys(question.misconceptions ?? {}).length > 0)).toBe(true)
-        }
+      it('writes feedback only for wrong choices', () => {
         for (const question of module.quiz) {
-          const ids = Object.entries(question.misconceptions ?? {})
-          for (const [index, id] of ids) {
+          for (const index of Object.keys(question.choiceFeedback ?? {})) {
             expect(['0', '1', '2', '3']).toContain(index)
             expect(Number(index)).not.toBe(question.correctIndex)
-            expect(known).toContain(id)
           }
         }
       })

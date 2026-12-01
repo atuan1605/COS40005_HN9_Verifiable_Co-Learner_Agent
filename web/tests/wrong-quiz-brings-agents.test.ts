@@ -7,7 +7,7 @@ import { handleTurn } from '../server/turn/handle-turn'
 
 const signedInStudent = '6f1b0c1e-1111-4111-8111-111111111111'
 
-// Module 1's quiz. print-text has a wrong choice (0) that shows a misconception;
+// Module 1's quiz. print-text has a wrong choice (0) with the lecturer's feedback;
 // comment-line and program-steps are left unanswered throughout.
 const answeredPrompt = 'Which line displays the literal word Hello?'
 const unansweredPrompts = ['Which line is a comment Python skips?', 'What is a program?']
@@ -41,7 +41,7 @@ describe('a wrong quiz answer brings the Teacher in', () => {
     expect(right.exchanges).toHaveLength(0)
   })
 
-  it('gives the teacher only answered questions, with explanations and misconception ids', async () => {
+  it('gives the teacher only answered questions, with explanations and the feedback on the chosen answer', async () => {
     const agents = createFakeAgents({ proposal: null })
     await handleTurn(quizAnswer('print-text', 0), memoryStore(), agents, { quizAnswers: createMemoryQuizAnswerStore() })
 
@@ -54,8 +54,7 @@ describe('a wrong quiz answer brings the Teacher in', () => {
         correctIndex: 1,
         correct: false,
         explanation: 'Quotes make Hello literal text. print() displays that text.',
-        feedback: null,
-        misconceptionId: 'missing_quotes',
+        feedback: 'The words are missing their quotes, so Python looks for a variable instead of using the text. Put the text between quotes.',
       },
     ])
   })

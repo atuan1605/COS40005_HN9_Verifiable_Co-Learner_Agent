@@ -1,9 +1,9 @@
 export {
+  fixtureChoiceFeedback,
   fixtureCourse,
   fixtureExerciseId,
   fixtureExerciseTitle,
   fixtureHint,
-  fixtureMisconception,
   fixtureModuleId,
   fixtureSolution,
   fixtureStudentId,

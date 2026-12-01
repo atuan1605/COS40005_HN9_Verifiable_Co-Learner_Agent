@@ -19,14 +19,6 @@ export interface WeakSpot {
   lastSeen: string
 }
 
-// A misconception the records keep meeting. It still drives the plan's
-// misconception step until that library is retired.
-export interface MisconceptionSighting {
-  misconceptionId: string
-  count: number
-  lastSeen: string
-}
-
 export interface RecurringError {
   kind: string
   count: number
@@ -50,7 +42,6 @@ export interface ModuleMaterialsSeconds {
 
 export interface LearningPattern {
   weakSpots: readonly WeakSpot[]
-  misconceptionSightings: readonly MisconceptionSighting[]
   recurringErrors: readonly RecurringError[]
   exerciseAttempts: readonly ExerciseAttempts[]
   hintRungs: readonly ModuleHintRungs[]
@@ -77,7 +68,6 @@ export interface LearningPatternRecords {
     moduleId: string
     exerciseId: string
     outcome: 'passed' | 'failed' | 'refused'
-    findings: readonly string[]
   }[]
   chatMistakes?: readonly {
     evidenceRef: string
@@ -90,7 +80,6 @@ export interface LearningPatternRecords {
     moduleId: string
     questionId: string
     correct: boolean
-    misconceptionId: string | null
   }[]
   activity: readonly {
     id?: number
@@ -114,7 +103,6 @@ export function weakSpotFor(pattern: LearningPattern, moduleId: string): boolean
 export function learningPattern(records: LearningPatternRecords): LearningPattern {
   return {
     weakSpots: unresolvedMistakes(records),
-    misconceptionSightings: misconceptionSightings(records),
     recurringErrors: recurringErrors(records),
     exerciseAttempts: exerciseAttempts(records.evidence),
     hintRungs: hintRungs(records.decisions),
@@ -265,27 +253,6 @@ function targetKey(target: MistakeTarget): string {
 
 function fractionalSecond(time: string): number {
   return Number(`0.${time.match(/\.(\d+)/)?.[1] ?? '0'}`)
-}
-
-// A misconception the submissions' findings or the wrong quiz answers keep
-// meeting. Each sighting counts once; the last one seen decides the recency.
-function misconceptionSightings(records: LearningPatternRecords): MisconceptionSighting[] {
-  const sightings = new Map<string, { count: number, lastSeen: string }>()
-  const seen = (id: string, time: string) => {
-    const spot = sightings.get(id) ?? { count: 0, lastSeen: time }
-    spot.count += 1
-    if (Date.parse(time) >= Date.parse(spot.lastSeen)) spot.lastSeen = time
-    sightings.set(id, spot)
-  }
-  for (const submission of records.submissions) {
-    for (const id of submission.findings) seen(id, submission.time)
-  }
-  for (const answer of records.quizAnswers) {
-    if (!answer.correct && answer.misconceptionId) seen(answer.misconceptionId, answer.time)
-  }
-  return [...sightings]
-    .map(([misconceptionId, spot]) => ({ misconceptionId, ...spot }))
-    .sort((left, right) => right.count - left.count || compare(left.misconceptionId, right.misconceptionId))
 }
 
 // The kinds of error that recur: a run that stopped, errored (under the name the

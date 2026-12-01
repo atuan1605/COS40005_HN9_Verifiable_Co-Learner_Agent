@@ -135,9 +135,6 @@
             ],
             "correctIndex": 1,
             "explanation": "Quotes make Hello literal text. print() displays that text.",
-            "misconceptions": {
-              "0": "missing_quotes"
-            },
             "choiceFeedback": {
               "0": "Without quotes, Python looks for a name called Hello and finds none.",
               "2": "A leading # turns the whole line into a comment, so nothing is displayed.",
@@ -183,19 +180,7 @@
           "Text you want to show or return sits between quotes, like \"Hello\".",
           "Join two pieces of text with +. A space is text as well: \" \".",
           "Return the text you built. A comment starts with # and does not change what is returned."
-        ],
-        "misconceptionResponses": [
-          {
-            "id": "missing_quotes",
-            "response": "Text you want to use as text needs quotes. Without them, Python looks for a name instead of reading characters."
-          }
-        ],
-        "codeMisconception": {
-          "id": "missing_quotes",
-          "checks": [
-            "unquoted_text"
-          ]
-        }
+        ]
       }
     },
     {
@@ -324,9 +309,6 @@
             ],
             "correctIndex": 2,
             "explanation": "input() returns text. Convert it with int() before adding one.",
-            "misconceptions": {
-              "0": "added_text_to_a_number"
-            },
             "choiceFeedback": {
               "0": "Adding a number to text fails, so convert first.",
               "1": "Joining \"1\" to the typed text gives text such as 171, not a sum.",
@@ -372,19 +354,7 @@
           "Give the result a name if you want, then return that name. price * count is the total.",
           "int(text) turns the characters \"12\" into the number 12.",
           "age >= 18 is True or False. Return that comparison."
-        ],
-        "misconceptionResponses": [
-          {
-            "id": "added_text_to_a_number",
-            "response": "A number was joined to text. int() turns text into a number first, and then + can add."
-          }
-        ],
-        "codeMisconception": {
-          "id": "added_text_to_a_number",
-          "checks": [
-            "text_plus_number"
-          ]
-        }
+        ]
       }
     },
     {
@@ -530,9 +500,6 @@
             ],
             "correctIndex": 0,
             "explanation": "// is floor division. It throws away the fraction and gives 3.",
-            "misconceptions": {
-              "1": "floor_keeps_fraction"
-            },
             "choiceFeedback": {
               "1": "That is what / gives. // throws the fraction away.",
               "2": "Floor division rounds down, not up.",
@@ -561,12 +528,6 @@
           "Pick the operator that matches the job: * for a product, % for what is left over, / for an average.",
           "The last digit is the remainder after dividing by 10, so use % 10.",
           "Add first, then divide. Parentheses make the order clear: (first + second) / 2."
-        ],
-        "misconceptionResponses": [
-          {
-            "id": "floor_keeps_fraction",
-            "response": "// is floor division. It gives the whole part of the division and throws away the fraction, so 7 // 2 is 3."
-          }
         ]
       }
     },
@@ -696,9 +657,6 @@
             ],
             "correctIndex": 3,
             "explanation": "Python runs the first matching branch and skips the rest of the chain.",
-            "misconceptions": {
-              "2": "every_branch_runs"
-            },
             "choiceFeedback": {
               "0": "The elif is only reached when the if was false.",
               "1": "else runs only when no earlier condition matched.",
@@ -744,19 +702,7 @@
           "Check the cases from top to bottom. Return as soon as one case matches.",
           "age < 12 is the child case. The next check can be age < 18, because 11 has already returned.",
           "if not submitted comes before the score check, or a missing paper could be marked as a pass."
-        ],
-        "misconceptionResponses": [
-          {
-            "id": "every_branch_runs",
-            "response": "Only the first true branch runs. elif and else are skipped once an earlier condition matched."
-          }
-        ],
-        "codeMisconception": {
-          "id": "every_branch_runs",
-          "checks": [
-            "separate_branches"
-          ]
-        }
+        ]
       }
     },
     {
@@ -893,10 +839,6 @@
             ],
             "correctIndex": 1,
             "explanation": "Setting the total to zero before the loop lets each pass build on the previous total.",
-            "misconceptions": {
-              "0": "accumulator_reset_inside_loop",
-              "2": "accumulator_reset_inside_loop"
-            },
             "choiceFeedback": {
               "0": "A total set inside the loop forgets every earlier pass.",
               "2": "Clearing the total at the end of a pass throws work away.",
@@ -942,20 +884,7 @@
           "A running total has to be created before the loop. A variable created inside the loop starts again on every pass.",
           "Add each number to that same total. Do not set the total back to zero inside the loop.",
           "When the loop finishes, return the total. It should hold every number you added."
-        ],
-        "misconceptionResponses": [
-          {
-            "id": "accumulator_reset_inside_loop",
-            "response": "The total is set back to zero inside the loop, so each pass forgets the numbers before it. Create the total once, before the loop starts."
-          }
-        ],
-        "codeMisconception": {
-          "id": "accumulator_reset_inside_loop",
-          "checks": [
-            "accumulator_reset",
-            "sum_instead_of_loop"
-          ]
-        }
+        ]
       }
     },
     {
@@ -1084,9 +1013,6 @@
             ],
             "correctIndex": 0,
             "explanation": "String indexing starts at zero. word[0] selects c, and word[1] selects a.",
-            "misconceptions": {
-              "1": "index_starts_at_one"
-            },
             "choiceFeedback": {
               "1": "Index 1 is the second character, a.",
               "2": "Index 2 is the last character, t.",
@@ -1132,19 +1058,7 @@
           "word[0] is the first character. Counting starts at 0.",
           "word.upper() returns a new string in capitals and leaves word itself unchanged.",
           "An f-string looks like f\"Hello, {name}\". The braces drop the value in."
-        ],
-        "misconceptionResponses": [
-          {
-            "id": "index_starts_at_one",
-            "response": "The first character is at index 0, not 1. word[1] is the second character."
-          }
-        ],
-        "codeMisconception": {
-          "id": "index_starts_at_one",
-          "checks": [
-            "index_from_one"
-          ]
-        }
+        ]
       }
     },
     {
@@ -1273,9 +1187,6 @@
             ],
             "correctIndex": 0,
             "explanation": "return hands a value back to the code that called the function.",
-            "misconceptions": {
-              "1": "return_confused_with_print"
-            },
             "choiceFeedback": {
               "1": "print() displays text. return hands a value back.",
               "2": "Calling the function again is a separate call.",
@@ -1321,12 +1232,6 @@
           "The parameter holds the argument. Use it inside the function body.",
           "return hands a value back. print only displays it, so return the value you built.",
           "For a comparison, return the comparison itself, such as len(word) > 5."
-        ],
-        "misconceptionResponses": [
-          {
-            "id": "return_confused_with_print",
-            "response": "return hands a value back to the caller. print() only displays text and gives back None."
-          }
         ]
       }
     }

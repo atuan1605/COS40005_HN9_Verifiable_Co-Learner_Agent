@@ -72,7 +72,6 @@ export interface CoursePreviewModule {
     tests: readonly [ExerciseCheck, ExerciseCheck, ExerciseCheck]
   }[]
   hintLadder: { rungs: readonly [string, string, string], teacherOnly: true } | null
-  misconceptionResponses: { id: string, response: string, teacherOnly: true }[]
 }
 
 export interface CoursePreview {

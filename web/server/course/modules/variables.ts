@@ -74,7 +74,7 @@ export const variablesModule: ModuleContent = {
       ],
       correctIndex: 2,
       explanation: 'input() returns text. Convert it with int() before adding one.',
-      misconceptions: { 0: 'added_text_to_a_number' },
+      choiceFeedback: { 0: 'A number was joined to text. int() turns text into a number first, and then + can add.' },
     },
     {
       id: 'value-type',
@@ -106,11 +106,4 @@ export const variablesModule: ModuleContent = {
     'int(text) turns the characters "12" into the number 12.',
     'age >= 18 is True or False. Return that comparison.',
   ],
-  misconceptionResponses: [
-    {
-      id: 'added_text_to_a_number',
-      response: 'A number was joined to text. int() turns text into a number first, and then + can add.',
-    },
-  ],
-  codeMisconception: { id: 'added_text_to_a_number', checks: ['text_plus_number'] },
 }

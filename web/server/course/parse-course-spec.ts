@@ -1,7 +1,7 @@
 import { z } from 'zod'
 import { courseFromSpec } from './course'
 import type { CourseSpec } from './course-spec'
-import { codeChecks } from './course-spec'
+import { refuseRetiredFields } from './retired-misconceptions'
 import { normaliseCourseSpec } from './materials'
 
 const exerciseCheck = z.strictObject({
@@ -24,7 +24,6 @@ const quizQuestion = z.strictObject({
   choices: z.tuple([z.string(), z.string(), z.string(), z.string()]),
   correctIndex: z.union([z.literal(0), z.literal(1), z.literal(2), z.literal(3)]),
   explanation: z.string(),
-  misconceptions: z.partialRecord(z.enum(['0', '1', '2', '3']), z.string()).optional(),
   choiceFeedback: z.partialRecord(z.enum(['0', '1', '2', '3']), z.string().trim().min(1)).optional(),
 })
 const materialBlock = z.discriminatedUnion('type', [
@@ -33,17 +32,11 @@ const materialBlock = z.discriminatedUnion('type', [
   z.strictObject({ type: z.literal('image'), url: z.string().min(1), alt: z.string().min(1) }),
   z.strictObject({ type: z.literal('video'), url: z.string().min(1), title: z.string().min(1) }),
 ])
-const codeCheck = z.enum(codeChecks)
 const moduleContent = z.strictObject({
   materials: z.array(materialBlock).min(1),
   quiz: z.tuple([quizQuestion, quizQuestion, quizQuestion]),
   exercises: z.tuple([exercise, exercise, exercise], exercise),
   hintLadder: z.tuple([z.string(), z.string(), z.string()]),
-  misconceptionResponses: z.array(z.strictObject({ id: z.string().min(1), response: z.string() })),
-  codeMisconception: z.strictObject({
-    id: z.string().min(1),
-    checks: z.array(codeCheck).min(1),
-  }).optional(),
 })
 const courseSpec = z.strictObject({
   specVersion: z.literal(2),
@@ -63,8 +56,13 @@ const courseSpec = z.strictObject({
   outOfCourseKeywords: z.array(z.string()),
 })
 
+// Reads a spec a lecturer imports or saves. A spec that still names the retired
+// misconception library is refused with the field and module, so the lecturer
+// rewrites it as test and choice feedback; a stored spec is migrated on read instead.
 export function parseCourseSpec(json: string): CourseSpec {
-  const spec = courseSpec.parse(normaliseCourseSpec(JSON.parse(json)))
+  const input: unknown = JSON.parse(json)
+  refuseRetiredFields(input)
+  const spec = courseSpec.parse(normaliseCourseSpec(input))
   courseFromSpec(spec)
   return spec
 }
