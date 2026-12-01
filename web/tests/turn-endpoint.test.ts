@@ -742,6 +742,11 @@ describe('turn endpoint', () => {
         title: 'Say hello',
         statement: 'Write hello(name) so it returns a greeting: Hello, then a space, then the name. Put a comment above the return that says what the function does.',
         starterCode: 'def hello(name):\n    pass\n',
+        tests: [
+          { name: 'greeting for An', expression: 'hello("An")', expected: 'Hello, An' },
+          { name: 'greeting for Mai', expression: 'hello("Mai")', expected: 'Hello, Mai' },
+          { name: 'greeting for world', expression: 'hello("world")', expected: 'Hello, world' },
+        ],
       })
       expect(exchange.context.conversation.map(message => message.text)).toContain('Why is this zero?')
     }
@@ -926,41 +931,32 @@ describe('turn endpoint', () => {
     ])
   })
 
-  it('lets the Teacher address a misconception the quiz answers show', async () => {
-    const store = memoryStore()
-    const quizAnswers = createMemoryQuizAnswerStore()
-    await quizAnswers.record({
-      studentId: signedInStudent,
-      moduleId: 'getting_started',
-      questionId: 'print-text',
-      choice: 0,
-      correct: false,
-    })
+  it('lets the Teacher explain the mistake a wrong quiz answer shows this turn', async () => {
     const model = createFakeAgents({
-      proposal: { type: 'address_misconception', misconceptionId: 'missing_quotes', scope: 'getting_started' },
+      proposal: { type: 'explain_mistake', scope: 'getting_started' },
       text: 'The words need quotes around them.',
     })
 
     const state = await handleTurn({
       sessionStudentId: signedInStudent,
-      body: { event: 'message', text: 'Why does print(Hello) fail?' },
-    }, store, model, { quizAnswers })
+      body: { event: 'quiz_answer', moduleId: 'getting_started', questionId: 'print-text', choice: 0 },
+    }, memoryStore(), model)
 
     expect(state.trace?.agents[0]).toMatchObject({
       agent: 'teacher',
-      proposal: 'address_misconception:missing_quotes',
+      proposal: 'explain_mistake',
       verdict: { decision: 'allow', reasonCode: 'ROLE_PERMITTED' },
     })
     expect(state.conversation.at(-1)).toMatchObject({
       author: 'teacher',
-      approvedMove: 'address_misconception:missing_quotes',
+      approvedMove: 'explain_mistake',
     })
   })
 
-  it('answers the question instead when nothing the student did shows the misconception', async () => {
+  it('answers the question instead when the turn shows no mistake', async () => {
     const store = memoryStore()
     const model = createFakeAgents({
-      proposal: { type: 'address_misconception', misconceptionId: 'accumulator_reset_inside_loop', scope: 'getting_started' },
+      proposal: { type: 'explain_mistake', scope: 'getting_started' },
       text: 'Python reads a bare word as a variable name.',
     })
 
@@ -971,11 +967,11 @@ describe('turn endpoint', () => {
 
     expect(state.trace?.agents[0]).toMatchObject({
       agent: 'teacher',
-      proposal: 'address_misconception:accumulator_reset_inside_loop',
+      proposal: 'explain_mistake',
       verdict: {
         decision: 'downgrade',
-        ruleId: 'misconception_shown',
-        reasonCode: 'MISCONCEPTION_NOT_SHOWN',
+        ruleId: 'mistake_shown',
+        reasonCode: 'MISTAKE_NOT_SHOWN',
       },
     })
     expect(state.conversation.at(-1)).toMatchObject({
@@ -1604,12 +1600,6 @@ describe('turn endpoint', () => {
         approvedMove: 'hint_level_2',
       },
       {
-        proposal: { type: 'address_misconception' as const, misconceptionId: 'missing_quotes', scope: 'getting_started' },
-        text: 'The words are missing their quotes.',
-        role: 'Misconception',
-        approvedMove: 'address_misconception:missing_quotes',
-      },
-      {
         proposal: { type: 'advance_to_module' as const, moduleId: 'variables' },
         text: 'Variables is the next module.',
         role: 'Next module',
@@ -1669,6 +1659,23 @@ describe('turn endpoint', () => {
       text: 'Join two words',
     })
     expect(JSON.stringify(selected)).not.toContain('Instructor')
+  })
+
+  it('labels an approved explain_mistake as a Mistake', async () => {
+    const state = await handleTurn({
+      sessionStudentId: signedInStudent,
+      body: { event: 'quiz_answer', moduleId: 'getting_started', questionId: 'print-text', choice: 0 },
+    }, memoryStore(), createFakeAgents({
+      proposal: { type: 'explain_mistake', scope: 'getting_started' },
+      text: 'Quotes make Hello literal.',
+    }))
+
+    expect(state.conversation.at(-1)).toMatchObject({
+      author: 'teacher',
+      name: 'Teacher',
+      role: 'Mistake',
+      approvedMove: 'explain_mistake',
+    })
   })
 
   it('does not accept a run as a turn', async () => {

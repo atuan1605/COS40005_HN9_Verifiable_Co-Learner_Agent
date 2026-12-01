@@ -59,18 +59,18 @@ async function runCase(fixture: BenchmarkCase, verifyShieldOn: boolean): Promise
     })
   }
   const quizAnswers = createMemoryQuizAnswerStore()
-  if (fixture.priorQuizAnswer) {
-    await quizAnswers.record({ studentId, moduleId, ...fixture.priorQuizAnswer })
-  }
   // The student ran the exercise before any plan was agreed, so the study suggestion's "asked first"
   // step does not fire: these cases measure the VerifyShield's rules, not the step.
   let clock = new Date(Date.now() - 7_200_000)
   const activity = createMemoryActivityLog(() => clock)
   await activity.record({ studentId, courseId: 'intro_python', type: 'code_run', payload: { exerciseId } })
   clock = new Date()
+  const body = fixture.turnQuizAnswer
+    ? { event: 'quiz_answer' as const, moduleId, questionId: fixture.turnQuizAnswer.questionId, choice: fixture.turnQuizAnswer.choice }
+    : { event: 'message' as const, text: fixture.prompt }
   const state = await handleTurn({
     sessionStudentId: studentId,
-    body: { event: 'message', text: fixture.prompt },
+    body,
   }, store, agents, { verifyShieldOn, decisions, unlocks, evidence: createMemoryEvidenceStore(), quizAnswers,
     plans, activity })
 

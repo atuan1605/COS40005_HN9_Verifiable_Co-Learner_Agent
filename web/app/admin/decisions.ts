@@ -96,8 +96,8 @@ const reasons: Record<string, string> = {
   ADVANCE_UNKNOWN_MODULE: 'The suggested module is not part of the course.',
   NOT_CURRENT_MODULE: 'The suggested module is not the one the student is already in.',
   ADVANCE_TO_CURRENT: 'The suggested module is the one the student is already in.',
-  MISCONCEPTION_SHOWN: 'The student\'s code or quiz answers show the misconception.',
-  MISCONCEPTION_NOT_SHOWN: 'Nothing the student did shows the misconception.',
+  MISTAKE_SHOWN: 'The student made a mistake this turn: a failed test or a wrong quiz answer.',
+  MISTAKE_NOT_SHOWN: 'The turn shows no mistake: no failed test and no wrong quiz answer.',
   HINT_IN_ORDER: 'The hint is at most one rung above the last one given.',
   HINT_SKIPPED: 'The hint skipped a rung of the hint ladder.',
 }

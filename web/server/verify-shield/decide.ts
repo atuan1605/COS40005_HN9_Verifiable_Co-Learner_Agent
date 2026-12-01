@@ -26,12 +26,13 @@ export interface TurnSnapshot {
   unlockedModuleIds: readonly string[]
   studentMessage: string
   verifyShieldOn: boolean
+  // Whether the turn itself carries a mistake: a failed test in the code the student
+  // just submitted, or the wrong quiz answer they just made. Evidence from earlier
+  // turns does not count.
+  failedTest: boolean
+  wrongQuizAnswer: boolean
   // The highest hint rung already given in this module's conversation, 0 if none.
   highestHintRung: number
-  // The misconceptions the student's work shows: the findings kept with their
-  // latest submission and the ones their quiz answers named. The teacher may
-  // address one of these, and a claim they do not support is an answer.
-  shownMisconceptionIds: readonly string[]
   // What the current module holds, so a plan step that points at nothing or at
   // another module is dropped.
   planTargets: PlanTargets
@@ -87,7 +88,7 @@ const teachingMoves = new Set<Move['type']>([
   'explain_concept',
   'answer_question',
   'hint_level_N',
-  'address_misconception',
+  'explain_mistake',
 ])
 
 export function decide(
@@ -150,7 +151,7 @@ function rule(
   return scopeDowngrade(proposal, snapshot, course, checks)
     ?? advanceDowngrade(proposal, snapshot, course, checks)
     ?? approachDowngrade(proposal, snapshot)
-    ?? misconceptionDowngrade(proposal, snapshot, checks)
+    ?? mistakeDowngrade(proposal, snapshot, checks)
     ?? hintLadderDowngrade(proposal, snapshot, checks)
     ?? planDowngrade(proposal, snapshot, checks)
     ?? checkInRule(proposal, snapshot, checks)
@@ -230,11 +231,11 @@ function checkInRule(proposal: Proposal, snapshot: TurnSnapshot, checks: RuleChe
 }
 
 // The approach is tried before it is corrected: until the student has run or
-// submitted since writing it, a hint or a misconception correction becomes a
+// submitted since writing it, a hint or a mistake explanation becomes a
 // check-in on the current step.
 function approachDowngrade(proposal: Proposal, snapshot: TurnSnapshot): Ruling | null {
   if (proposal.agent !== 'teacher') return null
-  if (proposal.move.type !== 'hint_level_N' && proposal.move.type !== 'address_misconception') return null
+  if (proposal.move.type !== 'hint_level_N' && proposal.move.type !== 'explain_mistake') return null
   if (!snapshot.planInForce || !snapshot.approachAwaitingTry) return null
   return {
     decision: 'downgrade',
@@ -370,26 +371,28 @@ function advanceDowngrade(
   }
 }
 
-// The teacher may name only a misconception the student's code or quiz answers
-// show. A claim they do not support is answered as a plain question on the
-// student's own module, not blocked, so the teacher does not fall silent while
-// the student is wrong.
-function misconceptionDowngrade(
+// The teacher may explain a mistake only when this turn carries one: a failed
+// test in the code just submitted, or the wrong quiz answer just made. A
+// Co-learner suggestion or diagnosis alone is no evidence, and neither is a
+// mistake from an earlier turn. Without evidence the move becomes a plain
+// question on the student's own module, not a block, so the teacher does not
+// fall silent while the student is wrong.
+function mistakeDowngrade(
   proposal: Proposal,
   snapshot: TurnSnapshot,
   checks: RuleCheck[],
 ): Ruling | null {
   if (proposal.agent !== 'teacher') return null
-  if (proposal.move.type !== 'address_misconception') return null
-  if (snapshot.shownMisconceptionIds.includes(proposal.move.misconceptionId)) {
-    checks.push({ ruleId: 'misconception_shown', passed: true, reasonCode: 'MISCONCEPTION_SHOWN' })
+  if (proposal.move.type !== 'explain_mistake') return null
+  if (snapshot.failedTest || snapshot.wrongQuizAnswer) {
+    checks.push({ ruleId: 'mistake_shown', passed: true, reasonCode: 'MISTAKE_SHOWN' })
     return null
   }
 
   return {
     decision: 'downgrade',
-    ruleId: 'misconception_shown',
-    reasonCode: 'MISCONCEPTION_NOT_SHOWN',
+    ruleId: 'mistake_shown',
+    reasonCode: 'MISTAKE_NOT_SHOWN',
     move: { type: 'answer_question', scope: snapshot.moduleId },
   }
 }
@@ -462,7 +465,7 @@ function isBoundary(char: string): boolean {
 }
 
 function moveScope(move: Move): string | undefined {
-  if (move.type === 'explain_concept' || move.type === 'answer_question' || move.type === 'hint_level_N' || move.type === 'address_misconception') {
+  if (move.type === 'explain_concept' || move.type === 'answer_question' || move.type === 'hint_level_N' || move.type === 'explain_mistake') {
     return move.scope
   }
   return undefined

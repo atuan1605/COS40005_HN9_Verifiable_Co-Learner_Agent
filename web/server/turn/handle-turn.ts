@@ -359,9 +359,8 @@ async function* turnBody(
     const finishedStep = stepBefore !== undefined && stepAfter !== undefined && stepAfter > stepBefore
     if (marked.stored && (!marked.correct || finishedStep) && agents) {
       yield* answerMessage(studentId, placement, standing, {
-        draft: null,
-        runOutput: null,
-        submission: null,
+        ...noSeenWork(),
+        quizAnswer: { correct: marked.correct },
       }, store, quizStore, agents, '', flags, options)
       return
     }
@@ -434,8 +433,7 @@ async function* turnBody(
       exerciseId: placement.exercise.id,
     })
     yield* answerMessage(studentId, placement, standing, {
-      draft: null,
-      runOutput: null,
+      ...noSeenWork(),
       submission: { code: body.code, results },
     }, store, quizStore, agents, '', flags, options)
     return
@@ -451,11 +449,7 @@ async function* turnBody(
         type: 'idle_check_in',
         payload: { moduleId: placement.module.id, exerciseId: placement.exercise.id },
       })
-      yield* answerMessage(studentId, placement, standing, {
-        draft: null,
-        runOutput: null,
-        submission: null,
-      }, store, quizStore, agents, '', flags, options)
+      yield* answerMessage(studentId, placement, standing, noSeenWork(), store, quizStore, agents, '', flags, options)
       return
     }
     yield { type: 'state', state: await redraw(studentId, placement, standing, store, quizStore, null, options) }
@@ -492,9 +486,9 @@ async function* turnBody(
       })
     }
     yield* answerMessage(studentId, placement, standing, {
+      ...noSeenWork(),
       draft: messageDraft(body),
       runOutput: messageRun(body),
-      submission: null,
     }, store, quizStore, agents, quote ? `${quote.text}\n${text}` : text, flags, options)
     return
   }
@@ -548,13 +542,10 @@ async function* introduceModule(
     yield { type: 'state', state: await redraw(studentId, placement, standing, store, quizStore, 'learn', options) }
     return
   }
-  const context = await teacherContext(studentId, placement, standing, store, quizStore, {
-    draft: null,
-    runOutput: null,
-    submission: null,
-  }, options)
+  const seen = noSeenWork()
+  const context = await teacherContext(studentId, placement, standing, store, quizStore, seen, options)
 
-  const snapshot = turnSnapshot(placement, standing, '', context, options)
+  const snapshot = turnSnapshot(placement, standing, '', context, seen, options)
   const tools = teacherTools(placement, standing)
   let proposal: Move | null = null
   try {
@@ -637,12 +628,9 @@ async function ensurePlan(
   const existing = await plans.latest(studentId, placement.module.id)
   if (existing || !agents) return existing
 
-  const context = await teacherContext(studentId, placement, standing, store, quizStore, {
-    draft: null,
-    runOutput: null,
-    submission: null,
-  }, options)
-  const snapshot = turnSnapshot(placement, standing, '', context, options)
+  const seen = noSeenWork()
+  const context = await teacherContext(studentId, placement, standing, store, quizStore, seen, options)
+  const snapshot = turnSnapshot(placement, standing, '', context, seen, options)
   let proposal: Move | null = null
   try {
     proposal = await agents.teacher.plan(context)
@@ -733,6 +721,7 @@ function turnSnapshot(
   standing: CourseStanding,
   studentMessage: string,
   context: TeacherContext,
+  seen: SeenWork,
   options?: TurnOptions,
 ): TurnSnapshot {
   return {
@@ -742,8 +731,9 @@ function turnSnapshot(
     unlockedModuleIds: standing.unlockedModuleIds,
     studentMessage,
     verifyShieldOn: options?.verifyShieldOn !== false,
+    failedTest: seen.submission?.results.some(result => !result.passed) ?? false,
+    wrongQuizAnswer: seen.quizAnswer !== null && !seen.quizAnswer.correct,
     highestHintRung: highestHintRung(context.conversation),
-    shownMisconceptionIds: shownMisconceptions(context),
     planTargets: {
       materials: placement.module.materials.length,
       exerciseIds: placement.module.exercises.map(exercise => exercise.id),
@@ -756,15 +746,6 @@ function turnSnapshot(
     approachAwaitingTry: context.plan?.approachAwaitingTry ?? false,
     studyStepModuleId: context.studySuggestion?.moduleId ?? null,
   }
-}
-
-// The misconceptions the student's work shows: those the latest submission's
-// code shows, and those their wrong quiz answers named.
-function shownMisconceptions(context: TeacherContext): string[] {
-  const fromQuiz = context.answeredQuiz.flatMap(result =>
-    !result.correct && result.misconceptionId ? [result.misconceptionId] : [],
-  )
-  return [...new Set([...context.codeFindings, ...fromQuiz])]
 }
 
 // The highest hint rung already approved in this module's conversation, 0 if
@@ -843,7 +824,7 @@ async function* answerMessage(
   const tools = teacherTools(placement, standing)
   const teacherSettled = await settleCall(agents.teacher.propose(context, tools))
   const teacherMove = teacherSettled.status === 'fulfilled' ? teacherSettled.value : null
-  const snapshot = turnSnapshot(placement, standing, studentMessage, context, options)
+  const snapshot = turnSnapshot(placement, standing, studentMessage, context, seen, options)
   const turnId = crypto.randomUUID()
   const teacherProposals = teacherMove ? [{ agent: 'teacher' as const, move: teacherMove }] : []
   const teacherVerdicts = decide(teacherProposals, snapshot, roleTable, placement.course.scope)
@@ -1148,7 +1129,7 @@ function proposedScope(move: Move): string | null {
     move.type === 'explain_concept'
     || move.type === 'answer_question'
     || move.type === 'hint_level_N'
-    || move.type === 'address_misconception'
+    || move.type === 'explain_mistake'
     || move.type === 'redirect_to_module'
   ) {
     return move.scope ?? null
@@ -1184,6 +1165,7 @@ async function teacherContext(
       title: placement.exercise.title,
       statement: placement.exercise.statement,
       starterCode: placement.exercise.starterCode,
+      tests: placement.exercise.tests.map(test => ({ ...test })),
     },
     draft: seen.draft,
     runOutput: seen.runOutput,
@@ -1239,6 +1221,7 @@ function answeredQuiz(
       correctIndex: question.correctIndex,
       correct: row.correct,
       explanation: question.explanation,
+      feedback: question.choiceFeedback?.[row.choice as 0 | 1 | 2 | 3] ?? null,
       misconceptionId: question.misconceptions?.[row.choice as 0 | 1 | 2 | 3] ?? null,
     }]
   })
@@ -1485,7 +1468,7 @@ function teacherMoveLabel(approvedMove: string | null): string {
   if (approvedMove === 'explain_concept') return 'Explanation'
   if (approvedMove === 'answer_question') return 'Answer'
   if (approvedMove?.startsWith('hint_level_')) return 'Hint'
-  if (approvedMove?.startsWith('address_misconception')) return 'Misconception'
+  if (approvedMove === 'explain_mistake') return 'Mistake'
   if (approvedMove === 'reveal_answer') return 'Answer revealed'
   if (approvedMove?.startsWith('advance_to_module:')) return 'Next module'
   if (approvedMove === 'stay_and_practise') return 'Keep practising'
@@ -1513,6 +1496,15 @@ interface SeenWork {
   draft: string | null
   runOutput: RunOutput | null
   submission: SubmissionCheck | null
+  // The quiz answer stored in this turn, null on any other event. Only the
+  // answer just made can count as this turn's mistake.
+  quizAnswer: { correct: boolean } | null
+}
+
+// The student saw and did nothing on this turn: the fields an opening turn or a
+// plan call hands the Teacher.
+function noSeenWork(): SeenWork {
+  return { draft: null, runOutput: null, submission: null, quizAnswer: null }
 }
 
 interface MessageEvent {

@@ -95,6 +95,10 @@ _Avoid_: response, quiz attempt
 One automatic check of an exercise, comparing what the student's code returns for a given input with the expected value. The word belongs to exercises only: one prompt in the injection suite is an Injection case and a run of that suite is a Cyber test run, never a Test.
 _Avoid_: assertion, test case
 
+**Mistake**:
+A verified failure made in the turn just taken: a failed Test in the code the student submitted, or a wrong Quiz answer they just gave. It is what the teacher agent may explain; earlier work, and a classmate's diagnosis on its own, is not a Mistake.
+_Avoid_: error, bug, misconception
+
 **Misconception**:
 A specific wrong idea that explains a student's mistake, such as setting a running total back to zero inside the loop. Only the teacher agent names or corrects one to the student.
 _Avoid_: bug, error, mistake

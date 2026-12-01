@@ -1,4 +1,4 @@
-import type { ModuleMaterials, ModuleState, PracticeTestResult, RunOutput } from '../../shared/turn'
+import type { ExerciseCheck, ModuleMaterials, ModuleState, PracticeTestResult, RunOutput } from '../../shared/turn'
 import type { LearningPattern } from '../learning-pattern'
 
 export interface SubmissionCheck {
@@ -17,11 +17,13 @@ export interface AnsweredQuizResult {
   correctIndex: number
   correct: boolean
   explanation: string
+  // The lecturer's feedback on the choice the student picked, when they wrote any.
+  feedback: string | null
   // The misconception the student's choice shows, or null for none.
   misconceptionId: string | null
 }
 
-export type DeskmateQuizResult = Omit<AnsweredQuizResult, 'explanation'>
+export type DeskmateQuizResult = Omit<AnsweredQuizResult, 'explanation' | 'feedback'>
 
 export interface TeacherContext {
   materials: ModuleMaterials
@@ -40,6 +42,9 @@ export interface TeacherContext {
     title: string
     statement: string
     starterCode: string
+    // The exercise's tests, each with the lecturer's optional feedback, so an
+    // explanation can quote what the lecturer wrote for a failed test.
+    tests: readonly ExerciseCheck[]
   }
   draft: string | null
   runOutput: RunOutput | null
