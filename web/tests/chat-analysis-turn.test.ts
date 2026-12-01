@@ -1,6 +1,6 @@
 import { expect, it, vi } from 'vitest'
 import { createMemoryActivityLog } from '../server/activity-recorder'
-import { createFakeAgents, type CoLearner } from '../server/agents'
+import { createConfiguredAgents, createFakeAgents, type CoLearner } from '../server/agents'
 import { createMemoryConversationStore } from '../server/storage/conversation-store'
 import type { MistakeAnalysisRun, MistakeAnalysisStore } from '../server/storage/mistake-analysis-store'
 import { streamTurn } from '../server/turn/handle-turn'
@@ -11,7 +11,7 @@ const code = 'Here is my code:\n```python\nprint(Hello)\n```'
 const observation = 'The name is used where literal text is expected.'
 const secondObservation = 'The expression also uses an undefined name.'
 
-function setup() {
+function setup(useScriptedTeacher = false) {
   const conversation = createMemoryConversationStore({ [studentId]: 'An' })
   const runs: MistakeAnalysisRun[] = []
   const afterReply: (() => Promise<void>)[] = []
@@ -23,10 +23,10 @@ function setup() {
     },
     tokens: { input: 20, output: 12 },
   }))
-  const agents = {
-    ...createFakeAgents({ proposal: { type: 'answer_question', scope: moduleId }, text: 'Think about how Python reads the input.' }),
-    coLearner: { analyse },
-  }
+  const fake = createFakeAgents({ proposal: { type: 'answer_question', scope: moduleId }, text: 'Think about how Python reads the input.' })
+  const agents = useScriptedTeacher
+    ? createConfiguredAgents({ provider: 'fake', apiKey: '', baseUrl: '', modelName: '' })
+    : { ...fake, coLearner: { analyse } }
   const analysisRuns: MistakeAnalysisStore = {
     async record(run) { runs.push(run) },
     async checkedChat(student, course) {
@@ -42,7 +42,7 @@ function setup() {
   const send = (text: string, clientMessageId = crypto.randomUUID(), fields?: Record<string, unknown>) => Array.fromAsync(streamTurn({
     sessionStudentId: studentId, body: { event: 'message', text, clientMessageId, ...fields },
   }, conversation, agents, { activity, analysisRuns, deferAfterReply: work => { afterReply.push(work) }, dailyTurns: { take } }))
-  const lastProposal = () => agents.exchanges.findLast(exchange => exchange.phase === 'propose')?.context
+  const lastProposal = () => fake.exchanges.findLast(exchange => exchange.phase === 'propose')?.context
   return { conversation, afterReply, analyse, runs, take, send, lastProposal, activity }
 }
 
@@ -163,4 +163,11 @@ it('replies and schedules once even if recording the message activity temporaril
   finally {
     error.mockRestore()
   }
+})
+
+it('keeps the scripted Co-learner from creating a mistake for a plausible answer in conversation', async () => {
+  const turn = setup(true)
+  await turn.send('My answer is that Python displays the text inside the quotes.')
+  await turn.afterReply[0]!()
+  expect(turn.runs).toMatchObject([{ source: 'student_message', analysis: null }])
 })
