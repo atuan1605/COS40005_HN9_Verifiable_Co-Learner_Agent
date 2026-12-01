@@ -392,7 +392,10 @@ describe('the plan and the pattern a review shows', () => {
 
     const review = await open('lecturer@example.com', 'SWB0001', parts).result
 
-    expect(review.learningPattern.weakSpots.map(spot => spot.misconceptionId)).toEqual(['off_by_one'])
+    expect(review.learningPattern.weakSpots).toEqual([])
+    expect(review.learningPattern.misconceptionSightings).toEqual([
+      { misconceptionId: 'off_by_one', count: 1, lastSeen: expect.any(String) },
+    ])
     expect(review.learningPattern.recurringErrors).toEqual([{ kind: 'failed', count: 1 }])
   })
 

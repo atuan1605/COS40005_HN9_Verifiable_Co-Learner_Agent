@@ -33,7 +33,7 @@ function snapshot(overrides: Partial<TurnSnapshot> = {}): TurnSnapshot {
       questionIds: ['running-total', 'skip-pass', 'while-condition'],
       misconceptionIds: ['accumulator_reset_inside_loop'],
     },
-    weakSpotMisconceptionIds: [],
+    seenMisconceptionIds: [],
     planInForce: false,
     planTriggers: [],
     approachAwaitingTry: false,
@@ -802,7 +802,7 @@ describe('decide on a learning plan', () => {
     }])
   })
 
-  it('keeps a misconception step only when the learning pattern calls it a weak spot', () => {
+  it('keeps a misconception step only when the learning pattern has seen that misconception', () => {
     const steps = [{ kind: 'misconception' as const, ref: 'accumulator_reset_inside_loop' }]
     expect(decide([plan(steps)], snapshot(), roleTable, course)[0]).toMatchObject({
       decision: 'block',
@@ -810,7 +810,7 @@ describe('decide on a learning plan', () => {
     })
     expect(decide(
       [plan(steps)],
-      snapshot({ weakSpotMisconceptionIds: ['accumulator_reset_inside_loop'] }),
+      snapshot({ seenMisconceptionIds: ['accumulator_reset_inside_loop'] }),
       roleTable,
       course,
     )[0]).toMatchObject({ decision: 'allow', move: { type: 'propose_plan', steps } })

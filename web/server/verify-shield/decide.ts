@@ -36,9 +36,9 @@ export interface TurnSnapshot {
   // What the current module holds, so a plan step that points at nothing or at
   // another module is dropped.
   planTargets: PlanTargets
-  // The misconceptions the learning pattern names as weak spots. A plan step
-  // may revisit one of these, and only one of these.
-  weakSpotMisconceptionIds: readonly string[]
+  // The misconceptions the student's learning pattern keeps meeting. A plan
+  // step may revisit one of these, and only one of these.
+  seenMisconceptionIds: readonly string[]
   // Whether a plan is in force for the module, and what happened since its
   // latest revision that a revision could answer.
   planInForce: boolean
@@ -253,7 +253,7 @@ function stepFits(
   if (step.kind === 'materials') return targets.materials > 0
   if (step.kind === 'quiz') return targets.questionIds.includes(step.ref)
   if (step.kind === 'exercise' || step.kind === 'approach' || step.kind === 'try') return targets.exerciseIds.includes(step.ref)
-  return targets.misconceptionIds.includes(step.ref) && snapshot.weakSpotMisconceptionIds.includes(step.ref)
+  return targets.misconceptionIds.includes(step.ref) && snapshot.seenMisconceptionIds.includes(step.ref)
 }
 
 function scopeDowngrade(

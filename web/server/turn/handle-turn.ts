@@ -31,7 +31,7 @@ import { couldNotCheck, type Sandbox, type SandboxReport } from '../sandbox'
 import { decide, type Proposal, type TurnSnapshot, type Verdict } from '../verify-shield'
 import { planProgress, planStepTitle, planView, type LearningPlan, type PlanProgress, type PlanRecords, type PlanStepKind } from '../learning-plan'
 import { gatherLearningPattern } from '../learning-pattern/gather'
-import type { LearningPattern } from '../learning-pattern'
+import type { LearningPattern, MistakeTarget } from '../learning-pattern'
 import { showsCodeMisconception } from './code-findings'
 import { chooseStudyStep, studySuggestionKey, visibleStudySuggestion, type StudyStep } from '../study-suggestion'
 import type { StudySuggestionStore } from '../storage/study-suggestion-store'
@@ -345,11 +345,26 @@ async function* turnBody(
     // is taken again only then; an invalid or repeat answer leaves it untouched.
     if (marked.stored) {
       standing = standingFor(await refreshEstimate(await ledger.forStudent(studentId), true), placement.module.id)
+    }
+    // A stored answer and a repeat that changes the question's answer both leave
+    // an activity row: the ledger keeps the first answer only, so a repeat is the
+    // only record that a wrong answer was put right, or a right one undone. A
+    // repeat marks itself so the pattern never counts it beside the stored answer.
+    const repeated = !marked.stored
+    const changed = !repeated || marked.correct !== await answeredBefore(
+      options, studentId, placement.module.id, body.questionId, marked.previousCorrect,
+    )
+    if (changed) {
       await options?.activity?.record({
         studentId,
         courseId: options.courseId ?? defaultCourseId,
         type: 'quiz_answered',
-        payload: { moduleId: placement.module.id, questionId: body.questionId, correct: marked.correct },
+        payload: {
+          moduleId: placement.module.id,
+          questionId: body.questionId,
+          correct: marked.correct,
+          ...(repeated ? { repeat: true } : {}),
+        },
       })
     }
     // A wrong answer brings the agents in, as a failed submission does, and so does
@@ -669,16 +684,17 @@ async function ensurePlan(
   return plans.latest(studentId, placement.module.id)
 }
 
-// Marks a quiz answer and reports whether this call stored it and whether it was
-// correct. The resume point is already settled on this module by viewPlacement,
-// so a quiz answer writes nothing beyond its own ledger row and event message.
+// Marks a quiz answer and reports whether this call stored it, whether the
+// choice submitted was correct, and whether it put a stored wrong answer right.
+// The resume point is already settled on this module by viewPlacement, so a quiz
+// answer writes nothing beyond its own ledger row and event message.
 async function recordQuizAnswer(
   studentId: string,
   placement: Placement,
   store: ConversationStore,
   quizStore: QuizAnswerStore,
   event: QuizAnswerEvent,
-): Promise<{ stored: boolean, correct: boolean }> {
+): Promise<{ stored: boolean, correct: boolean, previousCorrect: boolean }> {
   const module = placement.module
   const index = canonicalModuleId(event.moduleId) === module.id
     ? module.quiz.findIndex(question => question.id === event.questionId)
@@ -687,7 +703,7 @@ async function recordQuizAnswer(
   // A stray module id, an unknown question or an out-of-range choice marks
   // nothing and leaves the state as it was.
   if (!question || !isChoiceIndex(event.choice)) {
-    return { stored: false, correct: false }
+    return { stored: false, correct: false, previousCorrect: false }
   }
   const correct = event.choice === question.correctIndex
   const recorded = await quizStore.record({
@@ -707,7 +723,26 @@ async function recordQuizAnswer(
       exerciseId: placement.exercise.id,
     })
   }
-  return { stored: recorded.stored, correct: recorded.row.correct }
+  return { stored: recorded.stored, correct, previousCorrect: recorded.row.correct }
+}
+
+// The correctness the student's answer to this question stood at before this
+// turn: the latest repeat event, or the stored first answer when there is none.
+async function answeredBefore(
+  options: TurnOptions | undefined,
+  studentId: string,
+  moduleId: string,
+  questionId: string,
+  storedCorrect: boolean,
+): Promise<boolean> {
+  const rows = await options?.activity?.forStudent(studentId) ?? []
+  const latest = rows
+    .filter(row => row.type === 'quiz_answered'
+      && row.payload.moduleId === moduleId
+      && row.payload.questionId === questionId
+      && typeof row.payload.correct === 'boolean')
+    .at(-1)
+  return typeof latest?.payload.correct === 'boolean' ? latest.payload.correct : storedCorrect
 }
 
 // e.g. "Quiz 2: chose C, wrong". The number is the question's place in the
@@ -740,7 +775,7 @@ function turnSnapshot(
       questionIds: placement.module.quiz.map(question => question.id),
       misconceptionIds: placement.module.misconceptionResponses.map(response => response.id),
     },
-    weakSpotMisconceptionIds: context.learningPattern.weakSpots.map(spot => spot.misconceptionId),
+    seenMisconceptionIds: context.learningPattern.misconceptionSightings.map(spot => spot.misconceptionId),
     planInForce: context.plan !== null,
     planTriggers: context.plan?.triggers ?? [],
     approachAwaitingTry: context.plan?.approachAwaitingTry ?? false,
@@ -1341,15 +1376,29 @@ async function studySuggestionFor(
   return visibleStudySuggestion(step, await options?.studySuggestions?.dismissed(studentId) ?? new Map())
 }
 
-// The pattern's weak spots in plain words: the course's response text for each
-// misconception the student's records keep meeting, so the student is told what
-// to work on without any ids.
+// The pattern's weak spots in plain words: for each module, how many mistakes
+// are still open and the exercise or quiz question each sits on, named from the
+// course, so the student is told what to work on without any ids.
 function weakSpotTexts(pattern: LearningPattern, placement: Placement): string[] {
-  return pattern.weakSpots.flatMap(spot =>
-    placement.course.studyModules.flatMap(module =>
-      module.misconceptionResponses
-        .filter(response => response.id === spot.misconceptionId)
-        .map(response => response.response)))
+  return pattern.weakSpots.map((spot) => {
+    const on = spot.targets.map(target => targetText(placement.course, spot.moduleId, target))
+    return `In ${nameOfModule(placement.course, spot.moduleId)}: ${spot.count} mistakes still open, on ${joinList(on)}.`
+  })
+}
+
+function targetText(course: Course, moduleId: string, target: MistakeTarget): string {
+  const module = course.studyModules.find(item => item.id === moduleId)
+  if (target.kind === 'exercise') {
+    const exercise = module?.exercises.find(item => item.id === target.id)
+    return exercise ? `the exercise "${exercise.title}"` : `the exercise ${target.id}`
+  }
+  const question = module?.quiz.find(item => item.id === target.id)
+  return question ? `the quiz question "${question.prompt}"` : `the quiz question ${target.id}`
+}
+
+function joinList(items: readonly string[]): string {
+  if (items.length <= 1) return items.join('')
+  return `${items.slice(0, -1).join(', ')} and ${items[items.length - 1]}`
 }
 
 // The learning pattern for one student in the turn's course: a pure read of the

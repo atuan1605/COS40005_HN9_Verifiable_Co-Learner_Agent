@@ -21,20 +21,22 @@ export interface LearningPatternSources {
 export async function gatherLearningPattern(
   sources: LearningPatternSources,
   studentId: string,
-  course: Pick<Course, 'studyModules'>,
+  course: Pick<Course, 'id' | 'modules' | 'studyModules'>,
 ): Promise<LearningPattern> {
   const [observations, submissions, activity, decisions, quizAnswers] = await Promise.all([
     sources.evidence?.forStudent(studentId) ?? [],
     sources.submissions?.forStudent(studentId) ?? [],
     sources.activity?.forStudent(studentId) ?? [],
     sources.decisions?.list({ studentId }) ?? [],
-    wrongQuizSightings(studentId, course, sources.quizAnswers),
+    quizAnswersInCourse(studentId, course, sources.quizAnswers),
   ])
   return learningPattern({
     evidence: observations.flatMap(observation =>
       observation.kind === 'submission'
         ? [{ time: observation.time, exerciseId: observation.exerciseId, allPassed: observation.allPassed }]
         : []),
+    exercises: course.modules.flatMap(module =>
+      module.exerciseIds.map(exerciseId => ({ moduleId: module.id, exerciseId }))),
     submissions: submissions.map(row => ({
       time: row.createdAt,
       moduleId: row.moduleId,
@@ -43,28 +45,35 @@ export async function gatherLearningPattern(
       findings: row.findings,
     })),
     quizAnswers,
-    activity,
+    // The log also holds other courses' events; only this course's can make or
+    // clear its mistakes.
+    activity: activity.filter(row => row.courseId === course.id),
     decisions: decisions.map(({ moduleId, ruledMove }) => ({ moduleId: moduleId ?? null, ruledMove })),
   })
 }
 
-// Every wrong quiz answer in the course that names a misconception, for the
-// pattern. A wrong answer with no misconception named is a weak spot of nothing.
-async function wrongQuizSightings(
+// Every quiz answer in the course, with the misconception its choice names, if
+// any. A right answer clears an earlier wrong one; a wrong one with no
+// misconception named still counts as a mistake on its question.
+async function quizAnswersInCourse(
   studentId: string,
   course: Pick<Course, 'studyModules'>,
   quizStore: QuizAnswerStore | undefined,
-): Promise<{ time: string, moduleId: string, misconceptionId: string }[]> {
+): Promise<{ time: string, moduleId: string, questionId: string, correct: boolean, misconceptionId: string | null }[]> {
   if (!quizStore) return []
-  const sightings = await Promise.all(course.studyModules.map(async (module) => {
+  const answers = await Promise.all(course.studyModules.map(async (module) => {
     const rows = await quizStore.forStudentModule(studentId, module.id)
-    return rows
-      .filter(row => !row.correct)
-      .flatMap((row) => {
-        const question = module.quiz.find(item => item.id === row.questionId)
-        const misconceptionId = question?.misconceptions?.[row.choice as 0 | 1 | 2 | 3]
-        return misconceptionId ? [{ time: row.time, moduleId: module.id, misconceptionId }] : []
-      })
+    return rows.map((row) => {
+      const question = module.quiz.find(item => item.id === row.questionId)
+      const misconceptionId = question?.misconceptions?.[row.choice as 0 | 1 | 2 | 3] ?? null
+      return {
+        time: row.time,
+        moduleId: module.id,
+        questionId: row.questionId,
+        correct: row.correct,
+        misconceptionId,
+      }
+    })
   }))
-  return sightings.flat()
+  return answers.flat()
 }

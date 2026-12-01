@@ -103,6 +103,10 @@ _Avoid_: error, bug, misconception
 A specific wrong idea that explains a student's mistake, such as setting a running total back to zero inside the loop. Only the teacher agent names or corrects one to the student.
 _Avoid_: bug, error, mistake
 
+**Weak spot**:
+A module in which two or more of its failures are still unresolved. A failure is a failed Run, a failed Submission or a wrong Quiz answer on that module's exercises or questions; one that no later pass on the same exercise, and no right answer to the same question, has cleared counts once, however many failed tests or diagnoses the one submission names, and a refused submission never counts. It is read from all the student's records rather than the turn just taken, so it is not a turn-scoped **Mistake**; it is per module, where a **Misconception** is per idea. The student sees it in plain words with its count, and the Teacher's prompt names the exercise or question each unresolved failure sits on. It is worked out from the records each time; it never changes mastery or an unlock.
+_Avoid_: weakness, gap
+
 **Hint ladder**:
 The three hints of a module, from gentlest (1) to most direct (3). The teacher agent gives one rung at a time, may repeat a rung already given, never skips ahead to a rung beyond the next one, and never goes past rung 3; no rung is the finished solution.
 _Avoid_: hint list, hint level
@@ -217,7 +221,7 @@ The system's estimate, between 0 and 1, of how well a student knows a module, co
 _Avoid_: progress, score, level, SM
 
 **Progress panel**:
-What a student sees of their own progress, under the course roadmap: each module's mastery (the roadmap's bars), the exercises they have passed with how many verified attempts each took (every submission up to and including the first pass), and their weak spots in plain words. Its figures are the evidence ledger's and the learning pattern's. It never shows a **Review signal** or the raw **Activity log**, and it changes nothing.
+What a student sees of their own progress, under the course roadmap: each module's mastery (the roadmap's bars), the exercises they have passed with how many verified attempts each took (every submission up to and including the first pass), and their weak spots in plain words, each with its count of unresolved mistakes. Its figures are the evidence ledger's and the learning pattern's. It never shows a **Review signal** or the raw **Activity log**, and it changes nothing.
 _Avoid_: dashboard, report card
 
 **Learning plan**:
@@ -237,7 +241,7 @@ The one next step a student is shown, drawn from how they have actually been stu
 _Avoid_: nudge, alert, learning plan
 
 **Plan step**:
-One item of a learning plan: the module's materials, one of its quiz questions, one of its exercises, or one of its misconception responses that the student's learning pattern calls a weak spot. A step the module no longer holds, or a misconception that is not a weak spot, is dropped or refuses the plan, so a plan never points outside its module.
+One item of a learning plan: the module's materials, one of its quiz questions, one of its exercises, or one of its misconception responses that the student's learning pattern has seen. A step the module no longer holds, or a misconception the pattern has not seen, is dropped or refuses the plan, so a plan never points outside its module.
 _Avoid_: task, milestone
 
 ### VerifyShield

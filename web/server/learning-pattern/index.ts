@@ -4,7 +4,24 @@
 // moves mastery; a snapshot goes on each decision for audit, and the student sees
 // the weak spots in plain words.
 
+import type { MistakeTarget } from '../../shared/learning-pattern'
+
+// What a mistake was made on: the exercise whose run or submission failed, or
+// the quiz question answered wrongly.
+export type { MistakeTarget }
+
+// A module where two or more mistakes are unresolved, with the targets still
+// carrying one, so the Teacher can see what to review.
 export interface WeakSpot {
+  moduleId: string
+  count: number
+  targets: readonly MistakeTarget[]
+  lastSeen: string
+}
+
+// A misconception the records keep meeting. It still drives the plan's
+// misconception step until that library is retired.
+export interface MisconceptionSighting {
   misconceptionId: string
   count: number
   lastSeen: string
@@ -33,6 +50,7 @@ export interface ModuleMaterialsSeconds {
 
 export interface LearningPattern {
   weakSpots: readonly WeakSpot[]
+  misconceptionSightings: readonly MisconceptionSighting[]
   recurringErrors: readonly RecurringError[]
   exerciseAttempts: readonly ExerciseAttempts[]
   hintRungs: readonly ModuleHintRungs[]
@@ -40,13 +58,18 @@ export interface LearningPattern {
 }
 
 // The records the pattern reads, in the shapes the stores hand over: one entry
-// per sandbox-checked submission, per submission evidence row, per wrong quiz
-// answer that names a misconception, per activity event and per decision.
+// per sandbox-checked submission, per submission evidence row, per quiz answer,
+// per activity event and per decision, plus the course's exercises so a run,
+// which names only its exercise, finds the module it belongs to.
 export interface LearningPatternRecords {
   evidence: readonly {
     time: string
     exerciseId: string
     allPassed: boolean
+  }[]
+  exercises: readonly {
+    moduleId: string
+    exerciseId: string
   }[]
   submissions: readonly {
     time: string
@@ -58,7 +81,9 @@ export interface LearningPatternRecords {
   quizAnswers: readonly {
     time: string
     moduleId: string
-    misconceptionId: string
+    questionId: string
+    correct: boolean
+    misconceptionId: string | null
   }[]
   activity: readonly {
     time: string
@@ -74,7 +99,8 @@ export interface LearningPatternRecords {
 
 export function learningPattern(records: LearningPatternRecords): LearningPattern {
   return {
-    weakSpots: weakSpots(records),
+    weakSpots: unresolvedMistakes(records),
+    misconceptionSightings: misconceptionSightings(records),
     recurringErrors: recurringErrors(records),
     exerciseAttempts: exerciseAttempts(records.evidence),
     hintRungs: hintRungs(records.decisions),
@@ -82,9 +108,128 @@ export function learningPattern(records: LearningPatternRecords): LearningPatter
   }
 }
 
+// The run outcomes that mean the code failed; the others are a finished run.
+const failedRunOutcomes = new Set(['error', 'stopped', 'failed'])
+
+// The module an exercise belongs to, from the course the records came with.
+function exerciseModules(records: LearningPatternRecords): Map<string, string> {
+  const modules = new Map<string, string>()
+  for (const exercise of records.exercises) {
+    if (!modules.has(exercise.exerciseId)) modules.set(exercise.exerciseId, exercise.moduleId)
+  }
+  return modules
+}
+
+// A mistake on a target, or the resolution that clears the target's mistakes.
+type MistakeSource = 'run' | 'submission' | 'quiz'
+
+interface TargetEvent {
+  moduleId: string
+  target: MistakeTarget
+  time: string
+  // Two events at the same instant are ordered by source first, then a mistake
+  // before the resolution it meets, so the result never depends on row order.
+  source: MistakeSource
+  resolves: boolean
+}
+
+const sourceRank: Record<MistakeSource, number> = { run: 0, submission: 1, quiz: 2 }
+
+// The mistakes still unresolved per module: every failed run, failed submission
+// and wrong quiz answer counts once on its target, and a pass on that exercise
+// or a right answer to that question clears what came before it. Modules with
+// two or more unresolved mistakes are weak spots.
+function unresolvedMistakes(records: LearningPatternRecords): WeakSpot[] {
+  const modules = exerciseModules(records)
+  const events: TargetEvent[] = []
+
+  for (const event of records.activity) {
+    if (event.type === 'run_finished') {
+      const outcome = typeof event.payload.outcome === 'string' ? event.payload.outcome : null
+      const exerciseId = typeof event.payload.exerciseId === 'string' ? event.payload.exerciseId : null
+      const moduleId = exerciseId ? modules.get(exerciseId) : undefined
+      if (!outcome || !exerciseId || !moduleId || !failedRunOutcomes.has(outcome)) continue
+      events.push({ moduleId, target: { kind: 'exercise', id: exerciseId }, time: event.time, source: 'run', resolves: false })
+    }
+    // The ledger keeps the first answer only, so a repeat is the only signal that
+    // an answer changed: a right repeat clears the question, and a wrong one after
+    // a right answer is a new mistake. A repeat carries `repeat`, so it is never
+    // counted beside the stored answer it repeats.
+    if (event.type === 'quiz_answered') {
+      const moduleId = typeof event.payload.moduleId === 'string' ? event.payload.moduleId : null
+      const questionId = typeof event.payload.questionId === 'string' ? event.payload.questionId : null
+      if (!moduleId || !questionId) continue
+      if (event.payload.correct === true) {
+        events.push({ moduleId, target: { kind: 'question', id: questionId }, time: event.time, source: 'quiz', resolves: true })
+      }
+      else if (event.payload.repeat === true) {
+        events.push({ moduleId, target: { kind: 'question', id: questionId }, time: event.time, source: 'quiz', resolves: false })
+      }
+    }
+  }
+
+  for (const submission of records.submissions) {
+    if (submission.outcome === 'refused') continue
+    events.push({
+      moduleId: submission.moduleId,
+      target: { kind: 'exercise', id: submission.exerciseId },
+      time: submission.time,
+      source: 'submission',
+      resolves: submission.outcome === 'passed',
+    })
+  }
+
+  for (const answer of records.quizAnswers) {
+    if (answer.correct) continue
+    events.push({ moduleId: answer.moduleId, target: { kind: 'question', id: answer.questionId }, time: answer.time, source: 'quiz', resolves: false })
+  }
+
+  const ordered = [...events].sort((left, right) =>
+    Date.parse(left.time) - Date.parse(right.time)
+    || sourceRank[left.source] - sourceRank[right.source]
+    || targetKey(left.target).localeCompare(targetKey(right.target))
+    || Number(left.resolves) - Number(right.resolves))
+
+  const tally = new Map<string, { moduleId: string, target: MistakeTarget, count: number, lastSeen: string }>()
+  for (const event of ordered) {
+    const key = `${event.moduleId}|${targetKey(event.target)}`
+    const entry = tally.get(key) ?? { moduleId: event.moduleId, target: event.target, count: 0, lastSeen: event.time }
+    if (event.resolves) entry.count = 0
+    else {
+      entry.count += 1
+      if (!entry.lastSeen || Date.parse(event.time) >= Date.parse(entry.lastSeen)) entry.lastSeen = event.time
+    }
+    tally.set(key, entry)
+  }
+
+  const byModule = new Map<string, { count: number, targets: MistakeTarget[], lastSeen: string }>()
+  for (const entry of tally.values()) {
+    if (entry.count === 0) continue
+    const module = byModule.get(entry.moduleId) ?? { count: 0, targets: [], lastSeen: entry.lastSeen }
+    module.count += entry.count
+    module.targets.push(entry.target)
+    if (Date.parse(entry.lastSeen) >= Date.parse(module.lastSeen)) module.lastSeen = entry.lastSeen
+    byModule.set(entry.moduleId, module)
+  }
+
+  return [...byModule]
+    .filter(([, module]) => module.count >= 2)
+    .map(([moduleId, module]) => ({
+      moduleId,
+      count: module.count,
+      targets: [...module.targets].sort((left, right) => targetKey(left).localeCompare(targetKey(right))),
+      lastSeen: module.lastSeen,
+    }))
+    .sort((left, right) => right.count - left.count || compare(left.moduleId, right.moduleId))
+}
+
+function targetKey(target: MistakeTarget): string {
+  return `${target.kind}:${target.id}`
+}
+
 // A misconception the submissions' findings or the wrong quiz answers keep
 // meeting. Each sighting counts once; the last one seen decides the recency.
-function weakSpots(records: LearningPatternRecords): WeakSpot[] {
+function misconceptionSightings(records: LearningPatternRecords): MisconceptionSighting[] {
   const sightings = new Map<string, { count: number, lastSeen: string }>()
   const seen = (id: string, time: string) => {
     const spot = sightings.get(id) ?? { count: 0, lastSeen: time }
@@ -95,7 +240,9 @@ function weakSpots(records: LearningPatternRecords): WeakSpot[] {
   for (const submission of records.submissions) {
     for (const id of submission.findings) seen(id, submission.time)
   }
-  for (const answer of records.quizAnswers) seen(answer.misconceptionId, answer.time)
+  for (const answer of records.quizAnswers) {
+    if (!answer.correct && answer.misconceptionId) seen(answer.misconceptionId, answer.time)
+  }
   return [...sightings]
     .map(([misconceptionId, spot]) => ({ misconceptionId, ...spot }))
     .sort((left, right) => right.count - left.count || compare(left.misconceptionId, right.misconceptionId))

@@ -1,3 +1,4 @@
+import { targetLabel } from '../../shared/learning-pattern'
 import { materialsText } from '../../shared/materials'
 import { studentMasteryTool } from '../../shared/turn'
 import type { AnsweredQuizResult, DeskmateContext, DeskmateQuizResult, SubmissionCheck, TeacherContext } from './contexts'
@@ -200,9 +201,14 @@ function learningPatternLines(context: TeacherContext): string[] {
   return [
     '',
     'Learning pattern',
-    'Weak spots (misconception, times seen, last seen): '
+    'Weak spots (module, unresolved mistakes, last seen, and the exercise or question each sits on): '
       + (pattern.weakSpots.length
-        ? pattern.weakSpots.map(spot => `${spot.misconceptionId}, ${spot.count}x, last seen ${spot.lastSeen}`).join('; ')
+        ? pattern.weakSpots.map(spot =>
+            `${spot.moduleId}, ${spot.count} unresolved, last seen ${spot.lastSeen}, on ${spot.targets.map(targetLabel).join(' and ')}`).join('; ')
+        : none),
+    'Misconceptions seen (misconception, times seen, last seen): '
+      + (pattern.misconceptionSightings.length
+        ? pattern.misconceptionSightings.map(spot => `${spot.misconceptionId}, ${spot.count}x, last seen ${spot.lastSeen}`).join('; ')
         : none),
     'Recurring errors: '
       + (pattern.recurringErrors.length
