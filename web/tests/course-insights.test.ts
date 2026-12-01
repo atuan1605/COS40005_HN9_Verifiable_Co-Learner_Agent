@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { busiestStop, coursePath, furthestBehind, pageNumbers, pathStops, studentPage } from '../app/lecturer/course-insights'
+import { busiestStop, coursePath, furthestBehind, moduleMistakes, pageNumbers, pathStops, studentPage } from '../app/lecturer/course-insights'
 import type { LecturerStudent } from '../shared/lecturer'
 import type { ModuleState } from '../shared/turn'
 
@@ -86,5 +86,37 @@ describe('busiestStop', () => {
     const dung = student('Dung', null, { m1: 'mastered', m2: 'open' })
     expect(busiestStop(pathStops(coursePath(modules, [an, binh, dung])))?.name).toBe('Loops')
     expect(busiestStop(pathStops(coursePath(modules, [an, binh])))?.name).toBe('Variables')
+  })
+})
+
+describe('moduleMistakes', () => {
+  const none = { syntax: 0, runtime: 0, logic: 0, concept: 0, strategy: 0, slip: 0 }
+  const kinds = [
+    { moduleId: 'm1', total: 1, counts: { ...none, syntax: 1 } },
+    { moduleId: 'm2', total: 5, counts: { ...none, logic: 3, concept: 1, slip: 1 } },
+    { moduleId: 'm3', total: 0, counts: none },
+  ]
+
+  it('shows the selected module\'s error kinds, most common first, leaving out kinds with none', () => {
+    const view = moduleMistakes(modules, kinds, 'm2')
+
+    expect(view.module).toEqual({ id: 'm2', name: 'Loops', number: 2 })
+    expect(view.total).toBe(5)
+    expect(view.kinds).toEqual([
+      { kind: 'logic', label: 'Logic', count: 3 },
+      { kind: 'concept', label: 'Concept', count: 1 },
+      { kind: 'slip', label: 'Slip', count: 1 },
+    ])
+  })
+
+  it('selects the module with the most Mistake records when none is chosen or the choice is gone', () => {
+    expect(moduleMistakes(modules, kinds, null).module.id).toBe('m2')
+    expect(moduleMistakes(modules, kinds, 'removed').module.id).toBe('m2')
+  })
+
+  it('has no kinds for a module without records, and starts on the first module when the course has none', () => {
+    expect(moduleMistakes(modules, kinds, 'm3')).toMatchObject({ total: 0, kinds: [] })
+    const empty = modules.map(({ id }) => ({ moduleId: id, total: 0, counts: none }))
+    expect(moduleMistakes(modules, empty, null)).toMatchObject({ module: { id: 'm1' }, total: 0, kinds: [] })
   })
 })

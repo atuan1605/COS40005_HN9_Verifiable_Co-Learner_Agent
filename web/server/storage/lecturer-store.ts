@@ -1,4 +1,5 @@
 import type { LecturerCourse, LecturerStudent } from '../../shared/lecturer'
+import type { ErrorKind } from '../../shared/error-kind'
 import type { CourseSpec } from '../course'
 import type { StoredMastery } from '../student-model'
 
@@ -7,11 +8,22 @@ import type { StoredMastery } from '../student-model'
 // (ADR 0013). The id is for reading the student's evidence and is not sent.
 type StoredStudent = Omit<LecturerStudent, 'progress' | 'moduleStates'>
 
-export interface LecturerCourseRecord extends Omit<LecturerCourse, 'students' | 'modules'> {
-  students: (StoredStudent & { id: string, masteries: StoredMastery[], unlocks: string[] })[]
+// One checked Mistake record of an enrolled student in the course, reduced to what the per-module
+// counts need. The student id lets the handler count only the students it sends; it is not sent.
+export interface StoredMistakeKind {
+  studentId: string
+  moduleId: string
+  errorKind: ErrorKind
 }
 
-type SeededCourse = Omit<LecturerCourse, 'students' | 'modules'> & {
+export interface LecturerCourseRecord extends Omit<LecturerCourse, 'students' | 'modules' | 'mistakeKinds'> {
+  students: (StoredStudent & { id: string, masteries: StoredMastery[], unlocks: string[] })[]
+  mistakes: StoredMistakeKind[]
+}
+
+type SeededCourse = Omit<LecturerCourse, 'students' | 'modules' | 'mistakeKinds'> & {
+  // Stored Mistake records of the course; any fields beyond the kind are never read.
+  mistakes?: (StoredMistakeKind & Record<string, unknown>)[]
   ownerEmail: string
   spec?: CourseSpec
   draft?: CourseSpec | null
@@ -77,13 +89,16 @@ export function createMemoryLecturerStore(
     },
     async forLecturer(email) {
       return stored.filter(course => course.ownerEmail === email)
-        .map(({ id, title, enrolledCount, masteryThreshold, history, students }) => ({
+        .map(({ id, title, enrolledCount, masteryThreshold, history, students, mistakes = [] }) => ({
           id,
           title,
           enrolledCount,
           masteryThreshold,
           history: history.map(entry => ({ ...entry })),
           students: students.map(student => ({ ...student, masteries: student.masteries.map(row => ({ ...row })), unlocks: [...student.unlocks] })),
+          // As the database reads them: only the course's enrolled students' records.
+          mistakes: mistakes.filter(row => students.some(student => student.id === row.studentId))
+            .map(({ studentId, moduleId, errorKind }) => ({ studentId, moduleId, errorKind })),
         }))
     },
     async setThreshold(email, courseId, threshold) {

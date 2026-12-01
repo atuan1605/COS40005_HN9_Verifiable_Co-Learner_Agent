@@ -1,4 +1,5 @@
 import type { Campus } from './campus'
+import type { ErrorKind } from './error-kind'
 import type { CourseProgress } from './course-progress'
 import type { ExerciseCheck, ModuleMaterials, ModuleState } from './turn'
 
@@ -31,6 +32,15 @@ export interface LecturerCourse {
   // Every module the course lists, in course order.
   modules: { id: string, name: string }[]
   students: LecturerStudent[]
+  // For Course insights: each listed module's Mistake records by error kind, in course order,
+  // counted over the students above. Counts only: never a student, an observation or evidence.
+  mistakeKinds: ModuleMistakeKinds[]
+}
+
+export interface ModuleMistakeKinds {
+  moduleId: string
+  total: number
+  counts: Record<ErrorKind, number>
 }
 
 export interface LecturerResponse {
