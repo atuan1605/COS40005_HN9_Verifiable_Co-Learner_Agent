@@ -53,7 +53,7 @@ export default defineEventHandler(async (event) => {
           apiKey: config.modelApiKey,
           baseUrl: config.modelBaseUrl,
           modelName: config.modelName,
-        }),
+        }, { studentId }),
         verifyShieldForTurn(
           createSupabaseVerifyShieldStore(connection),
           config.verifyShield,

@@ -7,6 +7,7 @@ import { roleTable } from './role-table'
 import { planStepTitle } from '../learning-plan'
 import { weakSpotFor } from '../learning-pattern'
 import { asData, dataRule } from './student-data'
+import { submissionCheckForResult } from './submission-feedback'
 
 // "a, b, or c": moves as a prompt names them.
 function listMoves(moves: readonly string[], conjunction: 'or' | 'and' = 'or'): string {
@@ -264,7 +265,8 @@ export function teacherPrompt(context: TeacherContext, move?: Move): string {
   const run = context.runOutput
   // A test's feedback is the lecturer's note on failing it, so only a test that
   // failed in the submission in hand carries it.
-  const failedTests = new Set(context.submission?.results.filter(result => !result.passed).map(result => result.name) ?? [])
+  const failedTests = new Set(context.submission?.results.map((result, index) =>
+    result.passed ? undefined : submissionCheckForResult(context.exercise.tests, result, index)))
   const lines = [
     'Course roadmap',
     ...context.roadmap.map(module =>
@@ -291,7 +293,7 @@ export function teacherPrompt(context: TeacherContext, move?: Move): string {
     context.exercise.starterCode,
     'Tests:',
     ...context.exercise.tests.map(test =>
-      `${test.name}: expected ${test.expected}${test.feedback && failedTests.has(test.name) ? `; lecturer feedback: ${test.feedback}` : ''}`),
+      `${test.name}: expected ${test.expected}${test.feedback && failedTests.has(test) ? `; lecturer feedback: ${test.feedback}` : ''}`),
     '',
     'Draft',
     formatDraft(context.draft, context.submission),

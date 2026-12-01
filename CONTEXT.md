@@ -266,7 +266,7 @@ A typed pedagogical action an agent proposes from a closed set; the agent writes
 _Avoid_: action, intent, response
 
 **VerifyShield**:
-The deterministic envelope that rules on every proposed move (allow, block, or downgrade) before any text for it is written. It rules on moves only: the words an agent writes for an approved move are not checked. It can be switched off for every student at once to show the behaviour without it; it is on unless switched off.
+The deterministic checks around the Teacher and Co-learner. The move check allows, blocks or downgrades a proposed move before the Teacher writes. It can be switched off for every student. A separate check allows, trims or blocks Mistake analysis and always runs before the analysis reaches the Teacher or storage. The Teacher renders the approved move's words.
 _Avoid_: shield, guard, filter, harness
 
 **Redirect**:

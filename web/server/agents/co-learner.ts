@@ -7,7 +7,7 @@ export interface CoLearnerContext {
   exercise: string
   code: string
   failedTests: readonly { name: string, expected: string, actual: string, feedback?: string }[]
-  unresolvedMistakes: number
+  weakSpotCount: number | null
 }
 
 export interface CoLearner {
@@ -28,7 +28,7 @@ export function createCoLearner(analyse: NonNullable<LanguageModel['analyse']>):
       const prompt = [
         `Evidence reference: ${context.evidenceRef}`,
         `Exercise: ${context.exercise}`,
-        `Unresolved mistakes in the module: ${context.unresolvedMistakes}`,
+        context.weakSpotCount === null ? 'The module has no recorded weak spot.' : `The module is a weak spot with ${context.weakSpotCount} unresolved mistakes.`,
         'Submitted code:',
         asData(context.code),
         'Verified failed checks:',

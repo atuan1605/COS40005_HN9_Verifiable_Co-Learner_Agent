@@ -12,4 +12,3 @@ export const mistakeAnalysisSchema = z.strictObject({
 })
 
 export type MistakeAnalysis = z.infer<typeof mistakeAnalysisSchema>
-export type MistakeObservation = MistakeAnalysis['mistakes'][number]

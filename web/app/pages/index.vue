@@ -925,7 +925,13 @@ async function applyTurnEvents(events: TurnEvent[]): Promise<boolean> {
   const buffered = textCount > 1 && events.some(event => event.type === 'state')
   let sawState = false
   for (const turnEvent of events) {
-    if (turnEvent.type === 'progress') submissionStage.value = turnEvent.stage
+    if (turnEvent.type === 'progress') {
+      submissionStage.value = turnEvent.stage
+      // A buffered response can put both stages and the reply in one read.
+      if (turnEvent.stage !== 'answering' && document.visibilityState === 'visible') {
+        await Promise.race([nextPaint().then(nextPaint), new Promise(resolve => setTimeout(resolve, 50))])
+      }
+    }
     if (turnEvent.type === 'text') {
       submissionStage.value = null
       streamingTeacher.value += turnEvent.delta

@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 import { createFakeAgents } from '../server/agents'
-import type { CoLearner } from '../server/agents'
+import type { CoLearner, Move } from '../server/agents'
 import { createFakeSandbox } from '../server/sandbox'
 import { createMemoryConversationStore } from '../server/storage/conversation-store'
 import { createMemorySubmissionStore } from '../server/storage/submission-store'
@@ -9,6 +9,7 @@ import { checkMistakeAnalysis } from '../server/verify-shield'
 import type { MistakeAnalysisRun } from '../server/storage/mistake-analysis-store'
 import { courseFromSpec, pythonCourseSpec } from '../server/course'
 import { createMemoryCourseStore } from '../server/storage/course-store'
+import type { MistakeAnalysisStore } from '../server/storage/mistake-analysis-store'
 
 const studentId = '6f1b0c1e-1111-4111-8111-111111111111'
 const failedTest = { name: 'greeting for An', passed: false, expected: 'Hello, An', actual: 'An' }
@@ -19,11 +20,11 @@ function diagnosis(evidenceRef: string, observation = safeObservation) {
   return { evidenceRef, errorKind: 'logic', observation, confidence: 'high' }
 }
 
-function runSubmission(analyse: CoLearner['analyse'], overrides: Parameters<typeof streamTurn>[3] = {}) {
+function runSubmission(analyse: CoLearner['analyse'], overrides: Parameters<typeof streamTurn>[3] = {}, proposal: Move | null = { type: 'explain_mistake', scope: 'getting_started' }) {
   const runs: MistakeAnalysisRun[] = []
   const record = vi.fn(async (run: MistakeAnalysisRun) => { runs.push(run) })
   const take = vi.fn(async () => true)
-  const agents = { ...createFakeAgents({ proposal: { type: 'explain_mistake', scope: 'getting_started' }, text: 'Check the beginning of the greeting.' }), coLearner: { analyse } }
+  const agents = { ...createFakeAgents({ proposal, text: 'Check the beginning of the greeting.' }), coLearner: { analyse } }
   const spec = structuredClone(pythonCourseSpec)
   const exercise = spec.modules[0]?.content?.exercises[0]
   if (!exercise) throw new Error('Missing fixture exercise')
@@ -62,12 +63,12 @@ describe('Co-learner analysis in a submission turn', () => {
     expect(analyse).toHaveBeenCalledTimes(1)
     expect(analyse.mock.calls[0]?.[0].failedTests).toEqual([{ name: failedTest.name, expected: failedTest.expected, actual: failedTest.actual, feedback }])
     expect(take).toHaveBeenCalledTimes(1)
-    expect(record).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ outcome: 'ok', tokens: { input: 100, output: 23 } }))
+    expect(record).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ outcome: 'ok', tokens: { input: 100, output: 23 } }), expect.any(AbortSignal))
   })
 
   it('trims observations with unrelated evidence or solution code before logging or advising the Teacher', async () => {
     const turn = runSubmission(async ({ evidenceRef }) => ({
-      output: { mistakes: [diagnosis(evidenceRef), diagnosis('different-reference'), diagnosis(evidenceRef, 'return "Hello, " + name')],
+      output: { mistakes: [diagnosis(evidenceRef), diagnosis('different-reference'), diagnosis(evidenceRef, "The expression 'Hello, ' + name is the greeting.")],
         pattern: 'recurring', suggestedFocus: 'strategy' },
       tokens: { input: 38, output: 72 },
     }))
@@ -122,6 +123,31 @@ describe('Co-learner analysis in a submission turn', () => {
       expect(turn.runs).toHaveLength(0)
     }
     expect(analyse).not.toHaveBeenCalled()
+  })
+
+  it('continues even if the analysis run cannot be stored promptly', async () => {
+    vi.useFakeTimers()
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {})
+    try {
+      const record = vi.fn<MistakeAnalysisStore['record']>(() => new Promise(() => {}))
+      const turn = runSubmission(async () => ({ output: null, tokens: { input: null, output: null } }), { analysisRuns: { record } })
+      await vi.advanceTimersByTimeAsync(1_000)
+      expect(record.mock.calls[0]?.[1].aborted).toBe(true)
+      expect((await turn.events).some(event => event.type === 'text' && event.author === 'teacher')).toBe(true)
+    }
+    finally {
+      error.mockRestore()
+      vi.useRealTimers()
+    }
+  })
+
+  it('streams checked feedback when analysis is blocked and the Teacher proposes no move', async () => {
+    const turn = runSubmission(async () => ({ output: null, tokens: { input: null, output: null } }), {}, null)
+    const events = await turn.events
+    expect(events.filter(event => event.type === 'text')).toEqual([
+      { type: 'text', author: 'teacher', delta: expect.stringContaining(feedback) },
+    ])
+    expect(turn.take).toHaveBeenCalledTimes(1)
   })
 
   it('blocks evidence from another student, even if a diagnosis references its real id', () => {

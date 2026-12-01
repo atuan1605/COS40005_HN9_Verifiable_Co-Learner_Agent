@@ -77,6 +77,8 @@ flowchart LR
 
 ## Submission analysis
 
+The model deadline is five seconds. Reads and the audit write each have a one-second limit. If analysis is unavailable and the Teacher produces no approved move, the turn streams a short reminder anchored to the first failed check and includes its lecturer feedback when present.
+
 The stream emits `progress` with `testing` before the sandbox. When a stored failed Submission is within the daily allowance, `answerMessage` emits `analysing` and calls `analyseSubmission`. That helper reads the owned Submission, passes the matching failed checks and lecturer feedback to the Co-learner, checks the result through VerifyShield and records the run. `answering` returns the workspace to the Teacher's writing indicator. The Teacher receives checked analysis within the same turn and is the sole source of text deltas. The run and the Teacher decision share the turn id. A pass skips analysis. A timeout, invalid result or blocked analysis leaves the Teacher with the original checked evidence and feedback. [ADR 0014](../../../adr/0014-co-learner-diagnoses-teacher-teaches.md)
 
 ## Verified imports

@@ -15,7 +15,7 @@ function logOnce(line: string): void {
   console.info(line)
 }
 
-export function createConfiguredAgents(settings: ModelSettings, options?: { production?: boolean }): Agents {
+export function createConfiguredAgents(settings: ModelSettings, options?: { production?: boolean, studentId?: string }): Agents {
   const choice = resolveModelChoice(settings, { production: options?.production ?? false })
 
   if (choice.kind === 'real') {
@@ -25,6 +25,7 @@ export function createConfiguredAgents(settings: ModelSettings, options?: { prod
       apiKey: choice.apiKey,
       baseUrl: choice.baseUrl,
       model: choice.model,
+      studentId: options?.studentId,
     }))
   }
 
@@ -86,8 +87,8 @@ export function createConfiguredAgents(settings: ModelSettings, options?: { prod
 export async function agentsForTurn(
   store: ModelSettingsStore,
   env: ModelSettings,
-  options?: { production?: boolean },
+  options?: { production?: boolean, studentId?: string },
 ): Promise<Agents> {
   const saved = await store.read()
-  return createConfiguredAgents(saved ?? env, { production: modelAddressLocked(options?.production) })
+  return createConfiguredAgents(saved ?? env, { production: modelAddressLocked(options?.production), studentId: options?.studentId })
 }

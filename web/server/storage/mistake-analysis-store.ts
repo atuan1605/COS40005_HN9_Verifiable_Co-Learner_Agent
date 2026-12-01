@@ -21,5 +21,5 @@ export interface MistakeAnalysisRun {
 
 export interface MistakeAnalysisStore {
   // The adapter appends the run and its accepted mistake records atomically.
-  record: (run: MistakeAnalysisRun) => Promise<void>
+  record: (run: MistakeAnalysisRun, signal: AbortSignal) => Promise<void>
 }

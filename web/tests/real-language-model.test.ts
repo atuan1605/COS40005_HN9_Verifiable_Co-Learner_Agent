@@ -15,14 +15,15 @@ import { handleTurn } from '../server/turn/handle-turn'
 interface SentRequest {
   responseFormat: { type?: string } | undefined
   messages: { role?: string, content?: string }[]
+  userId?: string
 }
 
 function captureProposeRequest(): SentRequest[] {
   const sent: SentRequest[] = []
   vi.stubGlobal('fetch', async (input: RequestInfo | URL, init?: RequestInit) => {
     const request = input instanceof Request ? input : new Request(input, init)
-    const body = await request.json() as { response_format?: { type?: string }, messages?: { role?: string, content?: string }[] }
-    sent.push({ responseFormat: body.response_format, messages: body.messages ?? [] })
+    const body = await request.json() as { response_format?: { type?: string }, messages?: { role?: string, content?: string }[], user_id?: string }
+    sent.push({ responseFormat: body.response_format, messages: body.messages ?? [], userId: body.user_id })
     return Response.json({
       id: 'chatcmpl-test',
       choices: [{
@@ -64,6 +65,19 @@ it('states the proposal schema in the instructions, since the request cannot car
   expect(system).toContain('"explain_concept"')
   expect(system).toContain('"hint_level_N"')
   expect(system).toContain('proposal')
+})
+
+it('uses a stable pseudonym for a student on DeepSeek without forwarding their id', async () => {
+  const requests = captureProposeRequest()
+  const options = { apiKey: 'sk-test', baseUrl: 'https://api.deepseek.com', model: 'deepseek-flash' }
+  const studentId = 'a-test-student'
+  for (const id of [studentId, studentId, 'a-different-student']) {
+    await createRealLanguageModel({ ...options, studentId: id }).proposeMove('Propose.', 'Question.', proposalSchema)
+  }
+  expect(requests[0]?.userId).toMatch(/^[0-9a-f]{64}$/)
+  expect(requests[0]?.userId).not.toContain(studentId)
+  expect(requests[0]?.userId).toBe(requests[1]?.userId)
+  expect(requests[0]?.userId).not.toBe(requests[2]?.userId)
 })
 
 // A provider that answers each propose call with the next scripted reply: a string is the message

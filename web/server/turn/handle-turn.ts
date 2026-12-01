@@ -1,7 +1,7 @@
 import type { ActivityRecorder } from '../activity-recorder'
 import type { StudySuggestionView, ConversationMessage, CurrentExercise, LearningPlanView, PracticeTestResult, ProgressView, QuizQuestionView, Quote, RedrawState, RunOutput, TurnEvent, TurnTrace } from '../../shared/turn'
 import { createAgentTools, type TurnTools } from '../agent-tools'
-import { moveKey, roleTable, type Agents, type AnsweredQuizResult, type Move, type SubmissionCheck, type TeacherContext } from '../agents'
+import { moveKey, roleTable, submissionCheckForResult, type Agents, type AnsweredQuizResult, type Move, type SubmissionCheck, type TeacherContext } from '../agents'
 import { canonicalModuleId, defaultCourseId, presentedRoadmap, redirectText, roadmapForStanding, studyModule, type Course, type Exercise, type StudyModule } from '../course'
 import { createMemoryCourseStore, type CourseStore } from '../storage/course-store'
 import type { AddressedAgent, ConversationStore, ResumePoint, StoredMessage } from '../storage/conversation-store'
@@ -915,6 +915,7 @@ async function* answerMessage(
   }
   const context = await teacherContext(studentId, placement, standing, store, quizStore, seen, options)
   const turnId = crypto.randomUUID()
+  let analysisUnavailable = false
   if (seen.submission && agents.coLearner && options?.analysisRuns) {
     if (seen.submissionEvidenceRef && options.submissions) {
       yield { type: 'progress', stage: 'analysing' }
@@ -924,6 +925,7 @@ async function* answerMessage(
         coLearner: agents.coLearner, analysisRuns: options.analysisRuns,
       })
       if (analysis) context.mistakeAnalysis = analysis
+      else analysisUnavailable = true
     }
     yield { type: 'progress', stage: 'answering' }
   }
@@ -951,7 +953,18 @@ async function* answerMessage(
     await reviseTurnPlan(studentId, placement, quizStore, context, teacherVerdict.move.steps, turnId, options)
   }
 
-  if (teacherSettled.status === 'rejected') {
+  if (analysisUnavailable && (!teacherVerdict?.move || teacherVerdict.decision === 'block')) {
+    if (teacherSettled.status === 'rejected') logModelFailure('teacher propose', teacherSettled.reason)
+    const failedIndex = seen.submission?.results.findIndex(test => !test.passed) ?? -1
+    const test = seen.submission?.results[failedIndex]
+    const feedback = test && submissionCheckForResult(placement.exercise.tests, test, failedIndex)?.feedback
+    const text = `Start with the first failed check. Compare the expected result with what your code produced.${feedback ? `\n\nLecturer feedback: ${feedback}` : ''}`
+    yield { type: 'text', author: 'teacher', delta: text }
+    await store.appendMessage(studentId, placement.module.id, {
+      author: 'teacher', approvedMove: null, text, exerciseId: placement.exercise.id,
+    })
+  }
+  else if (teacherSettled.status === 'rejected') {
     logModelFailure('teacher propose', teacherSettled.reason)
     await rememberTeacherCouldNotAnswer(studentId, placement, store)
   }
