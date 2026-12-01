@@ -4,9 +4,9 @@ status: accepted
 
 # The Co-learner diagnoses and the Teacher teaches
 
-The Co-learner is one structured model call after a sandbox-checked failed Submission. The turn sends the exercise statement, the student's code as data, failed checks and matching lecturer feedback. The call uses the shared configured model and has a five-second deadline. The stream reports tests, analysis and then the Teacher response. A successful Submission skips analysis.
+The Co-learner makes one structured model call after a sandbox-checked failed Submission, a failed editor Run or a wrong Quiz answer. A Submission supplies the exercise statement, submitted code, failed checks and matching lecturer feedback. A Run supplies the exercise and its observed error. A Quiz answer supplies the question, chosen option and any feedback the lecturer authored for that choice. The shared configured model has a five-second deadline. The stream reports analysis before the Teacher responds, with a testing stage for a Submission. Successful results skip analysis.
 
-VerifyShield checks the reference against the failed Submission read in the student's course and exercise. It accepts or trims up to three short observations and screens source snippets against the exercise's reference solution. Reference solutions stay on the server. Invalid, blocked or timed-out analysis leaves the Teacher with the verified checks and lecturer feedback. The Teacher chooses its own move. The verified mistake rule and mastery still use the existing evidence described in ADR 0010 and ADR 0008.
+VerifyShield checks the reference against the student's failed Submission or diagnostic activity for the current target. It accepts or trims up to three short observations and screens their text for solution disclosure. Reference solutions stay on the server. Invalid, blocked or timed-out analysis leaves the Teacher with the original result and any lecturer feedback. The Teacher chooses its own move. An editor Run supplies no failed test for the explanation rule. The verified mistake rule and mastery use the evidence described in ADR 0010 and ADR 0008.
 
 ## Considered options
 
@@ -16,4 +16,4 @@ VerifyShield checks the reference against the failed Submission read in the stud
 
 ## Consequences
 
-The Co-learner and the Teacher share one proposing-turn allowance. Additional compute comes from a single bounded model call. The analysis run and its accepted Mistake records are appended atomically in PostgreSQL. The existing staff access and data-location decisions in ADR 0009, ADR 0011 and ADR 0013 still apply to any future review view. Test results and the first quiz grade remain the inputs for mastery. Analysis of Run, Quiz and chat evidence has separate delivery issues under #325.
+The Co-learner and the Teacher share one proposing-turn allowance. PostgreSQL checks the owned Submission or activity event and appends the analysis run and its accepted Mistake records atomically. Test results and the first Quiz grade remain the inputs for mastery. A correct practice answer can resolve earlier failures on the same question with no model call. The staff access and data-location decisions in ADR 0009, ADR 0011 and ADR 0013 apply to any future review view. Chat analysis remains separate under #325.

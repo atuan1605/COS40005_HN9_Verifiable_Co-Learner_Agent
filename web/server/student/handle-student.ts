@@ -5,6 +5,7 @@ import type { ProfileStore } from '../storage/profile-store'
 import type { StudentFileStore } from '../storage/student-file-store'
 import { isNoteColour, type NoteColour } from '../../shared/mindmap'
 import { campusRule, isCampus, type Campus } from '../../shared/campus'
+import { isRunErrorType, isRunOutcome } from '../../shared/turn'
 
 const imageTypes = new Set(['image/jpeg', 'image/png', 'image/webp'])
 const maxImageBytes = 2 * 1024 * 1024
@@ -453,11 +454,9 @@ function field(body: Record<string, unknown>, key: string): string {
   return typeof value === 'string' ? value.trim() : ''
 }
 
-const runOutcomes = new Set(['completed', 'error', 'stopped', 'failed'])
-
 function runOutcome(body: Record<string, unknown>): string {
   const outcome = field(body, 'outcome')
-  if (!runOutcomes.has(outcome)) throw new StudentRequestError('That run outcome is not recognised.')
+  if (!isRunOutcome(outcome)) throw new StudentRequestError('That run outcome is not recognised.')
   return outcome
 }
 
@@ -478,10 +477,7 @@ function pasteCharacters(body: Record<string, unknown>): number {
 function runErrorType(body: Record<string, unknown>, outcome: string): string | null {
   if (!('errorType' in body) || body.errorType === null || body.errorType === undefined) return null
   const errorType = body.errorType
-  const named = typeof errorType === 'string'
-    && /^[A-Za-z_][A-Za-z0-9_]*$/.test(errorType)
-    && errorType.length <= 64
-  if (!named || outcome !== 'error') throw new StudentRequestError('That error kind is not recognised.')
+  if (!isRunErrorType(errorType) || outcome !== 'error') throw new StudentRequestError('That error kind is not recognised.')
   return errorType
 }
 

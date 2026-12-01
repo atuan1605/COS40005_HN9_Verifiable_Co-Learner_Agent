@@ -86,7 +86,7 @@ flowchart LR
 
 ## Co-learner
 
-`co-learner.ts` builds the diagnostic prompt for the single structured request. The prompt carries the verified failed checks, lecturer feedback, the exercise's statement and the student's bounded code and actual outputs. Student-authored fields use the same data delimiters as the Teacher prompts. The Teacher receives checked observations as advisory data in its propose and render prompts. The diagnostic step has no render method and no tools.
+`co-learner.ts` builds the single structured request for the current evidence. A Submission supplies checked failures and matching lecturer feedback. A Run supplies its observed error. A Quiz answer supplies the chosen answer and optional feedback for that choice. Student-authored fields use the same data delimiters as the Teacher prompts. The Teacher receives checked observations as advisory data in its propose and render prompts. The diagnostic step has no render method and no tools.
 
 ## Verified imports
 

@@ -164,6 +164,7 @@ let workspaceVersion = 0
 const moduleLoads = new Map<string, Promise<RedrawState>>()
 let selectGeneration = 0
 const sending = ref(false)
+const pendingRunReviews: { run: FinishedRun, eventId: string }[] = []
 // Shared with the profile page, so a new picture shows here at once.
 const portraitUrl = useState<string | null>('student-picture-url', () => null)
 // Unknown until the profile opens; null means the student has not chosen one yet.
@@ -827,16 +828,14 @@ async function answerQuiz(answer: QuizSelection) {
   answering.value = answer
   selectError.value = ''
   try {
-    showWorkspace(await $fetch<RedrawState>('/turn', {
-      method: 'POST',
-      body: {
-        event: 'quiz_answer',
-        moduleId: current.workingArea.moduleId,
-        questionId: answer.questionId,
-        choice: answer.choice,
-        ...(practiceEventId ? { practiceEventId } : { firstAnswer: true }),
-      },
-    }))
+    const shown = await readTurn({
+      event: 'quiz_answer',
+      moduleId: current.workingArea.moduleId,
+      questionId: answer.questionId,
+      choice: answer.choice,
+      ...(practiceEventId ? { practiceEventId } : { firstAnswer: true }),
+    })
+    if (!shown) throw new Error('The Quiz turn returned no state.')
     if (answer.practice) pendingQuizPractice = null
   }
   catch {
@@ -845,6 +844,8 @@ async function answerQuiz(answer: QuizSelection) {
   finally {
     selecting.value = false
     answering.value = null
+    submissionStage.value = null
+    streamingTeacher.value = ''
   }
 }
 
@@ -972,15 +973,42 @@ function onPasted(characters: number) {
 function onRunFinished(run: FinishedRun) {
   if (!run.exerciseId) return
   void reportActivity({ event: 'code_run', exerciseId: run.exerciseId })
-  void reportActivity({
+  const eventId = crypto.randomUUID()
+  if (run.outcome === 'error' || run.outcome === 'failed') {
+    pendingRunReviews.push({ run, eventId })
+    reviewPendingRun()
+  }
+  else void reportActivity(runActivity(run, eventId))
+}
+
+function runActivity(run: FinishedRun, eventId: string) {
+  return {
     event: 'run_finished',
     moduleId: run.moduleId,
     exerciseId: run.exerciseId,
     outcome: run.outcome,
-    errorType: run.errorType,
-    eventId: crypto.randomUUID(),
-  })
+    errorType: run.outcome === 'error' ? run.errorType : null,
+    eventId,
+  }
 }
+
+function reviewPendingRun() {
+  while (!sending.value && !selecting.value) {
+    const pending = pendingRunReviews.shift()
+    if (!pending) return
+    const { run, eventId } = pending
+    const result = runActivity(run, eventId)
+    const area = workspace.value?.workingArea
+    if (area?.moduleId === run.moduleId && area.exercise.id === run.exerciseId) {
+      void streamAgentTurn({ ...result, errorType: run.errorType, errorMessage: run.errorMessage }, 'The Teacher could not review that Run.')
+        .then(shown => { if (!shown) return reportActivity(result) })
+      return
+    }
+    void reportActivity(result)
+  }
+}
+
+watch([sending, selecting], reviewPendingRun)
 
 function onSelectionChange() {
   const selection = document.getSelection()
@@ -1320,7 +1348,7 @@ function initialsOf(name: string): string {
           :asking-approach="askingApproach"
           :trace="latestTrace"
           :notice="workspace.notice"
-          :sending="sending"
+          :sending="sending || answering !== null"
           :send-error="sendError"
           :streaming-teacher="streamingTeacher"
           :submission-progress="submissionProgress"

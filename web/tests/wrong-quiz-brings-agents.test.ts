@@ -50,6 +50,7 @@ describe('a wrong quiz answer brings the Teacher in', () => {
       {
         prompt: answeredPrompt,
         choice: 0,
+        chosenAnswer: 'print(Hello)',
         correctIndex: 1,
         correct: false,
         explanation: 'Quotes make Hello literal text. print() displays that text.',

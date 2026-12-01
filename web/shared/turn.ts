@@ -139,6 +139,15 @@ export interface FinishedRun {
   exerciseId: string
   outcome: 'completed' | 'error' | 'stopped' | 'failed'
   errorType: string | null
+  errorMessage?: string
+}
+
+export function isRunOutcome(value: unknown): value is FinishedRun['outcome'] {
+  return value === 'completed' || value === 'error' || value === 'stopped' || value === 'failed'
+}
+
+export function isRunErrorType(value: unknown): value is string {
+  return typeof value === 'string' && /^[A-Za-z_]\w{0,63}$/.test(value)
 }
 
 export interface PracticeTestResult {
@@ -249,6 +258,8 @@ export interface RedrawState {
   trace?: TurnTrace
   // A short note about the turn, e.g. that a message to Mai went to the Teacher.
   notice?: string
+  // Set on the turn that resolves earlier mistakes on the same Quiz question.
+  mistakePattern?: 'resolved'
 }
 
 // One tool an agent called while it worked out its move: the tool name, what the model asked for,

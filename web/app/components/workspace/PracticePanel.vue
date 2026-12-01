@@ -73,8 +73,9 @@ function finishRun(
   exerciseId: string,
   outcome: FinishedRun['outcome'],
   errorType: string | null = null,
+  errorMessage?: string,
 ) {
-  emit('runFinished', { moduleId, exerciseId, outcome, errorType })
+  emit('runFinished', { moduleId, exerciseId, outcome, errorType, errorMessage })
 }
 
 watch(() => props.exercise.id, (next, previous) => {
@@ -139,14 +140,20 @@ async function onRun() {
       props.exercise.id,
       result.error ? 'error' : 'completed',
       result.error ? pythonErrorKind(result.error.message) : null,
+      result.error?.message.slice(0, 1024),
     )
   }
   catch (error) {
     if (!alive || generation !== runGeneration) return
     outcome.value = null
     pythonReady.value = false
-    status.value = error instanceof RunStopped ? 'stopped' : 'failed'
-    finishRun(props.exercise.id, error instanceof RunStopped ? 'stopped' : 'failed')
+    const stopped = error instanceof RunStopped
+    status.value = stopped ? 'stopped' : 'failed'
+    if (stopped) finishRun(props.exercise.id, 'stopped')
+    else {
+      const observed = error instanceof Error ? error : null
+      finishRun(props.exercise.id, 'failed', observed?.name ?? null, observed?.message.slice(0, 1024))
+    }
   }
 }
 

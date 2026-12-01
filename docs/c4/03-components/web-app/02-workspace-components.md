@@ -97,7 +97,7 @@ flowchart LR
 | `MaterialVideo.vue` | A YouTube or Vimeo address is an embedded player. Any other address is a link with the video's title. |
 | `InlineText.vue` | Shows backtick spans as inline code. It has its own small parser; it does not use `chat-markdown.ts`. |
 
-`ConversationPanel.vue` shows `Running tests…` and `Co-learner is talking to Teacher…` from the Submission stream before the Teacher's writing indicator. `WorkingArea.vue` also shows those progress messages beside Practice on phones. The state or stream error clears the progress messages.
+`ConversationPanel.vue` shows `Running tests…` for a Submission and `Co-learner is talking to Teacher…` during analysis before the Teacher's writing indicator. `WorkingArea.vue` shows the applicable progress beside Practice or the Quiz on phones. The state or stream error clears the progress messages.
 
 ## Verified imports
 

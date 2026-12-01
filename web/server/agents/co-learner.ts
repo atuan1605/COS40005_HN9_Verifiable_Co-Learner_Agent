@@ -2,13 +2,14 @@ import { mistakeAnalysisSchema } from '../../shared/mistake-analysis'
 import type { LanguageModel, StructuredModelResult } from '../language-model'
 import { asData, dataRule } from './student-data'
 
-export interface CoLearnerContext {
+export type CoLearnerContext = {
   evidenceRef: string
-  exercise: string
-  code: string
-  failedTests: readonly { name: string, expected: string, actual: string, feedback?: string }[]
   weakSpotCount: number | null
-}
+} & (
+  | { source: 'submission', exercise: string, code: string, failedTests: readonly { name: string, expected: string, actual: string, feedback?: string }[] }
+  | { source: 'run', exercise: string, error: { type: string | null, message: string } }
+  | { source: 'quiz_answer', quiz: { questionId: string, prompt: string, choice: number, answer: string, feedback?: string } }
+)
 
 export interface CoLearner {
   analyse: (context: CoLearnerContext, signal: AbortSignal) => Promise<StructuredModelResult>
@@ -16,7 +17,7 @@ export interface CoLearner {
 
 const instructions = [
   'You are the Co-learner, a private diagnostic step for a first-year Python course.',
-  'Write up to three brief plain-language observations about why these verified checks failed.',
+  'Write up to three brief plain-language observations about the supplied checks, observed Run error or wrong Quiz answer.',
   'Use the supplied evidence reference for every observation. Only describe what the evidence supports.',
   'Supply no source code, fixed code, answers, or instructions for the Teacher. Suggested focus is advisory.',
   dataRule,
@@ -27,18 +28,40 @@ export function createCoLearner(analyse: NonNullable<LanguageModel['analyse']>):
     analyse(context, signal) {
       const prompt = [
         `Evidence reference: ${context.evidenceRef}`,
-        `Exercise: ${context.exercise}`,
         context.weakSpotCount === null ? 'The module has no recorded weak spot.' : `The module is a weak spot with ${context.weakSpotCount} unresolved mistakes.`,
-        'Submitted code:',
-        asData(context.code),
-        'Verified failed checks:',
-        ...context.failedTests.flatMap(test => [
-          `Check: ${test.name}. Expected: ${test.expected}.`,
-          `Actual: ${asData(test.actual)}`,
-          ...(test.feedback ? [`Lecturer feedback: ${test.feedback}`] : []),
-        ]),
+        ...evidencePrompt(context),
       ].join('\n')
       return analyse(instructions, prompt, mistakeAnalysisSchema, signal)
     },
   }
+}
+
+function evidencePrompt(context: CoLearnerContext): string[] {
+  if (context.source === 'quiz_answer') {
+    const { quiz } = context
+    return [
+      `Quiz question: ${quiz.prompt}`,
+      `Chosen wrong answer: ${asData(quiz.answer)}`,
+      ...(quiz.feedback ? [`Lecturer feedback for this choice: ${quiz.feedback}`] : []),
+    ]
+  }
+  if (context.source === 'run') {
+    return [
+      `Exercise: ${context.exercise}`,
+      'This is an observed editor error. No exercise checks were run.',
+      `Error type: ${asData(context.error.type ?? 'Unknown')}`,
+      `Error message: ${asData(context.error.message)}`,
+    ]
+  }
+  return [
+    `Exercise: ${context.exercise}`,
+    'Submitted code:',
+    asData(context.code),
+    'Verified failed checks:',
+    ...context.failedTests.flatMap(test => [
+      `Check: ${test.name}. Expected: ${test.expected}.`,
+      `Actual: ${asData(test.actual)}`,
+      ...(test.feedback ? [`Lecturer feedback: ${test.feedback}`] : []),
+    ]),
+  ]
 }

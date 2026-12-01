@@ -85,7 +85,7 @@ export default defineEventHandler(async (event) => {
   }
 
   try {
-    if (!isStreamedTurn(body)) return await handleTurn(request, store, agents, options)
+    if (!isStreamedTurn(body, getHeader(event, 'accept'))) return await handleTurn(request, store, agents, options)
 
     setResponseHeader(event, 'content-type', 'application/x-ndjson; charset=utf-8')
     setResponseHeader(event, 'cache-control', 'no-cache, no-transform')
@@ -117,16 +117,17 @@ export default defineEventHandler(async (event) => {
   }
 })
 
-function isStreamedTurn(input: unknown): boolean {
+function isStreamedTurn(input: unknown, accept: string | undefined): boolean {
   return typeof input === 'object'
     && input !== null
     && 'event' in input
-    && (input.event === 'message' || input.event === 'submission')
+    && (input.event === 'message' || input.event === 'submission'
+      || ((input.event === 'run_finished' || input.event === 'quiz_answer') && accept?.includes('application/x-ndjson') === true))
 }
 
 function isNavigationTurn(input: unknown): boolean {
   return typeof input === 'object'
     && input !== null
     && 'event' in input
-    && (input.event === 'select_exercise' || input.event === 'preview_module' || input.event === 'quiz_answer' || input.event === 'plan_start' || input.event === 'dismiss_study_suggestion')
+    && (input.event === 'select_exercise' || input.event === 'preview_module' || input.event === 'plan_start' || input.event === 'dismiss_study_suggestion')
 }

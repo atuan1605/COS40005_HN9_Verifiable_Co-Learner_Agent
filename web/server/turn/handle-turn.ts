@@ -1,11 +1,11 @@
-import type { ActivityRecorder } from '../activity-recorder'
-import type { StudySuggestionView, ConversationMessage, CurrentExercise, LearningPlanView, PracticeTestResult, ProgressView, QuizQuestionView, Quote, RedrawState, RunOutput, TurnEvent, TurnTrace } from '../../shared/turn'
+import type { ActivityEvent, ActivityRecorder } from '../activity-recorder'
+import type { StudySuggestionView, ConversationMessage, CurrentExercise, FinishedRun, LearningPlanView, PracticeTestResult, ProgressView, QuizQuestionView, Quote, RedrawState, RunOutput, TurnEvent, TurnTrace } from '../../shared/turn'
 import { createAgentTools, type TurnTools } from '../agent-tools'
 import { moveKey, roleTable, submissionCheckForResult, type Agents, type AnsweredQuizResult, type Move, type SubmissionCheck, type TeacherContext } from '../agents'
 import { canonicalModuleId, defaultCourseId, presentedRoadmap, redirectText, roadmapForStanding, studyModule, type Course, type Exercise, type StudyModule } from '../course'
 import { createMemoryCourseStore, type CourseStore } from '../storage/course-store'
 import type { AddressedAgent, ConversationStore, ResumePoint, StoredMessage } from '../storage/conversation-store'
-import { formerAssistantRole } from '../../shared/turn'
+import { formerAssistantRole, isRunErrorType, isRunOutcome } from '../../shared/turn'
 import { createMemoryQuizAnswerStore, type QuizAnswerRow, type QuizAnswerStore } from '../storage/quiz-answer-store'
 import {
   createMemoryEvidenceStore,
@@ -37,10 +37,12 @@ import { showsCodeMisconception } from './code-findings'
 import { chooseStudyStep, studySuggestionKey, visibleStudySuggestion, type StudyStep } from '../study-suggestion'
 import type { StudySuggestionStore } from '../storage/study-suggestion-store'
 import type { MistakeAnalysisStore } from '../storage/mistake-analysis-store'
-import { analyseSubmission } from './submission-analysis'
+import { analyseTurnEvidence, recordDiagnosticActivity, type ActivityAnalysis } from './mistake-analysis'
 
 const teacherFallback = 'The Teacher could not answer just now. Please try again.'
 const dailyTurnLimitNotice = `You have used your ${dailyProposingTurnLimit} turns for today. The Teacher will answer again tomorrow.`
+const runReviewFallback = 'Start with the error shown for this Run. Check what the message points to before trying again.'
+const quizReviewFallback = 'Read the question again and compare what your chosen answer does with what the question asks.'
 
 type TurnState = Omit<RedrawState, 'notice'>
 type InnerEvent = Exclude<TurnEvent, { type: 'state' }> | { type: 'state', state: TurnState }
@@ -48,6 +50,7 @@ type InnerEvent = Exclude<TurnEvent, { type: 'state' }> | { type: 'state', state
 // Who takes part in an agent turn, and the agent the student addressed (for the decision log).
 interface TurnFlags {
   notice: string | null
+  mistakePattern?: 'resolved'
 }
 
 // A failed call to the provider used to be swallowed whole, so a wrong model
@@ -176,9 +179,7 @@ async function* streamTurnBody(
   options?: TurnOptions,
 ): AsyncGenerator<TurnEvent> {
   const studentId = studentIdForTurn(request)
-  const flags = {
-    notice: null as string | null,
-  }
+  const flags: TurnFlags = { notice: null }
   for await (const event of turnBody(studentId, request.body, store, flags, agents, options)) {
     if (event.type !== 'state') {
       yield event
@@ -186,7 +187,11 @@ async function* streamTurnBody(
     }
     yield {
       type: 'state',
-      state: { ...event.state, ...(flags.notice ? { notice: flags.notice } : {}) },
+      state: {
+        ...event.state,
+        ...(flags.notice ? { notice: flags.notice } : {}),
+        ...(flags.mistakePattern ? { mistakePattern: flags.mistakePattern } : {}),
+      },
     }
   }
 }
@@ -342,9 +347,48 @@ async function* turnBody(
     return
   }
 
+  if (isRunFinished(body)) {
+    if (body.moduleId === placement.module.id && body.exerciseId === placement.exercise.id) {
+      const type = isRunErrorType(body.errorType) ? body.errorType : null
+      const message = typeof body.errorMessage === 'string' && body.errorMessage.trim()
+        ? body.errorMessage.trim().slice(0, 1024)
+        : 'The editor could not complete this Run.'
+      const { course, module, exercise } = placement
+      const saved = await recordDiagnosticActivity(options?.activity, {
+        studentId, courseId: course.id, type: 'run_finished',
+        payload: { moduleId: module.id, exerciseId: exercise.id, eventId: body.eventId, outcome: body.outcome, errorType: body.outcome === 'error' ? type : null },
+      })
+      if (saved === null && (body.outcome === 'error' || body.outcome === 'failed')) flags.notice = runReviewFallback
+      if (agents && saved === 'stored' && (body.outcome === 'error' || body.outcome === 'failed')) {
+        yield* answerMessage(studentId, placement, standing, {
+          ...noSeenWork(),
+          runOutput: { stdout: '', stderr: '', error: { message, line: 0 } },
+          activityAnalysis: {
+            proof: { source: 'run', id: body.eventId, studentId, courseId: course.id, moduleId: module.id, exerciseId: exercise.id, outcome: body.outcome },
+            error: { type, message },
+          },
+        }, store, quizStore, agents, '', flags, options)
+        return
+      }
+    }
+    yield { type: 'state', state: await redraw(studentId, placement, standing, store, quizStore, null, options) }
+    return
+  }
+
   if (isQuizAnswer(body)) {
+    const analysisEnabled = Boolean(agents?.coLearner && options?.analysisRuns)
     if (body.practiceEventId) {
-      await recordQuizPractice(studentId, placement, quizStore, body, options?.activity)
+      const practice = await recordQuizPractice(studentId, placement, quizStore, body, options, analysisEnabled)
+      if (practice?.activityUnavailable) flags.notice = quizReviewFallback
+      if (practice?.resolved) flags.mistakePattern = 'resolved'
+      if (practice?.analysis && agents) {
+        yield* answerMessage(studentId, placement, standing, {
+          ...noSeenWork(),
+          quizAnswer: { correct: false, questionId: body.questionId, choice: body.choice },
+          activityAnalysis: practice.analysis,
+        }, store, quizStore, agents, '', flags, options)
+        return
+      }
       yield { type: 'state', state: await redraw(studentId, placement, standing, store, quizStore, null, options) }
       return
     }
@@ -364,21 +408,16 @@ async function* turnBody(
     // only record that a wrong answer was put right, or a right one undone. A
     // repeat marks itself so the pattern never counts it beside the stored answer.
     const repeated = !marked.stored
-    const changed = !repeated || (!body.firstAnswer && marked.correct !== await answeredBefore(
+    const previousCorrect = repeated && !body.firstAnswer ? await answeredBefore(
       options, studentId, placement.course.id, placement.module.id, body.questionId, marked.previousCorrect,
-    ))
+    ) : marked.previousCorrect
+    const changed = !repeated || (!body.firstAnswer && marked.correct !== previousCorrect)
+    let diagnosis: ActivityAnalysis | undefined
     if (changed) {
-      await options?.activity?.record({
-        studentId,
-        courseId: options.courseId ?? defaultCourseId,
-        type: 'quiz_answered',
-        payload: {
-          moduleId: placement.module.id,
-          questionId: body.questionId,
-          correct: marked.correct,
-          ...(repeated ? { repeat: true } : {}),
-        },
-      })
+      const eventId = analysisEnabled && !repeated && !marked.correct ? crypto.randomUUID() : undefined
+      const saved = await recordQuizActivity(studentId, placement, body, marked.correct, repeated, options?.activity, eventId)
+      if (saved === 'stored' && eventId) diagnosis = quizAnalysis(studentId, placement, body, eventId)
+      if (saved === 'stored' && repeated && marked.correct && !previousCorrect) flags.mistakePattern = 'resolved'
     }
     // A wrong answer brings the agents in, as a failed submission does, and so does
     // a right answer that finishes a step of the plan; any other right answer, and
@@ -388,7 +427,8 @@ async function* turnBody(
     if (marked.stored && (!marked.correct || finishedStep) && agents) {
       yield* answerMessage(studentId, placement, standing, {
         ...noSeenWork(),
-        quizAnswer: { correct: marked.correct },
+        quizAnswer: { correct: marked.correct, questionId: body.questionId, choice: body.choice },
+        activityAnalysis: diagnosis,
       }, store, quizStore, agents, '', flags, options)
       return
     }
@@ -759,26 +799,62 @@ async function recordQuizPractice(
   placement: Placement,
   quizStore: QuizAnswerStore,
   event: QuizAnswerEvent,
-  activity: ActivityRecorder | undefined,
-): Promise<void> {
+  options: TurnOptions | undefined,
+  analysisEnabled: boolean,
+): Promise<{ resolved: boolean, analysis?: ActivityAnalysis, activityUnavailable?: true } | undefined> {
   const { module, course } = placement
-  if (!activity || canonicalModuleId(event.moduleId) !== module.id || !isChoiceIndex(event.choice)) return
+  const activity = options?.activity
+  const eventId = event.practiceEventId
+  if (!activity || !eventId || canonicalModuleId(event.moduleId) !== module.id || !isChoiceIndex(event.choice)) return
   const question = module.quiz.find(item => item.id === event.questionId)
   if (!question) return
   const first = (await quizStore.forStudentModule(studentId, module.id)).find(row => row.questionId === question.id)
   if (!first || first.correct) return
-  await activity.record({
+  const correct = event.choice === question.correctIndex
+  const previousCorrect = correct && await answeredBefore(options, studentId, course.id, module.id, question.id, first.correct)
+  const saved = await recordQuizActivity(studentId, placement, event, correct, true, activity, eventId, analysisEnabled && !correct)
+  if (saved === null) return { resolved: false, activityUnavailable: true }
+  if (saved !== 'stored') return
+  return {
+    resolved: correct && !previousCorrect,
+    analysis: analysisEnabled && !correct ? quizAnalysis(studentId, placement, event, eventId) : undefined,
+  }
+}
+
+function recordQuizActivity(
+  studentId: string,
+  placement: Placement,
+  event: QuizAnswerEvent,
+  correct: boolean,
+  repeat: boolean,
+  activity: ActivityRecorder | undefined,
+  eventId?: string,
+  keepChoice = Boolean(eventId),
+) {
+  const entry: ActivityEvent = {
     studentId,
-    courseId: course.id,
+    courseId: placement.course.id,
     type: 'quiz_answered',
     payload: {
-      moduleId: module.id,
-      questionId: question.id,
-      correct: event.choice === question.correctIndex,
-      repeat: true,
-      eventId: event.practiceEventId,
+      moduleId: placement.module.id, questionId: event.questionId, correct,
+      ...(repeat ? { repeat: true } : {}),
+      ...(eventId ? { eventId } : {}),
+      ...(keepChoice ? { choice: event.choice } : {}),
     },
-  })
+  }
+  return keepChoice ? recordDiagnosticActivity(activity, entry) : activity?.record(entry)
+}
+
+function quizAnalysis(studentId: string, placement: Placement, event: QuizAnswerEvent, eventId: string): ActivityAnalysis | undefined {
+  const question = placement.module.quiz.find(item => item.id === event.questionId)
+  if (!question || question.correctIndex === event.choice) return
+  return {
+    question,
+    proof: {
+      source: 'quiz_answer', id: eventId, studentId, courseId: placement.course.id, moduleId: placement.module.id,
+      questionId: question.id, choice: event.choice, correct: false,
+    },
+  }
 }
 
 // The correctness the student's answer to this question stood at before this
@@ -916,12 +992,16 @@ async function* answerMessage(
   const context = await teacherContext(studentId, placement, standing, store, quizStore, seen, options)
   const turnId = crypto.randomUUID()
   let analysisUnavailable = false
-  if (seen.submission && agents.coLearner && options?.analysisRuns) {
-    if (seen.submissionEvidenceRef && options.submissions) {
+  if ((seen.submission || seen.activityAnalysis || seen.quizAnswer?.correct === false) && agents.coLearner && options?.analysisRuns) {
+    const evidence = seen.activityAnalysis ?? (seen.submissionEvidenceRef && options.submissions
+      ? { evidenceRef: seen.submissionEvidenceRef, submissions: options.submissions }
+      : null)
+    analysisUnavailable = seen.quizAnswer?.correct === false && !evidence
+    if (evidence) {
       yield { type: 'progress', stage: 'analysing' }
-      const analysis = await analyseSubmission({
+      const analysis = await analyseTurnEvidence({
         turnId, studentId, courseId: placement.course.id, exercise: placement.exercise, context,
-        evidenceRef: seen.submissionEvidenceRef, submissions: options.submissions,
+        evidence,
         coLearner: agents.coLearner, analysisRuns: options.analysisRuns,
       })
       if (analysis) context.mistakeAnalysis = analysis
@@ -953,12 +1033,21 @@ async function* answerMessage(
     await reviseTurnPlan(studentId, placement, quizStore, context, teacherVerdict.move.steps, turnId, options)
   }
 
+  const quizAnswer = seen.quizAnswer
+  const quizQuestion = quizAnswer && placement.module.quiz.find(item => item.id === quizAnswer.questionId)
   if (analysisUnavailable && (!teacherVerdict?.move || teacherVerdict.decision === 'block')) {
     if (teacherSettled.status === 'rejected') logModelFailure('teacher propose', teacherSettled.reason)
     const failedIndex = seen.submission?.results.findIndex(test => !test.passed) ?? -1
     const test = seen.submission?.results[failedIndex]
-    const feedback = test && submissionCheckForResult(placement.exercise.tests, test, failedIndex)?.feedback
-    const text = `Start with the first failed check. Compare the expected result with what your code produced.${feedback ? `\n\nLecturer feedback: ${feedback}` : ''}`
+    const feedback = quizQuestion && quizAnswer
+      ? quizQuestion.choiceFeedback?.[quizAnswer.choice as 0 | 1 | 2 | 3]
+      : test && submissionCheckForResult(placement.exercise.tests, test, failedIndex)?.feedback
+    const guidance = quizQuestion
+      ? quizReviewFallback
+      : seen.submission
+        ? 'Start with the first failed check. Compare the expected result with what your code produced.'
+        : runReviewFallback
+    const text = `${guidance}${feedback ? `\n\nLecturer feedback: ${feedback}` : ''}`
     yield { type: 'text', author: 'teacher', delta: text }
     await store.appendMessage(studentId, placement.module.id, {
       author: 'teacher', approvedMove: null, text, exerciseId: placement.exercise.id,
@@ -1296,7 +1385,7 @@ async function teacherContext(
     })),
     // Mastery stays out: the Teacher looks it up with get_student_mastery.
     roadmap: roadmapForStanding(placement.course, standing).map(({ mastery: _mastery, ...module }) => module),
-    answeredQuiz: answeredQuiz(placement.module, quizAnswers),
+    answeredQuiz: answeredQuiz(placement.module, quizAnswers, seen.quizAnswer),
     learningPattern: pattern,
     plan: planContext(placement.module, await planStateFor(studentId, placement, quizStore, options, pattern)),
     // Told even after the student has dismissed the dialog, for as long as the rules choose it.
@@ -1330,13 +1419,16 @@ function planContext(module: StudyModule, state: PlanState | null): TeacherConte
 function answeredQuiz(
   module: StudyModule,
   quizAnswers: readonly QuizAnswerRow[],
+  current: SeenWork['quizAnswer'] = null,
 ): AnsweredQuizResult[] {
   return module.quiz.flatMap((question) => {
-    const row = quizAnswers.find(answer => answer.questionId === question.id)
+    const currentAnswer = current?.questionId === question.id ? current : null
+    const row = currentAnswer ?? quizAnswers.find(answer => answer.questionId === question.id)
     if (!row) return []
     return [{
       prompt: question.prompt,
       choice: row.choice,
+      ...(currentAnswer ? { chosenAnswer: question.choices[row.choice] } : {}),
       correctIndex: question.correctIndex,
       correct: row.correct,
       explanation: question.explanation,
@@ -1631,9 +1723,10 @@ interface SeenWork {
   runOutput: RunOutput | null
   submission: SubmissionCheck | null
   submissionEvidenceRef?: string
+  activityAnalysis?: ActivityAnalysis
   // The quiz answer stored in this turn, null on any other event. Only the
   // answer just made can count as this turn's mistake.
-  quizAnswer: { correct: boolean } | null
+  quizAnswer: { correct: boolean, questionId: string, choice: number } | null
 }
 
 // The student saw and did nothing on this turn: the fields an opening turn or a
@@ -1825,6 +1918,25 @@ function isMessage(input: unknown): input is MessageEvent {
     && 'text' in input
     && typeof input.text === 'string'
     && input.text.trim().length > 0
+}
+
+interface RunFinishedEvent {
+  event: 'run_finished'
+  moduleId: string
+  exerciseId: string
+  eventId: string
+  outcome: FinishedRun['outcome']
+  errorType?: unknown
+  errorMessage?: unknown
+}
+
+function isRunFinished(input: unknown): input is RunFinishedEvent {
+  return typeof input === 'object' && input !== null
+    && 'event' in input && input.event === 'run_finished'
+    && 'moduleId' in input && typeof input.moduleId === 'string'
+    && 'exerciseId' in input && typeof input.exerciseId === 'string'
+    && 'eventId' in input && isLearningEventId(input.eventId)
+    && 'outcome' in input && isRunOutcome(input.outcome)
 }
 
 interface QuizAnswerEvent {

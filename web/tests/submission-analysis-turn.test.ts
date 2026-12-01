@@ -61,7 +61,10 @@ describe('Co-learner analysis in a submission turn', () => {
       mistakeAnalysis: { mistakes: [{ observation: safeObservation }], suggestedFocus: 'concept' },
     })
     expect(analyse).toHaveBeenCalledTimes(1)
-    expect(analyse.mock.calls[0]?.[0].failedTests).toEqual([{ name: failedTest.name, expected: failedTest.expected, actual: failedTest.actual, feedback }])
+    expect(analyse.mock.calls[0]?.[0]).toMatchObject({
+      source: 'submission',
+      failedTests: [{ name: failedTest.name, expected: failedTest.expected, actual: failedTest.actual, feedback }],
+    })
     expect(take).toHaveBeenCalledTimes(1)
     expect(record).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ outcome: 'ok', tokens: { input: 100, output: 23 } }), expect.any(AbortSignal))
   })

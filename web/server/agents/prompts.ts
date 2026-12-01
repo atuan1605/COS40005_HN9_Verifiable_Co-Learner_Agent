@@ -179,7 +179,7 @@ function quizLines<Result>(results: readonly Result[], line: (result: Result) =>
 
 function teacherQuizLines(results: readonly AnsweredQuizResult[]): string[] {
   return quizLines(results, result =>
-    `${quizResultLine(result)}; ${result.explanation}${result.feedback ? `; lecturer feedback on their choice: ${result.feedback}` : ''}`)
+    `${quizResultLine(result)}; ${result.explanation}${result.chosenAnswer ? `; chosen answer: ${asData(result.chosenAnswer)}` : ''}${result.feedback ? `; lecturer feedback on their choice: ${result.feedback}` : ''}`)
 }
 
 function deskmateQuizLines(results: readonly DeskmateQuizResult[]): string[] {
@@ -257,7 +257,7 @@ function formatRun(run: TeacherContext['runOutput']): string {
   return [
     `stdout: ${asData(run.stdout)}`,
     `stderr: ${asData(run.stderr)}`,
-    run.error ? `Line ${run.error.line}: ${asData(run.error.message)}` : 'No error.',
+    run.error ? `${run.error.line > 0 ? `Line ${run.error.line}` : 'Run error'}: ${asData(run.error.message)}` : 'No error.',
   ].join('\n')
 }
 

@@ -176,6 +176,9 @@ watch(() => props.mode, (mode) => {
 
         <MaterialBlocks :blocks="area.materials" />
 
+        <p v-if="answering && submissionProgress" role="status" class="text-sm text-ink-600 md:hidden">
+          {{ submissionProgress }}
+        </p>
         <QuizPanel
           v-if="!floating && area.quiz.length > 0"
           :questions="area.quiz"

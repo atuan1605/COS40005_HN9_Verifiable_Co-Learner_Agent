@@ -15,6 +15,8 @@ export interface AnsweredQuizResult {
   prompt: string
   // The choice the student picked, 0 to 3.
   choice: number
+  // The text of the current choice, when this is the Quiz answer turn.
+  chosenAnswer?: string
   // The correct choice, known because the question has been answered.
   correctIndex: number
   correct: boolean
@@ -25,7 +27,7 @@ export interface AnsweredQuizResult {
   misconceptionId: string | null
 }
 
-export type DeskmateQuizResult = Omit<AnsweredQuizResult, 'explanation' | 'feedback'>
+export type DeskmateQuizResult = Omit<AnsweredQuizResult, 'explanation' | 'feedback' | 'chosenAnswer'>
 
 export interface TeacherContext {
   mistakeAnalysis?: MistakeAnalysis
