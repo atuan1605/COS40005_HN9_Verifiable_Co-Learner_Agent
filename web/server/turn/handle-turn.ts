@@ -1,5 +1,5 @@
 import type { ActivityEvent, ActivityRecorder } from '../activity-recorder'
-import type { StudySuggestionView, ConversationMessage, CurrentExercise, FinishedRun, LearningPlanView, PracticeTestResult, ProgressView, QuizQuestionView, Quote, RedrawState, RunOutput, TurnEvent, TurnTrace } from '../../shared/turn'
+import type { StudySuggestionView, ConversationMessage, CurrentExercise, FinishedRun, LearningPlanView, PracticeTestResult, ProgressView, QuizQuestionView, Quote, RedrawState, RunOutput, TurnEvent, TurnTrace, WeakSpotCard } from '../../shared/turn'
 import { createAgentTools, type TurnTools } from '../agent-tools'
 import { moveKey, roleTable, submissionCheckForResult, type Agents, type AnsweredQuizResult, type Move, type SubmissionCheck, type TeacherContext } from '../agents'
 import { canonicalModuleId, defaultCourseId, presentedRoadmap, redirectText, roadmapForStanding, studyModule, type Course, type Exercise, type StudyModule } from '../course'
@@ -1601,11 +1601,17 @@ async function studySuggestionFor(
 // The pattern's weak spots in plain words: for each module, how many mistakes
 // are still open and the exercise or quiz question each sits on, named from the
 // course, so the student is told what to work on without any ids.
-function weakSpotTexts(pattern: LearningPattern, placement: Placement): string[] {
-  return pattern.weakSpots.map((spot) => {
-    const on = spot.targets.map(target => targetText(placement.course, spot.moduleId, target))
-    return `In ${nameOfModule(placement.course, spot.moduleId)}: ${spot.count} mistakes still open, on ${joinList(on)}.`
-  })
+function weakSpotTexts(cards: readonly WeakSpotCard[]): string[] {
+  return cards.map(card => `In ${card.moduleName}: ${card.count} mistakes still open, on ${joinList(card.targets)}.`)
+}
+
+function weakSpotCardsFor(pattern: LearningPattern, placement: Placement): WeakSpotCard[] {
+  return pattern.weakSpots.map(spot => ({
+    moduleId: spot.moduleId,
+    moduleName: nameOfModule(placement.course, spot.moduleId),
+    count: spot.count,
+    targets: spot.targets.map(target => targetText(placement.course, spot.moduleId, target)),
+  }))
 }
 
 function targetText(course: Course, moduleId: string, target: MistakeTarget): string {
@@ -1662,12 +1668,14 @@ function composeState(
   learningPlan: LearningPlanView | null = null,
   studySuggestion: StudySuggestionView | null = null,
 ): TurnState {
+  const weakSpotCards = weakSpotCardsFor(pattern, placement)
   return {
     displayName,
     course: placement.course.title,
     courseRoadmap: presentedRoadmap(placement.course, standing),
     masteryThreshold: placement.course.masteryThreshold,
-    weakSpots: weakSpotTexts(pattern, placement),
+    weakSpots: weakSpotTexts(weakSpotCards),
+    weakSpotCards,
     progress: presentedProgress(placement.course, pattern),
     learningPlan,
     studySuggestion,

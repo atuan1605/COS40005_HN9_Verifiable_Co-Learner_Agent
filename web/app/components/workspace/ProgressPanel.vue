@@ -53,24 +53,15 @@ function attemptsLabel(attempts: number): string {
       <h4 class="text-xs leading-4 font-semibold text-ink-800">
         Weak spots
       </h4>
-      <p
-        v-if="weakSpots.length === 0"
-        class="text-[11px] leading-4 text-ink-500"
-      >
-        None found in your work so far.
+      <p class="text-[11px] leading-4 text-ink-500">
+        {{ weakSpots.length === 0 ? 'None found in your work so far.' : `${weakSpots.length} ${weakSpots.length === 1 ? 'module needs' : 'modules need'} another look.` }}
       </p>
-      <ul
-        v-else
-        class="flex flex-col gap-1.5"
+      <NuxtLink
+        :to="{ query: { ...$route.query, layout: 'weak-spots' } }"
+        class="text-[11px] leading-4 font-medium text-brand-600 underline-offset-2 hover:underline"
       >
-        <li
-          v-for="spot in weakSpots"
-          :key="spot"
-          class="rounded-[4px] border border-amber-200 bg-amber-50 px-2 py-1.5 text-[11px] leading-4 text-ink-700 text-pretty"
-        >
-          {{ spot }}
-        </li>
-      </ul>
+        Open Weak spots
+      </NuxtLink>
     </div>
   </section>
 </template>

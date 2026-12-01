@@ -11,6 +11,7 @@ export {
   roadmapForStanding,
   studyModule,
 } from './course'
+export { courseOutline } from './course-outline'
 export type { Course, CourseModule } from './course'
 export { pythonCourseSpec } from './python-course'
 export type { CourseSpec, Exercise, ModuleContent, ModuleSpec, QuizQuestion } from './course-spec'

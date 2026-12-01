@@ -131,10 +131,24 @@ describe('the learning pattern in the turn', () => {
     ])
   })
 
+  it('gives one weak-spot card per weak module, with the failed targets named', async () => {
+    const submissions = createMemorySubmissionStore()
+    await submit(misquoted, store(), { submissions })
+    const state = await submit(misquoted, store(), { submissions })
+
+    expect(state.weakSpotCards).toEqual([{
+      moduleId: 'getting_started',
+      moduleName: 'Getting Started with Programming and Python',
+      count: 2,
+      targets: ['the exercise "Say hello"'],
+    }])
+  })
+
   it('shows no weak spots when the work shows none', async () => {
     const state = await submit(correct)
 
     expect(state.weakSpots).toEqual([])
+    expect(state.weakSpotCards).toEqual([])
   })
 
   it('leaves mastery to the evidence, whatever the pattern found', async () => {

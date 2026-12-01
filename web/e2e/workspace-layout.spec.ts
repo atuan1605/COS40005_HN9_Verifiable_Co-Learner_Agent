@@ -25,7 +25,7 @@ test('marks Study as the current layout on the first visit', async ({ page }) =>
   const ide = switcher.getByRole('link', { name: 'Study', exact: true })
   const mindmapCanvas = switcher.getByRole('link', { name: 'Progress map', exact: true })
 
-  await expect(switcher.getByRole('link')).toHaveText(['Study', 'Progress map'])
+  await expect(switcher.getByRole('link')).toHaveText(['Study', 'Progress map', 'Weak spots'])
   await expect(ide).toHaveAttribute('aria-current', 'page')
   await expect(ide).toHaveAttribute('href', /[?&]layout=study(?:&|$)/)
   await expect(mindmapCanvas).toHaveAttribute('href', /[?&]layout=mindmap(?:&|$)/)

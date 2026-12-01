@@ -107,8 +107,16 @@ The lecturer's optional note in the course spec on one Test of an exercise, or o
 _Avoid_: misconception, misconception response, hint
 
 **Weak spot**:
-A module in which two or more failures remain unresolved. A failed Run, failed Submission, wrong Quiz answer or student message with a checked Mistake analysis counts once on its exercise or question. A passing Submission or right Quiz answer clears earlier failures on the same target. The student sees the module and count. The Teacher also sees the targets. The count is independent of mastery and unlocks.
+A module in which two or more failures remain unresolved. A failed Run, failed Submission, wrong Quiz answer or student message with a checked Mistake analysis counts once on its exercise or question. A passing Submission or right Quiz answer clears earlier failures on the same target. The student and the Teacher both see the module, the count and the targets; the student sees them in plain words in the progress panel and on the **Weak spots layout**. The count is independent of mastery and unlocks.
 _Avoid_: weakness, gap
+
+**Weak spots layout**:
+The third workspace layout, beside Study and Progress map: one card per **Weak spot**, with its module, count and targets, and a button that opens that module in Study. It only reads; it changes no mastery and opens no module.
+_Avoid_: weakness page, review page
+
+**Course outline**:
+The read-only page at `/course-outline` that lists every part and module of the published course with its summary and how many quiz questions and exercises it holds, closed modules included. It shows no questions, tests or solutions.
+_Avoid_: syllabus
 
 **Mistake analysis**:
 Up to three brief, evidence-linked observations for the Teacher, with an optional pattern and a suggested focus. VerifyShield checks the reference and screens each observation before the analysis can reach the Teacher or the run log. Analysis does not change mastery.
@@ -125,7 +133,7 @@ The three hints of a module, from gentlest (1) to most direct (3). The teacher a
 _Avoid_: hint list, hint level
 
 **Course roadmap**:
-The picture of the course that shows every module, grouped into parts, as mastered, open, or closed, with the student's mastery beside it and the reason a closed module is closed. A module that its course spec lists without content stays closed as not available. Its header shows the student's **Course progress** as "x/total modules mastered" with a bar and the percentage.
+The picture of the course that shows every module, grouped into parts, as mastered, open, or closed, with the student's mastery beside it and the reason a closed module is closed. A module that its course spec lists without content stays closed as not available. Its header shows the student's **Course progress** as "x/total complete" with a bar and the percentage.
 _Avoid_: knowledge map, skill tree, course map, progress map
 
 **Course progress**:
@@ -163,7 +171,7 @@ How the student's screen is arranged. There are two, chosen by the student: the 
 _Avoid_: screen, view, variant, Map canvas, Roadmap layout
 
 **Conversation**:
-The exchange between the student and the Teacher about one module. Each module has its own conversation. Moving to another exercise in the same module continues it. Older conversations can include messages from the former assistant.
+The exchange between the student and the Teacher about one module. Each module has its own conversation. Moving to another exercise in the same module continues it. Older conversations can include messages from the former assistant. Its panel and phone tab are labelled "Teacher Conversation".
 _Avoid_: chat, thread, session
 
 **Portrait**:

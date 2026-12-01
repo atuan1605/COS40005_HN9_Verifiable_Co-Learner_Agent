@@ -72,7 +72,7 @@ function cardClass(module: RoadmapModule): string {
         <!-- On lg the count and the bar share one line, so the header keeps h-14 like its neighbours. -->
         <div class="flex min-w-0 shrink-0 flex-col gap-1 md:max-lg:w-full lg:w-full lg:flex-row lg:items-center lg:gap-2">
           <p class="shrink-0 font-mono text-[10px] leading-[15px] text-ink-400">
-            {{ progressSummary.mastered }}/{{ progressSummary.total }} modules mastered
+            {{ progressSummary.mastered }}/{{ progressSummary.total }} complete
           </p>
           <div class="flex min-w-0 items-center gap-2 lg:flex-1">
             <div

@@ -212,7 +212,7 @@ watch(() => props.sending, (sending) => {
       <div class="flex min-w-0 flex-col gap-0.5">
         <div class="flex items-center gap-2">
           <h2 class="text-xs leading-4 font-semibold tracking-[-0.2px] text-ink-800">
-            Conversation
+            Teacher Conversation
           </h2>
           <span
             v-if="floating"
