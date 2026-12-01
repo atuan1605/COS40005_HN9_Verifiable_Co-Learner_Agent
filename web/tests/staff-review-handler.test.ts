@@ -658,7 +658,7 @@ describe('reading the staff access log', () => {
     return handleAdmin({
       email,
       adminEmails,
-      env: { provider: 'fake', apiKey: '', baseUrl: '', modelName: '' },
+      env: { provider: 'real', apiKey: 'sk-test', baseUrl: 'https://api.deepseek.com', modelName: 'deepseek-chat' },
       store: createMemoryModelSettingsStore(),
       accessLog,
       courses: createMemoryCourseStore(),
@@ -712,7 +712,7 @@ describe('reading the staff access log', () => {
     const answer = await handleAdmin({
       email: 'owner@example.com',
       adminEmails,
-      env: { provider: 'fake', apiKey: '', baseUrl: '', modelName: '' },
+      env: { provider: 'real', apiKey: 'sk-test', baseUrl: 'https://api.deepseek.com', modelName: 'deepseek-chat' },
       store: createMemoryModelSettingsStore(),
       accessLog: parts.accessLog,
       body: { event: 'read' },

@@ -82,7 +82,7 @@ The turn reads the singleton settings and constructs the Teacher model and, when
 
 ## Notes
 
-- There are two fakes at two seams, and they are not the same thing: `createFakeLanguageModel` here scripts the model's answers and sees the instructions and the prompt, while `createFakeAgents` in [`agents`](06-agents.md) scripts the Teacher and records its contexts. The `fake` provider is still the scripted agents, because the scripts and the recorded exchanges belong to the agent, and this component cannot tell agents apart.
+- There are two fakes at two seams, and they are not the same thing: `createFakeLanguageModel` here scripts the model's answers and sees the instructions and the prompt, while `createFakeAgents` in [`agents`](06-agents.md) scripts the Teacher and records its contexts.
 - The step cap of `proposeWithTools` is a bound, not the usual ending: with the proposal tool the only tool on offer and `tool_choice` required, a call of it ends the loop at one step, and a model that answers in words instead fails at once (under `tool_choice` auto, words end the loop with no move, reported as `stopped`). It bounds the Teacher's loop now that [`agents`](06-agents.md) gives it its own tools ([agent-tools](13-agent-tools.md)), and `fake-language-model.ts` is where it is rehearsed.
 - Because `admin/handle-admin.ts` imports `resolveModelChoice` and `testConnection` through `index.ts`, loading the admin handler also loads the real client and the AI SDK.
 - The schema is a parameter, not a definition here, so adding a move changes only `agents/moves.ts`. The component imports nothing from `agents`, at runtime or as a type: the connection test's probe schema has the shape of a proposal but names no move.

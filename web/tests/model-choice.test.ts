@@ -31,10 +31,6 @@ describe('language model choice', () => {
     })
   })
 
-  it('chooses the fake model when the provider is named', () => {
-    expect(resolveModelChoice(settings({ provider: 'fake' }))).toEqual({ kind: 'fake' })
-  })
-
   it('treats a whitespace-only provider as unnamed and chooses a real model', () => {
     expect(resolveModelChoice(settings({ provider: '  \t' }))).toEqual({
       kind: 'real',
@@ -45,21 +41,17 @@ describe('language model choice', () => {
   })
 
   it('trims surrounding whitespace from the provider name', () => {
-    expect(resolveModelChoice(settings({ provider: '  fake ' }))).toEqual({ kind: 'fake' })
+    expect(resolveModelChoice(settings({ provider: '  real ' })).kind).toBe('real')
   })
 
-  it('needs no credential at all for the fake model', () => {
-    expect(resolveModelChoice({
-      provider: 'fake',
-      apiKey: '',
-      baseUrl: '',
-      modelName: '',
-    })).toEqual({ kind: 'fake' })
+  it('refuses the retired fake provider', () => {
+    expect(() => resolveModelChoice({ provider: 'fake', apiKey: '', baseUrl: '', modelName: '' }))
+      .toThrow(/The model provider is "fake": the only provider is real\./)
   })
 
-  it('refuses an unknown provider and lists the two that exist', () => {
+  it('refuses an unknown provider and names the one that exists', () => {
     expect(() => resolveModelChoice(settings({ provider: 'openai' })))
-      .toThrow(/The model provider is "openai": name one of real, fake\./)
+      .toThrow(/The model provider is "openai": the only provider is real\./)
   })
 
   it('refuses a blank API key when the provider is real', () => {
@@ -128,14 +120,5 @@ describe('language model choice', () => {
       provider: 'real',
       baseUrl: 'http://api.deepseek.com',
     }), { production: true })).toThrow(/https:\/\/api\.deepseek\.com/)
-  })
-
-  it('still chooses the fake model in production when no address is called', () => {
-    expect(resolveModelChoice({
-      provider: 'fake',
-      apiKey: '',
-      baseUrl: 'https://example.test',
-      modelName: '',
-    }, { production: true })).toEqual({ kind: 'fake' })
   })
 })

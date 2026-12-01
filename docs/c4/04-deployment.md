@@ -90,7 +90,7 @@ Two workflows live in `.github/workflows/`. Neither deploys the server. Vercel d
 ## Not part of the current setup
 
 - **Local Supabase stack.** `supabase/config.toml` records the local Auth rules: sign-up off, email confirmation on, an email change confirmed by both addresses, anonymous sign-in off, and manual linking off. No code or env file points the running app at this stack.
-- **Playwright rehearsal in CI.** `pnpm rehearsal` starts its own dev server on :3000 with `NUXT_MODEL=fake`
+- **Playwright rehearsal in CI.** `pnpm rehearsal` starts its own dev server on :3000 with the real model from `web/.env`
   and resets demo accounts in the same cloud project using the secret key. No workflow runs it.
 
 ## Rehearsal against the public URL
@@ -99,9 +99,9 @@ Two workflows live in `.github/workflows/`. Neither deploys the server. Vercel d
 deployed site instead of starting a dev server. The spec signs in as An, agrees to the learning plan,
 fails the sandbox check three times so the Teacher revises the plan, reloads, passes without a run so the
 lecturer's review page shows a signal, has An refused Bình's review, and sends turns until the 60-turn
-limit answers. It needs the site to run the scripted agents (`NUXT_MODEL=fake`, or `fake` saved on
-`/admin`), `web/.env` with the Supabase secret key and the lecturer password on the machine that runs it, and the
-sandbox function set on the site. Put the saved model choice back to the real one afterwards.
+limit answers. The fake provider is retired, so the site answers with its real model and the spec's
+scripted sentences need a rewrite before it passes. It needs `web/.env` with the Supabase secret key and the lecturer password on the machine that runs it, and the
+sandbox function set on the site.
 
 The account owner does these steps. The change does not do them:
 

@@ -1,8 +1,14 @@
-// A scripted Teacher, for tests and for the `fake` provider. It stands in for the agents
-// themselves, so it never sees a prompt: it records the context and the move of each call instead.
-import type { Agents, AgentExchange } from './agents'
-import type { TeacherContext } from './contexts'
-import type { Move } from './moves'
+// A scripted Teacher, for tests and the benchmark. It stands in for the agents themselves, so it
+// never sees a prompt: it records the context and the move of each call instead.
+import type { Agents, Move, TeacherContext } from '../server/agents'
+
+// What the scripted agents record about each call.
+export interface AgentExchange {
+  agent: 'teacher'
+  phase: 'propose' | 'plan' | 'render'
+  context: TeacherContext
+  move: Move | null
+}
 
 export interface FakeAgentScript<Context = TeacherContext> {
   // A fixed proposal, or one read from the context, as a real agent reads the roadmap for its scope.

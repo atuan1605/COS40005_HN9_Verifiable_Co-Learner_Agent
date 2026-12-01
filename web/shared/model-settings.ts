@@ -1,7 +1,7 @@
 export type ModelMode = 'shared' | 'perAgent'
 
 export type ModelSettingsView = {
-  provider: 'real' | 'fake'
+  provider: 'real'
   apiKeyMask: string
   baseUrl: string
   modelName: string

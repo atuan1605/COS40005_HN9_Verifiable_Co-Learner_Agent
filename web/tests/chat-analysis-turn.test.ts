@@ -1,6 +1,7 @@
 import { expect, it, vi } from 'vitest'
+import { createFakeAgents } from './fake-agents'
 import { createMemoryActivityLog } from '../server/activity-recorder'
-import { createConfiguredAgents, createFakeAgents, type CoLearner } from '../server/agents'
+import type { CoLearner } from '../server/agents'
 import { createMemoryConversationStore } from '../server/storage/conversation-store'
 import type { MistakeAnalysisRun, MistakeAnalysisStore } from '../server/storage/mistake-analysis-store'
 import { streamTurn } from '../server/turn/handle-turn'
@@ -11,7 +12,7 @@ const code = 'Here is my code:\n```python\nprint(Hello)\n```'
 const observation = 'The name is used where literal text is expected.'
 const secondObservation = 'The expression also uses an undefined name.'
 
-function setup(useScriptedTeacher = false) {
+function setup() {
   const conversation = createMemoryConversationStore({ [studentId]: 'An' })
   const runs: MistakeAnalysisRun[] = []
   const afterReply: (() => Promise<void>)[] = []
@@ -24,9 +25,7 @@ function setup(useScriptedTeacher = false) {
     tokens: { input: 20, output: 12 },
   }))
   const fake = createFakeAgents({ proposal: { type: 'answer_question', scope: moduleId }, text: 'Think about how Python reads the input.' })
-  const agents = useScriptedTeacher
-    ? createConfiguredAgents({ provider: 'fake', apiKey: '', baseUrl: '', modelName: '' })
-    : { ...fake, coLearner: { analyse } }
+  const agents = { ...fake, coLearner: { analyse } }
   const analysisRuns: MistakeAnalysisStore = {
     async record(run) { runs.push(run) },
     async checkedChat(student, course) {
@@ -163,11 +162,4 @@ it('replies and schedules once even if recording the message activity temporaril
   finally {
     error.mockRestore()
   }
-})
-
-it('keeps the scripted Co-learner from creating a mistake for a plausible answer in conversation', async () => {
-  const turn = setup(true)
-  await turn.send('My answer is that Python displays the text inside the quotes.')
-  await turn.afterReply[0]!()
-  expect(turn.runs).toMatchObject([{ source: 'student_message', analysis: null }])
 })

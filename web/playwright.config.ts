@@ -1,8 +1,7 @@
 import { defineConfig, devices } from '@playwright/test'
 
 // REHEARSAL_URL points the rehearsal at a deployed site instead of its own dev
-// server. That site has to be running with NUXT_MODEL=fake, since the specs
-// assert on the scripted sentences.
+// server. The fake provider is gone, so the site answers with its real model.
 const publicURL = process.env.REHEARSAL_URL?.trim().replace(/\/+$/, '')
 const baseURL = publicURL || 'http://localhost:3000'
 
@@ -25,11 +24,7 @@ export default defineConfig({
       use: { ...devices['Desktop Chrome'], viewport: { width: 1440, height: 900 } },
     },
   ],
-  // Always starts its own app with the fake model forced, and never reuses one
-  // already on the port. A developer with a real model key configured serves a
-  // live model from `pnpm dev`, and a choice saved on /admin overrides the
-  // environment. These tests assert on the exact scripted sentences, so a
-  // reused server or a saved record would test the wrong thing.
+  // Always starts its own app and never reuses one already on the port.
   webServer: publicURL
     ? undefined
     : {
@@ -37,8 +32,5 @@ export default defineConfig({
         url: `${baseURL}/sign-in`,
         reuseExistingServer: false,
         timeout: 120_000,
-        env: {
-          NUXT_MODEL: 'fake',
-        },
       },
 })

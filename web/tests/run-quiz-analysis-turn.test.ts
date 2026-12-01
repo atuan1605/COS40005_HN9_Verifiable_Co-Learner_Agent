@@ -1,6 +1,7 @@
 import { expect, it, vi } from 'vitest'
+import { createFakeAgents } from './fake-agents'
 import { createMemoryActivityLog } from '../server/activity-recorder'
-import { createFakeAgents, type CoLearner, type Move } from '../server/agents'
+import { type CoLearner, type Move } from '../server/agents'
 import { courseFromSpec, pythonCourseSpec } from '../server/course'
 import { createMemoryConversationStore } from '../server/storage/conversation-store'
 import { createMemoryCourseStore } from '../server/storage/course-store'

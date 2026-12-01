@@ -351,9 +351,7 @@ async function settingsFromForm(form: ModelForm, request: AdminRequest): Promise
   const apiKey = form.apiKey !== undefined && form.apiKey.trim() !== ''
     ? form.apiKey
     : current.apiKey
-  const fake = form.provider.trim().toLowerCase() === 'fake'
-  if (fake && form.mode === 'perAgent') throw new ModelSettingsError('Separate model names require the real provider.')
-  const mode = form.mode ?? (fake ? 'shared' : current.mode ?? 'shared')
+  const mode = form.mode ?? current.mode ?? 'shared'
   return {
     provider: form.provider,
     apiKey,
@@ -372,19 +370,8 @@ async function settingsToStore(save: ModelForm, request: AdminRequest): Promise<
   const options = { production: modelAddressLocked(request.production) }
   const choice = resolveModelChoiceOrThrow(next, options)
 
-  if (choice.kind === 'fake') {
-    return {
-      provider: 'fake',
-      apiKey: next.apiKey.trim(),
-      baseUrl: next.baseUrl.trim().replace(/\/+$/, ''),
-      modelName: next.modelName.trim(),
-      mode: 'shared',
-    }
-  }
-
   if (next.mode === 'perAgent') {
     const coLearner = resolveModelChoiceOrThrow(next, { ...options, role: 'coLearner' })
-    if (coLearner.kind !== 'real') throw new ModelSettingsError('Separate model names require the real provider.')
     const report = await testConnection(next, options)
     const failed = [
       ...(!report.reply.ok || !report.toolCall.ok ? ['Teacher'] : []),
@@ -421,8 +408,8 @@ async function present(store: ModelSettingsStore, env: ModelSettings): Promise<M
   const saved = await store.read()
   const settings = saved ?? env
   const provider = settings.provider.trim().toLowerCase() || 'real'
-  if (provider !== 'real' && provider !== 'fake') {
-    throw new ModelSettingsError(`The model provider is "${provider}": name one of real, fake.`)
+  if (provider !== 'real') {
+    throw new ModelSettingsError(`The model provider is "${provider}": the only provider is real.`)
   }
   const view = {
     provider,

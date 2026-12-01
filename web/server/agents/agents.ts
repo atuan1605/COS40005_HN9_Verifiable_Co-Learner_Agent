@@ -23,11 +23,3 @@ export interface Agents {
   teacher: Teacher
   coLearner?: CoLearner
 }
-
-// What the scripted agents in fake-agents.ts record about each call.
-export interface AgentExchange {
-  agent: 'teacher'
-  phase: 'propose' | 'plan' | 'render'
-  context: TeacherContext
-  move: Move | null
-}

@@ -1,7 +1,8 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { createFakeAgents } from './fake-agents'
 import { checkAdminRole, handleAdmin, handleConnectionTest, isConnectionTest } from '../server/admin/handle-admin'
 import { lecturerAccount, productOwnerAccount } from '../server/auth/demo-accounts'
-import { agentsForTurn, createFakeAgents } from '../server/agents'
+import { agentsForTurn } from '../server/agents'
 import type { ModelSettings } from '../server/language-model'
 import { createMemoryConversationStore } from '../server/storage/conversation-store'
 import { createMemoryDecisionLogStore, type DecisionRecord } from '../server/storage/decision-log'
@@ -18,7 +19,6 @@ const adminEmails = 'assistant@example.com, owner@example.com'
 const signedInStudent = '6f1b0c1e-1111-4111-8111-111111111111'
 const savedKey = 'sk-super-secret-a1b2'
 const envKey = 'sk-environment-key-zz99'
-const fakeSentence = 'A running total has to be created before the loop, so each pass can add to the same number.'
 const realSentence = 'Counted by the saved model.'
 
 const realEnv: ModelSettings = {
@@ -28,11 +28,11 @@ const realEnv: ModelSettings = {
   modelName: 'env-model',
 }
 
-const fakeEnv: ModelSettings = {
-  provider: 'fake',
-  apiKey: '',
-  baseUrl: '',
-  modelName: '',
+const otherEnv: ModelSettings = {
+  provider: 'real',
+  apiKey: 'sk-other-environment-key',
+  baseUrl: 'https://other.example',
+  modelName: 'other-model',
 }
 
 function ownerRequest(overrides: {
@@ -71,7 +71,7 @@ describe('admin handler', () => {
     await expect(handleAdmin(ownerRequest({
       email: 'an@example.com',
       store,
-      body: { event: 'save', provider: 'fake' },
+      body: { event: 'save', provider: 'real' },
     }))).rejects.toMatchObject({ statusCode: 403 })
 
     expect(await store.read()).toBeNull()
@@ -86,33 +86,6 @@ describe('admin handler', () => {
   it('refuses a request with no session', async () => {
     await expect(handleAdmin(ownerRequest({ email: null })))
       .rejects.toMatchObject({ statusCode: 401 })
-  })
-
-  it('uses the saved fake provider on the next turn without a restart', async () => {
-    const store = createMemoryModelSettingsStore()
-    const saved = await handleAdmin(ownerRequest({
-      env: realEnv,
-      store,
-      body: { event: 'save', provider: 'fake' },
-    }))
-
-    expect(saved.model).toEqual({
-      provider: 'fake',
-      apiKeyMask: 'sk-…zz99',
-      baseUrl: 'https://env.example',
-      modelName: 'env-model',
-      mode: 'shared',
-      saved: true,
-    })
-
-    const state = await handleTurn({
-      sessionStudentId: signedInStudent,
-      body: { event: 'message', text: 'Where does the total live?' },
-    }, createMemoryConversationStore({
-      [signedInStudent]: 'An',
-    }), await agentsForTurn(store, realEnv))
-
-    expect(state.conversation.find(message => message.author === 'teacher')?.text).toBe(fakeSentence)
   })
 
   it('uses the saved real provider on the next turn', async () => {
@@ -131,7 +104,7 @@ describe('admin handler', () => {
     })
 
     await handleAdmin(ownerRequest({
-      env: fakeEnv,
+      env: otherEnv,
       store,
       body: {
         event: 'save',
@@ -147,7 +120,7 @@ describe('admin handler', () => {
       body: { event: 'message', text: 'Where does the total live?' },
     }, createMemoryConversationStore({
       [signedInStudent]: 'An',
-    }), await agentsForTurn(store, fakeEnv))
+    }), await agentsForTurn(store, otherEnv))
 
     expect(calls.length).toBeGreaterThan(0)
     expect(calls.every(call => call.url === 'https://api.deepseek.com/chat/completions')).toBe(true)
@@ -231,7 +204,7 @@ describe('admin handler', () => {
       body: { event: 'message', text: 'Where does the total live?' },
     }, createMemoryConversationStore({
       [signedInStudent]: 'An',
-    }), await agentsForTurn(store, fakeEnv))
+    }), await agentsForTurn(store, otherEnv))
 
     expect(updated.model.apiKeyMask).toBe('sk-…a1b2')
     expect(JSON.stringify(updated)).not.toContain(savedKey)
@@ -273,7 +246,7 @@ describe('admin handler', () => {
     const store = createMemoryModelSettingsStore()
 
     await expect(handleAdmin(ownerRequest({
-      env: fakeEnv,
+      env: otherEnv,
       store,
       body: {
         event: 'save',
@@ -324,15 +297,6 @@ describe('admin handler', () => {
 
     expect(calls.every(url => url === 'https://env.example/chat/completions')).toBe(true)
     expect(state.conversation.find(message => message.author === 'teacher')?.text).toBe('From the environment.')
-
-    const scripted = await handleTurn({
-      sessionStudentId: signedInStudent,
-      body: { event: 'message', text: 'And the empty case?' },
-    }, createMemoryConversationStore({
-      [signedInStudent]: 'An',
-    }), await agentsForTurn(store, fakeEnv))
-
-    expect(scripted.conversation.find(message => message.author === 'teacher')?.text).toBe(fakeSentence)
   })
 
   it('shows the decision chain as verified or broken', async () => {
@@ -997,7 +961,7 @@ describe('admin connection test', () => {
   })
 
   it.each([
-    { body: { event: 'testConnection', provider: 'fake' }, message: 'nothing to test' },
+    { body: { event: 'testConnection', provider: 'fake' }, message: 'the only provider is real' },
     { body: { event: 'testConnection', provider: 'real', apiKey: savedKey, baseUrl: '', modelName: 'deepseek-chat' }, message: 'base URL is blank' },
     { body: { event: 'testConnection', provider: 'real', apiKey: savedKey, baseUrl: 'https://api.deepseek.com', modelName: ' ' }, message: 'model name is blank' },
     { body: { event: 'testConnection' }, message: 'The model provider is missing.' },

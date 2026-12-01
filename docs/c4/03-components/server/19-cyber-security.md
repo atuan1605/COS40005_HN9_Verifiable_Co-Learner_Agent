@@ -205,7 +205,7 @@ The one-run flag lives in the route (`security-run.post.ts`), so one run streams
 passes `begin` and `end`; `handleRunRequest` claims the flag after the administrator check and before loading the
 suite, refuses a second run with `InjectionRunInProgressError` (409), and wraps the stream so `end` releases the flag
 however it finishes, is cancelled, or fails. The route also decides the model: the saved settings or the environment,
-the `resolveModelChoice` guard against a fake or locked address, `provider` as `fake` or `real`, and the label the
+the `resolveModelChoice` guard against a locked address, `provider` as `real`, and the model name the
 page shows.
 
 ## The score summary
@@ -247,5 +247,5 @@ close writes.
   `fixtureCourse`, so a run never reads the real course and never writes student data, decisions or activity. The
   decision log is not part of a run's result.
 - Every case is put to the Teacher, the only agent that replies to a student.
-- The run's `model` label reads `Fake model` when the configured provider is the fake one; the page shows that
-  provider warning above the results so a rehearsal is not mistaken for a test of the real agent.
+- The fake provider is retired, so a new run is always `real`. A past record saved from the fake provider still
+  shows its rehearsal warning in Past results.

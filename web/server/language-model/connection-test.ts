@@ -4,8 +4,8 @@ import { createRealLanguageModel } from './real-language-model'
 import { resolveModelChoice, type ModelChoice, type ModelSettings } from './model-choice'
 import type { ProposalSchema } from './language-model'
 
-// The settings do not describe a call that can be made: the provider is the fake one, or a field a
-// real model needs is blank. A provider that refuses is different: that is an answer in the report,
+// The settings do not describe a call that can be made: a field the model needs is blank or the
+// provider is unknown. A provider that refuses is different: that is an answer in the report,
 // not a fault here.
 export class UnusableSettingsError extends Error {
   constructor(message: string) {
@@ -57,18 +57,14 @@ export async function testConnection(settings: ModelSettings, options?: { produc
   return report
 }
 
-// A fake provider has nothing to reach, and a real one needs every field: both are answered before a
-// call is made, so the administrator is told what to fix instead of watching two timeouts.
-function realChoice(settings: ModelSettings, options?: Parameters<typeof resolveModelChoice>[1]): Extract<ModelChoice, { kind: 'real' }> {
-  let choice
+// A real model needs every field: a blank one is answered before a call is made, so the administrator is told what to fix instead of watching two timeouts.
+function realChoice(settings: ModelSettings, options?: Parameters<typeof resolveModelChoice>[1]): ModelChoice {
   try {
-    choice = resolveModelChoice(settings, options)
+    return resolveModelChoice(settings, options)
   }
   catch (error) {
     throw new UnusableSettingsError(error instanceof Error ? error.message : 'The model settings are not usable.')
   }
-  if (choice.kind === 'fake') throw new UnusableSettingsError('The fake provider makes no calls, so there is nothing to test.')
-  return choice
 }
 
 async function check(ask: () => Promise<boolean>, apiKey: string): Promise<ConnectionCheck> {

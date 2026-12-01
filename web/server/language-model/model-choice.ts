@@ -12,11 +12,7 @@ export interface ModelSettings {
 
 type ModelRole = 'teacher' | 'coLearner'
 
-export type ModelChoice =
-  | { kind: 'fake' }
-  | { kind: 'real', apiKey: string, baseUrl: string, model: string }
-
-const providers = ['real', 'fake'] as const
+export type ModelChoice = { kind: 'real', apiKey: string, baseUrl: string, model: string }
 
 // The only address a production server may call. A saved record that names
 // another host would send students' prompts there.
@@ -36,8 +32,6 @@ export function modelAddressLocked(override?: boolean): boolean {
 export function resolveModelChoice(settings: ModelSettings, options?: { production?: boolean, role?: ModelRole }): ModelChoice {
   const provider = settings.provider.trim().toLowerCase() || 'real'
 
-  if (provider === 'fake') return { kind: 'fake' }
-
   if (provider === 'real') {
     const address = baseUrl(required(settings.baseUrl, 'base URL'))
     if (options?.production && address !== approvedModelAddress) {
@@ -51,7 +45,7 @@ export function resolveModelChoice(settings: ModelSettings, options?: { producti
     }
   }
 
-  throw new Error(`The model provider is "${provider}": name one of ${providers.join(', ')}.`)
+  throw new Error(`The model provider is "${provider}": the only provider is real.`)
 }
 
 function modelNameFor(settings: ModelSettings, role: ModelRole): string {
