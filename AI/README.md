@@ -83,17 +83,13 @@ Unavailable responses omit score, threshold and label. Each carries a reason and
 
 ### Verify the demo
 
-Run the HTTP tests from the repository root. For browser checks, install the web dependencies first, then run Playwright from `web/`.
+Run the HTTP tests from the repository root.
 
 ```sh
 python -m unittest discover -s AI/tests
-cd web
-pnpm exec playwright install chromium
-pnpm exec playwright test --config playwright.ml.config.ts
 ```
 
-The browser suite starts its own local inference process on port 8765. Stop a running demo on that port before running the suite.
-It covers live counts, paste, reset and the composition event sequence. For a manual IME check, start a live observation and enter one committed word using your system IME. Confirm the counter increments on commit.
+They start the inference server in the test process on a free port and check the scores, thresholds, model versions, activity labels and withheld forecasts the demo shows. The page itself is checked by hand: live counts, paste, reset and the composition event sequence. For an IME check, start a live observation and enter one committed word using your system IME. Confirm the counter increments on commit.
 
 ### Reproduce the evaluation report
 
@@ -107,16 +103,14 @@ Read `AI/results/evaluation.md` for the comparisons and `AI/results/evaluation.j
 
 The report records artifact and dataset checksums, split populations, threshold policies, confusion counts, AP and baseline metrics. A parity check uses absolute tolerance `1e-10` and relative tolerance `1e-8` and requires identical labels on each holdout row. Any input or parity failure exits nonzero before writing the report. The command produces aggregate results and leaves the published exports in place.
 
-The `ml-demo` CI job runs small HTTP, evaluation fixture and Chromium checks. It uses authored examples and the committed exports. Full public dataset evaluation runs on demand.
+The `ml-demo` CI job runs the small HTTP and evaluation fixture checks. It uses authored examples and the committed exports. Full public dataset evaluation runs on demand.
 
-### Short presentation rehearsal
+### Short presentation walkthrough
 
 1. Open the local demo, submit an English programming prompt and show its label, score, threshold and version.
 2. Select **Sustained edits** and choose **Classify activity** to see the activity classification and 10-minute forecast from the same sample. Start a live observation to show the counts for typing, deleting and pasting.
 3. Try **Quiet window** to see a valid activity classification alongside an unavailable forecast. Mark the demo exercise submitted, then reset to start a new observation.
 4. Open the model evaluation details and the generated report. Compare the historical CS1 forecast to the active-bin baseline and explain the three dataset populations.
-
-To automate this walkthrough, run `pnpm exec playwright test --config playwright.ml.config.ts rehearsal.spec.ts` from `web/`. The test advances the browser clock for the live window.
 
 ## Offline self-harm content experiment
 

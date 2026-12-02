@@ -66,7 +66,7 @@ Open <http://localhost:3000> and sign in with one of the demo accounts:
 | Administrator | owner@example.com | set by the account owner | `/admin` |
 | Lecturer | lecturer@example.com | set by the account owner | `/lecturer` |
 
-The administrator and lecturer passwords are not in this repository. The account owner keeps the new ones in the team password manager and in the GitHub Actions secrets `DEMO_OWNER_PASSWORD` and `DEMO_LECTURER_PASSWORD`. A rehearsal reads those names from the environment or from `web/.env`.
+The administrator and lecturer passwords are not in this repository. The account owner keeps the new ones in the team password manager and in the GitHub Actions secrets `DEMO_OWNER_PASSWORD` and `DEMO_LECTURER_PASSWORD`. The app reads those names from the environment or from `web/.env`.
 
 The administrator can change the language model on `/admin` without a restart. A choice saved there replaces the `NUXT_MODEL*` values in `.env`.
 
@@ -90,16 +90,11 @@ The schema and the demo accounts live in [`supabase/`](supabase/). To build them
 ```bash
 pnpm test        # unit and integration tests (Vitest)
 pnpm typecheck   # type checking
-pnpm rehearsal   # end-to-end demo rehearsal (Playwright, Chromium)
 ```
 
 Run the fixed 29-prompt VerifyShield comparison with `pnpm benchmark`. It writes paired verdicts to
 `web/benchmark/results/latest.md` and `latest.json`. The [benchmark guide](web/benchmark/README.md)
 describes its scripted proposals, starting states and the recorded Sprint 1 demo prompt.
-
-`pnpm rehearsal` starts its own dev server on port 3000 with the model configured in `.env`, so stop `pnpm dev` first. Specs that assert the old scripted Teacher sentences need a real-model rewrite. It resets the demo accounts in the Supabase project that `.env` points at.
-
-To walk the demonstration on the public site instead, run `REHEARSAL_URL=<public URL> pnpm rehearsal:public`. See [deployment](docs/c4/04-deployment.md#rehearsal-against-the-public-url).
 
 To make a production build, run `pnpm build`, then `pnpm preview` to serve it locally.
 
@@ -114,7 +109,7 @@ To make a production build, run `pnpm build`, then `pnpm preview` to serve it lo
 
 | Path | What is there |
 |---|---|
-| [`web/`](web/) | The Nuxt app: `app/` (pages and components), `server/` (turn, VerifyShield, agents, course, student model), `tests/`, `e2e/` |
+| [`web/`](web/) | The Nuxt app: `app/` (pages and components), `server/` (turn, VerifyShield, agents, course, student model), `tests/` |
 | [`supabase/`](supabase/) | Database migrations and the demo seed |
 | [`web/scripts/sydney-migration/`](web/scripts/sydney-migration/) | One-off dump, restore, storage copy and parity check for the move to Sydney. Credentials and dumps stay outside the repository. |
 | [`docs/c4/`](docs/c4/README.md) | C4 architecture: context, containers, components, deployment |

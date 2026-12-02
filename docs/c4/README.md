@@ -71,8 +71,8 @@ Components are ordered the way a request travels through them (server) or the wa
 
 ## How the component diagrams were checked
 
-Level 3 relationships come from the real `import` statements in `web/server`, `web/shared`, `web/app`, `web/tests`
-and `web/e2e`: 553 runtime imports inside the repo (496 relative and 57 through a Nuxt alias such as `#shared/turn` or
+Level 3 relationships come from the real `import` statements in `web/server`, `web/shared`, `web/app` and
+`web/tests`: 503 runtime imports inside the repo (446 relative and 57 through a Nuxt alias such as `#shared/turn` or
 `~/drafts/store`), 0 unresolved. Type-only imports are erased at build time, so each component's "Verified" section
 lists its type-only importers in a table instead of drawing them. Where there is no import, the link is drawn
 thick and the file that creates it is named in that section. Each component file ends with the importers and tests

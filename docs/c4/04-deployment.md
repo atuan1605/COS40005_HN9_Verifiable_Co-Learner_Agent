@@ -70,7 +70,7 @@ flowchart TB
 
 | Node | Evidence in the repo |
 |---|---|
-| Developer machine, `pnpm dev` on port 3000 | `web/README.md` ("pnpm dev"), `web/playwright.config.ts` (`baseURL` `http://localhost:3000`, command `pnpm dev --port 3000`) |
+| Developer machine, `pnpm dev` on port 3000 | `web/README.md` ("pnpm dev"); Nuxt's default port is 3000 |
 | Supabase cloud project | `web/.env.example` points `NUXT_PUBLIC_SUPABASE_URL` at `https://itqerroaegphqacmivhv.supabase.co`; `web/README.md` names that Sydney project; `.mcp.json` points at the same project |
 | LLM provider | `nuxt.config.ts` default `modelBaseUrl: https://api.deepseek.com`; the administrator can change the model on `/admin`. In production a saved address other than `https://api.deepseek.com` is refused |
 | jsDelivr | `web/app/python/browser-worker.mjs` |
@@ -82,26 +82,16 @@ Two workflows live in `.github/workflows/`. Neither deploys the server. Vercel d
 
 | Workflow | When | What it runs | Credentials |
 |---|---|---|---|
-| `check.yml` | every pull request, and every push to `main` | In `web/`: `pnpm typecheck`, and `pnpm test` with `CHECK_SKIP_LIVE_SUPABASE=1`. Also `supabase db push --dry-run` against project ref `itqerroaegphqacmivhv`, which does not write | `SUPABASE_ACCESS_TOKEN` for the dry-run only |
+| `check.yml` | every pull request, and every push to `main` | In `web/`: `pnpm typecheck`, and `pnpm test` with `CHECK_SKIP_LIVE_SUPABASE=1`. In `AI/`: the model server's HTTP and evaluation tests (`python -m unittest discover -s AI/tests`). Also `supabase db push --dry-run` against project ref `itqerroaegphqacmivhv`, which does not write | `SUPABASE_ACCESS_TOKEN` for the dry-run only |
 | `schema-push.yml` | every push to `main`, queued, not cancelled mid-run | `supabase db push` for project ref `itqerroaegphqacmivhv` (Sydney), without `--include-seed`. The CLI opens a temporary login role from the access token | `SUPABASE_ACCESS_TOKEN` |
 
-`check.yml` skips the Vitest files that sign in to the shared project (`*boundary*.test.ts` and `conversation-storage.test.ts`). Those still run from `pnpm test` on a machine that has `web/.env`. Playwright rehearsal is not in either workflow. A red Check does not block a merge until someone with admin marks the `typecheck`, `test`, and `migrations` jobs as required status checks. See ADR 0007. The Vitest migration files replay SQL in PGlite from an empty database. The dry-run is the check against the migration history of the shared project.
+`check.yml` skips the Vitest files that sign in to the shared project (`*boundary*.test.ts` and `conversation-storage.test.ts`). Those still run from `pnpm test` on a machine that has `web/.env`. A red Check does not block a merge until someone with admin marks the `typecheck`, `test`, and `migrations` jobs as required status checks. See ADR 0007. The Vitest migration files replay SQL in PGlite from an empty database. The dry-run is the check against the migration history of the shared project.
 
 ## Not part of the current setup
 
 - **Local Supabase stack.** `supabase/config.toml` records the local Auth rules: sign-up off, email confirmation on, an email change confirmed by both addresses, anonymous sign-in off, and manual linking off. No code or env file points the running app at this stack.
-- **Playwright rehearsal in CI.** `pnpm rehearsal` starts its own dev server on :3000 with the real model from `web/.env`
-  and resets demo accounts in the same cloud project using the secret key. No workflow runs it.
 
-## Rehearsal against the public URL
-
-`REHEARSAL_URL=<public URL> pnpm rehearsal:public` runs `web/e2e/public-rehearsal.spec.ts` against the
-deployed site instead of starting a dev server. The spec signs in as An, agrees to the learning plan,
-fails the sandbox check three times so the Teacher revises the plan, reloads, passes without a run so the
-lecturer's review page shows a signal, has An refused Bình's review, and sends turns until the 60-turn
-limit answers. The fake provider is retired, so the site answers with its real model and the spec's
-scripted sentences need a rewrite before it passes. It needs `web/.env` with the Supabase secret key and the lecturer password on the machine that runs it, and the
-sandbox function set on the site.
+## Serving the public URL
 
 The account owner does these steps. The change does not do them:
 

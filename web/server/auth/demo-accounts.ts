@@ -3,7 +3,7 @@ import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 // seededEvidence marks the account whose evidence ledger the seed fills, so a
-// rehearsal that clears what the demo students did leaves it alone.
+// reset that clears what the demo students did leaves it alone.
 export const demoAccounts = [
   {
     email: 'an@example.com',

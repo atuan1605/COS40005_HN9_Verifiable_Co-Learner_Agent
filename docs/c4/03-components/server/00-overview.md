@@ -3,8 +3,8 @@
 > [C4 index](../../README.md) / Level 3: Components / Turn and admin server
 
 Component-level view of `web/server/` and `web/shared/`. Every arrow below was checked against a real
-`import` statement (script over `web/server`, `web/shared`, `web/app`, `web/tests`, `web/e2e`: 553 runtime imports
-inside the repo — 496 relative and 57 through a Nuxt alias — 0 unresolved).
+`import` statement (script over `web/server`, `web/shared`, `web/app`, `web/tests`: 503 runtime imports
+inside the repo — 446 relative and 57 through a Nuxt alias — 0 unresolved).
 
 Legend: solid arrow = runtime import (the code is called). Thick arrow = runtime link with no import (HTTP call).
 Blue = component in this server, grey = another container, brown = external, teal = database.
@@ -149,7 +149,7 @@ argument, so the move set is known only to agents.
 
 ## Not imported by any runtime code
 
-- `web/server/auth/demo-accounts.ts`: imported only by 6 tests and 6 files under `web/e2e/`. `supabase/seed.sql` repeats the same accounts by hand (its header comment says to keep them aligned).
+- `web/server/auth/demo-accounts.ts`: imported only by 12 tests. `supabase/seed.sql` repeats the same accounts by hand (its header comment says to keep them aligned).
 - `web/server/python/node-runner.ts` and `node-worker.mjs`: imported only by `web/tests/python-runner.test.ts`. See [web-app/05-python-runner.md](../web-app/05-python-runner.md).
 
 ## Nitro and Nuxt auto-imports (no import statement)

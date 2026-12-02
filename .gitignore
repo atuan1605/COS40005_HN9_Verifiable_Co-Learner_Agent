@@ -14,4 +14,3 @@ infra/sandbox/backend.hcl
 
 node_modules/
 .pnpm-store/
-.playwright/
