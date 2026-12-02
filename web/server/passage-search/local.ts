@@ -54,7 +54,7 @@ export function createLocalPassageSearch(options: { directory?: string, embed?: 
       }
 
       const identified = identifyPassages(document, passages)
-      const rows = []
+      const rows: (typeof identified[number] & { documentKey: string, page: number, vector: number[] })[] = []
       for (let offset = 0; offset < identified.length; offset += 16) {
         const batch = identified.slice(offset, offset + 16)
         const vectors = await embed(batch.map(passage => passage.text), 'passage')

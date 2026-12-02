@@ -32,9 +32,9 @@ function markdownSections(source: string, title: string): PassageContent[] {
     }
     const atx = !fence && line.match(/^ {0,3}#{1,6}\s+(.+)$/)?.[1]?.replace(/\s+#+\s*$/, '').trim()
     const previous = lines.at(-1)?.trim()
-    const setext = canUnderline && previous && /^ {0,3}(=+|-+)\s*$/.test(line)
+    const setext: boolean = canUnderline && Boolean(previous) && /^ {0,3}(=+|-+)\s*$/.test(line)
     if (atx) startSection(atx)
-    else if (setext) {
+    else if (setext && previous) {
       lines.pop()
       startSection(previous)
     }

@@ -37,7 +37,7 @@ export async function ingestDocuments(options: IngestOptions) {
   await mkdir(directory, { recursive: true })
   // Keep the local index commit and the matching metadata write in the same
   // order across CLI processes using this corpus.
-  const release = await lock(directory)
+  const release = await lock(directory, { lockfilePath: resolve(directory, '.ingest.lock') })
   try {
     return await ingestManifest(options, directory)
   }
