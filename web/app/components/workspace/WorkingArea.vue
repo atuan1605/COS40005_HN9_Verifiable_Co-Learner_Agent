@@ -5,8 +5,9 @@ import MaterialBlocks from './MaterialBlocks.vue'
 import PracticePanel from './PracticePanel.vue'
 import QuizPanel from './QuizPanel.vue'
 
-const props = defineProps<{
+const props = withDefaults(defineProps<{
   area: WorkingAreaView
+  exerciseSubmitted?: boolean
   // The Teacher's plan for this module, once there is one.
   plan?: LearningPlanView | null
   planStarting?: boolean
@@ -23,7 +24,9 @@ const props = defineProps<{
   selectingExerciseId?: string
   floating?: boolean
   expanded?: boolean
-}>()
+}>(), {
+  exerciseSubmitted: undefined,
+})
 
 const emit = defineEmits<{
   selectExercise: [exerciseId: string]
@@ -198,6 +201,7 @@ watch(() => props.mode, (mode) => {
           :key="area.moduleId"
           :module-id="area.moduleId"
           :exercise="area.exercise"
+          :exercise-submitted="exerciseSubmitted"
           :exercises="area.exercises"
           :student-id="studentId"
           :active="shownMode === 'practice'"

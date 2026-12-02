@@ -34,6 +34,8 @@ flowchart LR
     qz["<b>QuizPanel</b><br/>Three questions, result<br/>once answered"]:::comp
     pp["<b>PracticePanel</b><br/>Run, Submit, results"]:::comp
     pe["<b>PythonEditor</b>"]:::comp
+    pm["<b>PromptMlCheck</b><br/>English draft check"]:::comp
+    ps["<b>PracticeMlSignals</b><br/>Editor observation and results"]:::comp
     px["<b>PythonExample</b>"]:::comp
     it["<b>InlineText</b>"]:::comp
   end
@@ -44,6 +46,9 @@ flowchart LR
   drafts["<b>drafts/store.ts</b>"]:::near
   runner["<b>python/runner.ts</b>,<br/>python/browser-runner.ts"]:::near
   hl["<b>python/highlight.ts</b>"]:::near
+  ml["<b>Workspace model scorers</b><br/>workspace/ml-models.ts"]:::near
+  bins["<b>workspace/editor-observation.ts</b>"]:::near
+  weights["<b>Static model artifacts</b><br/>public/ml/"]:::near
   cmpkg["<b>CodeMirror</b><br/>packages"]:::ext
 
   index --> conv
@@ -53,6 +58,8 @@ flowchart LR
   index --> mn
   index --> wa
   conv --> cm
+  conv --> pm
+  pm --> ml
   cm --> ci
   cm -->|"parseChatMarkdown"| chatmd
   rc -->|"createArrangementStore,<br/>layout maths"| arr
@@ -66,6 +73,11 @@ flowchart LR
   mv -->|"videoEmbed"| mats
   qz --> it
   pp --> pe
+  pp --> ps
+  ps --> bins
+  ps --> ml
+  ml --> bins
+  ml ==>|"GET model parameters"| weights
   pp --> it
   pp -->|"createDraftStore,<br/>draftAfterSwitch"| drafts
   pp -->|"RunStopped; dynamic import<br/>of createPythonRunner"| runner
@@ -94,13 +106,17 @@ flowchart LR
 | `StudySuggestionToast.vue` | The non-blocking toast with the one study suggestion: the server's sentence, a button with the server's label, an X and Escape. It closes itself after 10 seconds, pauses while hovered or focused, stops after a failed dismissal, uses a polite live region and never takes focus. Props `suggestion`, `busy`, `error`; emits `close` and `follow`, and `pages/index.vue` dismisses first and then moves the student. Renders no Markdown. |
 | `QuizPanel.vue` | The module's three questions under the materials, four choices each, collapsed behind a "Show quiz" button until the student opens it (the open state is not remembered). A choice on an unanswered question emits `answer`, which the page sends as a `quiz_answer` turn; the server marks it. Once a question is answered, its result (right or wrong, the correct choice, the explanation) comes back in the working area, and the choices lock. After a wrong first answer, the student can use Try again for practice. A correct practice answer resolves the mistakes for that question. The first result still counts toward mastery. |
 | `PracticePanel.vue` | Exercise chips, editor, Run and Submit. Runs code and tests in the Pyodide worker, keeps the draft in `localStorage` per student and exercise, emits `draft`, `run`, `runFinished`, `pasted`, `active`, `running` and `submit`. `runFinished` is the exercise id, the outcome (`completed`, `error`, `stopped` or `failed`) and the error name when a run ends, including a failure, a stop, or the panel going away mid-run, and never the code. `pasted` is the character count of a paste, never the text. `active` is a Run, Stop or Submit click. `running` is true while a run or a check is in progress. |
-| `PythonEditor.vue` | CodeMirror 6 editor bound with `v-model`. Tab accepts the highlighted autocomplete suggestion; with none open Tab moves focus on, so keyboard users are not trapped. A paste emits the character count only. |
+| `PythonEditor.vue` | CodeMirror 6 editor bound with `v-model`. Tab accepts the highlighted autocomplete suggestion; with none open Tab moves focus on, so keyboard users are not trapped. A paste emits its character count for the activity log. The optional practice observation uses separate counts of edit, correction and paste operations from user transactions. |
+| `PromptMlCheck.vue` | Checks the unsent English draft on demand. The result describes the text and clears when the text or module changes. |
+| `PracticeMlSignals.vue` | Collects five-second editor counts in memory when the student starts an observation. Shows experimental scores after two minutes. The first-submission forecast requires a window with an edit or paste and an exercise without a recorded assessment submission. Practice exit, exercise switch and a hidden tab end the observation. |
 | `PythonExample.vue` | Read-only, highlighted code example. A long line scrolls inside the example, not the page. |
 | `MaterialBlocks.vue` | Renders one module's materials in order: text (Markdown), a Python example, an image (URL and alt text, on a white card in both colour modes so a diagram drawn for paper stays readable on ink), or a video. |
 | `MaterialVideo.vue` | A YouTube or Vimeo address is an embedded player. Any other address is a link with the video's title. |
 | `InlineText.vue` | Shows backtick spans as inline code. It has its own small parser; it does not use `chat-markdown.ts`. |
 
 `ConversationPanel.vue` shows `Running tests…` for a Submission and `Co-learner is talking to Teacher…` during analysis before the Teacher's writing indicator. `WorkingArea.vue` shows the applicable progress beside Practice or the Quiz on phones. The state or stream error clears the progress messages.
+
+Both experimental model controls run in the browser. The only model requests load static parameters. The turn state tells Practice whether the current exercise has a recorded assessment, including a failed assessment, using its existing evidence.
 
 ## Verified imports
 

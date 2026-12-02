@@ -4,9 +4,11 @@ import { bubbleClass, eventClass, nameClass, portraitClass, portraitSrc } from '
 import { dateMessages } from '~/workspace/conversation-dates'
 import BusySpinner from '../BusySpinner.vue'
 import ChatMarkdown from './ChatMarkdown.vue'
+import PromptMlCheck from './PromptMlCheck.vue'
 
 const props = defineProps<{
   messages: ConversationMessage[]
+  moduleId: string
   displayName: string
   trace: TurnTrace | null
   sending: boolean
@@ -419,6 +421,7 @@ watch(() => props.sending, (sending) => {
           </span>
         </button>
       </div>
+      <PromptMlCheck :key="moduleId" :text="text" :disabled="sending" />
       <p
         v-if="notice"
         role="status"

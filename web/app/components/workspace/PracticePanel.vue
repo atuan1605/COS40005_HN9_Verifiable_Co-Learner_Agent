@@ -4,11 +4,13 @@ import { createDraftStore, draftAfterSwitch } from '~/drafts/store'
 import { RunStopped, type PythonRunner, type RunResult, type TestReport } from '~/python/runner'
 import BusySpinner from '../BusySpinner.vue'
 import InlineText from './InlineText.vue'
+import PracticeMlSignals from './PracticeMlSignals.vue'
 import PythonEditor from './PythonEditor.vue'
 
-const props = defineProps<{
+const props = withDefaults(defineProps<{
   moduleId: string
   exercise: CurrentExercise
+  exerciseSubmitted?: boolean
   exercises: readonly ExerciseChoice[]
   studentId: string
   active: boolean
@@ -17,7 +19,9 @@ const props = defineProps<{
   selectingExerciseId?: string
   selectError: string
   submitting: boolean
-}>()
+}>(), {
+  exerciseSubmitted: undefined,
+})
 
 const emit = defineEmits<{
   selectExercise: [exerciseId: string]
@@ -33,6 +37,7 @@ const emit = defineEmits<{
 const drafts = createDraftStore(localStorage, props.studentId)
 const moduleId = props.moduleId
 const draft = ref(drafts.read(props.exercise.id) ?? props.exercise.starterCode)
+const practiceMl = useTemplateRef('practiceMl')
 const status = ref<'idle' | 'loading' | 'running' | 'checking' | 'stopped' | 'failed'>('idle')
 const outcome = ref<RunResult | null>(null)
 const submission = ref<TestReport | null>(null)
@@ -271,6 +276,7 @@ function onStop() {
           v-model="draft"
           :active="active"
           @pasted="emit('pasted', $event)"
+          @edited="practiceMl?.record($event)"
         />
       </div>
     </div>
@@ -304,6 +310,15 @@ function onStop() {
         @click="onStop"
       />
     </div>
+
+    <PracticeMlSignals
+      v-if="exerciseSubmitted !== undefined"
+      :key="exercise.id"
+      ref="practiceMl"
+      :active="active && !selecting"
+      :already-submitted="exerciseSubmitted"
+      :submitting="submitting || status === 'checking'"
+    />
 
     <div aria-live="polite">
       <p

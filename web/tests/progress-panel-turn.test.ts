@@ -43,6 +43,16 @@ function session() {
 }
 
 describe('the progress panel in the turn', () => {
+  it('marks a recorded failed submission for the current exercise after reopening', async () => {
+    const { submit, open } = session()
+    expect((await open()).currentExerciseSubmitted).toBe(false)
+
+    const submitted = await submit(misquoted, failing)
+    expect(submitted.currentExerciseSubmitted).toBe(true)
+    expect(submitted.progress.completedExercises).toEqual([])
+    expect((await open()).currentExerciseSubmitted).toBe(true)
+  })
+
   it('shows no completed exercise before anything is passed', async () => {
     const { submit } = session()
 

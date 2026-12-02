@@ -13,6 +13,14 @@ Open [the local demo](http://127.0.0.1:8765). Enter an English prompt and choose
 
 The process loads the committed numeric exports using the task and SHA-256 in each manifest. It starts from CPU parameters already trained offline. Serving requires no training, dataset download, model provider or application credentials. Requests remain on loopback. The service neither logs submitted text nor stores inputs. If the port is in use, run `python AI/serve-models.py --port 8766` and open the printed address.
 
+## In the student workspace
+
+In **Study → Chat**, type an English message and choose **Check English draft** to score it before sending. In **Study → Practice**, choose **Observe for 2 minutes**, then edit in the Python editor. The editor score describes an editing pattern. The first-submission score is available when the exercise has no recorded assessment and the full window includes an edit or paste.
+
+The workspace runs both controls in the browser using the trained parameters in `web/public/ml/`. The editor observation passes aggregate counts to the local scorers. Scores are experimental and uncalibrated for classroom use. Sending a chat message or submitting code follows the existing application flow.
+
+When the research artifacts change, run `python AI/export-web-models.py` from the repository root using the research dependencies. It checks the manifests and repackages the parameters for the browser. The web build uses the committed assets directly.
+
 ### Classify editor activity
 
 Choose **Start live observation**, then type, delete or paste in the demo editor. After two minutes, choose **Classify activity**. The request uses the latest 24 complete five-second bins. **Reset observation** clears the counts and restarts the clock. Switching away from the tab discards the observation to preserve complete coverage. Choose a labelled **Synthetic sample** to try a complete window immediately.

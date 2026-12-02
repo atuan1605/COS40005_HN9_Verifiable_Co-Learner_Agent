@@ -1765,6 +1765,9 @@ function composeState(
     weakSpots: weakSpotTexts(weakSpotCards),
     weakSpotCards,
     progress: presentedProgress(placement.course, pattern),
+    currentExerciseSubmitted: pattern.exerciseAttempts.some(
+      item => item.exerciseId === placement.exercise.id && item.attempts > 0,
+    ),
     learningPlan,
     studySuggestion,
     workingArea: {

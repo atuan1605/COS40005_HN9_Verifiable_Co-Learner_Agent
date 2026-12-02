@@ -266,6 +266,8 @@ export interface RedrawState {
   // Where the mark on every mastery bar sits, from the course spec.
   masteryThreshold: number
   workingArea: WorkingAreaView
+  // Whether a passing or failing assessment is recorded for this exercise.
+  currentExerciseSubmitted?: boolean
   conversation: ConversationMessage[]
   // The learning pattern's weak spots in plain words, so the student knows what to work on.
   weakSpots: readonly string[]

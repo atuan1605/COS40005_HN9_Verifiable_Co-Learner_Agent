@@ -38,6 +38,7 @@ flowchart LR
   pages ==>|"auto-registered"| home
   pages ==>|"/turn, /api/student, /api/admin,<br/>/api/admin/security-suite,<br/>/api/admin/security-run, /api/lecturer"| server
   ws -->|"drafts/store, mindmap/arrangement,<br/>workspace/chat-markdown,<br/>workspace/message-style,<br/>workspace/conversation-dates"| helpers
+  ws -->|"workspace model scoring<br/>and editor observation"| helpers
   ws -->|"videoEmbed"| shared
   ws -->|"python/runner, dynamic<br/>python/browser-runner"| py
   mw -->|"workspace/layout, staff/landing"| helpers

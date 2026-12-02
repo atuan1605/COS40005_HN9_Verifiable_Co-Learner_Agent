@@ -1373,6 +1373,7 @@ function initialsOf(name: string): string {
         <WorkingArea
           v-show="!syllabusOpen"
           :area="workspace.workingArea"
+          :exercise-submitted="workspace.currentExerciseSubmitted"
           :plan="workspace.learningPlan"
           :plan-starting="planStarting"
           :mode="workingMode"
@@ -1460,6 +1461,7 @@ function initialsOf(name: string): string {
         />
         <ConversationPanel
           v-if="layout === 'study'"
+          :module-id="workspace.workingArea.moduleId"
           :messages="workspace.conversation"
           :display-name="workspace.displayName"
           :portrait-url="portraitUrl"

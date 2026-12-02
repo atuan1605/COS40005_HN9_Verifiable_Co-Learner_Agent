@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import type { EditorCounts } from '~/workspace/editor-observation'
+
 const code = defineModel<string>({ required: true })
 
 const props = defineProps<{
@@ -7,6 +9,7 @@ const props = defineProps<{
 
 const emit = defineEmits<{
   pasted: [characters: number]
+  edited: [counts: EditorCounts]
 }>()
 
 const host = ref<HTMLElement | null>(null)
@@ -15,7 +18,7 @@ let measureObserver: ResizeObserver | null = null
 let alive = true
 
 onMounted(async () => {
-  const [{ EditorView, basicSetup }, { python }, { EditorState, Prec }, { indentUnit }, { keymap }, { acceptCompletion }, { pythonHighlighting, pythonHighlightColours }] = await Promise.all([
+  const [{ EditorView, basicSetup }, { python }, { EditorState, Prec, Transaction }, { indentUnit }, { keymap }, { acceptCompletion }, { pythonHighlighting, pythonHighlightColours }] = await Promise.all([
     import('codemirror'),
     import('@codemirror/lang-python'),
     import('@codemirror/state'),
@@ -47,7 +50,25 @@ onMounted(async () => {
           autocorrect: 'off',
         }),
         EditorView.updateListener.of((update) => {
-          if (alive && update.docChanged) code.value = update.state.doc.toString()
+          if (!alive || !update.docChanged) return
+          code.value = update.state.doc.toString()
+          if (!props.active) return
+          for (const transaction of update.transactions) {
+            if (!transaction.docChanged) continue
+            const event = transaction.annotation(Transaction.userEvent)?.split('.')[0]
+            if (transaction.isUserEvent('input.paste')) {
+              emit('edited', { edits: 0, corrections: 0, pastes: 1 })
+              continue
+            }
+            if (event !== 'input' && event !== 'delete' && event !== 'undo' && event !== 'redo') continue
+            let removed = false
+            let inserted = false
+            transaction.changes.iterChangedRanges((fromBefore, toBefore, fromAfter, toAfter) => {
+              removed ||= fromBefore < toBefore
+              inserted ||= fromAfter < toAfter
+            })
+            emit('edited', { edits: Number(removed) + Number(inserted), corrections: Number(removed), pastes: 0 })
+          }
         }),
         EditorView.domEventHandlers({
           paste(event) {
