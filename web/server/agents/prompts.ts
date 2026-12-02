@@ -57,6 +57,7 @@ export const teacherPlanInstructions = [
   'approach takes an exercise id and asks the student to write their approach to it in plain words before coding; try takes the same exercise id and asks them to run their approach. Put approach before try.',
   'review_mistakes takes an empty ref and asks the student to revisit the unresolved mistakes in this module. Include it only when the learning pattern lists this module as a weak spot.',
   'When the Planning brief lists a finding a step rests on, give that step a reason: a short sentence in the student\'s words, and the id of that finding. Use only finding ids the prompt lists.',
+  'A materials step may carry a reading: the id of one passage the Planning brief names. Put a reading on no other kind of step, and never name a passage the brief does not list.',
   'Use only ids listed in the prompt.',
   'Choose a route for this student: use their learning pattern, and leave room for practice.',
   'Every step must point at the current module.',
@@ -229,7 +230,7 @@ function planningBriefLines(context: TeacherContext): string[] {
     ...(context.planningBrief.findings.length === 0
       ? ['none']
       : context.planningBrief.findings.map(finding =>
-          `${finding.id}: ${finding.text} (module ${finding.moduleId})`)),
+          `${finding.id}: ${finding.text} (module ${finding.moduleId}${finding.record.startsWith('passage:') ? `, passage ${finding.record.slice('passage:'.length)}` : ''})`)),
   ]
 }
 

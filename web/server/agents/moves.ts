@@ -20,6 +20,10 @@ export const planStepSchema = z.object({
     findingId: z.string().min(1),
     text: z.string().min(1),
   }).optional(),
+  // A passage to read, on a materials step only, naming a passage of the
+  // Planning brief. The VerifyShield drops a reading on any other step or
+  // naming any other passage.
+  reading: z.object({ passageId: z.string().min(1) }).optional(),
 })
 
 // Every move an agent may propose. Which agent may make which is not a matter for the schema: the

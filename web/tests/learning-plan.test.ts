@@ -63,8 +63,8 @@ describe('planView', () => {
       revision: 1,
       agreed: false,
       steps: [
-        { id: 'materials', title: 'Read the module materials', current: false, done: false, reason: null },
-        { id: 'exercise:sum_of_a_list', title: 'Practise: Sum of a list', current: true, done: false, reason: null },
+        { id: 'materials', title: 'Read the module materials', current: false, done: false, reason: null, reading: null },
+        { id: 'exercise:sum_of_a_list', title: 'Practise: Sum of a list', current: true, done: false, reason: null, reading: null },
       ],
       currentStep: 1,
     })
@@ -84,6 +84,7 @@ describe('planView', () => {
       current: true,
       done: false,
       reason: null,
+      reading: null,
     })
   })
 
@@ -102,6 +103,7 @@ describe('planView', () => {
         current: true,
         done: false,
         reason: 'Sum of a list was missed twice.',
+        reading: null,
       },
     ])
   })
@@ -125,7 +127,7 @@ describe('planView', () => {
       currentStep: 1,
     }), module)
     expect(viewed.steps).toEqual([
-      { id: 'exercise:sum_of_a_list', title: 'Practise: Sum of a list', current: true, done: false, reason: null },
+      { id: 'exercise:sum_of_a_list', title: 'Practise: Sum of a list', current: true, done: false, reason: null, reading: null },
     ])
   })
 })

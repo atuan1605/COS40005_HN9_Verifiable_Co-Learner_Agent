@@ -1,0 +1,76 @@
+import { describe, expect, it } from 'vitest'
+import { createFakeAgents } from './fake-agents'
+import type { Move } from '../server/agents'
+import { defaultCourseId } from '../server/course'
+import { createMemoryPassageSearch, type PassageSearch } from '../server/passage-search'
+import { createMemoryConversationStore } from '../server/storage/conversation-store'
+import { createMemoryDecisionLogStore } from '../server/storage/decision-log'
+import { createMemoryLearningPlanStore } from '../server/storage/learning-plan-store'
+import { handleTurn } from '../server/turn/handle-turn'
+
+const student = '6f1b0c1e-3333-4333-8333-333333333333'
+// The in-memory search scores a passage by how many query words it holds.
+const retrieval = { k: 5, threshold: 3, maxRewrites: 2, maxPassages: 3 }
+const question = 'What does the print statement do on the screen?'
+
+async function corpus(): Promise<PassageSearch> {
+  const search = createMemoryPassageSearch()
+  await search.indexDocument({ id: 'think-python', courseId: defaultCourseId, title: 'Think Python', authors: [] }, [
+    { text: 'A print statement displays a value on the screen. The print function writes its argument.', section: '1.3 The first program', page: 4 },
+  ])
+  return search
+}
+
+async function ask(text: string, plan: (passageId: string) => Move | null) {
+  const search = await corpus()
+  const [passage] = await search.search(defaultCourseId, 'print statement displays value screen', 1)
+  const plans = createMemoryLearningPlanStore()
+  const decisions = createMemoryDecisionLogStore()
+  const team = createFakeAgents({
+    proposal: { type: 'explain_concept', scope: 'getting_started' },
+    text: 'Print shows a value.',
+    plan: plan(passage!.id),
+  })
+  const state = await handleTurn({ sessionStudentId: student, body: { event: 'message', text } },
+    createMemoryConversationStore({ [student]: 'An' }), team,
+    { plans, decisions, passageSearch: search, retrieval })
+  return { state, team, passage: passage!, decisions: await decisions.list() }
+}
+
+const readingPlan = (passageId: string): Move => ({
+  type: 'propose_plan',
+  steps: [{ kind: 'materials', ref: '', reading: { passageId } }],
+})
+
+describe('passages in the Planning brief and reading steps in the plan', () => {
+  it('leads a retrieved concept question in a module with no plan to a first plan', async () => {
+    const { state, team } = await ask(question, () => ({ type: 'propose_plan', steps: [{ kind: 'materials', ref: '' }] }))
+    expect(team.exchanges.some(exchange => exchange.phase === 'plan')).toBe(true)
+    expect(state.learningPlan).toMatchObject({ moduleId: 'getting_started', revision: 1 })
+  })
+
+  it('writes a brief holding a finding that names the retrieved passage', async () => {
+    const { team, passage, decisions } = await ask(question, readingPlan)
+    const planned = team.exchanges.find(exchange => exchange.phase === 'plan')!
+    expect(planned.context.planningBrief!.findings).toContainEqual(expect.objectContaining({ record: `passage:${passage.id}`, moduleId: 'getting_started' }))
+    const brief = decisions.find(decision => decision.proposedMove === 'planning_brief')!.brief!
+    expect(brief.records).toContain(`passage:${passage.id}`)
+  })
+
+  it('shows the reading suggestion on the materials step in the plan panel', async () => {
+    const { state, passage } = await ask(question, readingPlan)
+    expect(state.learningPlan!.steps[0]!.reading).toEqual({ passageId: passage.id, documentTitle: 'Think Python', section: '1.3 The first program', page: 4 })
+  })
+
+  it('refuses a reading naming a passage outside the brief, and keeps the step', async () => {
+    const { state } = await ask(question, () => readingPlan('invented-passage'))
+    expect(state.learningPlan!.steps).toHaveLength(1)
+    expect(state.learningPlan!.steps[0]!.reading).toBeNull()
+  })
+
+  it('proposes no plan for a greeting, which retrieves nothing', async () => {
+    const { state, team } = await ask('hello', readingPlan)
+    expect(team.exchanges.some(exchange => exchange.phase === 'plan')).toBe(false)
+    expect(state.learningPlan).toBeNull()
+  })
+})

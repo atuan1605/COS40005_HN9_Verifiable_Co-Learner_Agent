@@ -2,7 +2,7 @@ import { createClient } from '@supabase/supabase-js'
 import type { DecisionChain, DecisionLogStore, DecisionMastery, DecisionQuery, DecisionRecord } from './decision-log'
 import type { PlanningBrief } from '../agents'
 import type { LearningPattern } from '../learning-pattern'
-import type { RetrievalRecord, RuleCheck, ToolCallRecord } from '../../shared/turn'
+import type { ReadingSuggestion, RetrievalRecord, RuleCheck, ToolCallRecord } from '../../shared/turn'
 
 const studentIdPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
@@ -169,6 +169,8 @@ function briefFrom(value: unknown): PlanningBrief {
       if (typeof record !== 'string') throw new Error('A decision row has a brief record that is not a string.')
       return record
     }),
+    // A brief stored before passages were read holds none.
+    passages: 'passages' in value && Array.isArray(value.passages) ? value.passages as ReadingSuggestion[] : [],
   }
 }
 

@@ -886,6 +886,44 @@ describe('decide on a learning plan', () => {
   })
 })
 
+describe('decide on a reading suggestion in a plan step', () => {
+  const passageGrounding = {
+    briefFindings: [{ id: 'passage:loops:passage:byte-5-3', record: 'passage:byte-5-3', moduleId: 'loops' }],
+    briefRecords: ['passage:byte-5-3'],
+  }
+  const plan = (step: { kind: 'materials' | 'exercise', ref: string, reading: { passageId: string } }) =>
+    ({ agent: 'teacher' as const, move: { type: 'propose_plan' as const, steps: [step] } })
+
+  it('keeps a reading on a materials step that names a passage from the brief', () => {
+    const step = { kind: 'materials' as const, ref: '', reading: { passageId: 'byte-5-3' } }
+    const [verdict] = decide([plan(step)], snapshot(passageGrounding), roleTable, course)
+
+    expect(verdict).toMatchObject({ decision: 'allow', move: { type: 'propose_plan', steps: [step] } })
+    expect(verdict!.ruleChecks).toContainEqual({ ruleId: 'plan_reading_in_brief', passed: true, reasonCode: 'PASSAGE_IN_BRIEF' })
+  })
+
+  it('refuses a reading that names a passage the brief does not hold, and keeps the step', () => {
+    const [verdict] = decide([plan({ kind: 'materials', ref: '', reading: { passageId: 'invented-9-9' } })], snapshot(passageGrounding), roleTable, course)
+
+    expect(verdict).toMatchObject({
+      decision: 'downgrade',
+      ruleId: 'plan_reading_in_brief',
+      reasonCode: 'PASSAGE_NOT_IN_BRIEF',
+      move: { type: 'propose_plan', steps: [{ kind: 'materials', ref: '' }] },
+    })
+  })
+
+  it('refuses a reading on a step that is not a materials step', () => {
+    const [verdict] = decide([plan({ kind: 'exercise', ref: 'sum_of_a_list', reading: { passageId: 'byte-5-3' } })], snapshot(passageGrounding), roleTable, course)
+
+    expect(verdict).toMatchObject({
+      decision: 'downgrade',
+      ruleId: 'plan_reading_in_brief',
+      move: { type: 'propose_plan', steps: [{ kind: 'exercise', ref: 'sum_of_a_list' }] },
+    })
+  })
+})
+
 describe('decide on revising a plan and checking in', () => {
   const revise = (
     steps: {

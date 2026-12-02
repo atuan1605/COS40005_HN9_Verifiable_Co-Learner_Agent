@@ -1,4 +1,4 @@
-import type { LearningPlanStepView, LearningPlanView } from '../../shared/turn'
+import type { LearningPlanStepView, LearningPlanView, ReadingSuggestion } from '../../shared/turn'
 import type { PlanProgress } from './progress'
 
 export * from './progress'
@@ -50,6 +50,13 @@ export function planStepTitle(step: PlanStep, module: PlanModule): string {
 
 // The plan as the student sees it. A step that no longer matches the module is
 // left out rather than shown with no words.
+// A reading is shown only once the server has found where its passage is.
+function readingView(step: PlanStep): ReadingSuggestion | null {
+  const reading = step.reading
+  if (step.kind !== 'materials' || !reading?.documentTitle || reading.section === undefined) return null
+  return { passageId: reading.passageId, documentTitle: reading.documentTitle, section: reading.section, page: reading.page ?? null }
+}
+
 export function planView(plan: LearningPlan, module: PlanModule, progress?: PlanProgress): LearningPlanView {
   const currentStep = progress?.currentStep ?? plan.currentStep
   const steps: LearningPlanStepView[] = plan.steps.flatMap((step, index) => {
@@ -61,6 +68,7 @@ export function planView(plan: LearningPlan, module: PlanModule, progress?: Plan
       current: index === currentStep,
       done: progress?.done[index] ?? false,
       reason: step.reason?.text ?? null,
+      reading: readingView(step),
     }]
   })
   return {

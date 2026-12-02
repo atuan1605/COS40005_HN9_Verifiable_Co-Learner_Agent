@@ -230,6 +230,9 @@ export interface LearningPlanStepView {
   // Why the step is there, in the student's words, or null when the plan or the
   // step carries no grounded reason.
   reason: string | null
+  // On a materials step: the passage of the supplementary documents to read,
+  // as the VerifyShield checked it against the Planning brief, or null.
+  reading: ReadingSuggestion | null
 }
 
 // The Teacher's plan for the module the student opened: proposed until the
