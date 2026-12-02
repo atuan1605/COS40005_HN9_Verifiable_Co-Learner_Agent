@@ -28,6 +28,9 @@ it('replaces a document atomically and searches only the requested course', asyn
       expect.objectContaining({ documentId: 'guide', documentTitle: 'Python Guide', section: 'Iteration', page: 3, text: 'A loop repeats a block.', score: expect.any(Number) }),
     ])
     expect(await reader.search('another', 'loop', 2)).toHaveLength(1)
+    await store.indexDocument(document, [])
+    expect(await reader.search('python', 'loop', 5)).toEqual([])
+    expect(await reader.search('another', 'loop', 2)).toHaveLength(1)
   }
   finally {
     await rm(directory, { recursive: true, force: true })

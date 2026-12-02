@@ -6,10 +6,10 @@ import { createMemoryPassageSearch, ingestDocuments, type DocumentRecord } from 
 
 // A one-page PDF with a bookmark and text. The fixture is generated so the
 // repository contains no supplementary documents.
-function fixturePdf() {
-  const content = 'BT /F1 12 Tf 40 700 Td (A Python loop repeats a block.) Tj ET'
+function fixturePdf(withBookmark = true) {
+  const content = 'BT /F1 20 Tf 40 730 Td (Loops) Tj /F1 12 Tf 0 -30 Td (A Python loop repeats a block.) Tj ET'
   const objects = [
-    '<< /Type /Catalog /Pages 2 0 R /Outlines 6 0 R >>',
+    '<< /Type /Catalog /Pages 2 0 R' + (withBookmark ? ' /Outlines 6 0 R' : '') + ' >>',
     '<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
     '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> >>',
     '<< /Length ' + content.length + ' >>\nstream\n' + content + '\nendstream',
@@ -53,7 +53,7 @@ it('indexes PDF bookmarks and Markdown headings, replaces a document and records
       dataDirectory: directory,
       manifestPath,
       search,
-      tokenizer: { encode: (text: string) => [...text].map(character => character.codePointAt(0)!), decode: (tokens: number[]) => String.fromCodePoint(...tokens) },
+      tokenizer: { encode: (text: string) => [...text].map(character => character.codePointAt(0)!) },
       writeRecord: async (record: DocumentRecord) => { records.set(record.id, record) },
     }
     const first = await ingestDocuments(options)
@@ -70,12 +70,41 @@ it('indexes PDF bookmarks and Markdown headings, replaces a document and records
     expect(records.get('guide')).toMatchObject({ status: 'ready', authors: ['An'], passageCount: 1 })
     expect(records.get('missing')).toMatchObject({ status: 'failed', passageCount: 0 })
 
-    await writeFile(join(docs, 'notes.md'), '# Vòng lặp\nLặp lại một câu lệnh.')
+    await writeFile(join(docs, 'guide.pdf'), fixturePdf(false))
+    await writeFile(join(docs, 'notes.md'), '# C#\n```python\nif ready:\n    print("loop")\n```\n---\n' + 'more details '.repeat(45))
     await ingestDocuments(options)
     expect(await search.search(courseId, 'biến', 1)).toEqual([])
-    expect(await search.search(courseId, 'lặp', 1)).toEqual([expect.objectContaining({ section: 'Vòng lặp' })])
-    expect(records.get('notes')).toMatchObject({ status: 'ready', passageCount: 1 })
+    expect(await search.search(courseId, 'repeats', 1)).toEqual([
+      expect.objectContaining({ documentTitle: 'Python Guide', section: 'Loops', page: 1 }),
+    ])
+    expect(await search.search(courseId, 'ready', 1)).toEqual([
+      expect.objectContaining({ section: 'C#', text: expect.stringContaining('if ready:\n    print("loop")\n```\n---') }),
+    ])
+    expect(records.get('notes')).toMatchObject({ status: 'ready', passageCount: 2 })
     expect(records.size).toBe(3)
+
+    await writeFile(join(docs, 'notes.md'), '')
+    await ingestDocuments(options)
+    expect(await search.search(courseId, 'ready', 1)).toEqual([])
+    expect(records.get('notes')).toMatchObject({ status: 'failed', passageCount: 0 })
+
+    const writingRecord = Promise.withResolvers<void>()
+    const finishRecord = Promise.withResolvers<void>()
+    const ingest = ingestDocuments({
+      ...options,
+      writeRecord: async () => {
+        writingRecord.resolve()
+        await finishRecord.promise
+      },
+    })
+    try {
+      await writingRecord.promise
+      await expect(ingestDocuments(options)).rejects.toMatchObject({ code: 'ELOCKED' })
+    }
+    finally {
+      finishRecord.resolve()
+      await ingest
+    }
   }
   finally {
     await rm(directory, { recursive: true, force: true })

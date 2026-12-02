@@ -1,20 +1,13 @@
-import { documentKey } from './local'
+import { documentKey, identifyPassages } from './passages'
 import type { Passage, PassageSearch } from './types'
 
 export function createMemoryPassageSearch(): PassageSearch {
   const documents = new Map<string, Passage[]>()
   return {
     async indexDocument(document, passages) {
-      if (passages.length === 0) throw new Error('The document contains no passages.')
       const key = documentKey(document)
-      documents.set(key, passages.map((passage, position) => ({
-        ...passage,
-        id: key + ':' + position,
-        documentId: document.id,
-        documentTitle: document.title,
-        courseId: document.courseId,
-        score: 0,
-      })))
+      if (!passages.length) documents.delete(key)
+      else documents.set(key, identifyPassages(document, passages).map(passage => ({ ...passage, score: 0 })))
     },
     async search(courseId, query, limit) {
       if (!Number.isSafeInteger(limit) || limit <= 0 || !query.trim()) return []

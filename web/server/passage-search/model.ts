@@ -3,7 +3,6 @@ import type { Embed } from './types'
 
 export interface PassageTokenizer {
   encode: (text: string) => number[]
-  decode: (tokens: number[]) => string
 }
 
 interface E5 {
@@ -35,7 +34,6 @@ async function createE5(directory: string, download: boolean): Promise<E5> {
   return {
     tokenizer: {
       encode: text => extractor.tokenizer.encode(text, { add_special_tokens: false }),
-      decode: tokens => extractor.tokenizer.decode(tokens, { skip_special_tokens: true }),
     },
     async embed(texts, kind) {
       const embeddings = await extractor(texts.map(text => kind + ': ' + text), { pooling: 'mean', normalize: true })

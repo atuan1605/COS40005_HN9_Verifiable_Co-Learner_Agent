@@ -21,7 +21,7 @@ export interface Passage extends PassageContent {
 }
 
 export interface PassageSearch {
-  // A successful call replaces all passages for this document within its course.
+  // Replaces all passages for this document within its course. An empty list clears it.
   indexDocument: (document: SupplementaryDocument, passages: readonly PassageContent[]) => Promise<void>
   // Results are ordered by decreasing relevance. An absent corpus returns [].
   search: (courseId: string, query: string, limit: number) => Promise<Passage[]>

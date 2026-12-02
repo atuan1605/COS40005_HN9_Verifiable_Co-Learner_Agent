@@ -91,7 +91,7 @@ From `web`, copy `rag-manifest.example.json` to `.rag/manifest.json` and place t
 
 Apply the supplementary documents migration to your configured Supabase project, then run `pnpm rag:ingest`. The command reads the existing `NUXT_PUBLIC_SUPABASE_URL` and `NUXT_SUPABASE_SECRET_KEY` environment settings. The first ingest downloads multilingual-e5-small. LanceDB and the model cache stay under the git-ignored `web/.rag/` folder by default. A failed ingest reports the document and exits with an error. Retry with the same manifest after fixing the failure.
 
-The development server starts without supplementary material and logs a warning when the index is missing. PDF bookmarks supply the section name. Markdown and text have no page number.
+The development server starts without supplementary material and logs a warning when the index is missing. PDF bookmarks or larger visible headings supply section names. Markdown and text have no page number. A failed replacement clears the document's previous passages. The command locks the local corpus while it indexes and records the result.
 
 ## Checking your setup
 
