@@ -156,6 +156,22 @@ describe('revising the plan when the module becomes a weak spot', () => {
     expect(brief?.brief?.findings.map(finding => finding.id)).toContain(reason.findingId)
   })
 
+  it('keeps the reading of an unchanged materials step through a revision', async () => {
+    const reading = { passageId: 'think-python:0', documentTitle: 'Think Python', section: '1.3 The first program', page: 4 }
+    const withReading: PlanStep[] = [{ kind: 'materials', ref: '', reading }, { kind: 'exercise', ref: 'say_hello' }]
+    const keep: FakeAgentScript<TeacherContext> = {
+      proposal: { type: 'revise_plan', steps: [{ kind: 'materials', ref: '', reading: { passageId: reading.passageId } }, { kind: 'exercise', ref: 'join_words' }] },
+      text: 'Let us try another route.',
+    }
+    const { submit, plans, agents } = world(withReading, keep)
+    await submit()
+    await submit()
+
+    expect(await plans.latest(student, 'getting_started')).toMatchObject({ revision: 2, steps: [{ kind: 'materials', reading }, { kind: 'exercise', ref: 'join_words' }] })
+    const proposed = agents.exchanges.filter(exchange => exchange.phase === 'propose').at(-1)!
+    expect(proposed.context.plan!.steps[0]).toMatchObject({ reading: { passageId: reading.passageId } })
+  })
+
   it('turns a review revision into a check-in while the module is not yet a weak spot', async () => {
     const { submit, plans, decisions } = world(practise, review)
     await submit()

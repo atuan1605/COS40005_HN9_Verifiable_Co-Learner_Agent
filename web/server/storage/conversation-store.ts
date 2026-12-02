@@ -40,6 +40,9 @@ export interface ConversationStore {
   saveResumePoint: (studentId: string, point: ResumePoint) => Promise<void>
   messages: (studentId: string, moduleId: string) => Promise<StoredMessage[]>
   appendMessage: (studentId: string, moduleId: string, message: NewMessage) => Promise<AppendedMessage>
+  // Attaches the Teacher's reading suggestion to a reply already stored, so the
+  // reply is saved before the suggestion is asked for.
+  attachReadingSuggestion: (studentId: string, moduleId: string, messageId: string, suggestion: ReadingSuggestion) => Promise<void>
 }
 
 export function createMemoryConversationStore(
@@ -90,6 +93,10 @@ export function createMemoryConversationStore(
       conversations.set(conversation, stored)
       if (request) requestedMessages.set(request, appended)
       return { ...appended }
+    },
+    async attachReadingSuggestion(studentId, moduleId, messageId, suggestion) {
+      const message = conversations.get(key(studentId, moduleId))?.find(item => item.id === messageId)
+      if (message) message.readingSuggestion = { ...suggestion }
     },
   }
 }

@@ -100,6 +100,8 @@ const reasons: Record<string, string> = {
   PASSAGE_NOT_RETRIEVED: 'The Teacher\'s reading suggestion named a passage not retrieved this turn, so it was refused and the reply went out without it.',
   NO_SUGGESTION: 'The Co-learner handed passages to the Teacher, who suggested no reading.',
   NO_PASSAGE_ABOVE_THRESHOLD: 'No passage passed the threshold, so the Teacher answered without passages or a suggestion.',
+  PASSAGE_IN_BRIEF: 'Every reading on a plan step is on a materials step and names a passage of this turn\'s Planning brief.',
+  PASSAGE_NOT_IN_BRIEF: 'A plan step\'s reading was not on a materials step or named a passage outside this turn\'s Planning brief, so the reading was dropped and the step stayed.',
   BRIEF_FROM_RECORDS: 'The Co-learner wrote the brief from the student\'s verified records across the unlocked modules.',
   PLAN_REASONS_GROUNDED: 'Every plan step reason names a finding of this turn\'s Planning brief.',
   PLAN_FINDINGS_EXIST: 'Every finding a reason names is about a record the brief read.',

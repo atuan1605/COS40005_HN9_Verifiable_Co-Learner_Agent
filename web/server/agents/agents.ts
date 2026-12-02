@@ -23,7 +23,7 @@ export interface Teacher extends Agent<TeacherContext, TurnTools> {
   // After a reply written from retrieved passages: the passage the student
   // should read, or null. The VerifyShield checks it names a passage of the
   // context. Absent on a Teacher that never suggests reading.
-  suggestReading?: (context: TeacherContext) => Promise<{ passageId: string } | null>
+  suggestReading?: (context: TeacherContext, reply: string) => Promise<{ passageId: string } | null>
 }
 
 // What the turn handler calls.

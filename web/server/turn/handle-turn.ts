@@ -749,7 +749,7 @@ async function planningBriefFor(
   quizStore: QuizAnswerStore,
   options: TurnOptions | undefined,
   pattern: LearningPattern,
-  retrieved: readonly ReadingPassage[] = [],
+  retrieved: readonly Pick<ReadingPassage, 'id' | 'documentTitle' | 'section' | 'page'>[] = [],
 ): Promise<PlanningBrief> {
   const unlocked = new Set(standing.unlockedModuleIds)
   const modules: BriefModule[] = []
@@ -777,7 +777,8 @@ async function planningBriefFor(
     return [{ moduleId, exerciseId }]
   })
   // The passages the Co-learner retrieved this turn for a concept question in
-  // the open module: a finding each, so a materials step can suggest one.
+  // the open module, or the readings of the plan in force for a revision,
+  // a finding each, so a materials step can suggest one.
   const passages = retrieved.length && unlocked.has(placement.module.id)
     ? retrieved.map(({ id, documentTitle, section, page }) => ({ moduleId: placement.module.id, passage: { passageId: id, documentTitle, section, page } }))
     : []
@@ -1185,7 +1186,12 @@ async function* answerMessage(
   // revises the plan, so a turn that answers a question writes none.
   let brief: PlanningBrief | null = null
   if (context.plan && context.plan.triggers.length > 0) {
-    brief = await planningBriefFor(studentId, placement, standing, quizStore, options, context.learningPattern)
+    // The plan in force's readings go into the brief, so a revision can keep
+    // the reading on a materials step it leaves unchanged.
+    const readings = context.plan.steps.flatMap(step => step.reading
+      ? [{ id: step.reading.passageId, documentTitle: step.reading.documentTitle, section: step.reading.section, page: step.reading.page }]
+      : [])
+    brief = await planningBriefFor(studentId, placement, standing, quizStore, options, context.learningPattern, readings)
     context.planningBrief = brief
   }
   const tools = teacherTools(placement, standing)
@@ -1223,8 +1229,8 @@ async function* answerMessage(
   const quizQuestion = quizAnswer && placement.module.quiz.find(item => item.id === quizAnswer.questionId)
   let teacherReplied = false
   let renderFailed = false
-  // Set when the Co-learner searched the supplementary documents this turn: a
-  // concept question, which is a first sign for a plan.
+  // Set when the Co-learner handed at least one passage to the Teacher this
+  // turn: a concept question with reading behind it, a first sign for a plan.
   let retrieved = false
   if (analysisUnavailable && (!teacherVerdict?.move || teacherVerdict.decision === 'block')) {
     if (teacherSettled.status === 'rejected') logModelFailure('teacher propose', teacherSettled.reason)
@@ -1263,26 +1269,29 @@ async function* answerMessage(
     && teacherVerdict.move && teacherVerdict.move.type !== 'request_plan') {
     const retrieval = await retrieveForTurn(placement, teacherVerdict.move, studentMessage, options)
     if (retrieval) {
-      retrieved = true
+      retrieved = retrieval.passages.length > 0
       context.passages = retrieval.passages.map(({ id, documentTitle, section, page, text }) => ({ id, documentTitle, section, page, text }))
     }
     const text = yield* streamTeacherReply(agents, context, teacherVerdict.move)
+    let reading: Awaited<ReturnType<typeof readingSuggestionFor>> = null
     if (!text) {
       renderFailed = true
       await rememberTeacherCouldNotAnswer(studentId, placement, store)
     }
     else {
-      const reading = retrieval ? await readingSuggestionFor(agents, context, retrieval) : null
-      await store.appendMessage(studentId, placement.module.id, {
+      // The reply is stored first; the reading suggestion is attached to it afterwards.
+      const saved = await store.appendMessage(studentId, placement.module.id, {
         author: 'teacher',
         approvedMove: moveKey(teacherVerdict.move),
         text,
         exerciseId: placement.exercise.id,
-        ...(reading?.card ? { readingSuggestion: reading.card } : {}),
       })
       teacherReplied = true
-      if (retrieval) await recordRetrieval(studentId, turnId, placement, standing, context.learningPattern, retrieval, reading?.record ?? null, options)
+      reading = retrieval ? await readingSuggestionFor(agents, context, retrieval, text) : null
+      if (reading?.card) await store.attachReadingSuggestion(studentId, placement.module.id, saved.id, reading.card)
     }
+    // The retrieval is recorded even when the reply failed, with no suggestion.
+    if (retrieval) await recordRetrieval(studentId, turnId, placement, standing, context.learningPattern, retrieval, reading?.record ?? null, options)
   }
 
   await recordTeacherRun(options, {
@@ -1622,11 +1631,11 @@ async function retrieveForTurn(placement: Placement, move: Move, studentMessage:
 
 // The Teacher's reading suggestion, checked by the VerifyShield: a passage not
 // handed on this turn is refused and the reply goes out without a card.
-async function readingSuggestionFor(agents: Agents, context: TeacherContext, retrieval: Retrieval): Promise<{ card: ReadingSuggestion | null, record: RetrievalRecord['suggestion'] } | null> {
+async function readingSuggestionFor(agents: Agents, context: TeacherContext, retrieval: Retrieval, reply: string): Promise<{ card: ReadingSuggestion | null, record: RetrievalRecord['suggestion'] } | null> {
   if (!retrieval.passages.length || !agents.teacher.suggestReading) return null
   let suggestion: { passageId: string } | null
   try {
-    suggestion = await agents.teacher.suggestReading(context)
+    suggestion = await agents.teacher.suggestReading(context, reply)
   }
   catch (cause) {
     logModelFailure('teacher reading suggestion', cause)
@@ -1795,6 +1804,9 @@ function planContext(module: StudyModule, state: PlanState | null): TeacherConte
       title: planStepTitle(step, module),
       done: state.progress.done[index] ?? false,
       current: index === state.progress.currentStep,
+      ...(step.reading?.documentTitle && step.reading.section !== undefined
+        ? { reading: { passageId: step.reading.passageId, documentTitle: step.reading.documentTitle, section: step.reading.section, page: step.reading.page ?? null } }
+        : {}),
     })),
     triggers: [...state.progress.triggers],
     approachAwaitingTry: state.progress.approachAwaitingTry,

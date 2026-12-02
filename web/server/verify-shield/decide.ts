@@ -1,6 +1,5 @@
 import type { RuleCheck, TurnAgent } from '../../shared/turn'
-import type { Move, RoleTable } from '../agents'
-import { briefPassageIds } from '../agents/planning-brief'
+import { briefPassageIds, type Move, type RoleTable } from '../agents'
 import { checkReadingSuggestion } from './check-reading-suggestion'
 import { planStepKey, planStepLimit, type PlanStep, type PlanTrigger } from '../learning-plan'
 
@@ -235,7 +234,11 @@ function planDowngrade(
     }
   }
   checks.push({ ruleId: 'plan_steps_in_module', passed: true, reasonCode: 'PLAN_STEPS_IN_MODULE' })
-  if (reasons) return reasons.move?.type === proposal.move.type ? { ...reasons, move: { type: proposal.move.type, steps: grounded } } : reasons
+  if (reasons) {
+    // The reason rule names the verdict; a refused reading still shows as its own failed check.
+    if (readings) checks.push({ ruleId: planReadingRuleId, passed: false, reasonCode: 'PASSAGE_NOT_IN_BRIEF' })
+    return reasons.move?.type === proposal.move.type ? { ...reasons, move: { type: proposal.move.type, steps: grounded } } : reasons
+  }
   checks.push({ ruleId: 'plan_reason_grounded', passed: true, reasonCode: 'PLAN_REASONS_GROUNDED' })
   checks.push({ ruleId: 'plan_finding_record', passed: true, reasonCode: 'PLAN_FINDINGS_EXIST' })
   if (readings) return readings

@@ -8,6 +8,8 @@ export interface AgentExchange {
   phase: 'propose' | 'plan' | 'render' | 'reading'
   context: TeacherContext
   move: Move | null
+  // The reply a reading suggestion is asked about.
+  reply?: string
 }
 
 export interface FakeAgentScript<Context = TeacherContext> {
@@ -60,8 +62,8 @@ export function createFakeAgents(
         })
         return move
       },
-      async suggestReading(context) {
-        exchanges.push({ agent: 'teacher', phase: 'reading', context: structuredClone(context), move: null })
+      async suggestReading(context, reply) {
+        exchanges.push({ agent: 'teacher', phase: 'reading', context: structuredClone(context), move: null, reply })
         return script.reading ?? null
       },
     },

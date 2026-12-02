@@ -33,8 +33,8 @@ export function createAgents(languageModel: LanguageModel, analysisModel = langu
         return languageModel.proposeMove(teacherPlanInstructions, teacherPlanPrompt(context), proposalSchema)
       },
       // Asked only when passages were retrieved, after the reply is written.
-      suggestReading(context) {
-        return languageModel.proposeMove(teacherReadingInstructions, teacherReadingPrompt(context), readingSuggestionSchema)
+      suggestReading(context, reply) {
+        return languageModel.proposeMove(teacherReadingInstructions, teacherReadingPrompt(context, reply), readingSuggestionSchema)
       },
       ...(languageModel.takeUsage ? { takeUsage: languageModel.takeUsage } : {}),
     },

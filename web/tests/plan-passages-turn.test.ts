@@ -73,4 +73,11 @@ describe('passages in the Planning brief and reading steps in the plan', () => {
     expect(team.exchanges.some(exchange => exchange.phase === 'plan')).toBe(false)
     expect(state.learningPlan).toBeNull()
   })
+
+  it('proposes no plan for a concept question that hands on no passage, but still records the retrieval', async () => {
+    const { state, team, decisions } = await ask('Explain the zen banner again please', readingPlan)
+    expect(team.exchanges.some(exchange => exchange.phase === 'plan')).toBe(false)
+    expect(state.learningPlan).toBeNull()
+    expect(decisions.some(decision => decision.proposedMove === 'retrieve_passages')).toBe(true)
+  })
 })

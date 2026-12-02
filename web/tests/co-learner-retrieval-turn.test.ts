@@ -3,7 +3,7 @@ import { createFakeAgents } from './fake-agents'
 import type { Move } from '../server/agents'
 import { defaultCourseId } from '../server/course'
 import { createMemoryPassageSearch, type Passage, type PassageSearch } from '../server/passage-search'
-import { createMemoryConversationStore } from '../server/storage/conversation-store'
+import { createMemoryConversationStore, type ConversationStore } from '../server/storage/conversation-store'
 import { createMemoryDecisionLogStore } from '../server/storage/decision-log'
 import { handleTurn } from '../server/turn/handle-turn'
 
@@ -113,5 +113,39 @@ describe('the Co-learner retrieves passages for the Teacher', () => {
       suggestion: { passageId: passage.id, verdict: 'allow', reasonCode: 'PASSAGE_RETRIEVED' },
     })
     expect(record.retrieval!.rounds[0]!.passages[0]).toEqual({ id: passage.id, score: expect.any(Number) })
+  })
+
+  it('shows the Teacher its own reply when it suggests a reading', async () => {
+    const search = await corpus()
+    const passage = await firstPassageId(search)
+    const { team } = await ask('What does the print statement do on the screen?', { search, reading: { passageId: passage.id } })
+    expect(team.exchanges.find(exchange => exchange.phase === 'reading')!.reply).toBe('Print shows a value.')
+  })
+
+  it('stores the reply before the reading suggestion is asked for, then attaches the card', async () => {
+    const search = await corpus()
+    const passage = await firstPassageId(search)
+    const store: ConversationStore = createMemoryConversationStore({ [student]: 'An' })
+    const team = agents({ type: 'explain_concept', scope: 'getting_started' }, { passageId: passage.id })
+    const suggest = team.teacher.suggestReading!
+    let storedFirst: string[] = []
+    team.teacher.suggestReading = async (context, reply) => {
+      storedFirst = (await store.messages(student, 'getting_started')).filter(message => message.author === 'teacher').map(message => message.text)
+      return suggest(context, reply)
+    }
+    const state = await handleTurn({ sessionStudentId: student, body: { event: 'message', text: 'What does the print statement do on the screen?' } },
+      store, team, { decisions: createMemoryDecisionLogStore(), passageSearch: search, retrieval })
+    expect(storedFirst).toContain('Print shows a value.')
+    expect(state.conversation.at(-1)!.readingSuggestion).toMatchObject({ passageId: passage.id })
+  })
+
+  it('records the retrieval decision even when the reply fails to render', async () => {
+    const search = await corpus()
+    const decisions = createMemoryDecisionLogStore()
+    const team = createFakeAgents({ proposal: { type: 'explain_concept', scope: 'getting_started' }, fail: 'render' })
+    await handleTurn({ sessionStudentId: student, body: { event: 'message', text: 'What does the print statement do on the screen?' } },
+      createMemoryConversationStore({ [student]: 'An' }), team, { decisions, passageSearch: search, retrieval })
+    const record = (await decisions.list()).find(decision => decision.proposedMove === 'retrieve_passages')
+    expect(record?.retrieval?.suggestion).toBeNull()
   })
 })

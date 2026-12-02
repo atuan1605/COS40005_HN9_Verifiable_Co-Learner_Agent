@@ -87,8 +87,11 @@ export const teacherReadingInstructions = [
 ].join(' ')
 
 // The passages and the reply they were used for, for the reading suggestion.
-export function teacherReadingPrompt(context: TeacherContext): string {
-  return [...passageLines(context), '', 'Conversation', ...formatConversation(context.conversation.slice(-4))].join('\n')
+export function teacherReadingPrompt(context: TeacherContext, reply: string): string {
+  return [
+    ...passageLines(context), '', 'Conversation', ...formatConversation(context.conversation.slice(-4)),
+    '', 'Your reply to the student', reply,
+  ].join('\n')
 }
 
 // Retrieved passages come from documents outside the course's control, so
@@ -240,7 +243,7 @@ function planLines(context: TeacherContext, move?: Move): string[] {
   const plan = context.plan
   if (!plan) return ['', 'Plan', 'none']
   const marks = (step: NonNullable<TeacherContext['plan']>['steps'][number]) =>
-    `${step.title}${step.done ? ' (done)' : ''}${step.current ? ' (current step)' : ''}`
+    `${step.title}${step.reading ? ` (reading passage ${step.reading.passageId})` : ''}${step.done ? ' (done)' : ''}${step.current ? ' (current step)' : ''}`
   return [
     '',
     `Plan, revision ${plan.revision}, ${plan.agreed ? 'agreed by the student' : 'not yet agreed'}`,

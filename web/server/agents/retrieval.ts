@@ -30,15 +30,16 @@ export interface Retrieval {
 const skipped = [
   // Greetings, thanks and idle check-ins.
   /^\s*(hi|hello|hey|yo|thanks|thank you|thx|ok|okay|good (morning|afternoon|evening)|bye|goodbye)\b[\s!.?]*$/i,
-  // Progress questions.
-  /\b(how am i doing|my progress|what('?s| is) next|where am i|what should i do next|am i (on track|ready))\b/i,
+  // Progress questions, as the whole message.
+  /^\s*(how am i doing|what('?s| is) my progress|what('?s| is) next|where am i|what should i do next|am i (on track|ready))[\s!.?]*$/i,
 ]
 
-// Whether a turn is worth reading for. Locked-module and out-of-course
-// questions never reach here: the VerifyShield redirects them first.
+// Whether a turn is worth reading for. Only a greeting, a thanks or a progress
+// question is skipped; a short concept request such as "explain slicing" is
+// read for. Locked-module and out-of-course questions never reach here: the
+// VerifyShield redirects them first.
 export function classifyTurn(message: string): RetrievalClassification {
   const text = message.trim()
-  if (text.split(/\s+/).length < 3 && !text.includes('?')) return 'no_retrieval'
   return skipped.some(pattern => pattern.test(text)) ? 'no_retrieval' : 'needs_reading'
 }
 

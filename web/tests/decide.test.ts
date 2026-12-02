@@ -913,6 +913,14 @@ describe('decide on a reading suggestion in a plan step', () => {
     })
   })
 
+  it('records the failed reading check too when a reason is also ungrounded', () => {
+    const step = { kind: 'materials' as const, ref: '', reading: { passageId: 'invented-9-9' }, reason: { findingId: 'not-in-the-brief', text: 'Made up.' } }
+    const [verdict] = decide([{ agent: 'teacher' as const, move: { type: 'propose_plan' as const, steps: [step] } }], snapshot(passageGrounding), roleTable, course)
+
+    expect(verdict).toMatchObject({ decision: 'downgrade', ruleId: 'plan_reason_grounded', move: { type: 'propose_plan', steps: [{ kind: 'materials', ref: '' }] } })
+    expect(verdict!.ruleChecks).toContainEqual({ ruleId: 'plan_reading_in_brief', passed: false, reasonCode: 'PASSAGE_NOT_IN_BRIEF' })
+  })
+
   it('refuses a reading on a step that is not a materials step', () => {
     const [verdict] = decide([plan({ kind: 'exercise', ref: 'sum_of_a_list', reading: { passageId: 'byte-5-3' } })], snapshot(passageGrounding), roleTable, course)
 

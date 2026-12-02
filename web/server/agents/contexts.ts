@@ -1,4 +1,4 @@
-import type { ExerciseCheck, ModuleMaterials, ModuleState, PracticeTestResult, RunOutput } from '../../shared/turn'
+import type { ExerciseCheck, ModuleMaterials, ModuleState, PracticeTestResult, ReadingSuggestion, RunOutput } from '../../shared/turn'
 import type { MistakeAnalysis } from '../../shared/mistake-analysis'
 import type { LearningPattern } from '../learning-pattern'
 import type { PlanStepKind, PlanTrigger } from '../learning-plan'
@@ -81,6 +81,8 @@ export interface TeacherContext {
       title: string
       done: boolean
       current: boolean
+      // The passage a materials step suggests reading, kept through a revision.
+      reading?: ReadingSuggestion
     }[]
     // What may make the Teacher revise the plan: a trigger the plan's records raised,
     // including the module becoming a weak spot whose mistakes the plan does not review yet.

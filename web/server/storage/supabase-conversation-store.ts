@@ -137,6 +137,10 @@ export function createSupabaseConversationStore(options: {
       if (prior.error) throw new Error(prior.error.message)
       return { ...presentRow(prior.data), replayed: true }
     },
+    async attachReadingSuggestion(_studentId, _moduleId, messageId, suggestion) {
+      const result = await supabase.from('messages').update({ reading_suggestion: suggestion }).eq('id', messageId)
+      if (result.error) throw new Error(result.error.message)
+    },
   }
 }
 
