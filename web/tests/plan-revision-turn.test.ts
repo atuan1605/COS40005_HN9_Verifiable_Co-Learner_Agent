@@ -122,6 +122,40 @@ describe('revising the plan when the module becomes a weak spot', () => {
     text: 'Let us review the mistakes still open here.',
   }
 
+  it('writes no brief when a trigger-bearing turn only answers a question', async () => {
+    const answer: FakeAgentScript<TeacherContext> = {
+      proposal: { type: 'answer_question', scope: 'getting_started' },
+      text: 'A function takes its arguments in brackets.',
+    }
+    const { submit, decisions } = world(practise, answer)
+    await submit()
+    await submit()
+
+    expect((await decisions.list({ studentId: student }))
+      .filter(decision => decision.proposedMove === 'planning_brief')).toEqual([])
+  })
+
+  it('writes a fresh brief before the revision and keeps the reason on the revised step', async () => {
+    const reason = { findingId: 'mistake:getting_started:exercise:say_hello', text: 'Say hello was missed twice.' }
+    const reasoned: FakeAgentScript<TeacherContext> = {
+      proposal: { type: 'revise_plan', steps: [{ kind: 'exercise', ref: 'join_words', reason }] },
+      text: 'Let us try another route.',
+    }
+    const { submit, plans, decisions } = world(practise, reasoned)
+    await submit()
+    const state = await submit()
+
+    const latest = await plans.latest(student, 'getting_started')
+    expect(latest).toMatchObject({ revision: 2, steps: [{ kind: 'exercise', ref: 'join_words', reason }] })
+    expect(state.learningPlan).toMatchObject({ revision: 2, steps: [{ id: 'exercise:join_words', reason: 'Say hello was missed twice.' }] })
+
+    const turn = (await decisions.list({ studentId: student })).filter(decision => decision.turnId === latest!.decisionTurnId)
+    expect(turn).toContainEqual(expect.objectContaining({ proposedMove: 'planning_brief', verdict: 'allow' }))
+    expect(turn).toContainEqual(expect.objectContaining({ proposedMove: 'revise_plan', verdict: 'allow' }))
+    const brief = turn.find(decision => decision.proposedMove === 'planning_brief')
+    expect(brief?.brief?.findings.map(finding => finding.id)).toContain(reason.findingId)
+  })
+
   it('turns a review revision into a check-in while the module is not yet a weak spot', async () => {
     const { submit, plans, decisions } = world(practise, review)
     await submit()

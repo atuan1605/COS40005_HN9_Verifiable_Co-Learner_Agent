@@ -7,6 +7,7 @@ import type { LanguageModel } from '../server/language-model'
 import { createMemoryConversationStore } from '../server/storage/conversation-store'
 import { createMemoryQuizAnswerStore } from '../server/storage/quiz-answer-store'
 import { createMemoryDecisionLogStore, type DecisionRecord } from '../server/storage/decision-log'
+import { createMemoryLearningPlanStore } from '../server/storage/learning-plan-store'
 import { createMemoryEvidenceStore, createMemoryUnlockStore } from '../server/student-model'
 import { createMemoryActivityLog } from '../server/activity-recorder'
 import { createFakeSandbox } from '../server/sandbox'
@@ -2168,5 +2169,47 @@ describe('turn endpoint', () => {
       type: 'quiz_answered',
       payload: { moduleId: 'getting_started', questionId: 'print-text', correct: true },
     }])
+  })
+
+  it('shows a plan step reason to the student but keeps the Planning brief on the staff side', async () => {
+    const activity = createMemoryActivityLog()
+    for (let count = 0; count < 2; count += 1) {
+      await activity.record({
+        studentId: signedInStudent,
+        courseId: 'intro_python',
+        type: 'run_finished',
+        payload: { exerciseId: 'say_hello', outcome: 'failed' },
+      })
+    }
+    const decisions = createMemoryDecisionLogStore()
+    const reason = { findingId: 'mistake:getting_started:exercise:say_hello', text: 'Say hello was missed twice.' }
+    const teacher = createFakeAgents({
+      proposal: { type: 'answer_question', scope: 'getting_started' },
+      text: teacherReply,
+      plan: {
+        type: 'propose_plan',
+        steps: [
+          { kind: 'materials', ref: '' },
+          { kind: 'exercise', ref: 'say_hello', reason },
+        ],
+      },
+    })
+
+    const state = await handleTurn({
+      sessionStudentId: signedInStudent,
+      body: { event: 'open' },
+    }, memoryStore(), teacher, { plans: createMemoryLearningPlanStore(), activity, decisions })
+
+    expect(state.learningPlan).toMatchObject({
+      steps: [
+        { id: 'materials', reason: null },
+        { id: 'exercise:say_hello', reason: 'Say hello was missed twice.' },
+      ],
+    })
+    expect(JSON.stringify(state)).not.toContain('"planning_brief"')
+    expect(await decisions.list()).toContainEqual(expect.objectContaining({
+      proposedMove: 'planning_brief',
+      brief: expect.objectContaining({ findings: expect.any(Array) }),
+    }))
   })
 })

@@ -4,11 +4,23 @@
 // weak spot, so it points at the module rather than at one piece of content.
 export type PlanStepKind = 'materials' | 'quiz' | 'exercise' | 'approach' | 'try' | 'review_mistakes'
 
+// Why a step is there, in the student's words, grounded in one finding of the
+// Planning brief the Teacher built the plan from.
+export interface PlanStepReason {
+  // The brief finding the reason rests on.
+  findingId: string
+  // One short sentence the student reads under the step.
+  text: string
+}
+
 export interface PlanStep {
   kind: PlanStepKind
   // The module content the step points at: a quiz question or exercise id.
   // Empty for the materials and review steps.
   ref: string
+  // Absent on a plan written before reasons, and on a step whose reason the
+  // VerifyShield dropped.
+  reason?: PlanStepReason
 }
 
 // What a plan step is stored with, beside its steps.
