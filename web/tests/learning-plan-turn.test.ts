@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
+import { createFakeAgents } from './fake-agents'
 import { createMemoryActivityLog } from '../server/activity-recorder'
-import { createConfiguredAgents, createFakeAgents } from '../server/agents'
+import { weakSpotFor } from '../server/learning-pattern'
 import { planStepTitle } from '../server/learning-plan'
 import { createMemoryConversationStore } from '../server/storage/conversation-store'
 import { createMemoryDecisionLogStore } from '../server/storage/decision-log'
@@ -20,9 +21,25 @@ const failedResults = [
 
 const passedResults = failedResults.map(result => ({ ...result, passed: true, actual: result.expected }))
 
-// The scripted model the rehearsal runs on: its own weak-spot plan and revision.
+// A scripted Teacher that plans a review step for a weak spot and revises an agreed plan onto it.
 function scripted() {
-  return createConfiguredAgents({ provider: 'fake', apiKey: '', baseUrl: '', modelName: '' })
+  return createFakeAgents({
+    proposal: (context) => {
+      if (context.plan?.agreed && context.plan.triggers.includes('repeated_mistakes')) {
+        return { type: 'revise_plan', steps: [{ kind: 'review_mistakes', ref: '' }] }
+      }
+      return { type: 'explain_concept', scope: context.roadmap.find(module => module.current)?.id ?? 'out_of_course' }
+    },
+    plan: context => ({
+      type: 'propose_plan',
+      steps: [
+        ...(weakSpotFor(context.learningPattern, context.moduleId) ? [{ kind: 'review_mistakes' as const, ref: '' }] : []),
+        { kind: 'materials', ref: '' },
+        ...(context.exercises[0] ? [{ kind: 'exercise' as const, ref: context.exercises[0].id }] : []),
+      ],
+    }),
+    text: 'A running total has to be created before the loop, so each pass can add to the same number.',
+  })
 }
 
 const reviewTitle = planStepTitle({ kind: 'review_mistakes', ref: '' }, { materials: [], quiz: [], exercises: [] })

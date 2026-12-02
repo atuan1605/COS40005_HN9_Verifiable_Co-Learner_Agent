@@ -69,15 +69,14 @@ describe('courses boundary', () => {
     expect(course.modules.map(module => [module.id, module.available])).toEqual([
       ['getting_started', true],
       ['variables', true],
-      ['strings', true],
+      ['arithmetic', true],
       ['conditionals', true],
       ['loops', true],
-      ['lists_and_tuples', false],
-      ['dictionaries_and_sets', false],
-      ['functions', false],
-      ['modules_and_library', false],
-      ['file_handling', false],
-      ['error_handling', false],
+      ['strings', true],
+      ['functions', true],
+      ['lists_and_tuples', true],
+      ['more_lists', true],
+      ['dictionaries', true],
     ])
     expect(course.studyModules[0]!.exercises.map(exercise => exercise.id))
       .toEqual(['say_hello', 'join_words', 'sign_the_program'])

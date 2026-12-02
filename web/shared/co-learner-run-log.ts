@@ -1,10 +1,11 @@
 import type { ReviewCoLearnerRun } from './staff-review'
 
-// One Co-learner run as the administrator's run log lists it (ADR 0014): what it cost and how it
-// ended. It names no student and holds no analysis, prompt, code or message; a run's analysis is
-// read on the student's review, which writes the staff access log.
+// One Co-learner run as the administrator's run log lists it (ADR 0014): what it cost, how it ended
+// and what the model returned before the VerifyShield screened it. It names no student and holds no
+// prompt, code or message; the checked analysis is read on the student's review, which writes the
+// staff access log.
 export interface CoLearnerRunLogEntry extends Pick<ReviewCoLearnerRun,
-  'turnId' | 'source' | 'moduleId' | 'moduleName' | 'startedAt' | 'modelMs' | 'verificationMs' | 'tokens' | 'outcome' | 'verdict'> {
+  'turnId' | 'source' | 'moduleId' | 'moduleName' | 'startedAt' | 'modelMs' | 'verificationMs' | 'tokens' | 'outcome' | 'verdict' | 'rawOutput'> {
   courseId: string
 }
 

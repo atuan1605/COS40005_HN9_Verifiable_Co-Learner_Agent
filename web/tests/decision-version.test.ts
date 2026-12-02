@@ -1,5 +1,6 @@
 import { expect, it } from 'vitest'
-import { createFakeAgents } from '../server/agents'
+import { createFakeAgents } from './fake-agents'
+
 import { currentCodeVersion } from '../server/code-version'
 import { createMemoryConversationStore } from '../server/storage/conversation-store'
 import { createMemoryDecisionLogStore } from '../server/storage/decision-log'

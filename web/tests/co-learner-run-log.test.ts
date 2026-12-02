@@ -29,7 +29,7 @@ function read(email: string | null, runs = createMemoryCoLearnerRunLog([]), body
     answer: handleAdmin({
       email,
       adminEmails,
-      env: { provider: 'fake', apiKey: '', baseUrl: '', modelName: '' },
+      env: { provider: 'real', apiKey: 'sk-test', baseUrl: 'https://api.deepseek.com', modelName: 'deepseek-chat' },
       store: createMemoryModelSettingsStore(),
       courses: createMemoryCourseStore(),
       accessLog,

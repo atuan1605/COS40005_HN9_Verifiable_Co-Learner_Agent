@@ -1,7 +1,7 @@
 import type { CoLearnerRunLogEntry, CoLearnerRunTotals } from '../../shared/co-learner-run-log'
 
 // A row of `co_learner_runs` as the administrator's run log reads it: no student, no evidence
-// reference and no analysis are read.
+// reference and no checked analysis are read; the raw output is.
 export type CoLearnerRunLogRow = Omit<CoLearnerRunLogEntry, 'moduleName'>
 
 export interface CoLearnerRunLog {

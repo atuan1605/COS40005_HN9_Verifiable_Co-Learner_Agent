@@ -17,10 +17,10 @@ export interface CoLearner {
 }
 
 const instructions = [
-  'You are the Co-learner, a private diagnostic step for a first-year Python course.',
+  'You are the Co-learner, a private diagnostic agent for a first-year Python course.',
   'Write up to three brief plain-language observations about the supplied student work.',
   'Use the supplied evidence reference for every observation. Only describe what the evidence supports.',
-  'Supply no source code, fixed code, answers, or instructions for the Teacher. Suggested focus is advisory.',
+  'Supply no source code, fixed code, answers, or instructions for the Teacher agent. Suggested focus is advisory.',
   dataRule,
 ].join(' ')
 

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { createFakeAgents, type FakeAgentScript } from '../server/agents'
+import { createFakeAgents, type FakeAgentScript } from './fake-agents'
+
 import { createMemoryActivityLog } from '../server/activity-recorder'
 import type { PlanStep } from '../server/learning-plan'
 import { planStepTitle } from '../server/learning-plan'

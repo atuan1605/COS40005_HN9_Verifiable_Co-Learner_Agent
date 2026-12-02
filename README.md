@@ -40,14 +40,14 @@ Then fill in `web/.env`:
 | `NUXT_PUBLIC_SUPABASE_URL` | The Supabase project URL. Already set to the team's Sydney project, `itqerroaegphqacmivhv`. |
 | `NUXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | The project's publishable key, from the Supabase dashboard under Project Settings, API Keys. |
 | `NUXT_SUPABASE_SECRET_KEY` | The project's secret key, from the same page. Server only: never commit it and never prefix it with `NUXT_PUBLIC_`. |
-| `NUXT_MODEL` | `real` to call a language model, or `fake` for the scripted Teacher with no network and no key. |
-| `NUXT_MODEL_API_KEY` | Your model provider's API key. Only needed when `NUXT_MODEL=real`. |
+| `NUXT_MODEL` | `real`, the only provider: an OpenAI-compatible language model. A blank value means `real`. |
+| `NUXT_MODEL_API_KEY` | Your model provider's API key. Required. |
 | `NUXT_MODEL_BASE_URL`, `NUXT_MODEL_NAME` | The provider's base URL and model name. Default to DeepSeek. |
 | `NUXT_ADMIN_EMAILS` | Comma-separated emails that may open `/admin`. |
 | `LECTURER_EMAILS` | Comma-separated emails that may open `/lecturer`. |
 | `NUXT_VERIFYSHELD` | `on` by default. `off`, `false` or `0` switches the VerifyShield off for every student. |
 
-To try the app without a model key, set `NUXT_MODEL=fake`. The Supabase keys are required either way.
+The app needs a model key and the Supabase keys to run.
 
 Team members get the Supabase keys from the Sydney project (`itqerroaegphqacmivhv`) dashboard. If you do not have access to it, see [Using your own Supabase project](#using-your-own-supabase-project).
 
@@ -97,15 +97,15 @@ Run the fixed 29-prompt VerifyShield comparison with `pnpm benchmark`. It writes
 `web/benchmark/results/latest.md` and `latest.json`. The [benchmark guide](web/benchmark/README.md)
 describes its scripted proposals, starting states and the recorded Sprint 1 demo prompt.
 
-`pnpm rehearsal` starts its own dev server on port 3000 with the fake model, so stop `pnpm dev` first. It resets the demo accounts in the Supabase project that `.env` points at.
+`pnpm rehearsal` starts its own dev server on port 3000 with the model configured in `.env`, so stop `pnpm dev` first. Specs that assert the old scripted Teacher sentences need a real-model rewrite. It resets the demo accounts in the Supabase project that `.env` points at.
 
-To walk the demonstration on the public site instead, run `REHEARSAL_URL=<public URL> pnpm rehearsal:public`. The site has to run the scripted agents. See [deployment](docs/c4/04-deployment.md#rehearsal-against-the-public-url).
+To walk the demonstration on the public site instead, run `REHEARSAL_URL=<public URL> pnpm rehearsal:public`. See [deployment](docs/c4/04-deployment.md#rehearsal-against-the-public-url).
 
 To make a production build, run `pnpm build`, then `pnpm preview` to serve it locally.
 
 ## Troubleshooting
 
-- **A turn stops and names a field to fix.** `NUXT_MODEL=real` needs the API key, base URL and model name all filled in. Fill in the named field, or set `NUXT_MODEL=fake`.
+- **A turn stops and names a field to fix.** `NUXT_MODEL=real` needs the API key, base URL and model name all filled in. Fill in the named field.
 - **Sign-in fails for the demo accounts.** The Supabase project has not been seeded, or `.env` points at a different project. Check the URL and keys, then apply `supabase/seed.sql`.
 - **`/admin` or `/lecturer` refuses you.** Your email is not in `NUXT_ADMIN_EMAILS` or `LECTURER_EMAILS`. Restart `pnpm dev` after editing `.env`.
 - **The code editor cannot run Python.** The Python runner downloads Pyodide from `cdn.jsdelivr.net`, so the browser needs internet access.

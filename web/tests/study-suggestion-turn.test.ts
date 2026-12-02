@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { createFakeAgents } from '../server/agents'
+import { createFakeAgents } from './fake-agents'
+
 import { createMemoryActivityLog, type ActivityEventType } from '../server/activity-recorder'
 import { createMemoryConversationStore } from '../server/storage/conversation-store'
 import { createMemoryEvidenceStore, createMemoryUnlockStore } from '../server/student-model'

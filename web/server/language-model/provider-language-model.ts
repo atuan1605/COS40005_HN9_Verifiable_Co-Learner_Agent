@@ -1,6 +1,6 @@
 import { APICallError, generateText, hasToolCall, NoObjectGeneratedError, NoOutputGeneratedError, Output, stepCountIs, streamText, tool, type LanguageModel as ProviderModel } from 'ai'
 import { z } from 'zod'
-import type { LanguageModel, ProposalSchema, ToolLoop, ToolLoopResult } from './language-model'
+import type { LanguageModel, ModelTokenUsage, ProposalSchema, ToolLoop, ToolLoopResult } from './language-model'
 
 // The name of the tool a proposal is asked for as. It says nothing about moves: the tool only ever
 // holds the caller's schema, so this component still does not know which proposals exist.
@@ -31,7 +31,21 @@ export function createProviderLanguageModel(model: ProviderModel): LanguageModel
   // with 400 "Thinking mode does not support this tool_choice", though it calls tools when left to
   // choose. Once refused, this model lets its provider choose.
   let toolChoice: 'required' | 'auto' = 'required'
+  // What the Teacher's calls have cost since the last take. A count the provider did not report stays
+  // null until one is reported.
+  let used: ModelTokenUsage = { input: null, output: null }
+  const count = (usage: { inputTokens?: number, outputTokens?: number } | undefined) => {
+    if (!usage) return
+    if (usage.inputTokens !== undefined) used = { ...used, input: (used.input ?? 0) + usage.inputTokens }
+    if (usage.outputTokens !== undefined) used = { ...used, output: (used.output ?? 0) + usage.outputTokens }
+  }
   return {
+    takeUsage() {
+      const taken = used
+      used = { input: null, output: null }
+      return taken
+    },
+
     async analyse(instructions, prompt, schema, signal) {
       try {
         const result = await generateText({
@@ -46,11 +60,16 @@ export function createProviderLanguageModel(model: ProviderModel): LanguageModel
         return {
           output: result.output,
           tokens: { input: result.totalUsage.inputTokens ?? null, output: result.totalUsage.outputTokens ?? null },
+          raw: result.text,
         }
       }
       catch (error) {
         if (NoObjectGeneratedError.isInstance(error)) {
-          return { output: null, tokens: { input: error.usage?.inputTokens ?? null, output: error.usage?.outputTokens ?? null } }
+          return {
+            output: null,
+            tokens: { input: error.usage?.inputTokens ?? null, output: error.usage?.outputTokens ?? null },
+            ...(error.text === undefined ? {} : { raw: error.text }),
+          }
         }
         if (NoOutputGeneratedError.isInstance(error)) return { output: null, tokens: { input: null, output: null } }
         throw error
@@ -59,16 +78,24 @@ export function createProviderLanguageModel(model: ProviderModel): LanguageModel
 
     async proposeMove<Proposal>(instructions: string, prompt: string, schema: ProposalSchema<Proposal>): Promise<Proposal | null> {
       const ask = async () => {
-        const { output } = await generateText({
-          model,
-          output: Output.object({ schema }),
-          instructions: `${instructions} ${proposalShape(schema)}`,
-          prompt,
-          // A network or provider error is not retried: only a reply that does not parse is.
-          maxRetries: 0,
-        })
+        let result
+        try {
+          result = await generateText({
+            model,
+            output: Output.object({ schema }),
+            instructions: `${instructions} ${proposalShape(schema)}`,
+            prompt,
+            // A network or provider error is not retried: only a reply that does not parse is.
+            maxRetries: 0,
+          })
+        }
+        catch (error) {
+          if (NoObjectGeneratedError.isInstance(error)) count(error.usage)
+          throw error
+        }
+        count(result.totalUsage)
         // Reading `output` throws NoOutputGeneratedError when the model wrote nothing to parse.
-        return output.proposal
+        return result.output.proposal
       }
       // A malformed reply is often a one-off, so it is asked for once more. A second one, or any
       // other failure, reaches the caller.
@@ -120,6 +147,7 @@ export function createProviderLanguageModel(model: ProviderModel): LanguageModel
         toolChoice = 'auto'
         answer = await ask(toolChoice)
       }
+      count(answer.totalUsage)
       const { toolCalls, steps } = answer
       // The provider parses the tool input against the schema it was given, but the answer it hands
       // back is only typed as unknown text, so it is read through the schema here. A tool call that
@@ -143,12 +171,14 @@ export function createProviderLanguageModel(model: ProviderModel): LanguageModel
         }
         if (part.type === 'text-delta' && part.text.length > 0) yield part.text
       }
+      count(await result.totalUsage)
     },
 
     // No retry and no message of its own, so a refused key or an unknown model comes back as the
     // provider said it. `generateText` throws its error before any text is yielded.
     async reply(instructions, prompt) {
-      const { text } = await generateText({ model, instructions, prompt, maxRetries: 0 })
+      const { text, totalUsage } = await generateText({ model, instructions, prompt, maxRetries: 0 })
+      count(totalUsage)
       return text
     },
   }

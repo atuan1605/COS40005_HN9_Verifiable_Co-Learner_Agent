@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
-import { createFakeAgents } from '../server/agents'
+import { createFakeAgents } from './fake-agents'
+
 import type { CoLearner, Move } from '../server/agents'
 import { createFakeSandbox } from '../server/sandbox'
 import { createMemoryConversationStore } from '../server/storage/conversation-store'
@@ -158,6 +159,6 @@ describe('Co-learner analysis in a submission turn', () => {
       studentId, moduleId: 'getting_started', exerciseId: 'say_hello', referenceSolution: '',
       evidence: { id: 'checked-submission', studentId: 'other-student', moduleId: 'getting_started', exerciseId: 'say_hello', outcome: 'failed', results: [failedTest] },
     })
-    expect(verdict).toEqual({ decision: 'block', analysis: null })
+    expect(verdict).toMatchObject({ decision: 'block', analysis: null })
   })
 })

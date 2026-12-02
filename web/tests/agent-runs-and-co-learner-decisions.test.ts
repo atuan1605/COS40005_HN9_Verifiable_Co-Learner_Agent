@@ -1,0 +1,160 @@
+import { describe, expect, it, vi } from 'vitest'
+import { createFakeAgents } from './fake-agents'
+import type { CoLearner } from '../server/agents'
+import { handleAdmin } from '../server/admin/handle-admin'
+import { createFakeSandbox } from '../server/sandbox'
+import { createMemoryCoLearnerRunLog } from '../server/storage/co-learner-run-log'
+import { createMemoryConversationStore } from '../server/storage/conversation-store'
+import { createMemoryDecisionLogStore } from '../server/storage/decision-log'
+import type { MistakeAnalysisRun } from '../server/storage/mistake-analysis-store'
+import { createMemoryModelSettingsStore } from '../server/storage/model-settings-store'
+import { createMemorySubmissionStore } from '../server/storage/submission-store'
+import { createMemoryTeacherRunLog } from '../server/storage/teacher-run-log'
+import { streamTurn } from '../server/turn/handle-turn'
+import { checkMistakeAnalysis } from '../server/verify-shield'
+
+const studentId = '6f1b0c1e-3333-4333-8333-333333333333'
+const failedTest = { name: 'greeting for An', passed: false, expected: 'Hello, An', actual: 'An' }
+const observation = 'The greeting omits the expected opening words.'
+
+function submit(analyse: CoLearner['analyse'], teacher = createFakeAgents({
+  proposal: { type: 'explain_mistake', scope: 'getting_started' },
+  text: 'Check the beginning of the greeting.',
+})) {
+  const decisions = createMemoryDecisionLogStore()
+  const teacherRuns = createMemoryTeacherRunLog()
+  const runs: MistakeAnalysisRun[] = []
+  const events = Array.fromAsync(streamTurn({ sessionStudentId: studentId, body: {
+    event: 'submission', code: 'def hello(name):\n    return name', results: [failedTest],
+  } }, createMemoryConversationStore({ [studentId]: 'An' }), {
+    ...teacher,
+    teacher: { ...teacher.teacher, takeUsage: vi.fn(() => ({ input: 300, output: 40 })) },
+    coLearner: { analyse },
+  }, {
+    sandbox: createFakeSandbox({ outcome: 'checked', results: [failedTest] }),
+    submissions: createMemorySubmissionStore(),
+    analysisRuns: { async record(run) { runs.push(run) } },
+    dailyTurns: { take: async () => true },
+    decisions,
+    teacherRuns,
+  }))
+  return { events, decisions, teacherRuns, runs }
+}
+
+describe('the Co-learner as an agent', () => {
+  it('records the VerifyShield check on its analysis as a Co-learner decision, with the rule checks', async () => {
+    const turn = submit(async ({ evidenceRef }) => ({
+      output: { mistakes: [{ evidenceRef, errorKind: 'logic', observation, confidence: 'high' }], pattern: 'new', suggestedFocus: 'concept' },
+      tokens: { input: 100, output: 23 },
+      raw: '{"mistakes":["raw"]}',
+    }))
+    await turn.events
+
+    const coLearner = (await turn.decisions.list()).filter(decision => decision.agent === 'co_learner')
+    expect(coLearner).toHaveLength(1)
+    expect(coLearner[0]).toMatchObject({
+      outcome: 'ruled', proposedMove: 'mistake_analysis', proposedScope: 'getting_started',
+      verdict: 'allow', ruledMove: 'mistake_analysis', ruleId: 'analysis_observations', reasonCode: 'all_observations_passed',
+      ruleChecks: [
+        { ruleId: 'analysis_evidence', passed: true, reasonCode: 'evidence_matches' },
+        { ruleId: 'analysis_schema', passed: true, reasonCode: 'schema_valid' },
+        { ruleId: 'analysis_observations', passed: true, reasonCode: 'all_observations_passed' },
+      ],
+      toolTrace: [],
+    })
+    await expect(turn.decisions.list({ verdict: 'trim' })).resolves.toEqual([])
+    expect(turn.runs[0]?.rawOutput).toBe('{"mistakes":["raw"]}')
+  })
+
+  it('records a block that names the rule which refused the analysis, and keeps the raw output', async () => {
+    const turn = submit(async () => ({ output: { not: 'an analysis' }, tokens: { input: 10, output: 5 } }))
+    await turn.events
+
+    const [decision] = (await turn.decisions.list()).filter(item => item.agent === 'co_learner')
+    expect(decision).toMatchObject({ verdict: 'block', ruledMove: null, ruleId: 'analysis_schema', reasonCode: 'schema_invalid' })
+    expect(turn.runs[0]).toMatchObject({ outcome: 'blocked', verdict: 'block', analysis: null, rawOutput: '{"not":"an analysis"}' })
+  })
+
+  it('records no decision when the model timed out or failed, since nothing was ruled', async () => {
+    const turn = submit(async () => {
+      throw new Error('The provider failed.')
+    })
+    await turn.events
+
+    expect((await turn.decisions.list()).filter(item => item.agent === 'co_learner')).toEqual([])
+    expect(turn.runs[0]).toMatchObject({ verdict: null, rawOutput: null })
+  })
+
+  it('names the deciding rule in every verdict of the analysis check', () => {
+    const scope = {
+      studentId, moduleId: 'loops', exerciseId: 'sum', referenceSolution: 'total = 0',
+      evidence: { id: 's1', studentId: 'someone-else', moduleId: 'loops', exerciseId: 'sum', outcome: 'failed' as const, results: [failedTest] },
+    }
+    expect(checkMistakeAnalysis({}, scope)).toEqual({
+      decision: 'block', analysis: null,
+      checks: [{ ruleId: 'analysis_evidence', passed: false, reasonCode: 'evidence_mismatch' }],
+    })
+  })
+})
+
+describe('the Teacher run log', () => {
+  it('records one run per proposing turn with its tokens, outcome and verdict', async () => {
+    const turn = submit(async ({ evidenceRef }) => ({
+      output: { mistakes: [{ evidenceRef, errorKind: 'logic', observation, confidence: 'high' }], pattern: null, suggestedFocus: 'none' },
+      tokens: { input: 1, output: 1 },
+    }))
+    await turn.events
+
+    expect(turn.teacherRuns.runs).toEqual([expect.objectContaining({
+      studentId, moduleId: 'getting_started', phase: 'turn', outcome: 'ok', verdict: 'allow',
+      tokens: { input: 300, output: 40 },
+    })])
+  })
+
+  it('records a failed run when the Teacher\'s call fails', async () => {
+    const turn = submit(async () => ({ output: null, tokens: { input: null, output: null } }), createFakeAgents({
+      proposal: { type: 'answer_question', scope: 'getting_started' }, fail: 'propose',
+    }))
+    await turn.events
+
+    expect(turn.teacherRuns.runs).toMatchObject([{ phase: 'turn', outcome: 'failed', verdict: null }])
+  })
+})
+
+describe('the administrator\'s Agents page', () => {
+  it('returns both agents\' runs and totals, with the Co-learner\'s raw output and no student', async () => {
+    const teacherRuns = createMemoryTeacherRunLog([{
+      turnId: 't1', studentId, courseId: 'intro_python', moduleId: 'getting_started', phase: 'turn',
+      startedAt: '2026-12-01T08:00:00Z', modelMs: 1500, tokens: { input: 300, output: 40 }, outcome: 'failed', verdict: null,
+    }])
+    const coLearnerRuns = createMemoryCoLearnerRunLog([{
+      turnId: 'c1', courseId: 'intro_python', source: 'submission', moduleId: 'getting_started',
+      startedAt: '2026-12-01T08:00:01Z', modelMs: 900, verificationMs: 2, tokens: { input: 80, output: 20 },
+      outcome: 'blocked', verdict: 'block', rawOutput: '{"raw":true}',
+    }])
+    const response = await handleAdmin({
+      email: 'owner@example.com', adminEmails: 'owner@example.com',
+      env: { provider: 'real', apiKey: 'sk-test', baseUrl: 'https://api.deepseek.com', modelName: 'deepseek-chat' },
+      store: createMemoryModelSettingsStore(),
+      teacherRuns, coLearnerRuns,
+      now: () => new Date('2026-12-02T00:00:00Z'),
+      body: { event: 'agentRuns' },
+    })
+
+    expect(response.teacherRuns.runs).toEqual([expect.objectContaining({ turnId: 't1', outcome: 'failed', moduleName: 'getting_started' })])
+    expect(response.teacherRuns.runs[0]).not.toHaveProperty('studentId')
+    expect(response.teacherRuns.totals.lastThirtyDays).toEqual({ runs: 1, failed: 1, stepCap: 0, inputTokens: 300, outputTokens: 40 })
+    expect(response.coLearnerRuns.runs[0]).toMatchObject({ turnId: 'c1', rawOutput: '{"raw":true}' })
+  })
+
+  it('reads no agent run for any other administrator call', async () => {
+    const teacherRuns = createMemoryTeacherRunLog()
+    const latest = vi.spyOn(teacherRuns, 'latest')
+    await handleAdmin({
+      email: 'owner@example.com', adminEmails: 'owner@example.com',
+      env: { provider: 'real', apiKey: 'sk-test', baseUrl: 'https://api.deepseek.com', modelName: 'deepseek-chat' },
+      store: createMemoryModelSettingsStore(), teacherRuns, body: { event: 'read' },
+    })
+    expect(latest).not.toHaveBeenCalled()
+  })
+})

@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
-import { createAgents, createConfiguredAgents, createFakeAgents, proposalSchema, type Move } from '../server/agents'
+import { createFakeAgents } from './fake-agents'
+import { createAgents, createConfiguredAgents, proposalSchema, type Move } from '../server/agents'
 import { pythonCourse, studyModule } from '../server/course'
 import { gettingStartedModule } from '../server/course/modules/getting-started'
 import type { LanguageModel } from '../server/language-model'
@@ -1079,41 +1080,6 @@ describe('turn endpoint', () => {
       approvedMove: null,
     })
     expect(JSON.stringify(rendered)).not.toContain('PARTIAL_SHOULD_NOT_STICK')
-  })
-
-  it('uses the scripted Teacher when the fake model is named', async () => {
-    const state = await handleTurn({
-      sessionStudentId: signedInStudent,
-      body: { event: 'message', text: 'Where does the total live?' },
-    }, memoryStore(), createConfiguredAgents({
-      provider: 'fake',
-      apiKey: '',
-      baseUrl: '',
-      modelName: '',
-    }))
-
-    expect(state.conversation.map(message => ({
-      author: message.author,
-      name: message.name,
-      role: message.role,
-      approvedMove: message.approvedMove,
-      text: message.text,
-    }))).toEqual([
-      {
-        author: 'student',
-        name: 'An',
-        role: 'Student',
-        approvedMove: null,
-        text: 'Where does the total live?',
-      },
-      {
-        author: 'teacher',
-        name: 'Teacher',
-        role: 'Explanation',
-        approvedMove: 'explain_concept',
-        text: 'A running total has to be created before the loop, so each pass can add to the same number.',
-      },
-    ])
   })
 
   it('introduces a module the first time it is opened and starts in Learn', async () => {

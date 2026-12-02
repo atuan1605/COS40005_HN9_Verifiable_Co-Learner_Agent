@@ -1,7 +1,8 @@
 import { spawn } from 'node:child_process'
+import { createFakeAgents } from './fake-agents'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
-import { createFakeAgents } from '../server/agents'
+
 import { pythonCourse, studyModule } from '../server/course'
 import { couldNotCheck, createLambdaSandbox, createSdkInvoke, createSubmissionGate, createSubmissionSandbox, tryAgainInAMoment, usedTooMuchMemory, type LambdaInvoke, type SandboxProcessResult } from '../server/sandbox'
 import { createMemoryConversationStore } from '../server/storage/conversation-store'

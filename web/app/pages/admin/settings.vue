@@ -9,7 +9,7 @@ definePageMeta({
   middleware: 'signed-in',
 })
 
-const provider = ref<'real' | 'fake'>('real')
+const provider = ref<'real'>('real')
 const apiKey = ref('')
 const baseUrl = ref('')
 const modelName = ref('')
@@ -48,7 +48,7 @@ const unavailable = computed(() => Boolean(error.value) && !refused.value)
 const inputClass = 'min-h-11 rounded-sm px-[13px] py-[9px] text-base/6 md:min-h-0 md:text-sm/5'
 
 // The provider as the form holds it, sent as it is for a save and for a connection test alike.
-const separateModels = computed(() => provider.value === 'real' && mode.value === 'perAgent')
+const separateModels = computed(() => mode.value === 'perAgent')
 const modelFields = computed(() => ({
   provider: provider.value,
   apiKey: apiKey.value,
@@ -197,35 +197,7 @@ function checkText(label: string, check: ConnectionCheck): string {
               : 'Nothing has been saved, so the server environment is used. Saving replaces it on the next turn.' }}
           </p>
         </div>
-        <fieldset class="flex flex-col gap-2">
-          <legend class="text-xs font-medium leading-4 text-default">
-            Provider
-          </legend>
-          <label class="flex items-center gap-2 text-sm text-default">
-            <input
-              v-model="provider"
-              type="radio"
-              name="provider"
-              value="real"
-              class="size-4"
-            >
-            Real LLM
-          </label>
-          <label class="flex items-center gap-2 text-sm text-default">
-            <input
-              v-model="provider"
-              type="radio"
-              name="provider"
-              value="fake"
-              class="size-4"
-            >
-            Fake
-          </label>
-        </fieldset>
-        <div
-          v-if="provider === 'real'"
-          class="flex flex-col gap-4"
-        >
+        <div class="flex flex-col gap-4">
           <label class="flex flex-col gap-1.5 text-xs font-medium leading-4 text-default">
             <span>API key</span>
             <UInput

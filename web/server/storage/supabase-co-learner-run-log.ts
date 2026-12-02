@@ -6,7 +6,7 @@ export function createSupabaseCoLearnerRunLog({ url, secretKey }: { url: string,
   return {
     async latest(limit) {
       const result = await supabase.from('co_learner_runs')
-        .select('turn_id, course_id, source, module_id, started_at, model_ms, verification_ms, input_tokens, output_tokens, outcome, verdict')
+        .select('turn_id, course_id, source, module_id, started_at, model_ms, verification_ms, input_tokens, output_tokens, outcome, verdict, raw_output')
         .order('started_at', { ascending: false })
         .order('turn_id', { ascending: false })
         .limit(limit)
@@ -22,6 +22,7 @@ export function createSupabaseCoLearnerRunLog({ url, secretKey }: { url: string,
         tokens: { input: row.input_tokens, output: row.output_tokens },
         outcome: row.outcome,
         verdict: row.verdict,
+        rawOutput: row.raw_output,
       }))
     },
     async totals(since) {

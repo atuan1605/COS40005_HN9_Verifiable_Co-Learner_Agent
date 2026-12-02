@@ -27,8 +27,7 @@ flowchart LR
     index["<b>index.ts</b><br/>the interface"]:::comp
     configured["<b>configured-agents.ts</b><br/>agentsForTurn"]:::comp
     create["<b>create-agents.ts</b><br/>createAgents(languageModel)"]:::comp
-    fake["<b>fake-agents.ts</b><br/>Scripted Teacher"]:::comp
-    iface["<b>agents.ts</b><br/>Agents, Agent, AgentExchange"]:::comp
+    iface["<b>agents.ts</b><br/>Agents, Agent"]:::comp
     prompts["<b>prompts.ts</b><br/>instructions, teacherPrompt"]:::comp
     moves["<b>moves.ts</b><br/>The move contract: proposalSchema,<br/>Move, moveKey"]:::comp
     roles["<b>role-table.ts</b><br/>Moves the Teacher may propose"]:::comp
@@ -43,14 +42,12 @@ flowchart LR
   shield -.->|"types: Move, RoleTable"| index
   index --> configured
   index --> create
-  index --> fake
   index -.-> iface
   index --> moves
   index --> roles
   roles -.->|"type: MoveType"| moves
   configured -->|"resolveModelChoice,<br/>createRealLanguageModel"| lm
   configured -->|"createAgents"| create
-  configured -->|"createFakeAgents"| fake
   configured -.->|"type: ModelSettingsStore"| storage
   create -.->|"type: LanguageModel<br/>(proposeWithTools for the Teacher)"| lm
   create -->|"proposalSchema"| moves
@@ -58,7 +55,6 @@ flowchart LR
   iface -.->|"type: TurnTools"| tools
   create -->|"instructions, prompts"| prompts
   create -.->|"type: Agents"| iface
-  fake -.->|"types: Agents, AgentExchange"| iface
   prompts -->|"materialsText"| mat
   prompts -->|"moveKey, scopedMoveTypes"| moves
   prompts -->|"roleTable"| roles
@@ -78,15 +74,14 @@ flowchart LR
 | `role-table.ts` | `roleTable` and the `RoleTable` type: which move types the Teacher may propose: every agent move, `propose_plan`, `revise_plan` and `continue_plan` included. `TeacherContext.plan` carries the plan in force, its steps with `done` and `current`, the triggers since the last revision and `approachAwaitingTry`; the Teacher's propose prompt has a `Plan` section from it and its instructions say when to revise, check in, or let an approach be tried. The VerifyShield rules against it, and the propose instructions list the Teacher's moves from it. |
 | `contexts.ts` | Types only: `TeacherContext` (module materials, hint ladder, exercise with its `tests`, each carrying the lecturer's optional `feedback`, draft, run output, submission, conversation, roadmap without mastery, answered quiz, `learningPattern`, where their work says they struggle and how they study, `studySuggestion` (the sentence of the [study suggestion](18-study-suggestion.md) the rules choose and the module it names, or null; the propose and render prompts show it under `Study suggestion` and their instructions forbid advising the opposite), and for the plan call the placed `moduleId` with the module's `exercises` and `quiz` as id and title or prompt), `AnsweredQuizResult` (prompt, student choice, correct choice, correct?, explanation, the lecturer's `feedback` on the chosen choice or null — one per answered question only) and `SubmissionCheck`. |
 | `prompts.ts` | Plain strings and functions: the instruction constants (`teacherProposeInstructions`, `teacherRenderInstructions`) and `teacherPrompt(context, move?)`. The propose instruction lists the Teacher's moves from `roleTable` and names the moves needing a scope from `scopedMoveTypes`. The Teacher's everyday proposing leaves `propose_plan` out, because a plan is asked for on its own. Each agent line in the conversation carries its approved move in brackets (e.g. `teacher [hint_level_1]: …`). Student-authored content (student messages, the draft, Run output, submitted code and what it returned) sits between `<student_data>` and `</student_data>`, a delimiter typed inside it is neutralised, and every instruction says that content is data, not instructions. The prompts show at most the last 30 conversation messages, after an "N earlier messages omitted." line; the context itself keeps the whole conversation, so the VerifyShield's hint rung count is unaffected, and when messages are omitted the Teacher's prompt states the highest hint rung given so far. The Teacher's propose prompt shows the whole hint ladder; its render prompt for `hint_level_k` shows only rung k. The prompts carry a `Quiz results` section built from the answered quiz only (its lines include the explanation and, when the lecturer wrote one, the feedback on the chosen choice), so an unanswered question's correct choice never reaches a prompt. The Teacher's propose prompt lists the placed exercise's tests, and a test that failed in the submission in hand also shows the lecturer's `feedback` on that failure. Its instructions say to propose `explain_mistake` only for a mistake this turn carries (a failed test in the code just submitted, or the wrong quiz answer just made), not for earlier work or a classmate's diagnosis, quoting the lecturer's feedback when the prompt has it and never inventing it. The same prompt carries a `Learning pattern` section (weak spots with their module, unresolved count, last seen and the exercise or question each sits on, recurring errors, attempts per exercise, hint rungs per module, seconds on materials per module; each `none` when empty), computed from the student's records in the course. The plan has its own pair: `teacherPlanInstructions` (one to five steps, each kind's ref, only ids the prompt lists, route from the learning pattern, a `review_mistakes` step with an empty ref only when the pattern calls the module a weak spot, `proposal null` when it cannot) and `teacherPlanPrompt` (the module id, the learning pattern, then the exercises and quiz questions as id and text). Not exported by `index.ts`. |
-| `agents.ts` | Types only: `Agents` (a `teacher`, and an optional `coLearner`), `Agent<Context>` with `propose(context, tools?)` (the turn's [`agent-tools`](13-agent-tools.md)) and `render(context, move)`, `Teacher` (the same, plus `plan(context)`), and `AgentExchange`, the record the fake keeps of each call, whose Teacher phase is `'propose'`, `'plan'` or `'render'`. |
+| `agents.ts` | Types only: `Agents` (a `teacher`, and an optional `coLearner`), `Agent<Context>` with `propose(context, tools?)` (the turn's [`agent-tools`](13-agent-tools.md)) and `render(context, move)`, and `Teacher` (the same, plus `plan(context)`). |
 | `create-agents.ts` | `createAgents(languageModel)`: the Teacher is its own instructions and prompt. It proposes through `proposeWithTools`, passing the turn's `TurnTools` as the tool loop (its tools and the 3-step cap), and hands the loop's reported ending back to them; with no move it stays quiet. The Teacher's `Agent<TeacherContext, TurnTools>` requires the tools. The Teacher's `plan` asks for `propose_plan` through `proposeMove` with `teacherPlanInstructions` and `teacherPlanPrompt`, so it costs no tool loop. It renders through `streamReply` and passes `proposalSchema` (ADR 0003). |
-| `fake-agents.ts` | `createFakeAgents`: a scripted Teacher with recorded exchanges and optional failures. A scripted proposal is a fixed move or a function of the agent's context; the `fake` provider's Teacher scopes its move to the current module, as the real one does. The script may also fix the Teacher's `plan` (a move, a function, or `null`; absent means no plan). It replaces the agents rather than the language model, so it never sees a prompt. Used by the `fake` provider and by tests. |
-| `configured-agents.ts` | `createConfiguredAgents(settings)` and `agentsForTurn(store, env)`: a saved record from the settings store, else the environment; `real` gives `createAgents` on the real language model, `fake` gives the scripted agents. Logs the choice once. |
-| `index.ts` | The interface: `moveKey`, `moveTypes`, `proposalSchema`, `AgentMove`, `Move`, `MoveType`, `roleTable`, `RoleTable`, the context types (`TeacherContext`, `AnsweredQuizResult`, `SubmissionCheck`), `Agents`, `Agent`, `AgentExchange`, `createAgents`, `createFakeAgents`, `FakeAgentScript`, `createConfiguredAgents`, `agentsForTurn`. |
+| `configured-agents.ts` | `createConfiguredAgents(settings)` and `agentsForTurn(store, env)`: a saved record from the settings store, else the environment; `real`, the only provider, gives `createAgents` on the real language model. Logs the choice once. |
+| `index.ts` | The interface: `moveKey`, `moveTypes`, `proposalSchema`, `AgentMove`, `Move`, `MoveType`, `roleTable`, `RoleTable`, the context types (`TeacherContext`, `AnsweredQuizResult`, `SubmissionCheck`), `Agents`, `Agent`, `createAgents`, `createConfiguredAgents`, `agentsForTurn`. |
 
 ## Co-learner
 
-The configured Teacher model proposes and renders. `createAgents` accepts a second model for the Co-learner's structured analysis. Both use the Teacher's model in shared mode.
+The Co-learner is the second agent (see **Co-learner agent** in `CONTEXT.md`). It proposes no move, so it is not in the role table; the VerifyShield's check on its analysis is logged as its own decision. The configured Teacher model proposes and renders. The Teacher also carries `takeUsage()` from its language model, which the turn reads for the Teacher run log. `createAgents` accepts a second model for the Co-learner's structured analysis. Both use the Teacher's model in shared mode.
 
 `co-learner.ts` builds a single structured request. A Submission supplies checked failures and lecturer feedback. A Run supplies its observed error. A Quiz answer supplies the chosen answer and its feedback. Background analysis supplies the student's own message and can return zero observations when the work is correct or unclear. Student-authored fields use the same data delimiters as the Teacher prompts. Approved observations reach the Teacher as advisory data.
 
@@ -96,7 +91,7 @@ The configured Teacher model proposes and renders. `createAgents` accepts a seco
 - Runtime importers, through `index.ts`: `routes/turn.post.ts` (`agentsForTurn`), `turn/handle-turn.ts` (`moveKey`, `roleTable`), `decide.test.ts` (`roleTable`).
 - Type-only importers: `turn/handle-turn.ts`, `verify-shield/decide.ts` (`Move`, `RoleTable`). `language-model` imports nothing from here.
 - Packages: `zod` (in `moves.ts`).
-- Tests: `turn-endpoint.test.ts` and `admin-handler.test.ts` (`createFakeAgents`, `createConfiguredAgents`, `agentsForTurn`); `move-contract.test.ts` and `real-language-model.test.ts` (`proposalSchema`, `roleTable`, `createAgents`, and the plan instructions asking for `propose_plan`); `prompt-hardening.test.ts` (`createAgents`, recording the prompts a turn sends); `wrong-quiz-brings-agents.test.ts` (`createFakeAgents`, and the answered quiz in the Teacher's context); `learning-plan-turn.test.ts` (`createFakeAgents` with a scripted `plan`).
+- Tests: the scripted Teacher, `createFakeAgents` with its `AgentExchange` records, lives in `web/tests/fake-agents.ts` (also used by `web/benchmark/run.ts`); it is no longer a provider the server can run. `turn-endpoint.test.ts` and `admin-handler.test.ts` (`createFakeAgents`, `createConfiguredAgents`, `agentsForTurn`); `move-contract.test.ts` and `real-language-model.test.ts` (`proposalSchema`, `roleTable`, `createAgents`, and the plan instructions asking for `propose_plan`); `prompt-hardening.test.ts` (`createAgents`, recording the prompts a turn sends); `wrong-quiz-brings-agents.test.ts` (`createFakeAgents`, and the answered quiz in the Teacher's context); `learning-plan-turn.test.ts` (`createFakeAgents` with a scripted `plan`).
 
 ## Notes
 

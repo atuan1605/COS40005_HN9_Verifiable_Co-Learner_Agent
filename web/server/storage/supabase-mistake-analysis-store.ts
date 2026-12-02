@@ -24,6 +24,7 @@ export function createSupabaseMistakeAnalysisStore({ url, secretKey }: { url: st
         outcome: run.outcome,
         verdict: run.verdict,
         checked_analysis: run.analysis,
+        raw_output: run.rawOutput,
       }).abortSignal(signal)
       if (result.error) throw new Error(result.error.message)
     },

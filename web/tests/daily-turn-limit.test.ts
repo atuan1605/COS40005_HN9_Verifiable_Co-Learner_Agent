@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { createFakeAgents } from '../server/agents'
+import { createFakeAgents } from './fake-agents'
+
 import { createMemoryConversationStore } from '../server/storage/conversation-store'
 import { createMemoryDailyTurnAllowance } from '../server/storage/daily-turn-allowance'
 import { createMemoryDecisionLogStore } from '../server/storage/decision-log'

@@ -4,7 +4,8 @@ import { runFailed, runSourceText, runStatusText, tokensText } from '~/staff/co-
 import { timeText } from '~/staff/time-text'
 
 // The Co-learner's run log for the reviewed student: what each run cost, how long each stage took,
-// how it ended and the analysis as checked. It holds no prompt, code or message.
+// how it ended, the analysis as checked and the model's raw output before the check. It holds no
+// prompt or student message.
 defineProps<{ runs: readonly ReviewCoLearnerRun[], studentNumber: string }>()
 const emit = defineEmits<{ showEvent: [eventId: number] }>()
 
@@ -19,7 +20,7 @@ function target(run: ReviewCoLearnerRun): string {
       Co-learner runs
     </h2>
     <p class="max-w-prose text-sm text-muted">
-      Each time the Co-learner analysed failed work: the time each stage took, the tokens it used, how it ended and the analysis as the VerifyShield checked it. Prompts, code and messages are not kept here.
+      Each time the Co-learner analysed failed work: the time each stage took, the tokens it used, how it ended and the analysis as the VerifyShield checked it, and the raw output the model returned before that check, which may quote code or an answer the check removed. Prompts and messages are not kept here.
     </p>
     <p v-if="!runs.length" class="text-sm text-muted">
       No Co-learner runs yet.
@@ -35,6 +36,7 @@ function target(run: ReviewCoLearnerRun): string {
             <th scope="col" class="px-3 py-2">Model · check</th>
             <th scope="col" class="px-3 py-2">Tokens</th>
             <th scope="col" class="px-3 py-2">Checked analysis</th>
+            <th scope="col" class="px-3 py-2">Raw output</th>
             <th scope="col" class="px-3 py-2">Evidence</th>
           </tr>
         </thead>
@@ -64,6 +66,15 @@ function target(run: ReviewCoLearnerRun): string {
                 </p>
               </template>
               <span v-else class="text-muted">None</span>
+            </td>
+            <td class="min-w-48 max-w-md px-3 py-2 text-default">
+              <details v-if="run.rawOutput">
+                <summary class="cursor-pointer text-xs font-medium text-brand-700 underline-offset-4 hover:underline">
+                  Show
+                </summary>
+                <pre class="mt-2 max-h-64 overflow-auto rounded-sm bg-muted p-2 font-mono text-xs whitespace-pre-wrap break-words">{{ run.rawOutput }}</pre>
+              </details>
+              <span v-else class="text-xs text-muted">Not kept</span>
             </td>
             <td class="px-3 py-2 text-xs whitespace-nowrap">
               <a

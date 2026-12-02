@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { createAgents, createFakeAgents } from '../server/agents'
+import { createFakeAgents } from './fake-agents'
+import { createAgents } from '../server/agents'
 import type { LanguageModel, ProposalSchema } from '../server/language-model'
 import { createMemoryDecisionLogStore } from '../server/storage/decision-log'
 import { createMemoryEvidenceStore } from '../server/student-model'

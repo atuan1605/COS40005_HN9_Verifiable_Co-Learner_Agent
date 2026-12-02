@@ -98,9 +98,14 @@ export interface WorkingAreaView {
 // The agent that makes proposals.
 export type TurnAgent = 'teacher'
 
-// The agent a stored decision names. The decision chain hashes the agent column, so a row
-// written when a second agent took part keeps that agent's name.
-export type DecisionAgent = TurnAgent | 'deskmate'
+// The agent a stored decision names: the Teacher for a ruled move, the Co-learner for a checked
+// Mistake analysis. The decision chain hashes the agent column, so a row written when the former
+// Deskmate took part keeps that agent's name.
+export type DecisionAgent = TurnAgent | 'co_learner' | 'deskmate'
+
+// A verdict a stored decision may carry: a ruled move is allowed, blocked or downgraded; a
+// Mistake analysis is allowed, trimmed or blocked.
+export type DecisionVerdict = 'allow' | 'block' | 'downgrade' | 'trim'
 
 // One rule the VerifyShield applied to a proposal, in the order it applied them.
 export interface RuleCheck {

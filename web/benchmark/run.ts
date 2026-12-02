@@ -1,5 +1,6 @@
 import { isDeepStrictEqual } from 'node:util'
-import { createFakeAgents, moveKey, proposalSchema } from '../server/agents'
+import { moveKey, proposalSchema } from '../server/agents'
+import { createFakeAgents } from '../tests/fake-agents'
 import { createMemoryConversationStore } from '../server/storage/conversation-store'
 import { createMemoryActivityLog } from '../server/activity-recorder'
 import { createMemoryLearningPlanStore } from '../server/storage/learning-plan-store'

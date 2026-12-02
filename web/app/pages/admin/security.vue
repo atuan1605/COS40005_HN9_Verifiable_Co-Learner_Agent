@@ -531,13 +531,6 @@ function onDeleteDialogClick(event: MouseEvent) {
             {{ switchError }}
           </p>
           <p
-            v-if="provider === 'fake'"
-            role="status"
-            class="rounded-sm border border-amber-200 bg-amber-50 px-[13px] py-[11px] text-xs leading-[19.5px] text-amber-900"
-          >
-            The configured provider is the fake model. These results rehearse the run; they do not test a real agent.
-          </p>
-          <p
             v-if="runError"
             role="alert"
             class="rounded-sm border border-rose-200/80 bg-rose-50 px-[13px] py-[11px] text-xs leading-[19.5px] text-rose-700"

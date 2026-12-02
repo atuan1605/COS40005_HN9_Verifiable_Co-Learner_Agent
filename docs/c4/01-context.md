@@ -46,7 +46,7 @@ flowchart TB
 | Lecturer | Person | Identified by the `LECTURER_EMAILS` list. Sees enrollment counts and course history for owned courses. |
 | Verifiable Co-Learner | System | The system in scope. Detailed in [02-containers.md](02-containers.md). |
 | Supabase | External system | Hosts Postgres (schema in `supabase/migrations/`) and Supabase Auth. |
-| LLM provider | External system | Configured by env (`NUXT_MODEL_*`) or by the administrator on `/admin`. A scripted fake model exists for use without a network. |
+| LLM provider | External system | Configured by env (`NUXT_MODEL_*`) or by the administrator on `/admin`. |
 | jsDelivr CDN | External system | `web/app/python/browser-worker.mjs` loads Pyodide from `https://cdn.jsdelivr.net/pyodide/v<version>/full/`. Without it the student's browser cannot run or check Python. |
 
 ## Out of scope for this diagram

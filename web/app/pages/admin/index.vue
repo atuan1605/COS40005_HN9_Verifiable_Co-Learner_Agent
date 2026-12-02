@@ -7,9 +7,9 @@ definePageMeta({
   middleware: 'signed-in',
 })
 
-const verdict = ref<'' | 'allow' | 'block' | 'downgrade'>('')
+const verdict = ref<'' | 'allow' | 'block' | 'downgrade' | 'trim'>('')
 const studentId = ref('')
-const appliedVerdict = ref<'' | 'allow' | 'block' | 'downgrade'>('')
+const appliedVerdict = ref<'' | 'allow' | 'block' | 'downgrade' | 'trim'>('')
 const appliedStudentId = ref('')
 const filtering = ref(false)
 const openDecision = ref<DecisionView | null>(null)
@@ -150,6 +150,9 @@ function timeText(value: string): string {
                 </option>
                 <option value="downgrade">
                   Downgrade
+                </option>
+                <option value="trim">
+                  Trim
                 </option>
               </select>
             </label>

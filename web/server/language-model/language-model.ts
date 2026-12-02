@@ -37,6 +37,8 @@ export interface ModelTokenUsage {
 export interface StructuredModelResult {
   output: unknown
   tokens: ModelTokenUsage
+  // The model's reply text as it came back, when the provider returned one.
+  raw?: string
 }
 
 // What a language model can do, with no idea who is asking or which moves exist. `instructions` says
@@ -60,4 +62,7 @@ export interface LanguageModel {
   // One reply in full, asked for without streaming. A request the provider refuses reaches the
   // caller with the provider's own message, which the streaming call cannot do.
   reply: (instructions: string, prompt: string) => Promise<string>
+  // The tokens proposeMove, proposeWithTools, streamReply and reply have used since the last take,
+  // and starts counting again. `analyse` reports its own tokens and is not counted here.
+  takeUsage?: () => ModelTokenUsage
 }

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { createFakeAgents } from '../server/agents'
+import { createFakeAgents } from './fake-agents'
+
 import { pythonCourse, studyModule } from '../server/course'
 import { planProgress, planView } from '../server/learning-plan'
 import { createMemoryConversationStore } from '../server/storage/conversation-store'

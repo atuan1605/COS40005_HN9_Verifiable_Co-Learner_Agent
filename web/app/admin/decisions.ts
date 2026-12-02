@@ -5,7 +5,8 @@ import type { Campus } from '#shared/campus'
 import type { ModelSettingsView } from '#shared/model-settings'
 import type { StaffAccessEntry } from '#shared/staff-review'
 import type { CoLearnerRunOverview } from '#shared/co-learner-run-log'
-import { maxToolSteps, type DecisionAgent, type RuleCheck, type ToolCallRecord } from '#shared/turn'
+import type { TeacherRunOverview } from '#shared/teacher-run-log'
+import { maxToolSteps, type DecisionAgent, type DecisionVerdict, type RuleCheck, type ToolCallRecord } from '#shared/turn'
 
 export type RuleCheckView = RuleCheck
 
@@ -19,7 +20,7 @@ export interface DecisionView {
   // 'ruled' when the VerifyShield ruled on a move; 'step_cap' when the Teacher reached its step cap
   // first, which carries no verdict, rule or reason.
   outcome: 'ruled' | 'step_cap'
-  verdict: 'allow' | 'block' | 'downgrade' | null
+  verdict: DecisionVerdict | null
   ruledMove: string | null
   ruledScope: string | null
   ruleId: string | null
@@ -55,6 +56,7 @@ export interface AdminPayload {
   students: AdminStudentView[]
   staffAccess: StaffAccessEntry[]
   coLearnerRuns: CoLearnerRunOverview
+  teacherRuns: TeacherRunOverview
 }
 
 // The reason code stays the stored value; this is the only place it is worded.
@@ -80,6 +82,13 @@ const reasons: Record<string, string> = {
   MISTAKE_NOT_SHOWN: 'The turn shows no mistake: no failed test and no wrong quiz answer.',
   HINT_IN_ORDER: 'The hint is at most one rung above the last one given.',
   HINT_SKIPPED: 'The hint skipped a rung of the hint ladder.',
+  evidence_matches: "The analysis is about this student's own verified failure in this module.",
+  evidence_mismatch: 'The analysis does not match the student, module or failure it was asked about.',
+  schema_valid: "The Co-learner's output has the shape of a Mistake analysis.",
+  schema_invalid: "The Co-learner's output is not a valid Mistake analysis.",
+  all_observations_passed: 'Every observation is plain prose about the evidence and reveals no answer.',
+  observations_trimmed: 'Some observations quoted code, the reference solution or the answer, and were removed.',
+  no_observation_passed: 'No observation passed: each quoted code, the reference solution or the answer.',
 }
 
 export function reasonText(reasonCode: string): string {
@@ -156,7 +165,9 @@ export function toolCallsView(decision: Pick<DecisionView, 'toolTrace'>): { note
 
 // The agent behind a decision, named as the student sees it.
 export function agentText(agent: DecisionAgent): string {
-  return agent === 'teacher' ? 'Teacher' : 'Former assistant'
+  if (agent === 'teacher') return 'Teacher'
+  if (agent === 'co_learner') return 'Co-learner'
+  return 'Former assistant'
 }
 
 // The commit recorded on a decision. One from before code versions were kept reads as not recorded.
