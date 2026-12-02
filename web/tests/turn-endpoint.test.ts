@@ -2197,7 +2197,7 @@ describe('turn endpoint', () => {
 
     const state = await handleTurn({
       sessionStudentId: signedInStudent,
-      body: { event: 'open' },
+      body: { event: 'plan_request', moduleId: 'getting_started' },
     }, memoryStore(), teacher, { plans: createMemoryLearningPlanStore(), activity, decisions })
 
     expect(state.learningPlan).toMatchObject({
