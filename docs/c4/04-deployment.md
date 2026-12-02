@@ -93,7 +93,7 @@ Two workflows live in `.github/workflows/`. Neither deploys the server. Vercel d
 
 ## Serving the public URL
 
-The account owner does these steps. The change does not do them:
+These steps are still pending. The account owner does them; no change in the repository does:
 
 1. Confirm the Vercel project's function region is Sydney (`web/vercel.json` sets `syd1`) and that its root
    directory is `web`, so the file is read.

@@ -17,6 +17,8 @@ from inference import create_server
 
 QUIET = [[0, 0, 0]] * 24
 EDITING = [[2, 1, 0]] * 24
+# The development-selected F1 threshold in forecast-model-manifest.json.
+FORECAST_THRESHOLD = 0.2317631072747051
 
 
 def observation(bins, seconds=120, source="sample"):
@@ -37,6 +39,14 @@ def post(base, data, path="/api/predict/submission"):
         data=json.dumps(data).encode(),
         headers={"Content-Type": "application/json"},
     ), timeout=5)
+
+
+def classify_then_forecast(base, window):
+    with post(base, window, "/api/classify/activity") as response:
+        activity = json.load(response)
+    with post(base, {**window, "alreadySubmitted": False}) as response:
+        forecast = json.load(response)
+    return activity, forecast
 
 
 class ForecastApiTests(unittest.TestCase):
@@ -62,7 +72,7 @@ class ForecastApiTests(unittest.TestCase):
         self.assertEqual(forecast["featureVersion"], "editor-window-v1")
         self.assertEqual(forecast["horizonSeconds"], 600)
         self.assertEqual(forecast["source"], "sample")
-        self.assertEqual(forecast["threshold"], 0.2317631072747051)
+        self.assertAlmostEqual(forecast["threshold"], FORECAST_THRESHOLD, places=12)
         self.assertEqual(forecast["label"], "submission_within_10_minutes")
         # Reference from the offline CS1 scorer on [48, 24, 0, 0.5, 0].
         self.assertAlmostEqual(forecast["score"], 0.42885949, places=7)
@@ -94,10 +104,7 @@ class ForecastApiTests(unittest.TestCase):
     def test_quiet_window_is_classified_but_its_forecast_is_withheld(self):
         base = self.start_server()
         window = observation(QUIET)
-        with post(base, window, "/api/classify/activity") as response:
-            activity = json.load(response)
-        with post(base, {**window, "alreadySubmitted": False}) as response:
-            forecast = json.load(response)
+        activity, forecast = classify_then_forecast(base, window)
         self.assertEqual(activity["label"], "other_activity")
         self.assertEqual(activity["source"], "sample")
         self.assertEqual(forecast["status"], "unavailable")
@@ -108,17 +115,14 @@ class ForecastApiTests(unittest.TestCase):
         # The window the demo sends after typing, a replacement, a paste and an
         # IME commit, then two minutes of observation.
         window = observation([[5, 2, 1], [1, 0, 0]] + [[0, 0, 0]] * 22, source="live")
-        with post(base, window, "/api/classify/activity") as response:
-            activity = json.load(response)
-        with post(base, {**window, "alreadySubmitted": False}) as response:
-            forecast = json.load(response)
+        activity, forecast = classify_then_forecast(base, window)
         self.assertEqual(activity["task"], "editor_activity")
         self.assertEqual(activity["source"], "live")
         self.assertIn(activity["label"], {"editing", "other_activity"})
         self.assertEqual(forecast["status"], "scored")
         self.assertEqual(forecast["source"], "live")
         self.assertEqual(forecast["modelVersion"], "first-submission-v1")
-        self.assertEqual(forecast["threshold"], 0.2317631072747051)
+        self.assertAlmostEqual(forecast["threshold"], FORECAST_THRESHOLD, places=12)
         self.assertGreaterEqual(forecast["score"], 0)
         self.assertLessEqual(forecast["score"], 1)
 
