@@ -77,9 +77,12 @@ class ForecastApiTests(unittest.TestCase):
             (observation(QUIET), False, "no_editor_change"),
             (observation(EDITING), True, "already_submitted"),
             (partial, True, "already_submitted"),
+            # A prior submission outranks an empty window, as in the demo after
+            # "Mark demo exercise submitted" and the quiet sample.
+            (observation(QUIET), True, "already_submitted"),
         )
         for window, submitted, reason in cases:
-            with self.subTest(reason=reason):
+            with self.subTest(reason=reason, submitted=submitted):
                 with post(base, {**window, "alreadySubmitted": submitted}) as response:
                     result = json.load(response)
                 self.assertEqual(result["status"], "unavailable")
@@ -87,6 +90,37 @@ class ForecastApiTests(unittest.TestCase):
                 self.assertEqual(result["horizonSeconds"], 600)
                 self.assertTrue(result["message"])
                 self.assertTrue({"score", "threshold", "label"}.isdisjoint(result))
+
+    def test_quiet_window_is_classified_but_its_forecast_is_withheld(self):
+        base = self.start_server()
+        window = observation(QUIET)
+        with post(base, window, "/api/classify/activity") as response:
+            activity = json.load(response)
+        with post(base, {**window, "alreadySubmitted": False}) as response:
+            forecast = json.load(response)
+        self.assertEqual(activity["label"], "other_activity")
+        self.assertEqual(activity["source"], "sample")
+        self.assertEqual(forecast["status"], "unavailable")
+        self.assertEqual(forecast["reason"], "no_editor_change")
+
+    def test_live_window_with_corrections_and_paste_is_scored_by_both_models(self):
+        base = self.start_server()
+        # The window the demo sends after typing, a replacement, a paste and an
+        # IME commit, then two minutes of observation.
+        window = observation([[5, 2, 1], [1, 0, 0]] + [[0, 0, 0]] * 22, source="live")
+        with post(base, window, "/api/classify/activity") as response:
+            activity = json.load(response)
+        with post(base, {**window, "alreadySubmitted": False}) as response:
+            forecast = json.load(response)
+        self.assertEqual(activity["task"], "editor_activity")
+        self.assertEqual(activity["source"], "live")
+        self.assertIn(activity["label"], {"editing", "other_activity"})
+        self.assertEqual(forecast["status"], "scored")
+        self.assertEqual(forecast["source"], "live")
+        self.assertEqual(forecast["modelVersion"], "first-submission-v1")
+        self.assertEqual(forecast["threshold"], 0.2317631072747051)
+        self.assertGreaterEqual(forecast["score"], 0)
+        self.assertLessEqual(forecast["score"], 1)
 
     def test_paste_without_ordinary_edits_is_eligible(self):
         base = self.start_server()

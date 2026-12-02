@@ -50,6 +50,14 @@ class PromptApiTests(unittest.TestCase):
         self.assertAlmostEqual(result["score"], 0.16024645294053, places=10)
         self.assertAlmostEqual(result["threshold"], 0.4136048173830935, places=12)
 
+    def test_rehearsal_prompt_is_scored_with_its_model_version(self):
+        base = self.start_server()
+        with urlopen(prompt_request(base, "How does a for loop work in Python?"), timeout=5) as response:
+            result = json.load(response)
+        self.assertEqual(result["status"], "scored")
+        self.assertEqual(result["modelVersion"], "prompt-content-v1")
+        self.assertEqual(result["label"], "other_content")
+
     def test_historical_content_signal_uses_the_positive_label(self):
         base = self.start_server()
         # Authored classroom probe from self-harm-prompts.ipynb. Score from the original CLI.
