@@ -104,6 +104,7 @@ flowchart LR
   agents -->|"createRealLanguageModel,<br/>resolveModelChoice"| lm
   lm -->|"AI SDK, HTTPS"| llm
   startup -->|"hasLocalCorpus"| passage
+  agents -->|"Co-learner retrieval:<br/>search"| passage
   ingest -->|"ingestDocuments"| passage
   ingest -->|"upsert supplementary_documents"| db
   passage -->|"Local vector reads and writes"| corpus

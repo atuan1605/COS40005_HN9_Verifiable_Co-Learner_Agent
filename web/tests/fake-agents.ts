@@ -5,7 +5,7 @@ import type { Agents, Move, TeacherContext } from '../server/agents'
 // What the scripted agents record about each call.
 export interface AgentExchange {
   agent: 'teacher'
-  phase: 'propose' | 'plan' | 'render'
+  phase: 'propose' | 'plan' | 'render' | 'reading'
   context: TeacherContext
   move: Move | null
 }
@@ -17,6 +17,8 @@ export interface FakeAgentScript<Context = TeacherContext> {
   plan?: Move | null | ((context: Context) => Move | null)
   text?: string
   fail?: 'propose' | 'render'
+  // The passage the Teacher suggests reading after a reply from passages.
+  reading?: { passageId: string } | null
 }
 
 export function createFakeAgents(
@@ -57,6 +59,10 @@ export function createFakeAgents(
           move,
         })
         return move
+      },
+      async suggestReading(context) {
+        exchanges.push({ agent: 'teacher', phase: 'reading', context: structuredClone(context), move: null })
+        return script.reading ?? null
       },
     },
   }

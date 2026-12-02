@@ -33,7 +33,10 @@ flowchart LR
     roles["<b>role-table.ts</b><br/>Moves the Teacher may propose"]:::comp
     contexts["<b>contexts.ts</b><br/>TeacherContext,<br/>SubmissionCheck"]:::comp
     brief["<b>planning-brief.ts</b><br/>Planning brief: findings<br/>and the records they rest on"]:::comp
+    retrieval["<b>retrieval.ts</b><br/>Co-learner retrieval: classify,<br/>query, grade, rewrite"]:::comp
   end
+
+  passages["<b>passage-search/index.ts</b>"]:::near
 
   pattern["<b>learning-pattern/index.ts</b>"]:::near
 
@@ -47,6 +50,9 @@ flowchart LR
   index --> moves
   index --> roles
   index --> brief
+  index --> retrieval
+  retrieval -->|"search(courseId, query, k)"| passages
+  turn -->|"classifyTurn,<br/>retrievePassages"| index
   brief -.->|"types: findings reach<br/>TeacherContext and decide"| contexts
   roles -.->|"type: MoveType"| moves
   configured -->|"resolveModelChoice,<br/>createRealLanguageModel"| lm
@@ -88,6 +94,8 @@ flowchart LR
 The Co-learner is the second agent (see **Co-learner agent** in `CONTEXT.md`). It proposes no move, so it is not in the role table; the VerifyShield's check on its analysis is logged as its own decision. The configured Teacher model proposes and renders. The Teacher also carries `takeUsage()` from its language model, which the turn reads for the Teacher run log. `createAgents` accepts a second model for the Co-learner's structured analysis. Both use the Teacher's model in shared mode.
 
 `co-learner.ts` builds a single structured request. A Submission supplies checked failures and lecturer feedback. A Run supplies its observed error. A Quiz answer supplies the chosen answer and its feedback. Background analysis supplies the student's own message and can return zero observations when the work is correct or unclear. Student-authored fields use the same data delimiters as the Teacher prompts. Approved observations reach the Teacher as advisory data.
+
+The Co-learner also retrieves supplementary passages for the Teacher (`retrieval.ts`). After the VerifyShield allows an `explain_concept` or `answer_question` about the student's current (unlocked) module, the turn asks `classifyTurn(message)`: greetings, progress questions and idle check-ins are `no_retrieval`; locked-module and out-of-course questions never reach it because they were redirected. For `needs_reading`, `retrievePassages` searches the top k passages through `PassageSearch`, keeps those at or above the threshold, and rewrites the query at most twice (content words, then content words with the module name) while none passes. At most three passages go into `TeacherContext.passages`, written into the prompt between the student-data delimiters so their text is data. k, the threshold and the rewrites are `RetrievalConfig` (`TurnOptions.retrieval`). After the reply, the Teacher's `suggestReading` names one passage id; the VerifyShield's `checkReadingSuggestion` refuses an id not handed on this turn, and the reply goes out without its card. Each retrieval is a `co_learner` decision (`retrieve_passages`, rule `reading_suggestion_retrieved`) carrying a `retrieval` record of the classification, each round's query, passage ids and scores, and the suggestion verdict. Retrieval writes no evidence and changes no mastery.
 
 The Co-learner also writes the Planning brief (`planning-brief.ts`), but that is a pure function of the student's verified records, not a model call: the turn builds it before the Teacher plans or before a turn that may revise the plan, puts it in the Teacher's context, and records it as its own `co_learner` decision (`planning_brief`, rule `planning_brief_records`, reason `BRIEF_FROM_RECORDS`) when the plan is proposed or actually revised. Its findings are what plan step reasons quote, and the VerifyShield checks each quoted finding against it. The student never sees the brief.
 

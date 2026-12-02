@@ -1,4 +1,4 @@
-import type { Quote } from '../../shared/turn'
+import type { Quote, ReadingSuggestion } from '../../shared/turn'
 
 export type MessageAuthor = 'student' | 'teacher' | 'event'
 
@@ -13,6 +13,8 @@ export interface StoredMessage {
   // times were recorded have none.
   createdAt: string | null
   quote: Quote | null
+  // The checked reading suggestion a Teacher reply carries, if any.
+  readingSuggestion?: ReadingSuggestion | null
 }
 
 export interface ResumePoint {
@@ -26,6 +28,7 @@ export interface NewMessage {
   text: string
   exerciseId: string
   quote?: Quote | null
+  readingSuggestion?: ReadingSuggestion | null
   clientMessageId?: string
 }
 
@@ -81,6 +84,7 @@ export function createMemoryConversationStore(
         exerciseId: message.exerciseId,
         createdAt: new Date().toISOString(),
         quote: message.quote ?? null,
+        ...(message.readingSuggestion ? { readingSuggestion: { ...message.readingSuggestion } } : {}),
       }
       stored.push(appended)
       conversations.set(conversation, stored)

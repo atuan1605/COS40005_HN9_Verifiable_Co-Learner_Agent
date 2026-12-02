@@ -70,3 +70,8 @@ export function moveKey(move: Move): string {
   if (move.type === 'advance_to_module') return `advance_to_module:${move.moduleId}`
   return move.type
 }
+
+// The Teacher's reading suggestion: one passage id of this turn's retrieval, or null.
+export const readingSuggestionSchema = z.object({
+  proposal: z.union([z.null(), z.object({ passageId: z.string().min(1) })]),
+})

@@ -6,7 +6,9 @@
 // The prompts stay behind this file.
 export { moveKey, moveTypes, proposalSchema } from './moves'
 export type { AgentMove, Move, MoveType } from './moves'
-export type { AnsweredQuizResult, SubmissionCheck, TeacherContext } from './contexts'
+export type { AnsweredQuizResult, ReadingPassage, SubmissionCheck, TeacherContext } from './contexts'
+export { classifyTurn, defaultRetrievalConfig, retrievePassages } from './retrieval'
+export type { Retrieval, RetrievalConfig } from './retrieval'
 export { buildPlanningBrief, planningBriefMove } from './planning-brief'
 export type { BriefFinding, BriefModule, PlanningBrief, PlanningBriefInput } from './planning-brief'
 export type { Agent, Agents } from './agents'

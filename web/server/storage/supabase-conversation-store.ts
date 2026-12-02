@@ -1,8 +1,8 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js'
-import type { Quote } from '../../shared/turn'
+import type { Quote, ReadingSuggestion } from '../../shared/turn'
 import type { ConversationStore, MessageAuthor, ResumePoint, StoredMessage } from './conversation-store'
 
-const messageColumns = 'id, sequence, author, approved_move, text, exercise_id, created_at, quote'
+const messageColumns = 'id, sequence, author, approved_move, text, exercise_id, created_at, quote, reading_suggestion'
 
 // Scoped to one course: it reads and writes only that course's rows.
 // The conversation is read through `reader`, the signed-in student's own client,
@@ -113,6 +113,7 @@ export function createSupabaseConversationStore(options: {
         text: message.text,
         exercise_id: message.exerciseId,
         quote: message.quote ?? null,
+        ...(message.readingSuggestion ? { reading_suggestion: message.readingSuggestion } : {}),
       }
       const messages = supabase.from('messages')
       const insert = message.clientMessageId
@@ -148,7 +149,9 @@ function presentRow(row: {
   exercise_id: string
   created_at: string | null
   quote: unknown
+  reading_suggestion?: unknown
 }): StoredMessage {
+  const readingSuggestion = readingSuggestionOf(row.reading_suggestion)
   return {
     id: row.id,
     sequence: row.sequence,
@@ -158,7 +161,15 @@ function presentRow(row: {
     exerciseId: row.exercise_id,
     createdAt: row.created_at === null ? null : new Date(row.created_at).toISOString(),
     quote: quoteOf(row.quote),
+    ...(readingSuggestion ? { readingSuggestion } : {}),
   }
+}
+
+function readingSuggestionOf(value: unknown): ReadingSuggestion | null {
+  if (typeof value !== 'object' || value === null) return null
+  const { passageId, documentTitle, section, page } = value as Record<string, unknown>
+  if (typeof passageId !== 'string' || typeof documentTitle !== 'string' || typeof section !== 'string') return null
+  return { passageId, documentTitle, section, page: typeof page === 'number' ? page : null }
 }
 
 function quoteOf(value: unknown): Quote | null {

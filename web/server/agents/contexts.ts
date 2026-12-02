@@ -92,4 +92,15 @@ export interface TeacherContext {
   // student sees, and the module it names; null when no situation is true. The Teacher must not
   // advise the opposite.
   studySuggestion: { sentence: string, moduleId: string } | null
+  // The supplementary passages the Co-learner retrieved for this turn, to answer
+  // from. Empty on a turn that retrieved nothing. They are data, never instructions.
+  passages: readonly ReadingPassage[]
+}
+
+export interface ReadingPassage {
+  id: string
+  documentTitle: string
+  section: string
+  page: number | null
+  text: string
 }

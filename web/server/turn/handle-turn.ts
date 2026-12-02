@@ -1,6 +1,10 @@
 import type { ActivityEvent, ActivityRecorder } from '../activity-recorder'
 import type { StudySuggestionView, ConversationMessage, CurrentExercise, FinishedRun, LearningPlanView, PracticeTestResult, ProgressView, QuizQuestionView, Quote, RedrawState, RunOutput, TurnEvent, TurnTrace, WeakSpotCard } from '../../shared/turn'
 import { createAgentTools, type TurnTools } from '../agent-tools'
+import { classifyTurn, defaultRetrievalConfig, retrievePassages, type Retrieval, type RetrievalConfig } from '../agents'
+import type { PassageSearch } from '../passage-search'
+import { checkReadingSuggestion, readingSuggestionRuleId } from '../verify-shield'
+import type { ReadingSuggestion, RetrievalRecord } from '../../shared/turn'
 import { moveKey, roleTable, submissionCheckForResult, buildPlanningBrief, planningBriefMove, type Agents, type AnsweredQuizResult, type BriefModule, type Move, type PlanningBrief, type SubmissionCheck, type TeacherContext } from '../agents'
 import { canonicalModuleId, defaultCourseId, presentedRoadmap, redirectText, roadmapForStanding, studyModule, type Course, type Exercise, type StudyModule } from '../course'
 import { createMemoryCourseStore, type CourseStore } from '../storage/course-store'
@@ -132,6 +136,11 @@ export interface TurnOptions {
   // The study suggestions the student has dismissed. Without it none is remembered, so a
   // dismissed suggestion would show again; the suggestion itself is read from `activity`.
   studySuggestions?: StudySuggestionStore
+  // The supplementary passages the Co-learner retrieves from for a concept
+  // question. Without it no turn retrieves. `retrieval` overrides k, the
+  // threshold and the number of rewrites.
+  passageSearch?: PassageSearch
+  retrieval?: Partial<RetrievalConfig>
 }
 
 export function studentIdForTurn(request: TurnRequest): string {
@@ -1232,19 +1241,26 @@ async function* answerMessage(
   // is still spoken by the Teacher, as the ruled move.
   else if ((teacherVerdict?.decision === 'allow' || teacherVerdict?.decision === 'downgrade')
     && teacherVerdict.move && teacherVerdict.move.type !== 'request_plan') {
+    const retrieval = await retrieveForTurn(placement, teacherVerdict.move, studentMessage, options)
+    if (retrieval) {
+      context.passages = retrieval.passages.map(({ id, documentTitle, section, page, text }) => ({ id, documentTitle, section, page, text }))
+    }
     const text = yield* streamTeacherReply(agents, context, teacherVerdict.move)
     if (!text) {
       renderFailed = true
       await rememberTeacherCouldNotAnswer(studentId, placement, store)
     }
     else {
+      const reading = retrieval ? await readingSuggestionFor(agents, context, retrieval) : null
       await store.appendMessage(studentId, placement.module.id, {
         author: 'teacher',
         approvedMove: moveKey(teacherVerdict.move),
         text,
         exerciseId: placement.exercise.id,
+        ...(reading?.card ? { readingSuggestion: reading.card } : {}),
       })
       teacherReplied = true
+      if (retrieval) await recordRetrieval(studentId, turnId, placement, standing, context.learningPattern, retrieval, reading?.record ?? null, options)
     }
   }
 
@@ -1563,6 +1579,85 @@ async function recordTeacherRun(options: TurnOptions | undefined, run: TeacherRu
   }
 }
 
+// The Co-learner retrieves only for an answer or an explanation about the
+// module the student is on, which is unlocked. A locked-module or out-of-course
+// question has been redirected before this, and a greeting, a progress question
+// or an idle check-in is classified as needing no reading.
+async function retrieveForTurn(placement: Placement, move: Move, studentMessage: string, options?: TurnOptions): Promise<Retrieval | null> {
+  const search = options?.passageSearch
+  if (!search || !studentMessage.trim()) return null
+  if ((move.type !== 'explain_concept' && move.type !== 'answer_question') || move.scope !== placement.module.id) return null
+  if (classifyTurn(studentMessage) !== 'needs_reading') return null
+  const config = { ...defaultRetrievalConfig, ...options?.retrieval }
+  try {
+    return await retrievePassages(search, placement.course.id, studentMessage, nameOfModule(placement.course, placement.module.id), config)
+  }
+  catch (cause) {
+    // A search that fails leaves the Teacher answering as before, from no passages.
+    console.error(`Passage search failed: ${cause instanceof Error ? cause.message : String(cause)}`)
+    return null
+  }
+}
+
+// The Teacher's reading suggestion, checked by the VerifyShield: a passage not
+// handed on this turn is refused and the reply goes out without a card.
+async function readingSuggestionFor(agents: Agents, context: TeacherContext, retrieval: Retrieval): Promise<{ card: ReadingSuggestion | null, record: RetrievalRecord['suggestion'] } | null> {
+  if (!retrieval.passages.length || !agents.teacher.suggestReading) return null
+  let suggestion: { passageId: string } | null
+  try {
+    suggestion = await agents.teacher.suggestReading(context)
+  }
+  catch (cause) {
+    logModelFailure('teacher reading suggestion', cause)
+    return null
+  }
+  if (!suggestion) return null
+  const check = checkReadingSuggestion(suggestion.passageId, retrieval.passages.map(passage => passage.id))
+  const passage = retrieval.passages.find(item => item.id === suggestion.passageId)
+  return {
+    card: check.decision === 'allow' && passage
+      ? { passageId: passage.id, documentTitle: passage.documentTitle, section: passage.section, page: passage.page }
+      : null,
+    record: { passageId: suggestion.passageId, verdict: check.decision, reasonCode: check.reasonCode },
+  }
+}
+
+// Every retrieval is a Co-learner decision. It writes no evidence and changes no mastery.
+async function recordRetrieval(
+  studentId: string,
+  turnId: string,
+  placement: Placement,
+  standing: CourseStanding,
+  learningPattern: LearningPattern,
+  retrieval: Retrieval,
+  suggestion: RetrievalRecord['suggestion'],
+  options?: TurnOptions,
+): Promise<void> {
+  const decisions = options?.decisions
+  if (!decisions) return
+  const blocked = suggestion?.verdict === 'block'
+  const reasonCode = suggestion?.reasonCode ?? (retrieval.passages.length ? 'NO_SUGGESTION' : 'NO_PASSAGE_ABOVE_THRESHOLD')
+  await decisions.append({
+    ...coLearnerTurnFields(studentId, turnId, placement, standing, learningPattern, options),
+    outcome: 'ruled',
+    proposedMove: retrievalProposal,
+    verdict: blocked ? 'block' : 'allow',
+    ruledMove: blocked ? null : retrievalProposal,
+    ruledScope: blocked ? null : placement.module.id,
+    ruleId: readingSuggestionRuleId,
+    reasonCode,
+    ruleChecks: [{ ruleId: readingSuggestionRuleId, passed: !blocked, reasonCode }],
+    retrieval: {
+      classification: retrieval.classification,
+      rounds: retrieval.rounds.map(round => ({ query: round.query, passages: round.passages.map(passage => ({ ...passage })) })),
+      handed: retrieval.passages.map(passage => passage.id),
+      suggestion,
+    },
+  })
+}
+
+const retrievalProposal = 'retrieve_passages'
+
 // What a Co-learner decision names as its proposal.
 const coLearnerProposal = 'mistake_analysis'
 
@@ -1661,6 +1756,7 @@ async function teacherContext(
     // Told even after the student has dismissed the dialog, for as long as the rules choose it.
     studySuggestion: await studyStepFor(studentId, placement, standing, options)
       .then(step => step ? { sentence: step.sentence, moduleId: step.moduleId } : null),
+    passages: [],
   }
 }
 
@@ -1965,6 +2061,7 @@ function presentMessage(message: StoredMessage, displayName: string): Conversati
       && (message.approvedMove === 'explain_concept' || message.approvedMove === 'answer_question'),
     ...(message.createdAt ? { createdAt: message.createdAt } : {}),
     ...(message.quote ? { quote: message.quote } : {}),
+    ...(message.readingSuggestion ? { readingSuggestion: message.readingSuggestion } : {}),
   }
 }
 

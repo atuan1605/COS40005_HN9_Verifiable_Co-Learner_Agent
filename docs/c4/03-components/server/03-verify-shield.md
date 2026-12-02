@@ -160,3 +160,7 @@ The shield-off reason code is `VERIFYSHIELD_OFF`. Set `NUXT_VERIFYSHELD` to conf
 - The move check rules on the proposal. A separate check rules on structured Mistake analysis. The turn streams the Teacher's rendering of an approved move.
 - ADR 0001 says the scope label comes from the language model and is ruled on here, with the keyword list as a backstop. That matches the code (rules 4 to 6).
 - The role table lives in [`agents`](06-agents.md) and `decide` receives it as an argument. `course` imports the `CourseScope` type from here; `verify-shield` imports nothing from `course`.
+
+## Reading suggestions
+
+`check-reading-suggestion.ts` exports `checkReadingSuggestion(passageId, handed)`: rule `reading_suggestion_retrieved` allows a Teacher reading suggestion only when it names a passage the Co-learner handed on this turn (`PASSAGE_RETRIEVED`), and blocks any other id (`PASSAGE_NOT_RETRIEVED`), so the Teacher can never cite an invented source. The turn records the verdict on the retrieval's `co_learner` decision.

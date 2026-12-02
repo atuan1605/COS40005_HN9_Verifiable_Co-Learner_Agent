@@ -23,6 +23,7 @@ import { createSupabaseMistakeAnalysisStore } from '../storage/supabase-mistake-
 import { createSubmissionSandbox } from '../sandbox'
 import { currentCodeVersion } from '../code-version'
 import { afterResponse } from '../turn/after-response'
+import { createLocalPassageSearch } from '../passage-search'
 import { handleTurn, streamTurn, UnknownExerciseError } from '../turn/handle-turn'
 
 export default defineEventHandler(async (event) => {
@@ -90,6 +91,9 @@ export default defineEventHandler(async (event) => {
     }),
     // The database sets the course history entry on insert. The commit is not in the database.
     codeVersion: currentCodeVersion(),
+    // The local supplementary corpus. With none ingested every search returns
+    // nothing, so the Teacher answers as before.
+    passageSearch: createLocalPassageSearch(),
   }
 
   try {

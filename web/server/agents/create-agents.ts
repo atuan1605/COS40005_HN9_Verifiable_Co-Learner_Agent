@@ -1,12 +1,14 @@
 import type { LanguageModel } from '../language-model'
 import type { Agents } from './agents'
 import { createCoLearner } from './co-learner'
-import { proposalSchema } from './moves'
+import { proposalSchema, readingSuggestionSchema } from './moves'
 import {
   teacherPlanInstructions,
   teacherPlanPrompt,
   teacherPrompt,
   teacherProposeInstructions,
+  teacherReadingInstructions,
+  teacherReadingPrompt,
   teacherRenderInstructions,
 } from './prompts'
 
@@ -29,6 +31,10 @@ export function createAgents(languageModel: LanguageModel, analysisModel = langu
       // The plan is asked for on its own, with no tool loop.
       plan(context) {
         return languageModel.proposeMove(teacherPlanInstructions, teacherPlanPrompt(context), proposalSchema)
+      },
+      // Asked only when passages were retrieved, after the reply is written.
+      suggestReading(context) {
+        return languageModel.proposeMove(teacherReadingInstructions, teacherReadingPrompt(context), readingSuggestionSchema)
       },
       ...(languageModel.takeUsage ? { takeUsage: languageModel.takeUsage } : {}),
     },

@@ -134,6 +134,27 @@ export interface ConversationMessage {
   // ISO time the message was written; absent for messages stored before
   // times were recorded.
   createdAt?: string
+  // The passage the Teacher suggested reading, shown as a card under the reply.
+  readingSuggestion?: ReadingSuggestion
+}
+
+// A passage of the supplementary documents the Teacher suggests reading:
+// one retrieved this turn, as the VerifyShield checked.
+export interface ReadingSuggestion {
+  passageId: string
+  documentTitle: string
+  section: string
+  page: number | null
+}
+
+// What a Co-learner retrieval decision keeps: the classification, the query and
+// the passages of each round, the passages handed to the Teacher, and the
+// VerifyShield's verdict on the Teacher's reading suggestion, if it made one.
+export interface RetrievalRecord {
+  classification: 'needs_reading' | 'no_retrieval'
+  rounds: { query: string, passages: { id: string, score: number }[] }[]
+  handed: string[]
+  suggestion: { passageId: string, verdict: 'allow' | 'block', reasonCode: string } | null
 }
 
 export interface RunOutput {
