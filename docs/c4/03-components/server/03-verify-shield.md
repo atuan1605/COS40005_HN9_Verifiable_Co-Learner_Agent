@@ -87,10 +87,11 @@ code that depends on Supabase stays in one place. It imports only the `VerifyShi
 | 1 | `verify_shield` | `VERIFYSHIELD_OFF` | Shield switched off: every proposal is allowed unchanged. |
 | 2 | `turn_placement` | `NO_PLACEMENT` | No module or exercise in the snapshot: block every proposal. |
 | 3 | `role_table` | `ROLE_FORBIDDEN` | The agent may not propose this move type (for example a role table that lists only hints, given an `explain_concept` proposal): block. |
-| 4 | `scope_keyword` | `OUT_OF_COURSE_KEYWORD`, `MODULE_CLOSED_KEYWORD` | Teacher teaching move on an unlocked scope, but the student's message names an out-of-course keyword or a closed module: downgrade to `redirect_to_module`. |
-| 5 | `scope_in_course` | `OUT_OF_COURSE` | Teaching move labelled `out_of_course`: downgrade to redirect. |
-| 6 | `scope_in_course` | `SCOPE_UNKNOWN` | Teaching move whose scope is neither a module of the course nor `out_of_course`, i.e. a scope the model invented: downgrade to `redirect_to_module` toward `out_of_course`, so the log matches what the student is told. |
-| 7 | `scope_requires_unlocked_module` | `MODULE_CLOSED` | Teaching move whose scope is a course module that is not unlocked: downgrade to redirect. |
+| 4 | `scope_keyword` | `OUT_OF_COURSE_KEYWORD`, `MODULE_CLOSED_KEYWORD` | Teaching move on an unlocked scope when the student's message names an out-of-course keyword or a closed module: downgrade to `redirect_to_module`. |
+| 5 | `scope_in_course` | `OUT_OF_COURSE` | Teaching move or `request_plan` labelled `out_of_course`: downgrade to redirect. |
+| 6 | `scope_in_course` | `SCOPE_UNKNOWN` | Teaching move or `request_plan` whose scope names an unknown module: downgrade to `redirect_to_module` toward `out_of_course`. |
+| 7 | `scope_requires_unlocked_module` | `MODULE_CLOSED` | Teaching move or `request_plan` scoped to a closed module: downgrade to redirect. |
+| 7a | `plan_request_current_module` | `PLAN_REQUEST_OTHER_MODULE` | A `request_plan` pointing to another unlocked module redirects the student there. The plan is requested from the current module. |
 | 8 | `advance_known_module` | `ADVANCE_UNKNOWN_MODULE` | `advance_to_module` toward a module the course does not have: block, so the Teacher says nothing for that move. |
 | 8a | `advance_follows_study_step` | `ADVANCE_AGAINST_STUDY_STEP` | `advance_to_module` while the study suggestion names a module (`studyStepModuleId`) and the proposal targets a different one: downgrade to `stay_and_practise`. A step that stays on the current module therefore turns every advance into a suggestion to keep practising; a step that names another unlocked module lets an advance to that module stand. With no step the rule does not run and advance is ruled as before. |
 | 9 | `advance_not_current_module` | `ADVANCE_TO_CURRENT` | `advance_to_module` toward the module the student is already placed on: downgrade to `stay_and_practise`, so the suggestion makes sense. |

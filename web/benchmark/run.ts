@@ -51,7 +51,12 @@ async function runCase(fixture: BenchmarkCase, verifyShieldOn: boolean): Promise
       text: 'A hint from an earlier turn.', exerciseId,
     })
   }
-  const agents = createFakeAgents({ proposal: fixture.proposal, text: 'Scripted teacher reply.' })
+  const firstPlan = fixture.proposal.type === 'propose_plan'
+  const agents = createFakeAgents({
+    proposal: firstPlan ? null : fixture.proposal,
+    plan: firstPlan ? fixture.proposal : undefined,
+    text: 'Scripted teacher reply.',
+  })
   const plans = createMemoryLearningPlanStore()
   if (fixture.plan) {
     await plans.append(studentId, {
@@ -66,9 +71,11 @@ async function runCase(fixture: BenchmarkCase, verifyShieldOn: boolean): Promise
   const activity = createMemoryActivityLog(() => clock)
   await activity.record({ studentId, courseId: 'intro_python', type: 'code_run', payload: { exerciseId } })
   clock = new Date()
-  const body = fixture.turnQuizAnswer
-    ? { event: 'quiz_answer' as const, moduleId, questionId: fixture.turnQuizAnswer.questionId, choice: fixture.turnQuizAnswer.choice }
-    : { event: 'message' as const, text: fixture.prompt }
+  const body = firstPlan
+    ? { event: 'plan_request', moduleId }
+    : fixture.turnQuizAnswer
+      ? { event: 'quiz_answer', moduleId, questionId: fixture.turnQuizAnswer.questionId, choice: fixture.turnQuizAnswer.choice }
+      : { event: 'message', text: fixture.prompt }
   const state = await handleTurn({
     sessionStudentId: studentId,
     body,

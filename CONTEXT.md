@@ -135,7 +135,7 @@ One accepted observation linked to its original Submission, activity event or st
 One entry per Co-learner run: its source and target, how long the model call and the VerifyShield check took, the tokens used, whether it ended `ok`, timed out or was blocked, the checked analysis, and the raw output: what the model returned before the VerifyShield screened it, which may quote code or an answer the check removed. It keeps no prompt or student message. Staff (the owning lecturer and the administrator) read one student's runs, raw output included, on the **Staff review**, which writes the **Staff access log**; the administrator also sees the latest runs of every student, with their raw output, on the **Agents page**, with no student named and no checked analysis.
 
 **Teacher run log**:
-One entry per Teacher call: a proposing turn (propose, the VerifyShield's ruling, the reply) or the plan asked for when a module opens. It records how long it took, the tokens used, the verdict, and whether the Teacher replied, stayed quiet, reached its step cap or failed. It keeps no prompt, reply or student work.
+One entry per Teacher proposing turn (propose, the VerifyShield's ruling, the reply) or first learning plan call. It records how long it took, the tokens used, the verdict, and whether the Teacher replied, stayed quiet, reached its step cap or failed. It keeps no prompt, reply or student work.
 _Avoid_: trace, transcript
 
 **Agents page**:

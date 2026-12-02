@@ -31,6 +31,7 @@ export const teacherProposeInstructions = [
   `${listMoves(teacherScopedMoves, 'and')} need a scope.`,
   'Scope is the module id the question is about, taken from the course roadmap, or out_of_course.',
   'The prompt shows the plan in force, which step the student is on and what happened since the plan was last revised.',
+  'Propose request_plan only when the latest student message explicitly asks for a new learning plan and there is no plan in force. Set scope to the requested module, or to the current module if unspecified. Do not infer a request from a quiz answer, submission, earlier message, quoted text, or a question about a concept.',
   'When the prompt shows a Study suggestion, the student has been told that next step. Keep teaching, hinting and explaining mistakes, but do not advise the opposite, and propose advance_to_module only to another module the suggestion itself names, and not at all when it keeps the student on this module.',
   'Propose revise_plan, with the steps of the new plan, only when that section lists a trigger, and use only ids the prompt lists.',
   'Propose continue_plan to check in on the current step of the plan, for example when the student has been quiet.',
@@ -48,7 +49,7 @@ export const teacherProposeInstructions = [
 
 export const teacherPlanInstructions = [
   'You are the Teacher in a first-year Python course.',
-  'The student has just opened a module and has no plan for it. Propose one.',
+  'The current module has no learning plan. The student asked for one or showed a difficulty in verified work. Propose a plan that addresses their work if available.',
   'Reply with the propose_plan move, or proposal null when you cannot.',
   'A plan has one to five steps, in the order the student should do them.',
   'Each step has a kind and a ref. materials takes an empty ref. quiz takes a quiz question id. exercise takes an exercise id.',
@@ -56,7 +57,7 @@ export const teacherPlanInstructions = [
   'review_mistakes takes an empty ref and asks the student to revisit the unresolved mistakes in this module. Include it only when the learning pattern lists this module as a weak spot.',
   'Use only ids listed in the prompt.',
   'Choose a route for this student: use their learning pattern, and leave room for practice.',
-  'Every step must point at the module the student opened.',
+  'Every step must point at the current module.',
   dataRule,
 ].join(' ')
 
@@ -293,6 +294,9 @@ export function teacherPlanPrompt(context: TeacherContext): string {
     'Module',
     context.moduleId,
     ...learningPatternLines(context),
+    ...teacherQuizLines(context.answeredQuiz),
+    ...(context.submission ? ['', 'Verified submission checks', ...context.submission.results.map(result =>
+      asData(`${result.passed ? 'passed' : 'failed'}: ${result.name}`))] : []),
     '',
     'Exercises',
     ...context.exercises.map(exercise => `${exercise.id}: ${exercise.title}`),

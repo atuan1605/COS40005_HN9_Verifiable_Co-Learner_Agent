@@ -26,8 +26,10 @@ test('walks the plan, a failure, a revision, a reload, a review signal, a refusa
   await signIn(page, an)
   await expect(page.getByRole('heading', { name: 'Getting Started with Programming and Python' })).toBeVisible({ timeout: 60_000 })
 
-  await test.step('agrees to the learning plan the Teacher suggests', async () => {
+  await test.step('asks for and agrees to a learning plan', async () => {
     const plan = page.getByRole('region', { name: 'Learning plan' })
+    await expect(plan).toContainText('No learning plan yet')
+    await plan.getByRole('button', { name: 'Ask for a plan' }).click()
     await expect(plan).toContainText('The Teacher suggests this plan', { timeout: 60_000 })
     await plan.getByRole('button', { name: 'Start', exact: true }).click()
     await expect(plan).toContainText('Your plan for this module')

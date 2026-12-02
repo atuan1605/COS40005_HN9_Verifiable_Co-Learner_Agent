@@ -4,19 +4,19 @@ import BusySpinner from '../BusySpinner.vue'
 import InlineText from './InlineText.vue'
 
 const props = defineProps<{
-  plan: LearningPlanView
-  // True while the student's agreement is being recorded.
-  starting: boolean
+  plan: LearningPlanView | null
+  pending: boolean
 }>()
 
 const emit = defineEmits<{
   start: []
+  request: []
 }>()
 
 // The view marks the current step and each done step on the steps themselves:
 // a step is done only when the student's verified work shows it.
 function stepState(index: number): 'done' | 'current' | 'next' {
-  const step = props.plan.steps[index]
+  const step = props.plan?.steps[index]
   if (step?.done) return 'done'
   return step?.current ? 'current' : 'next'
 }
@@ -34,23 +34,26 @@ function stepClass(state: 'done' | 'current' | 'next'): string {
   >
     <div class="flex flex-wrap items-start justify-between gap-3">
       <div class="flex flex-col gap-1">
-        <h3 class="text-sm leading-5 font-semibold text-ink-900">
+        <h3 v-if="!plan" class="text-sm leading-5 font-semibold text-ink-900">
+          No learning plan yet
+        </h3>
+        <h3 v-else class="text-sm leading-5 font-semibold text-ink-900">
           {{ plan.agreed ? 'Your plan for this module' : 'The Teacher suggests this plan' }}
         </h3>
-        <p class="text-xs leading-5 text-ink-500">
+        <p v-if="plan" class="text-xs leading-5 text-ink-500">
           {{ plan.agreed ? 'Work through the steps in order.' : 'Agree to it when you are ready to start.' }}
         </p>
       </div>
       <button
-        v-if="!plan.agreed"
+        v-if="!plan?.agreed"
         type="button"
         class="inline-flex min-h-11 items-center gap-2 rounded-[6px] bg-accent px-3.5 text-xs font-medium text-on-accent hover:bg-accent-hover disabled:cursor-wait disabled:opacity-70 md:min-h-8"
-        :disabled="starting"
-        :aria-busy="starting ? true : undefined"
-        @click="emit('start')"
+        :disabled="pending"
+        :aria-busy="pending ? true : undefined"
+        @click="plan ? emit('start') : emit('request')"
       >
-        <BusySpinner v-if="starting" />
-        Start
+        <BusySpinner v-if="pending" />
+        {{ plan ? 'Start' : 'Ask for a plan' }}
       </button>
       <span
         v-else
@@ -58,7 +61,7 @@ function stepClass(state: 'done' | 'current' | 'next'): string {
       >In progress</span>
     </div>
 
-    <ol class="flex flex-col gap-1.5">
+    <ol v-if="plan" class="flex flex-col gap-1.5">
       <li
         v-for="(step, index) in plan.steps"
         :key="step.id"

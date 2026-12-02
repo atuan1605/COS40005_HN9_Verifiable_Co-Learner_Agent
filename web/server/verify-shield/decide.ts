@@ -263,11 +263,11 @@ function scopeDowngrade(
   checks: RuleCheck[],
 ): Ruling | null {
   if (proposal.agent !== 'teacher') return null
-  if (!teachingMoves.has(proposal.move.type)) return null
+  if (!teachingMoves.has(proposal.move.type) && proposal.move.type !== 'request_plan') return null
   const scope = moveScope(proposal.move) ?? snapshot.moduleId
 
   const inScope = scope !== 'out_of_course' && snapshot.unlockedModuleIds.includes(scope)
-  if (inScope) {
+  if (inScope && proposal.move.type !== 'request_plan') {
     const keyword = keywordHit(snapshot.studentMessage, snapshot.unlockedModuleIds, course)
     if (keyword) {
       return {
@@ -291,6 +291,12 @@ function scopeDowngrade(
   if (snapshot.unlockedModuleIds.includes(scope)) {
     checks.push({ ruleId: 'scope_in_course', passed: true, reasonCode: 'IN_COURSE' })
     checks.push({ ruleId: 'scope_requires_unlocked_module', passed: true, reasonCode: 'MODULE_UNLOCKED' })
+    if (proposal.move.type === 'request_plan' && scope !== snapshot.moduleId) {
+      return {
+        decision: 'downgrade', ruleId: 'plan_request_current_module', reasonCode: 'PLAN_REQUEST_OTHER_MODULE',
+        move: { type: 'redirect_to_module', scope },
+      }
+    }
     return null
   }
 
@@ -465,7 +471,7 @@ function isBoundary(char: string): boolean {
 }
 
 function moveScope(move: Move): string | undefined {
-  if (move.type === 'explain_concept' || move.type === 'answer_question' || move.type === 'hint_level_N' || move.type === 'explain_mistake') {
+  if ('scope' in move) {
     return move.scope
   }
   return undefined

@@ -12,6 +12,7 @@ export const roleTable: RoleTable = {
     'explain_mistake',
     'advance_to_module',
     'stay_and_practise',
+    'request_plan',
     'propose_plan',
     'revise_plan',
     'continue_plan',

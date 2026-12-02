@@ -44,6 +44,7 @@ const teacherFallback = 'The Teacher could not answer just now. Please try again
 const dailyTurnLimitNotice = `You have used your ${dailyProposingTurnLimit} turns for today. The Teacher will answer again tomorrow.`
 const runReviewFallback = 'Start with the error shown for this Run. Check what the message points to before trying again.'
 const quizReviewFallback = 'Read the question again and compare what your chosen answer does with what the question asks.'
+const planFallback = 'The Teacher could not make a learning plan just now. Please try again.'
 
 type TurnState = Omit<RedrawState, 'notice'>
 type InnerEvent = Exclude<TurnEvent, { type: 'state' }> | { type: 'state', state: TurnState }
@@ -256,8 +257,22 @@ async function* turnBody(
       return
     }
     const mode = existing.length === 0 ? 'learn' : null
-    const plan = agents ? await ensurePlan(studentId, placement, standing, store, quizStore, agents, options) : undefined
-    yield { type: 'state', state: await redraw(studentId, placement, standing, store, quizStore, mode, options, undefined, plan) }
+    yield { type: 'state', state: await redraw(studentId, placement, standing, store, quizStore, mode, options) }
+    return
+  }
+
+  if (isModuleEvent(body, 'plan_request')) {
+    if (body.moduleId === placement.module.id && agents && options?.plans) {
+      const existing = await options.plans.latest(studentId, placement.module.id)
+      if (!existing || existing.allStepsRetired) {
+        if (await proposingTurnAllowed(studentId, options)) {
+          const plan = await ensurePlan(studentId, placement, standing, store, quizStore, agents, options)
+          if (!plan || plan.allStepsRetired) flags.notice = planFallback
+        }
+        else flags.notice = dailyTurnLimitNotice
+      }
+    }
+    yield { type: 'state', state: await redraw(studentId, placement, standing, store, quizStore, null, options) }
     return
   }
 
@@ -272,6 +287,10 @@ async function* turnBody(
   }
 
   if (isPlanStart(body)) {
+    if (body.moduleId !== undefined && body.moduleId !== placement.module.id) {
+      yield { type: 'state', state: await redraw(studentId, placement, standing, store, quizStore, null, options) }
+      return
+    }
     // Agreeing is a new revision with the time it was agreed, so no stored
     // revision is ever rewritten. A module with no plan, or one already
     // agreed, changes nothing; so does a plan whose steps were all retired (ADR 0015).
@@ -319,10 +338,7 @@ async function* turnBody(
       store.displayName(studentId),
       quizStore.forStudentModule(studentId, chosen.id),
       learningPatternFor(studentId, next, options),
-      // A preview never proposes a plan: it writes nothing.
-      isPreviewModule(body)
-        ? options?.plans?.latest(studentId, chosen.id) ?? null
-        : ensurePlan(studentId, next, standingFor(estimate, next.module.id), store, quizStore, agents, options),
+      options?.plans?.latest(studentId, chosen.id) ?? null,
       isPreviewModule(body) ? Promise.resolve() : adoptPlacement(studentId, store, next),
     ])
     const nextStanding = standingFor(estimate, next.module.id)
@@ -655,7 +671,8 @@ async function* introduceModule(
   const tools = teacherTools(placement, standing)
   let proposal: Move | null = null
   try {
-    proposal = await agents.teacher.propose(context, tools)
+    const move = await agents.teacher.propose(context, tools)
+    if (move?.type !== 'request_plan' && move?.type !== 'propose_plan') proposal = move
   }
   catch (cause) {
     logModelFailure('teacher propose', cause)
@@ -711,11 +728,10 @@ async function* introduceModule(
     }
   }
 
-  const plan = await ensurePlan(studentId, placement, standing, store, quizStore, agents, options)
-  yield { type: 'state', state: await redrawWithTrace(studentId, placement, standing, store, quizStore, 'learn', trace, options, context.learningPattern, plan) }
+  yield { type: 'state', state: await redrawWithTrace(studentId, placement, standing, store, quizStore, 'learn', trace, options, context.learningPattern) }
 }
 
-// Has the Teacher propose a plan for the module the student opened, unless one
+// Has the Teacher propose a plan for the current module, unless one
 // is already in force. The plan reaches the student only through the
 // VerifyShield: a plan it blocks, or an answer that is not a plan, stores
 // nothing. The plan changes no mastery: it reads the records and writes only
@@ -726,17 +742,18 @@ async function ensurePlan(
   standing: CourseStanding,
   store: ConversationStore,
   quizStore: QuizAnswerStore,
-  agents: Agents | undefined,
+  agents: Agents,
   options?: TurnOptions,
+  work?: { context: TeacherContext, seen: SeenWork },
 ): Promise<LearningPlan | null> {
   const plans = options?.plans
   if (!plans) return null
   const existing = await plans.latest(studentId, placement.module.id)
   // A plan whose steps were all retired (ADR 0015) is no plan: a new one is proposed after it.
-  if ((existing && !existing.allStepsRetired) || !agents) return existing
+  if (existing && !existing.allStepsRetired) return existing
 
-  const seen = noSeenWork()
-  const context = await teacherContext(studentId, placement, standing, store, quizStore, seen, options)
+  const seen = work?.seen ?? noSeenWork()
+  const context = work?.context ?? await teacherContext(studentId, placement, standing, store, quizStore, seen, options)
   const snapshot = turnSnapshot(placement, standing, '', context, seen, options)
   let proposal: Move | null = null
   const turnId = crypto.randomUUID()
@@ -785,7 +802,15 @@ async function ensurePlan(
     trigger: null,
     decisionTurnId: turnId,
   }
-  await plans.append(studentId, plan)
+  try {
+    await plans.append(studentId, plan)
+  }
+  catch (cause) {
+    // Another request can propose the same revision while the model is working.
+    const latest = await plans.latest(studentId, placement.module.id)
+    if (latest && latest.revision >= plan.revision) return latest
+    throw cause
+  }
   return plans.latest(studentId, placement.module.id)
 }
 
@@ -1055,7 +1080,9 @@ async function* answerMessage(
   agents.teacher.takeUsage?.()
   const teacherStarted = Date.now()
   const teacherSettled = await settleCall(agents.teacher.propose(context, tools))
-  const teacherMove = teacherSettled.status === 'fulfilled' ? teacherSettled.value : null
+  const proposal = teacherSettled.status === 'fulfilled' ? teacherSettled.value : null
+  const canRequestPlan = Boolean(studentMessage && options?.plans && !context.plan)
+  const teacherMove = proposal?.type === 'propose_plan' || (proposal?.type === 'request_plan' && !canRequestPlan) ? null : proposal
   const snapshot = turnSnapshot(placement, standing, studentMessage, context, seen, options)
   const teacherProposals = teacherMove ? [{ agent: 'teacher' as const, move: teacherMove }] : []
   const teacherVerdicts = decide(teacherProposals, snapshot, roleTable, placement.course.scope)
@@ -1073,6 +1100,8 @@ async function* answerMessage(
     learningPattern: context.learningPattern,
   })
   const teacherVerdict = teacherVerdicts.find(verdict => verdict.agent === 'teacher')
+  const planRequested = teacherVerdict?.decision !== 'block' && teacherVerdict?.move?.type === 'request_plan'
+    && teacherVerdict.move.scope === placement.module.id
   if (teacherVerdict && teacherVerdict.decision !== 'block' && teacherVerdict.move?.type === 'revise_plan') {
     await reviseTurnPlan(studentId, placement, quizStore, context, teacherVerdict.move.steps, turnId, options)
   }
@@ -1104,14 +1133,18 @@ async function* answerMessage(
     await rememberTeacherCouldNotAnswer(studentId, placement, store)
   }
   else if (teacherVerdict?.move?.type === 'redirect_to_module') {
-    const text = redirectText(placement.course, teacherVerdict.move.scope, snapshot.moduleId)
+    const scope = teacherVerdict.move.scope
+    const text = teacherVerdict.reasonCode === 'PLAN_REQUEST_OTHER_MODULE'
+      ? `Open ${nameOfModule(placement.course, scope)} and ask for a learning plan there.`
+      : redirectText(placement.course, scope, snapshot.moduleId)
     yield { type: 'text', author: 'teacher', delta: text }
     await speakRedirect(studentId, placement, store, text)
     teacherReplied = true
   }
   // A downgrade whose move is not a redirect (the hint ladder lowering a rung)
   // is still spoken by the Teacher, as the ruled move.
-  else if ((teacherVerdict?.decision === 'allow' || teacherVerdict?.decision === 'downgrade') && teacherVerdict.move) {
+  else if ((teacherVerdict?.decision === 'allow' || teacherVerdict?.decision === 'downgrade')
+    && teacherVerdict.move && teacherVerdict.move.type !== 'request_plan') {
     const text = yield* streamTeacherReply(agents, context, teacherVerdict.move)
     if (!text) {
       renderFailed = true
@@ -1134,9 +1167,19 @@ async function* answerMessage(
     tokens: agents.teacher.takeUsage?.() ?? { input: null, output: null },
     outcome: teacherSettled.status === 'rejected' || renderFailed
       ? 'failed'
-      : tools.ended === 'step_cap' ? 'step_cap' : teacherReplied ? 'ok' : 'quiet',
+      : tools.ended === 'step_cap' ? 'step_cap' : teacherReplied || planRequested ? 'ok' : 'quiet',
     verdict: teacherVerdict?.decision ?? null,
   })
+  if (!context.plan && (planRequested || snapshot.failedTest || snapshot.wrongQuizAnswer)) {
+    const plan = await ensurePlan(studentId, placement, standing, store, quizStore, agents, options, { context, seen })
+    if (planRequested) {
+      const text = plan && !plan.allStepsRetired ? 'I added a learning plan to the Learn panel.' : planFallback
+      yield { type: 'text', author: 'teacher', delta: text }
+      await store.appendMessage(studentId, placement.module.id, {
+        author: 'teacher', approvedMove: 'request_plan', text, exerciseId: placement.exercise.id,
+      })
+    }
+  }
   const trace = verifyShieldTrace(teacherMove, teacherVerdict, snapshot)
   const state = await redrawWithTrace(studentId, placement, standing, store, quizStore, null, trace, options, context.learningPattern)
   const { chatAnalysis } = seen
@@ -1243,7 +1286,7 @@ async function presentedPlan(
   studentId: string,
   placement: Placement,
   quizStore: QuizAnswerStore,
-  plan: LearningPlan | null,
+  plan: LearningPlan | null | undefined,
   options?: TurnOptions,
   pattern?: LearningPattern,
 ): Promise<LearningPlanView | null> {
@@ -1261,10 +1304,9 @@ async function redrawWithTrace(
   trace: TurnTrace,
   options?: TurnOptions,
   pattern?: LearningPattern,
-  plan?: LearningPlan | null,
 ): Promise<TurnState> {
   return {
-    ...await redraw(studentId, placement, standing, store, quizStore, mode, options, pattern, plan),
+    ...await redraw(studentId, placement, standing, store, quizStore, mode, options, pattern),
     trace,
   }
 }
@@ -1461,16 +1503,7 @@ function verifyShieldTrace(
 }
 
 function proposedScope(move: Move): string | null {
-  if (
-    move.type === 'explain_concept'
-    || move.type === 'answer_question'
-    || move.type === 'hint_level_N'
-    || move.type === 'explain_mistake'
-    || move.type === 'redirect_to_module'
-  ) {
-    return move.scope ?? null
-  }
-  return null
+  return 'scope' in move ? move.scope : null
 }
 
 async function teacherContext(
@@ -1641,15 +1674,13 @@ async function redraw(
   // The pattern the Teacher saw this turn, when a caller already computed it;
   // redraw reads the records itself otherwise.
   pattern?: LearningPattern,
-  // The plan the caller already read; undefined reads the stored latest.
-  plan?: LearningPlan | null,
 ): Promise<TurnState> {
   const seen = pattern ?? await learningPatternFor(studentId, placement, options)
   const [messages, displayName, quizAnswers, learningPlan, suggestion] = await Promise.all([
     store.messages(studentId, placement.module.id),
     store.displayName(studentId),
     quizStore.forStudentModule(studentId, placement.module.id),
-    presentedPlan(studentId, placement, quizStore, plan === undefined ? await (options?.plans?.latest(studentId, placement.module.id) ?? null) : plan, options, seen),
+    presentedPlan(studentId, placement, quizStore, undefined, options, seen),
     studySuggestionFor(studentId, placement, standing, options),
   ])
   return composeState(placement, standing, messages, displayName, mode, quizAnswers, seen, learningPlan, suggestion)
@@ -1917,11 +1948,12 @@ function isDismissStudySuggestion(input: unknown): input is { event: 'dismiss_st
     && typeof input.key === 'string'
 }
 
-function isPlanStart(input: unknown): input is { event: 'plan_start' } {
+function isPlanStart(input: unknown): input is { event: 'plan_start', moduleId?: string } {
   return typeof input === 'object'
     && input !== null
     && 'event' in input
     && input.event === 'plan_start'
+    && (!('moduleId' in input) || typeof input.moduleId === 'string')
 }
 
 function copySubmission(submission: SubmissionCheck | null): SubmissionCheck | null {
@@ -2116,10 +2148,10 @@ function isPreviewModule(input: unknown): input is { event: 'preview_module', mo
   return isModuleEvent(input, 'preview_module')
 }
 
-function isModuleEvent(
+function isModuleEvent<Event extends 'select_module' | 'preview_module' | 'plan_request'>(
   input: unknown,
-  event: 'select_module' | 'preview_module',
-): input is { event: 'select_module' | 'preview_module', moduleId: string } {
+  event: Event,
+): input is { event: Event, moduleId: string } {
   return typeof input === 'object'
     && input !== null
     && 'event' in input

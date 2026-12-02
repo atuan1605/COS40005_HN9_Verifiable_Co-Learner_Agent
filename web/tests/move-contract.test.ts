@@ -31,7 +31,7 @@ function replyingModel(replies: { teacher: unknown }): LanguageModel & { calls: 
 }
 
 describe('the move contract', () => {
-  it.each(['explain_concept', 'answer_question'])('requires a scope on %s', (type) => {
+  it.each(['explain_concept', 'answer_question', 'request_plan'])('requires a scope on %s', (type) => {
     expect(parses({ type })).toBe(false)
     expect(parses({ type, scope: 'loops' })).toBe(true)
   })

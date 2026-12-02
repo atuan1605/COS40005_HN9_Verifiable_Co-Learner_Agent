@@ -9,7 +9,7 @@ const props = defineProps<{
   area: WorkingAreaView
   // The Teacher's plan for this module, once there is one.
   plan?: LearningPlanView | null
-  planStarting?: boolean
+  planPending?: boolean
   mode: 'learn' | 'practice'
   studentId: string
   selecting: boolean
@@ -36,6 +36,7 @@ const emit = defineEmits<{
   submit: [submission: { code: string, results: PracticeTestResult[] }]
   quizAnswer: [answer: QuizSelection]
   startPlan: []
+  requestPlan: []
   'update:mode': [mode: 'learn' | 'practice']
   'update:expanded': [expanded: boolean]
 }>()
@@ -166,10 +167,11 @@ watch(() => props.mode, (mode) => {
         class="mx-auto flex w-full min-w-0 max-w-[720px] flex-col gap-6 px-4 py-6 md:p-8"
       >
         <LearningPlanPanel
-          v-if="!floating && plan"
-          :plan="plan"
-          :starting="planStarting === true"
+          v-if="!floating"
+          :plan="plan ?? null"
+          :pending="planPending === true"
           @start="emit('startPlan')"
+          @request="emit('requestPlan')"
         />
 
         <MaterialBlocks :blocks="area.materials" />
