@@ -13,6 +13,13 @@ const scope = z.string().min(1)
 export const planStepSchema = z.object({
   kind: z.enum(['materials', 'quiz', 'exercise', 'approach', 'try', 'review_mistakes']),
   ref: z.string(),
+  // Why the step is there, naming a finding of the Planning brief. The
+  // VerifyShield drops a reason that names no finding, or one whose finding
+  // names a record the records do not hold.
+  reason: z.object({
+    findingId: z.string().min(1),
+    text: z.string().min(1),
+  }).optional(),
 })
 
 // Every move an agent may propose. Which agent may make which is not a matter for the schema: the

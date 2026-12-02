@@ -36,6 +36,7 @@ export const teacherProposeInstructions = [
   'Propose revise_plan, with the steps of the new plan, only when that section lists a trigger, and use only ids the prompt lists.',
   'Propose continue_plan to check in on the current step of the plan, for example when the student has been quiet.',
   'Propose a review_mistakes step, with an empty ref, only when the prompt shows this module as a weak spot.',
+  'When the Planning brief lists a finding a step rests on, give that step a reason: a short sentence in the student\'s words, and the id of that finding. Use only finding ids the prompt lists.',
   'While the student has written an approach and not yet run or submitted code, let them try it: propose continue_plan, not a hint or a correction.',
   'Propose explain_mistake only when this turn carries a verified mistake: a failed test in the code the student just submitted, or the wrong quiz answer they just made. Earlier work, or a classmate\'s diagnosis on its own, does not count. Quote the lecturer\'s feedback shown for that test or choice when the prompt has it, and never invent feedback.',
   'Use out_of_course for anything this course does not cover, including small talk.',
@@ -55,6 +56,7 @@ export const teacherPlanInstructions = [
   'Each step has a kind and a ref. materials takes an empty ref. quiz takes a quiz question id. exercise takes an exercise id.',
   'approach takes an exercise id and asks the student to write their approach to it in plain words before coding; try takes the same exercise id and asks them to run their approach. Put approach before try.',
   'review_mistakes takes an empty ref and asks the student to revisit the unresolved mistakes in this module. Include it only when the learning pattern lists this module as a weak spot.',
+  'When the Planning brief lists a finding a step rests on, give that step a reason: a short sentence in the student\'s words, and the id of that finding. Use only finding ids the prompt lists.',
   'Use only ids listed in the prompt.',
   'Choose a route for this student: use their learning pattern, and leave room for practice.',
   'Every step must point at the current module.',
@@ -189,6 +191,20 @@ function learningPatternLines(context: TeacherContext): string[] {
   ]
 }
 
+// The Planning brief the Co-learner wrote for this plan or revision: each
+// finding's id, its sentence, and the module it names.
+function planningBriefLines(context: TeacherContext): string[] {
+  if (!context.planningBrief) return []
+  return [
+    '',
+    'Planning brief',
+    ...(context.planningBrief.findings.length === 0
+      ? ['none']
+      : context.planningBrief.findings.map(finding =>
+          `${finding.id}: ${finding.text} (module ${finding.moduleId})`)),
+  ]
+}
+
 // The plan in force as the Teacher sees it, and what the move it is about to
 // word changes. A revised plan is shown with the steps the move brings.
 function planLines(context: TeacherContext, move?: Move): string[] {
@@ -244,6 +260,7 @@ export function teacherPrompt(context: TeacherContext, move?: Move): string {
     '',
     ...hintLadderLines(context.hintLadder, move),
     ...learningPatternLines(context),
+    ...planningBriefLines(context),
     ...planLines(context, move),
     ...studySuggestionLines(context),
     '',
@@ -294,6 +311,7 @@ export function teacherPlanPrompt(context: TeacherContext): string {
     'Module',
     context.moduleId,
     ...learningPatternLines(context),
+    ...planningBriefLines(context),
     ...teacherQuizLines(context.answeredQuiz),
     ...(context.submission ? ['', 'Verified submission checks', ...context.submission.results.map(result =>
       asData(`${result.passed ? 'passed' : 'failed'}: ${result.name}`))] : []),

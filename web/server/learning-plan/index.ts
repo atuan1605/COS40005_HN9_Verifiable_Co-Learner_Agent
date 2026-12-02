@@ -55,7 +55,13 @@ export function planView(plan: LearningPlan, module: PlanModule, progress?: Plan
   const steps: LearningPlanStepView[] = plan.steps.flatMap((step, index) => {
     const title = planStepTitle(step, module)
     if (title.length === 0) return []
-    return [{ id: planStepKey(step), title, current: index === currentStep, done: progress?.done[index] ?? false }]
+    return [{
+      id: planStepKey(step),
+      title,
+      current: index === currentStep,
+      done: progress?.done[index] ?? false,
+      reason: step.reason?.text ?? null,
+    }]
   })
   return {
     moduleId: plan.moduleId,

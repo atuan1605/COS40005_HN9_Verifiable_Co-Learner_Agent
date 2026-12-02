@@ -1,11 +1,13 @@
 import { describe, expect, it, vi } from 'vitest'
 import { createFakeAgents } from './fake-agents'
+import { createMemoryActivityLog } from '../server/activity-recorder'
 import type { CoLearner } from '../server/agents'
 import { handleAdmin } from '../server/admin/handle-admin'
 import { createFakeSandbox } from '../server/sandbox'
 import { createMemoryCoLearnerRunLog } from '../server/storage/co-learner-run-log'
 import { createMemoryConversationStore } from '../server/storage/conversation-store'
 import { createMemoryDecisionLogStore } from '../server/storage/decision-log'
+import { createMemoryLearningPlanStore } from '../server/storage/learning-plan-store'
 import type { MistakeAnalysisRun } from '../server/storage/mistake-analysis-store'
 import { createMemoryModelSettingsStore } from '../server/storage/model-settings-store'
 import { createMemorySubmissionStore } from '../server/storage/submission-store'
@@ -94,6 +96,45 @@ describe('the Co-learner as an agent', () => {
       decision: 'block', analysis: null,
       checks: [{ ruleId: 'analysis_evidence', passed: false, reasonCode: 'evidence_mismatch' }],
     })
+  })
+
+  it('keeps the Planning brief on the decision that wrote it, and no brief on the decisions that did not', async () => {
+    const decisions = createMemoryDecisionLogStore()
+    const activity = createMemoryActivityLog()
+    for (let count = 0; count < 2; count += 1) {
+      await activity.record({
+        studentId,
+        courseId: 'intro_python',
+        type: 'run_finished',
+        payload: { exerciseId: 'say_hello', outcome: 'failed' },
+      })
+    }
+    const teacher = createFakeAgents({
+      proposal: { type: 'answer_question', scope: 'getting_started' },
+      text: 'Start with the materials.',
+      plan: { type: 'propose_plan', steps: [{ kind: 'materials', ref: '' }] },
+    })
+    await Array.fromAsync(streamTurn({ sessionStudentId: studentId, body: { event: 'plan_request', moduleId: 'getting_started' } },
+      createMemoryConversationStore({ [studentId]: 'An' }), teacher, {
+        plans: createMemoryLearningPlanStore(), activity, decisions,
+      }))
+
+    const recorded = await decisions.list()
+    const brief = recorded.find(decision => decision.proposedMove === 'planning_brief')
+    expect(brief).toMatchObject({
+      agent: 'co_learner',
+      moduleId: 'getting_started',
+      verdict: 'allow',
+      ruledMove: 'planning_brief',
+      ruleId: 'planning_brief_records',
+      reasonCode: 'BRIEF_FROM_RECORDS',
+      toolTrace: [],
+      brief: {
+        findings: expect.arrayContaining([expect.objectContaining({ id: 'mistake:getting_started:exercise:say_hello', moduleId: 'getting_started' })]),
+        records: expect.arrayContaining(['exercise:say_hello']),
+      },
+    })
+    expect(recorded.find(decision => decision.proposedMove === 'propose_plan')).not.toHaveProperty('brief')
   })
 })
 

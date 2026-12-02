@@ -206,6 +206,9 @@ export interface LearningPlanStepView {
   current: boolean
   // Verified by the student's records, never by an agent.
   done: boolean
+  // Why the step is there, in the student's words, or null when the plan or the
+  // step carries no grounded reason.
+  reason: string | null
 }
 
 // The Teacher's plan for the module the student opened: proposed until the

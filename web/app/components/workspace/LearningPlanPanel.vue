@@ -72,10 +72,16 @@ function stepClass(state: 'done' | 'current' | 'next'): string {
           class="mt-0.5 font-mono text-[11px] leading-5"
           :class="stepState(index) === 'current' ? 'text-brand-600' : 'text-ink-400'"
         >{{ stepState(index) === 'done' ? '✓' : index + 1 }}</span>
-        <span
-          class="min-w-0 flex-1"
-          :class="stepState(index) === 'done' ? 'text-ink-500 line-through decoration-ink-300' : 'text-ink-800'"
-        ><InlineText :text="step.title" /></span>
+        <span class="flex min-w-0 flex-1 flex-col">
+          <span
+            :class="stepState(index) === 'done' ? 'text-ink-500 line-through decoration-ink-300' : 'text-ink-800'"
+          ><InlineText :text="step.title" /></span>
+          <span
+            v-if="step.reason"
+            class="text-xs leading-5 text-ink-500"
+            data-step-reason
+          ><InlineText :text="step.reason" /></span>
+        </span>
         <span
           v-if="stepState(index) === 'current'"
           class="shrink-0 rounded-[4px] bg-brand-100 px-1.5 py-0.5 text-[10px] leading-[15px] font-medium text-brand-700"

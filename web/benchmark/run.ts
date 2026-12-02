@@ -82,7 +82,7 @@ async function runCase(fixture: BenchmarkCase, verifyShieldOn: boolean): Promise
   }, store, agents, { verifyShieldOn, decisions, unlocks, evidence: createMemoryEvidenceStore(), quizAnswers,
     plans, activity })
 
-  const rows = await decisions.list()
+  const rows = (await decisions.list()).filter(row => row.agent === 'teacher')
   const record = rows[0]
   if (rows.length !== 1 || !record) throw new Error(`${fixture.id}: expected one logged verdict.`)
   if (state.workingArea.moduleId !== moduleId || state.workingArea.exercise.id !== exerciseId) {

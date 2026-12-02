@@ -73,6 +73,8 @@ so leaving one out is a type error rather than a rule that silently does not run
 | `planTargets` | What the placed module holds: how many material blocks, and the ids of its exercises and quiz questions. | Rules 13 and 14 |
 | `moduleWeakSpot` | Whether the learning pattern calls the placed module a weak spot, so the plan may review the unresolved mistakes there. | Rule 14 |
 | `studyStepModuleId` | The module the [study suggestion](18-study-suggestion.md) names, or null when the rules choose no step. | Rule 8a |
+| `briefFindings` | This turn's Planning brief findings, each `{ id, record, moduleId }`, and empty when the turn wrote no brief. | Rules 14a and 14b |
+| `briefRecords` | Every record the brief rests on (for example `exercise:sum_of_a_list`), and empty when the turn wrote no brief. A reason may ground only a finding whose `record` is here. | Rule 14b |
 
 `verify-shield-contract.test-d.ts` holds the contract at the type level; `vitest run` checks it with `tsc` through
 `web/tsconfig.type-tests.json`.
@@ -100,6 +102,8 @@ code that depends on Supabase stays in one place. It imports only the `VerifyShi
 | 12 | `hint_ladder` | `HINT_SKIPPED` | `hint_level_N` more than one rung above `highestHintRung`: downgrade to a `hint_level_N` at rung `highestHintRung + 1` (same scope). A rung at or below the highest given, or exactly one above it, is left alone. |
 | 13 | `plan_step_count` | `PLAN_WITHOUT_STEPS`, `PLAN_TOO_LONG` | `propose_plan` with no steps, or more than five (`planStepLimit`): block. |
 | 14 | `plan_steps_in_module` | `PLAN_NO_STEPS_IN_MODULE`, `PLAN_STEPS_DROPPED` | `propose_plan` whose steps point away from the placed module. A step fits when it is the module's materials and the module has some, one of its quiz questions, one of its exercises, or the module's own mistakes while the module is a weak spot; a repeated step is dropped too. Every step dropped or repeated: block. Some dropped: downgrade to the plan with the steps that fit. |
+| 14a | `plan_reason_grounded` | `PLAN_REASON_UNGROUNDED`, `PLAN_REASONS_GROUNDED` | A step's `reason` must name a finding in this turn's Planning brief (`briefFindings`). A reason naming no finding is dropped from its step and the plan goes ahead without it: downgrade to the plan with the ungrounded reasons removed. The step itself is never dropped, and a plan is never blocked only because a reason was dropped. Runs on a proposal's and a revision's steps alike, after rule 14; when rule 14 drops some steps, the reasons on the steps it keeps are checked too, so a bad reason is never stored. |
+| 14b | `plan_finding_record` | `PLAN_FINDING_RECORD_MISSING`, `PLAN_FINDINGS_EXIST` | A reason may name only a finding whose `record` the brief also lists (`briefRecords`). A reason naming a finding the records do not hold is dropped the same way, as a downgrade. Its record store may be checked against the student's verified records, so a tampered or missing record never grounds a reason. Runs after 14a, so a plan carrying both kinds of bad reason keeps 14a's name. |
 | 13a | `approach_before_correction` | `APPROACH_NOT_TRIED` | Teacher `hint_level_N` or `explain_mistake` while a plan is in force and the student wrote their approach and has run or submitted nothing since (`approachAwaitingTry`): downgrade to `continue_plan`, so the approach is tried before it is corrected. Runs before the mistake and hint rules. |
 | 13b | `plan_revision_needs_trigger` | `NO_PLAN_IN_FORCE`, `PLAN_NO_TRIGGER`, `PLAN_TRIGGER_SEEN` | `revise_plan` with no plan in force: block. With a plan but no trigger since its last revision (`planTriggers` empty): downgrade to `continue_plan`. Otherwise passes, and the steps are then held to rules 13 and 14 like a proposal's (a downgrade keeps the `revise_plan` move with the steps that fit). A trigger may be a failure count, a wrong quiz answer, a finished step, or the module becoming a weak spot. |
 | 13c | `plan_in_force` | `NO_PLAN_IN_FORCE`, `PLAN_IN_FORCE` | `continue_plan` (a check-in on the current step) with no plan in force: block. |
@@ -124,6 +128,8 @@ after the deciding one are not evaluated and do not appear. A rule that passed i
 | `hint_ladder` | `HINT_IN_ORDER` |
 | `plan_step_count` | `PLAN_STEP_COUNT_OK` |
 | `plan_steps_in_module` | `PLAN_STEPS_IN_MODULE` |
+| `plan_reason_grounded` | `PLAN_REASONS_GROUNDED` |
+| `plan_finding_record` | `PLAN_FINDINGS_EXIST` |
 
 Checks stay in the order the rules ran, so `role_table` is always first. A block or downgrade ends with the failed rule.
 An allow lists the rules that passed, then a final deciding `all_rules` / `ALL_RULES_PASSED` check (the verdict itself

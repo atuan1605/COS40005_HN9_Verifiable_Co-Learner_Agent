@@ -122,6 +122,33 @@ function moveText(move: string | null, scope: string | null): string {
       </section>
 
       <section
+        v-if="decision.brief"
+        class="flex flex-col gap-2 border-t border-default px-4 py-4 text-xs leading-5 md:px-6"
+        data-planning-brief
+      >
+        <h3 class="text-sm font-semibold text-highlighted">
+          Planning brief
+        </h3>
+        <p class="text-muted">
+          Written from the student's verified records before the Teacher planned. The student never sees it.
+        </p>
+        <p v-if="decision.brief.findings.length === 0" class="text-muted">
+          The records raised no finding.
+        </p>
+        <ol v-else class="flex flex-col gap-2">
+          <li
+            v-for="finding in decision.brief.findings"
+            :key="finding.id"
+            class="flex flex-col rounded-sm border border-default px-3 py-2"
+          >
+            <span class="font-mono text-[11px] text-muted [overflow-wrap:anywhere]">{{ finding.id }}</span>
+            <span class="text-default">{{ finding.text }}</span>
+            <span class="text-muted">Module {{ finding.moduleId }} · record {{ finding.record }}</span>
+          </li>
+        </ol>
+      </section>
+
+      <section
         v-if="tools"
         class="flex flex-col gap-2 border-t border-default px-4 py-4 text-xs leading-5 md:px-6"
       >
