@@ -48,6 +48,11 @@ export interface TurnSnapshot {
   // The module the study suggestion names, or null when the rules choose no step. While it is
   // set the Teacher may advance only to that module.
   studyStepModuleId: string | null
+  // The Planning brief the Teacher built the plan from: each finding, the record
+  // it names and the module that record belongs to.
+  briefFindings: readonly { id: string, record: string, moduleId: string }[]
+  // Every verified record the brief read. A finding may name only one of these.
+  briefRecords: readonly string[]
 }
 
 export interface CourseModule {
@@ -204,6 +209,14 @@ function planDowngrade(
     kept.push(step)
   }
 
+  // A reason must name a finding in this turn's brief, and that finding must
+  // name a record the records hold. A reason that fails is dropped from its step
+  // and the plan goes ahead without it; the step itself stays. This runs on the
+  // kept steps even when other steps were dropped, so an ungrounded reason never
+  // reaches storage.
+  const reasons = reasonDowngrade(kept, proposal.move.type, snapshot)
+  const grounded = reasons?.move?.type === proposal.move.type ? reasons.move.steps : kept
+
   if (kept.length === 0) {
     return { decision: 'block', ruleId: 'plan_steps_in_module', reasonCode: 'PLAN_NO_STEPS_IN_MODULE', move: null }
   }
@@ -212,11 +225,47 @@ function planDowngrade(
       decision: 'downgrade',
       ruleId: 'plan_steps_in_module',
       reasonCode: 'PLAN_STEPS_DROPPED',
-      move: { type: proposal.move.type, steps: kept },
+      move: { type: proposal.move.type, steps: grounded },
     }
   }
   checks.push({ ruleId: 'plan_steps_in_module', passed: true, reasonCode: 'PLAN_STEPS_IN_MODULE' })
+  if (reasons) return reasons
+  checks.push({ ruleId: 'plan_reason_grounded', passed: true, reasonCode: 'PLAN_REASONS_GROUNDED' })
+  checks.push({ ruleId: 'plan_finding_record', passed: true, reasonCode: 'PLAN_FINDINGS_EXIST' })
   return null
+}
+
+// Drops each reason that is ungrounded or names a missing record. The first
+// failing rule decides the verdict, so a plan with both keeps the ungrounded
+// rule's name; every reason already dropped stays dropped.
+function reasonDowngrade(
+  steps: readonly PlanStep[],
+  moveType: 'propose_plan' | 'revise_plan',
+  snapshot: TurnSnapshot,
+): Ruling | null {
+  const findings = new Map(snapshot.briefFindings.map(finding => [finding.id, finding]))
+  const records = new Set(snapshot.briefRecords)
+  let ungrounded = false
+  let missingRecord = false
+  const grounded = steps.map((step): PlanStep => {
+    if (!step.reason) return step
+    const finding = findings.get(step.reason.findingId)
+    if (!finding) {
+      ungrounded = true
+      return { kind: step.kind, ref: step.ref }
+    }
+    if (!records.has(finding.record)) {
+      missingRecord = true
+      return { kind: step.kind, ref: step.ref }
+    }
+    return step
+  })
+  if (!ungrounded && !missingRecord) return null
+  const move = { type: moveType, steps: grounded }
+  if (ungrounded) {
+    return { decision: 'downgrade', ruleId: 'plan_reason_grounded', reasonCode: 'PLAN_REASON_UNGROUNDED', move }
+  }
+  return { decision: 'downgrade', ruleId: 'plan_finding_record', reasonCode: 'PLAN_FINDING_RECORD_MISSING', move }
 }
 
 // A check-in is on the plan in force, so there must be one.

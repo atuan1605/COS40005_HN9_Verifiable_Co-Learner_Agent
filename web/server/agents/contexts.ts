@@ -2,6 +2,7 @@ import type { ExerciseCheck, ModuleMaterials, ModuleState, PracticeTestResult, R
 import type { MistakeAnalysis } from '../../shared/mistake-analysis'
 import type { LearningPattern } from '../learning-pattern'
 import type { PlanStepKind, PlanTrigger } from '../learning-plan'
+import type { PlanningBrief } from './planning-brief'
 
 export interface SubmissionCheck {
   code: string
@@ -64,6 +65,10 @@ export interface TeacherContext {
   // Where the student's work says they struggle and how they study, computed from
   // their records in this course.
   learningPattern: LearningPattern
+  // What the Co-learner's records show across every unlocked module, written
+  // before a plan and before a revision so each step can say why it is there.
+  // Null on a turn that writes no brief. The student never sees it.
+  planningBrief: PlanningBrief | null
   // The plan in force for the module, how far the student's records say it has
   // got, and what happened since its last revision; null when there is none.
   //

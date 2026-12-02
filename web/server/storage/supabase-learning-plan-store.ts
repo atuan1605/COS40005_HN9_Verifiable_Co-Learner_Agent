@@ -41,7 +41,11 @@ export function createSupabaseLearningPlanStore(options: {
         course_id: options.courseId,
         module_id: plan.moduleId,
         revision: plan.revision,
-        steps: plan.steps.map(step => ({ kind: step.kind, ref: step.ref })),
+        steps: plan.steps.map(step => ({
+          kind: step.kind,
+          ref: step.ref,
+          ...(step.reason ? { reason: { findingId: step.reason.findingId, text: step.reason.text } } : {}),
+        })),
         current_step: plan.currentStep,
         agreed_at: plan.agreedAt,
         trigger: plan.trigger,
@@ -111,6 +115,18 @@ function stepsFrom(value: unknown): (PlanStep | null)[] {
     if (!('kind' in item) || typeof item.kind !== 'string' || !kinds.includes(item.kind as PlanStepKind)) {
       throw new Error('A learning plan row has a step with an unexpected kind.')
     }
-    return { kind: item.kind as PlanStepKind, ref: item.ref }
+    const step: PlanStep = { kind: item.kind as PlanStepKind, ref: item.ref }
+    if ('reason' in item && item.reason !== null && item.reason !== undefined) {
+      const reason = item.reason
+      if (
+        typeof reason !== 'object'
+        || !('findingId' in reason) || typeof reason.findingId !== 'string'
+        || !('text' in reason) || typeof reason.text !== 'string'
+      ) {
+        throw new Error('A learning plan row has a step with an unexpected reason.')
+      }
+      step.reason = { findingId: reason.findingId, text: reason.text }
+    }
+    return step
   })
 }

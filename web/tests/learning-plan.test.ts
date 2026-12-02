@@ -63,8 +63,8 @@ describe('planView', () => {
       revision: 1,
       agreed: false,
       steps: [
-        { id: 'materials', title: 'Read the module materials', current: false, done: false },
-        { id: 'exercise:sum_of_a_list', title: 'Practise: Sum of a list', current: true, done: false },
+        { id: 'materials', title: 'Read the module materials', current: false, done: false, reason: null },
+        { id: 'exercise:sum_of_a_list', title: 'Practise: Sum of a list', current: true, done: false, reason: null },
       ],
       currentStep: 1,
     })
@@ -83,7 +83,27 @@ describe('planView', () => {
       title: 'Review the mistakes still open in this module',
       current: true,
       done: false,
+      reason: null,
     })
+  })
+
+  it('shows the sentence a step was kept for', () => {
+    const viewed = planView(plan({
+      steps: [{
+        kind: 'exercise',
+        ref: 'sum_of_a_list',
+        reason: { findingId: 'mistake:loops:exercise:sum_of_a_list', text: 'Sum of a list was missed twice.' },
+      }],
+    }), module)
+    expect(viewed.steps).toEqual([
+      {
+        id: 'exercise:sum_of_a_list',
+        title: 'Practise: Sum of a list',
+        current: true,
+        done: false,
+        reason: 'Sum of a list was missed twice.',
+      },
+    ])
   })
 
   it('leaves out a step that no longer matches the module', () => {
@@ -105,7 +125,7 @@ describe('planView', () => {
       currentStep: 1,
     }), module)
     expect(viewed.steps).toEqual([
-      { id: 'exercise:sum_of_a_list', title: 'Practise: Sum of a list', current: true, done: false },
+      { id: 'exercise:sum_of_a_list', title: 'Practise: Sum of a list', current: true, done: false, reason: null },
     ])
   })
 })

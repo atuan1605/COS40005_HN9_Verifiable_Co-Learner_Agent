@@ -38,6 +38,11 @@ export interface DecisionView {
   // Absent on a decision recorded before they were kept.
   codeVersion?: string | null
   courseHistoryId?: number | null
+  // The Planning brief a Co-learner decision wrote. Absent on every other decision.
+  brief?: {
+    findings: readonly { id: string, record: string, moduleId: string, text: string }[]
+    records: readonly string[]
+  }
 }
 
 export interface AdminStudentView {
@@ -89,6 +94,11 @@ const reasons: Record<string, string> = {
   all_observations_passed: 'Every observation is plain prose about the evidence and reveals no answer.',
   observations_trimmed: 'Some observations quoted code, the reference solution or the answer, and were removed.',
   no_observation_passed: 'No observation passed: each quoted code, the reference solution or the answer.',
+  BRIEF_FROM_RECORDS: 'The Co-learner wrote the brief from the student\'s verified records across the unlocked modules.',
+  PLAN_REASONS_GROUNDED: 'Every plan step reason names a finding of this turn\'s Planning brief.',
+  PLAN_FINDINGS_EXIST: 'Every finding a reason names is about a record the brief read.',
+  PLAN_REASON_UNGROUNDED: 'A plan step named a reason that is not a finding of this turn\'s brief, so the reason was dropped and the step stayed.',
+  PLAN_FINDING_RECORD_MISSING: 'A brief finding named a record the records do not hold, so the reason was dropped and the step stayed.',
 }
 
 export function reasonText(reasonCode: string): string {

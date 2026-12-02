@@ -1,5 +1,6 @@
 import { createClient } from '@supabase/supabase-js'
 import type { DecisionChain, DecisionLogStore, DecisionMastery, DecisionQuery, DecisionRecord } from './decision-log'
+import type { PlanningBrief } from '../agents'
 import type { LearningPattern } from '../learning-pattern'
 import type { RuleCheck, ToolCallRecord } from '../../shared/turn'
 
@@ -44,6 +45,7 @@ export function createSupabaseDecisionLogStore(options: {
         ...(record.courseHistoryId != null ? { course_history_id: record.courseHistoryId } : {}),
         ...(record.moduleId ? { module_id: record.moduleId } : {}),
         ...(record.learningPattern ? { learning_pattern: record.learningPattern } : {}),
+        ...(record.brief ? { brief: record.brief } : {}),
       })
       if (result.error) throw new Error(result.error.message)
     },
@@ -52,7 +54,7 @@ export function createSupabaseDecisionLogStore(options: {
 
       let request = supabase
         .from('decisions')
-        .select('recorded_at, student_id, turn_id, agent, proposed_move, proposed_scope, outcome, verdict, ruled_move, ruled_scope, rule_id, reason_code, masteries, unlocked_module_ids, verify_shield_on, mastery_threshold, rule_checks, tool_trace, code_version, course_history_id, module_id, learning_pattern')
+        .select('recorded_at, student_id, turn_id, agent, proposed_move, proposed_scope, outcome, verdict, ruled_move, ruled_scope, rule_id, reason_code, masteries, unlocked_module_ids, verify_shield_on, mastery_threshold, rule_checks, tool_trace, code_version, course_history_id, module_id, learning_pattern, brief')
         .order('recorded_at', { ascending: false })
         .order('id', { ascending: false })
         .eq('course_id', options.courseId)
@@ -97,6 +99,7 @@ interface DecisionRow {
   course_history_id: number | null
   module_id: string | null
   learning_pattern: unknown
+  brief: unknown
 }
 
 function presentDecision(row: DecisionRow): DecisionRecord {
@@ -135,6 +138,34 @@ function presentDecision(row: DecisionRow): DecisionRecord {
     // A row from before the turn module and the learning pattern snapshot was recorded holds null: leave the fields out.
     ...(row.module_id == null ? {} : { moduleId: row.module_id }),
     ...(row.learning_pattern == null ? {} : { learningPattern: patternFrom(row.learning_pattern) }),
+    ...(row.brief == null ? {} : { brief: briefFrom(row.brief) }),
+  }
+}
+
+function briefFrom(value: unknown): PlanningBrief {
+  if (typeof value !== 'object' || value === null || !('findings' in value) || !('records' in value)) {
+    throw new Error('A decision row has a brief without its findings and records.')
+  }
+  if (!Array.isArray(value.findings) || !Array.isArray(value.records)) {
+    throw new Error('A decision row has a brief that is not a list of findings.')
+  }
+  return {
+    findings: value.findings.map((finding) => {
+      if (
+        typeof finding !== 'object' || finding === null
+        || !('id' in finding) || typeof finding.id !== 'string'
+        || !('record' in finding) || typeof finding.record !== 'string'
+        || !('moduleId' in finding) || typeof finding.moduleId !== 'string'
+        || !('text' in finding) || typeof finding.text !== 'string'
+      ) {
+        throw new Error('A decision row has a brief finding with an unexpected shape.')
+      }
+      return { id: finding.id, record: finding.record, moduleId: finding.moduleId, text: finding.text }
+    }),
+    records: value.records.map((record) => {
+      if (typeof record !== 'string') throw new Error('A decision row has a brief record that is not a string.')
+      return record
+    }),
   }
 }
 

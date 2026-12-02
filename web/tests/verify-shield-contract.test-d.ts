@@ -27,6 +27,8 @@ describe('VerifyShield snapshot contract', () => {
       moduleWeakSpot: boolean
       approachAwaitingTry: boolean
       studyStepModuleId: string | null
+      briefFindings: readonly { id: string, record: string, moduleId: string }[]
+      briefRecords: readonly string[]
     }>()
   })
 
