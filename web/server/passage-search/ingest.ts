@@ -105,7 +105,7 @@ async function documentPath(directory: string, file: string): Promise<string> {
 }
 
 function splitPassages(section: PassageContent, tokenizer: PassageTokenizer): PassageContent[] {
-  const text = Array.from(section.text.trim())
+  const text = Array.from(section.text.trimEnd())
   const slice = (start: number, end: number) => text.slice(start, end).join('')
   const count = (start: number, end: number) => tokenizer.encode(slice(start, end)).length
   const passages: PassageContent[] = []
