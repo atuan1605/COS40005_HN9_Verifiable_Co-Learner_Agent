@@ -27,7 +27,7 @@ The agent that speaks to the student, knows the full content of the current modu
 _Avoid_: tutor, assistant, bot, instructor
 
 **Co-learner agent**:
-The second agent, beside the Teacher. It examines a verified failure (or the student's own work in a chat message) and writes a short Mistake analysis for the Teacher. It proposes no move and has no student-facing reply: the Teacher chooses the move and speaks to the student. Its output passes the VerifyShield's analysis check before it reaches the Teacher or storage, and each check is a decision in the Decision log. It may run on its own language model.
+The second agent, beside the Teacher. It examines a verified failure (or the student's own work in a chat message) and writes a short Mistake analysis for the Teacher. It proposes no move and has no student-facing reply: the Teacher chooses the move and speaks to the student. Its output passes the VerifyShield's analysis check before it reaches the Teacher or storage, and each check is a decision in the Decision log. It may run on its own language model. When the student asks about a concept, it also decides whether the course's supplementary documents may help, searches them, judges what it finds, and hands the best passages to the Teacher; that retrieval is a decision in the Decision log too.
 _Avoid_: diagnostic step, deskmate, classmate
 
 **Administrator**:
@@ -64,6 +64,18 @@ _Avoid_: test mode, student view
 **Materials**:
 What a module teaches in Learn mode, as an ordered list of blocks: text, code examples, images and videos. A diagram is an image. Every kind of block is optional.
 _Avoid_: content, lesson, notes
+
+**Supplementary document**:
+A textbook or paper the lecturer adds to a course, outside its modules' materials, for students to be pointed to. Once added it is split into passages; it is ready when every passage can be found.
+_Avoid_: materials, reference, reading, attachment
+
+**Passage**:
+One short piece of a supplementary document, with the document's title and the section and page it comes from. It is the only thing retrieval returns.
+_Avoid_: chunk, snippet, excerpt
+
+**Reading suggestion**:
+The Teacher's pointer to a passage it answered from, such as "read §3.2 of *Think Python*, p. 41". It names only passages the Co-learner retrieved for that turn.
+_Avoid_: citation, reference, source
 
 **Mastery threshold**:
 The mastery a module must reach, together with one passed exercise, to count as mastered. Set by the lecturer for the whole course, the same for every module in it. The only part of the mastery estimate a lecturer can change.
@@ -247,8 +259,12 @@ _Avoid_: progress, score, level, SM
 What a student sees of their own progress, under the course roadmap: each module's mastery (the roadmap's bars), the exercises they have passed with how many verified attempts each took (every submission up to and including the first pass), and their weak spots in plain words, each with its count of unresolved mistakes. Its figures are the evidence ledger's and the learning pattern's. It never shows a **Review signal** or the raw **Activity log**, and it changes nothing.
 _Avoid_: dashboard, report card
 
+**Planning brief**:
+The Co-learner's account, for the Teacher, of what the student's verified records and the supplementary documents say about their next module work: each finding names the record or passage it comes from. The Teacher builds or revises a learning plan from it, and each plan step's reason points back to one of its findings. Its findings may come from any unlocked module, each naming its module. The student never sees it.
+_Avoid_: student brief, profile, mistake analysis
+
 **Learning plan**:
-The Teacher's suggestion, for one module, of what the student should do there and in what order: one to five steps. The student agrees to it with Start, and from then on it is in progress, with one step current. A plan is kept as revisions, each a new record rather than an edit, and the newest revision is the one in force. A step is done only when the student's verified records show it: a sandbox result, a quiz answer, a run, or time on the materials. The Teacher may revise a plan only after something new: the same exercise failed three times (the course spec may say otherwise), a wrong quiz answer, a finished step, or the module becoming a weak spot that the current revision does not review; a revision with nothing new behind it becomes a check-in. Each revision records what brought it about and the decision-log entry that ruled on it. It never changes mastery or opens a module.
+The Teacher's suggestion, for one module, of what the student should do there and in what order: one to five steps, each with a short reason drawn from the Planning brief. A module has no plan until its first sign: a failed verified submission, a wrong quiz answer, or a concept question the Co-learner searched the supplementary documents for; or until the student asks for one. A module the student passes cleanly never gets one. The student agrees to it with Start, and from then on it is in progress, with one step current. A plan is kept as revisions, each a new record rather than an edit, and the newest revision is the one in force. A step is done only when the student's verified records show it: a sandbox result, a quiz answer, a run, or time on the materials. The Teacher may revise a plan only after something new: the same exercise failed three times (the course spec may say otherwise), a wrong quiz answer, a finished step, or the module becoming a weak spot that the current revision does not review; a revision with nothing new behind it becomes a check-in. Each revision records what brought it about and the decision-log entry that ruled on it. It never changes mastery or opens a module.
 _Avoid_: roadmap, syllabus, to-do list
 
 **Approach**:
