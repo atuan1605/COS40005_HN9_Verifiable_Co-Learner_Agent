@@ -60,7 +60,7 @@ function turn(event: string, plans: LearningPlanStore, agents = createFakeAgents
   proposal: null,
   plan: () => ({ type: 'propose_plan', steps: [{ kind: 'materials', ref: '' }, { kind: 'exercise', ref: 'say_hello' }] }),
 })) {
-  return handleTurn({ sessionStudentId: student, body: { event } }, createMemoryConversationStore({ [student]: 'An' }), agents, {
+  return handleTurn({ sessionStudentId: student, body: { event, moduleId: 'getting_started' } }, createMemoryConversationStore({ [student]: 'An' }), agents, {
     evidence: createMemoryEvidenceStore(),
     plans,
   })
@@ -118,13 +118,16 @@ describe('history kept before the misconception library was retired', () => {
     expect(plans.rows.at(-1)?.agreed_at).not.toBeNull()
   })
 
-  it('treats a stored plan whose steps were all retired as no plan: Start writes nothing, and opening proposes a new one after it', async () => {
+  it('replaces a fully retired plan only after a request', async () => {
     const plans = rowStore([row([retired('missing_quotes')], { module_id: 'getting_started', agreed_at: null })])
 
     await turn('plan_start', plans)
     expect(plans.rows).toHaveLength(1)
 
-    const state = await turn('open', plans)
+    expect((await turn('open', plans)).learningPlan).toBeNull()
+    expect(plans.rows).toHaveLength(1)
+
+    const state = await turn('plan_request', plans)
     expect(plans.rows.at(-1)).toMatchObject({ revision: 2, agreed_at: null, steps: [{ kind: 'materials', ref: '' }, { kind: 'exercise', ref: 'say_hello' }] })
     expect(state.learningPlan).toMatchObject({ revision: 2, agreed: false })
   })

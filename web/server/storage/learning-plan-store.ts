@@ -21,7 +21,9 @@ export function createMemoryLearningPlanStore(now: () => Date = () => new Date()
     },
     async append(studentId, plan) {
       const key = keyOf(studentId, plan.moduleId)
-      plans.set(key, [...(plans.get(key) ?? []), copyPlan({ ...plan, createdAt: now().toISOString() })])
+      const revisions = plans.get(key) ?? []
+      if (revisions.some(row => row.revision === plan.revision)) throw new Error('This learning plan revision already exists.')
+      plans.set(key, [...revisions, copyPlan({ ...plan, createdAt: now().toISOString() })])
     },
   }
 }

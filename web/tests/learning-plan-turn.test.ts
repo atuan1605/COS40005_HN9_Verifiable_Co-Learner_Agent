@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { createAgents } from '../server/agents'
 import { createFakeAgents } from './fake-agents'
 import { createMemoryActivityLog } from '../server/activity-recorder'
 import { weakSpotFor } from '../server/learning-pattern'
@@ -8,11 +9,11 @@ import { createMemoryDecisionLogStore } from '../server/storage/decision-log'
 import { createMemoryLearningPlanStore } from '../server/storage/learning-plan-store'
 import { createMemorySubmissionStore } from '../server/storage/submission-store'
 import { createFakeSandbox } from '../server/sandbox'
-import { createMemoryEvidenceStore } from '../server/student-model'
-import { createMemoryUnlockStore } from '../server/student-model'
+import { createMemoryEvidenceStore, createMemoryUnlockStore } from '../server/student-model'
 import { handleTurn } from '../server/turn/handle-turn'
 
 const student = '6f1b0c1e-2222-4222-8222-222222222222'
+const planRequest = { event: 'plan_request', moduleId: 'getting_started' }
 
 const failedResults = [
   { name: 'greeting for An', passed: false, expected: 'Hello, An', actual: '' },
@@ -66,9 +67,9 @@ function plans() {
   return createMemoryLearningPlanStore()
 }
 
-function agents() {
+function agents(proposal: Parameters<typeof createFakeAgents>[0]['proposal'] = { type: 'answer_question', scope: 'getting_started' }) {
   return createFakeAgents({
-    proposal: { type: 'answer_question', scope: 'getting_started' },
+    proposal,
     text: 'Start with the materials.',
     plan: context => ({
       type: 'propose_plan',
@@ -80,16 +81,31 @@ function agents() {
   })
 }
 
-function open(conversation = store(), options: Parameters<typeof handleTurn>[3] = {}) {
-  return handleTurn({ sessionStudentId: student, body: { event: 'open' } }, conversation, agents(), {
+function requestPlan(conversation = store(), options: Parameters<typeof handleTurn>[3] = {}) {
+  return handleTurn({ sessionStudentId: student, body: planRequest }, conversation, agents(), {
     plans: plans(),
     ...options,
   })
 }
 
 describe('the learning plan in the turn', () => {
-  it('shows the Teacher\'s plan for a module the student just opened, unagreed', async () => {
-    const state = await open()
+  it('opens and selects a module without proposing a plan', async () => {
+    const conversation = store()
+    const teacher = agents()
+    const decisions = createMemoryDecisionLogStore()
+    const options = { plans: plans(), decisions }
+    const opened = await handleTurn({ sessionStudentId: student, body: { event: 'open' } }, conversation, teacher, options)
+    const selected = await handleTurn({
+      sessionStudentId: student, body: { event: 'select_module', moduleId: 'getting_started' },
+    }, conversation, teacher, options)
+
+    expect(opened.learningPlan).toBeNull()
+    expect(selected.learningPlan).toBeNull()
+    expect(await decisions.list({ studentId: student })).not.toContainEqual(expect.objectContaining({ proposedMove: 'propose_plan' }))
+  })
+
+  it('shows a first plan after the student asks from the panel', async () => {
+    const state = await requestPlan()
 
     expect(state.learningPlan).toMatchObject({
       moduleId: 'getting_started',
@@ -103,24 +119,122 @@ describe('the learning plan in the turn', () => {
     })
   })
 
+  it('proposes a first plan after a verified failure even when the browser reported a pass', async () => {
+    const state = await handleTurn({
+      sessionStudentId: student,
+      body: { event: 'submission', code: 'print(Hello)', results: passedResults },
+    }, store(), agents(), { plans: plans(), sandbox: createFakeSandbox({ outcome: 'checked', results: failedResults }) })
+
+    expect(state.learningPlan).toMatchObject({ moduleId: 'getting_started', revision: 1, agreed: false })
+  })
+
+  it('proposes a first plan grounded in the wrong quiz answer', async () => {
+    const findingId = 'quiz:getting_started:question:print-text'
+    const reason = 'Review the question about printing text.'
+    const teacher = createAgents({
+      async proposeMove(_instructions, prompt, schema) {
+        const step = { kind: 'quiz', ref: 'print-text' }
+        return schema.parse({
+          proposal: {
+            type: 'propose_plan',
+            steps: [prompt.includes(findingId) ? { ...step, reason: { findingId, text: reason } } : step],
+          },
+        }).proposal
+      },
+      async proposeWithTools() { return { proposal: null, ended: 'stopped' } },
+      async *streamReply() { yield 'Review the quiz.' },
+    })
+    const state = await handleTurn({
+      sessionStudentId: student,
+      body: { event: 'quiz_answer', moduleId: 'getting_started', questionId: 'print-text', choice: 0 },
+    }, store(), teacher, { plans: plans() })
+
+    expect(state.learningPlan).toMatchObject({
+      moduleId: 'getting_started', revision: 1, agreed: false,
+      steps: [{ id: 'quiz:print-text', reason }],
+    })
+  })
+
+  it('proposes a first plan when the student asks the Teacher in chat', async () => {
+    const state = await handleTurn({
+      sessionStudentId: student, body: { event: 'message', text: 'Can you make me a learning plan for this module before I move on to loops?' },
+    }, store(), agents({ type: 'request_plan', scope: 'getting_started' }), { plans: plans() })
+
+    expect(state.learningPlan).toMatchObject({ moduleId: 'getting_started', revision: 1, agreed: false })
+    expect(state.conversation.at(-1)).toMatchObject({ author: 'teacher', text: 'I added a learning plan to the Learn panel.' })
+  })
+
+  it('redirects a chat request for a locked module without creating a plan', async () => {
+    const state = await handleTurn({
+      sessionStudentId: student, body: { event: 'message', text: 'Can I get a learning plan for loops?' },
+    }, store(), agents({ type: 'request_plan', scope: 'loops' }), { plans: plans() })
+
+    expect(state.learningPlan).toBeNull()
+    expect(state.conversation.at(-1)).toMatchObject({ author: 'teacher', approvedMove: 'redirect_to_module' })
+  })
+
+  it('directs the student to an unlocked module when the chat request is for that module', async () => {
+    const conversation = store()
+    await conversation.saveResumePoint(student, { moduleId: 'getting_started', exerciseId: 'say_hello' })
+    const unlocks = createMemoryUnlockStore()
+    await unlocks.record(student, ['getting_started', 'variables'])
+
+    const state = await handleTurn({
+      sessionStudentId: student, body: { event: 'message', text: 'Can you help me plan my Variables module?' },
+    }, conversation, agents({ type: 'request_plan', scope: 'variables' }), { plans: plans(), unlocks })
+
+    expect(state.learningPlan).toBeNull()
+    expect(state.conversation.at(-1)?.text).toBe('Open Variables, Data Types, and Operators and ask for a learning plan there.')
+  })
+
+  it('leaves the module without a plan when the student passes every exercise at first try', async () => {
+    const conversation = store()
+    const teacher = agents()
+    const options = {
+      plans: plans(), evidence: createMemoryEvidenceStore(), submissions: createMemorySubmissionStore(),
+      sandbox: createFakeSandbox({ outcome: 'checked', results: passedResults }),
+    }
+    const turn = (body: object) => handleTurn({ sessionStudentId: student, body }, conversation, teacher, options)
+    await turn({ event: 'open' })
+    const quiz = await turn({ event: 'quiz_answer', moduleId: 'getting_started', questionId: 'print-text', choice: 1 })
+    expect(quiz.learningPlan).toBeNull()
+    for (const exerciseId of ['say_hello', 'join_words']) {
+      await turn({ event: 'select_exercise', exerciseId })
+      const submitted = await turn({ event: 'submission', code: 'print("Hello")', results: failedResults })
+      expect(submitted.learningPlan).toBeNull()
+    }
+    expect(await options.plans.latest(student, 'getting_started')).toBeNull()
+  })
+
   it('shows no plan when no plan store is wired', async () => {
-    const state = await handleTurn({ sessionStudentId: student, body: { event: 'open' } }, store(), agents(), {})
+    const state = await handleTurn({ sessionStudentId: student, body: planRequest }, store(), agents(), {})
 
     expect(state.learningPlan).toBeNull()
   })
 
-  it('proposes the plan once; opening the module again reads it back', async () => {
+  it('reads the plan back when the student reopens the module', async () => {
     const conversation = store()
     const planStore = plans()
     const teacher = agents()
     const options = { plans: planStore }
 
-    const first = await handleTurn({ sessionStudentId: student, body: { event: 'open' } }, conversation, teacher, options)
+    const first = await handleTurn({ sessionStudentId: student, body: planRequest }, conversation, teacher, options)
     const again = await handleTurn({ sessionStudentId: student, body: { event: 'open' } }, conversation, teacher, options)
 
-    expect(teacher.exchanges.filter(exchange => exchange.phase === 'plan')).toHaveLength(1)
     expect(again.learningPlan).toEqual(first.learningPlan)
     expect(await planStore.latest(student, 'getting_started')).toMatchObject({ revision: 1, agreedAt: null })
+  })
+
+  it('returns the same first revision to simultaneous panel requests', async () => {
+    const conversation = store()
+    const options = { plans: plans() }
+    const [first, second] = await Promise.all([
+      requestPlan(conversation, options),
+      requestPlan(conversation, options),
+    ])
+
+    expect(first.learningPlan).toMatchObject({ revision: 1 })
+    expect(second.learningPlan).toEqual(first.learningPlan)
   })
 
   it('records agreement as a new revision, keeping the first one', async () => {
@@ -129,7 +243,7 @@ describe('the learning plan in the turn', () => {
     const teacher = agents()
     await handleTurn({
       sessionStudentId: student,
-      body: { event: 'open' },
+      body: planRequest,
     }, conversation, teacher, { plans: planStore })
 
     const state = await handleTurn({
@@ -148,7 +262,7 @@ describe('the learning plan in the turn', () => {
     const conversation = store()
     const planStore = plans()
     const teacher = agents()
-    await handleTurn({ sessionStudentId: student, body: { event: 'open' } }, conversation, teacher, { plans: planStore })
+    await handleTurn({ sessionStudentId: student, body: planRequest }, conversation, teacher, { plans: planStore })
     await handleTurn({ sessionStudentId: student, body: { event: 'plan_start' } }, conversation, teacher, { plans: planStore })
 
     const returned = await handleTurn({ sessionStudentId: student, body: { event: 'open' } }, store(), teacher, { plans: planStore })
@@ -160,7 +274,7 @@ describe('the learning plan in the turn', () => {
     const conversation = store()
     const planStore = plans()
     const teacher = agents()
-    const opened = await handleTurn({ sessionStudentId: student, body: { event: 'open' } }, conversation, teacher, { plans: planStore })
+    const opened = await handleTurn({ sessionStudentId: student, body: planRequest }, conversation, teacher, { plans: planStore })
     const started = await handleTurn({ sessionStudentId: student, body: { event: 'plan_start' } }, conversation, teacher, { plans: planStore })
 
     expect(started.courseRoadmap.map(module => module.mastery))
@@ -170,7 +284,7 @@ describe('the learning plan in the turn', () => {
   it('records the plan decision in the log', async () => {
     const decisions = createMemoryDecisionLogStore()
 
-    await open(store(), { decisions })
+    await requestPlan(store(), { decisions })
 
     const recorded = await decisions.list({ studentId: student })
     expect(recorded).toEqual(expect.arrayContaining([
@@ -193,7 +307,7 @@ describe('the learning plan in the turn', () => {
     const planStore = plans()
 
     const state = await handleTurn(
-      { sessionStudentId: student, body: { event: 'open' } },
+      { sessionStudentId: student, body: planRequest },
       store(),
       teacher,
       { plans: planStore, verifyShieldOn: false },
@@ -216,7 +330,7 @@ describe('the learning plan in the turn', () => {
     const teacher = scripted()
 
     const state = await handleTurn(
-      { sessionStudentId: student, body: { event: 'open' } },
+      { sessionStudentId: student, body: planRequest },
       store(),
       teacher,
       { plans: plans(), activity },
@@ -240,7 +354,7 @@ describe('the learning plan in the turn', () => {
     const evidence = createMemoryEvidenceStore()
     const options = { plans: planStore, submissions, evidence, sandbox: createFakeSandbox({ outcome: 'checked', results: failedResults }) }
 
-    await handleTurn({ sessionStudentId: student, body: { event: 'open' } }, conversation, teacher, options)
+    await handleTurn({ sessionStudentId: student, body: planRequest }, conversation, teacher, options)
     await handleTurn({ sessionStudentId: student, body: { event: 'plan_start' } }, conversation, teacher, options)
     await submit('print(Hello)', conversation, options)
     await submit('print(Hello)', conversation, options)
@@ -271,7 +385,7 @@ describe('the learning plan in the turn', () => {
     const evidence = createMemoryEvidenceStore()
     const failing = { plans: planStore, submissions, evidence, sandbox: createFakeSandbox({ outcome: 'checked', results: failedResults }) }
 
-    await handleTurn({ sessionStudentId: student, body: { event: 'open' } }, conversation, teacher, failing)
+    await handleTurn({ sessionStudentId: student, body: planRequest }, conversation, teacher, failing)
     await handleTurn({ sessionStudentId: student, body: { event: 'plan_start' } }, conversation, teacher, failing)
     await submit('print(Hello)', conversation, failing)
     await submit('print(Hello)', conversation, failing)
@@ -304,7 +418,7 @@ describe('the learning plan in the turn', () => {
     const decisions = createMemoryDecisionLogStore()
 
     const state = await handleTurn(
-      { sessionStudentId: student, body: { event: 'open' } },
+      { sessionStudentId: student, body: planRequest },
       store(),
       teacher,
       { plans: plans(), decisions },
@@ -348,7 +462,7 @@ describe('the learning plan in the turn', () => {
     it('is written by the Co-learner before the Teacher proposes the first plan', async () => {
       const decisions = createMemoryDecisionLogStore()
 
-      await open(store(), { decisions })
+      await requestPlan(store(), { decisions })
 
       const recorded = await decisions.list({ studentId: student })
       // The log lists the newest decision first, so the plan comes before the brief it followed.
@@ -369,7 +483,7 @@ describe('the learning plan in the turn', () => {
     it('is not written by an ordinary chat turn', async () => {
       const conversation = store()
       const decisions = createMemoryDecisionLogStore()
-      await open(conversation, { decisions })
+      await handleTurn({ sessionStudentId: student, body: { event: 'open' } }, conversation, agents(), { plans: plans(), decisions })
       const briefsBefore = (await decisions.list({ studentId: student }))
         .filter(decision => decision.proposedMove === 'planning_brief').length
 
@@ -382,7 +496,7 @@ describe('the learning plan in the turn', () => {
 
       const briefsAfter = (await decisions.list({ studentId: student }))
         .filter(decision => decision.proposedMove === 'planning_brief').length
-      expect(briefsBefore).toBe(1)
+      expect(briefsBefore).toBe(0)
       expect(briefsAfter).toBe(briefsBefore)
     })
 
@@ -398,6 +512,10 @@ describe('the learning plan in the turn', () => {
       await handleTurn({
         sessionStudentId: student,
         body: { event: 'select_module', moduleId: 'variables' },
+      }, conversation, agents(), options)
+      await handleTurn({
+        sessionStudentId: student,
+        body: { event: 'plan_request', moduleId: 'variables' },
       }, conversation, agents(), options)
 
       const later = (await decisions.list({ studentId: student }))
@@ -427,7 +545,7 @@ describe('the learning plan in the turn', () => {
       })
 
       const state = await handleTurn(
-        { sessionStudentId: student, body: { event: 'open' } },
+        { sessionStudentId: student, body: planRequest },
         store(),
         teacher,
         { plans: planStore, activity, decisions },
@@ -462,7 +580,7 @@ describe('the learning plan in the turn', () => {
       const conversation = store()
       const options = { plans: planStore, activity }
 
-      await handleTurn({ sessionStudentId: student, body: { event: 'open' } }, conversation, teacher, options)
+      await handleTurn({ sessionStudentId: student, body: planRequest }, conversation, teacher, options)
       const state = await handleTurn({ sessionStudentId: student, body: { event: 'plan_start' } }, conversation, teacher, options)
 
       expect(await planStore.latest(student, 'getting_started')).toMatchObject({

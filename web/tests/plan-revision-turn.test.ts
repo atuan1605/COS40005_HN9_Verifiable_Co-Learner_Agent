@@ -341,15 +341,14 @@ describe('checking in after a quiet period', () => {
   })
 
   it('has nothing to check in on when the module has no plan', async () => {
-    const agents = createFakeAgents(checkIn)
-    const state = await handleTurn(
-      { sessionStudentId: student, body: { event: 'idle' } },
-      createMemoryConversationStore({ [student]: 'An' }),
-      agents,
-      { plans: createMemoryLearningPlanStore(), activity: createMemoryActivityLog() },
-    )
+    const agents = createFakeAgents({ ...checkIn, plan: { type: 'propose_plan', steps: practise } })
+    const conversation = createMemoryConversationStore({ [student]: 'An' })
+    const options = { plans: createMemoryLearningPlanStore(), activity: createMemoryActivityLog() }
+    const opened = await handleTurn({ sessionStudentId: student, body: { event: 'open' } }, conversation, agents, options)
+    const state = await handleTurn({ sessionStudentId: student, body: { event: 'idle' } }, conversation, agents, options)
 
-    expect(agents.exchanges).toHaveLength(0)
+    expect(opened.learningPlan).toBeNull()
+    expect(state.conversation).toEqual(opened.conversation)
     expect(state.learningPlan).toBeNull()
   })
 })

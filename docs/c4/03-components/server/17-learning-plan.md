@@ -78,12 +78,10 @@ whose decision-log entries ruled on it. A revised plan keeps `agreedAt`. Agreein
 
 ## How it is used
 
-- The [turn](02-turn.md) asks the Teacher for a plan (`Teacher.plan`) when the student opens or selects a
-  module with no plan in force, and only when a plan store is wired. The Co-learner's
-  [Planning brief](06-agents.md) is written before that call. The proposal goes through the
-  [VerifyShield](03-verify-shield.md) like any other move; only an allowed or downgraded `propose_plan`
-  whose steps survive the rules is stored, as revision 1. A preview never proposes a plan and writes
-  nothing.
+- The [turn](02-turn.md) asks the Teacher for a plan (`Teacher.plan`) after a failed verified submission, a wrong
+  quiz answer in a Teacher turn, or a student request from the panel or chat. The module must have no plan in force.
+  The Co-learner writes the [Planning brief](06-agents.md) before the Teacher proposes.
+  The [VerifyShield](03-verify-shield.md) rules on `propose_plan`. The first allowed or downgraded plan is stored as revision 1.
 - A `plan_start` turn reads the latest plan and, while it is unagreed, appends the next revision with
   `agreedAt` set to the turn's clock. Starting a module with no plan, or one already agreed, changes
   nothing.
@@ -95,7 +93,7 @@ whose decision-log entries ruled on it. A revised plan keeps `agreedAt`. Agreein
 - Plans never touch mastery or an unlock: proposing and agreeing are a read of the student's records and
   a write of the plan only.
 - The returned state carries `learningPlan` (`LearningPlanView | null`); the web app shows it as a
-  checklist above the materials, each step with its reason when it has one, with Start until the plan is agreed.
+  checklist above the materials, each step with its reason when it has one, with Start until the plan is agreed. With no plan, it shows “No learning plan yet” and an “Ask for a plan” button.
 
 ## Verified imports
 
@@ -108,9 +106,9 @@ whose decision-log entries ruled on it. A revised plan keeps `agreedAt`. Agreein
   [ADR 0015](../../../adr/0015-a-mistake-is-a-mistake-and-the-misconception-library-is-retired.md) may hold a
   `misconception` step. `presentPlan` leaves it out and reads each remaining step once, with the current step
   counted over what remains. A revision whose steps were all retired is read with `allStepsRetired`; the turn
-  treats it as no plan in force, does nothing on Start, and proposes the next revision when the module opens.
+  treats it as no plan in force, does nothing on Start, and proposes the next revision on a sign or request.
   A stored `misconception` trigger stays as text, and agreeing does not copy it into the new revision.
-- Tests: `learning-plan.test.ts` (titles, keys, the view with and without a step reason, a stale step left out), `retired-misconception-history.test.ts` (stored misconception steps left out without repeats, a weak spot still raising `repeated_mistakes`, and Start and open on such plans through `handleTurn`), `learning-plan-turn.test.ts`
+- Tests: `learning-plan.test.ts` (titles, keys, the view with and without a step reason, a stale step left out), `retired-misconception-history.test.ts` (stored misconception steps left out without repeats, a weak spot still raising `repeated_mistakes`, and Start, open and request on such plans through `handleTurn`), `learning-plan-turn.test.ts`
   (propose once, agree as a new revision, survive reload, mastery untouched, previews never propose, the review
   step offered, revised onto through the scripted Teacher and marked done once the weak spot clears, the brief
   written before the first plan, a step reason shown and stored), `learning-plans-migration.test.ts` (the table, the revision constraint and its grants, on PGlite), `plan-progress.test.ts` (each step kind's done rule and each trigger, including a weak spot that is answered by the review step), `plan-revision-turn.test.ts` (revisions as failures make a weak spot, after a wrong answer or a finished step, and none for how one submission is written; the approach; the quiet check-in; the review revision; the brief written before a revision and its step reason kept), `plan-revision-migration.test.ts` (the trigger and decision columns and the new activity events, on PGlite) and `planning-brief-migration.test.ts` (the `brief` column and the step-shape constraint, with old rows still read, on PGlite).

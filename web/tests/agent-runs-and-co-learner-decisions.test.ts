@@ -114,7 +114,7 @@ describe('the Co-learner as an agent', () => {
       text: 'Start with the materials.',
       plan: { type: 'propose_plan', steps: [{ kind: 'materials', ref: '' }] },
     })
-    await Array.fromAsync(streamTurn({ sessionStudentId: studentId, body: { event: 'open' } },
+    await Array.fromAsync(streamTurn({ sessionStudentId: studentId, body: { event: 'plan_request', moduleId: 'getting_started' } },
       createMemoryConversationStore({ [studentId]: 'An' }), teacher, {
         plans: createMemoryLearningPlanStore(), activity, decisions,
       }))

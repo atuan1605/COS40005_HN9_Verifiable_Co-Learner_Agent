@@ -45,8 +45,7 @@ export default defineEventHandler(async (event) => {
   const store = createSupabaseConversationStore({ ...studentData, reader })
   const body = await readBody(event)
   const request = { sessionStudentId: studentId, body }
-  // Opening a module does not call the model. Skip those reads so the click
-  // is not waiting on settings it will never use.
+  // These turns do not call the model, so they can skip its settings.
   const navigation = isNavigationTurn(body)
   const [agents, verifyShieldOn] = navigation
     ? [undefined, true] as const
@@ -138,5 +137,5 @@ function isNavigationTurn(input: unknown): boolean {
   return typeof input === 'object'
     && input !== null
     && 'event' in input
-    && (input.event === 'select_exercise' || input.event === 'preview_module' || input.event === 'plan_start' || input.event === 'dismiss_study_suggestion')
+    && (input.event === 'select_module' || input.event === 'select_exercise' || input.event === 'preview_module' || input.event === 'plan_start' || input.event === 'dismiss_study_suggestion')
 }

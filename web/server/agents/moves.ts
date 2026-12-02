@@ -31,6 +31,7 @@ export const agentMoveSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('explain_mistake'), scope }).strict(),
   z.object({ type: z.literal('advance_to_module'), moduleId: z.string().min(1) }),
   z.object({ type: z.literal('stay_and_practise') }),
+  z.object({ type: z.literal('request_plan'), scope }),
   // The list is not capped here: a plan with no steps or more than five is
   // refused by the VerifyShield, so the log says which rule refused it.
   z.object({ type: z.literal('propose_plan'), steps: z.array(planStepSchema).max(10) }),

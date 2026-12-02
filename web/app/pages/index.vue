@@ -164,8 +164,8 @@ const pendingModuleName = ref('')
 const selectingModuleId = ref('')
 const selectingExerciseId = ref('')
 const answering = ref<{ questionId: string, choice: number } | null>(null)
-// True while the student's agreement to the Teacher's plan is being recorded.
-const planStarting = ref(false)
+// The plan panel waits for a proposal or agreement to be saved.
+const planPending = ref(false)
 const moduleViews = new Map<string, RedrawState>()
 let workspaceVersion = 0
 const moduleLoads = new Map<string, Promise<RedrawState>>()
@@ -930,24 +930,34 @@ async function checkInAfterQuiet() {
   }
 }
 
-async function startPlan() {
+async function changePlan(event: 'plan_start' | 'plan_request') {
   const current = workspace.value
-  if (!current || !current.learningPlan || current.learningPlan.agreed) return
-  if (selecting.value || sending.value || planStarting.value) return
+  if (!current || selecting.value || sending.value) return
+  if (event === 'plan_start' && (!current.learningPlan || current.learningPlan.agreed)) return
+  if (event === 'plan_request' && current.learningPlan) return
 
-  planStarting.value = true
+  const version = workspaceVersion
+  selecting.value = true
+  planPending.value = true
   selectError.value = ''
   try {
-    showWorkspace(await $fetch<RedrawState>('/turn', {
+    const state = await $fetch<RedrawState>('/turn', {
       method: 'POST',
-      body: { event: 'plan_start' },
-    }))
+      body: { event, moduleId: current.workingArea.moduleId },
+    })
+    if (version === workspaceVersion) {
+      showWorkspace(state)
+      if (event === 'plan_request' && !state.learningPlan && state.notice) selectError.value = state.notice
+    }
   }
   catch {
-    selectError.value = 'That plan could not be started.'
+    if (version === workspaceVersion) {
+      selectError.value = event === 'plan_start' ? 'That plan could not be started.' : 'Could not request a learning plan.'
+    }
   }
   finally {
-    planStarting.value = false
+    planPending.value = false
+    selecting.value = false
   }
 }
 
@@ -1374,7 +1384,7 @@ function initialsOf(name: string): string {
           v-show="!syllabusOpen"
           :area="workspace.workingArea"
           :plan="workspace.learningPlan"
-          :plan-starting="planStarting"
+          :plan-pending="planPending"
           :mode="workingMode"
           :student-id="studentId"
           :selecting="selecting"
@@ -1396,7 +1406,8 @@ function initialsOf(name: string): string {
           @running="onPracticeRunning"
           @submit="submitCode"
           @quiz-answer="answerQuiz"
-          @start-plan="startPlan"
+          @start-plan="changePlan('plan_start')"
+          @request-plan="changePlan('plan_request')"
         />
       </div>
       <div
