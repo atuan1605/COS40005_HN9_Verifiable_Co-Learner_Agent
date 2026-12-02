@@ -1,5 +1,6 @@
 import type { RuleCheck, TurnAgent } from '../../shared/turn'
-import type { Move, RoleTable } from '../agents'
+import { briefPassageIds, type Move, type RoleTable } from '../agents'
+import { checkReadingSuggestion } from './check-reading-suggestion'
 import { planStepKey, planStepLimit, type PlanStep, type PlanTrigger } from '../learning-plan'
 
 export interface ModuleMastery {
@@ -215,7 +216,11 @@ function planDowngrade(
   // kept steps even when other steps were dropped, so an ungrounded reason never
   // reaches storage.
   const reasons = reasonDowngrade(kept, proposal.move.type, snapshot)
-  const grounded = reasons?.move?.type === proposal.move.type ? reasons.move.steps : kept
+  const reasoned = reasons?.move?.type === proposal.move.type ? reasons.move.steps : kept
+  // A reading may sit only on a materials step and name only a passage the
+  // brief's findings name; a reading that fails is dropped and the step stays.
+  const readings = readingDowngrade(reasoned, proposal.move.type, snapshot)
+  const grounded = readings?.move?.type === proposal.move.type ? readings.move.steps : reasoned
 
   if (kept.length === 0) {
     return { decision: 'block', ruleId: 'plan_steps_in_module', reasonCode: 'PLAN_NO_STEPS_IN_MODULE', move: null }
@@ -229,10 +234,41 @@ function planDowngrade(
     }
   }
   checks.push({ ruleId: 'plan_steps_in_module', passed: true, reasonCode: 'PLAN_STEPS_IN_MODULE' })
-  if (reasons) return reasons
+  if (reasons) {
+    // The reason rule names the verdict; a refused reading still shows as its own failed check.
+    if (readings) checks.push({ ruleId: planReadingRuleId, passed: false, reasonCode: 'PASSAGE_NOT_IN_BRIEF' })
+    return reasons.move?.type === proposal.move.type ? { ...reasons, move: { type: proposal.move.type, steps: grounded } } : reasons
+  }
   checks.push({ ruleId: 'plan_reason_grounded', passed: true, reasonCode: 'PLAN_REASONS_GROUNDED' })
   checks.push({ ruleId: 'plan_finding_record', passed: true, reasonCode: 'PLAN_FINDINGS_EXIST' })
+  if (readings) return readings
+  if (steps.some(step => step.reading)) {
+    checks.push({ ruleId: planReadingRuleId, passed: true, reasonCode: 'PASSAGE_IN_BRIEF' })
+  }
   return null
+}
+
+const planReadingRuleId = 'plan_reading_in_brief'
+
+// Drops each reading that is not on a materials step or names a passage the
+// brief does not. The check is the one a Teacher's reply reading goes through,
+// against the brief's passages instead of the turn's.
+function readingDowngrade(
+  steps: readonly PlanStep[],
+  moveType: 'propose_plan' | 'revise_plan',
+  snapshot: TurnSnapshot,
+): Ruling | null {
+  const passages = briefPassageIds(snapshot.briefFindings)
+  let refused = false
+  const checked = steps.map((step): PlanStep => {
+    if (!step.reading) return step
+    if (step.kind === 'materials' && checkReadingSuggestion(step.reading.passageId, passages).passed) return step
+    refused = true
+    const { reading: _dropped, ...rest } = step
+    return rest
+  })
+  if (!refused) return null
+  return { decision: 'downgrade', ruleId: planReadingRuleId, reasonCode: 'PASSAGE_NOT_IN_BRIEF', move: { type: moveType, steps: checked } }
 }
 
 // Drops each reason that is ungrounded or names a missing record. The first
@@ -252,11 +288,11 @@ function reasonDowngrade(
     const finding = findings.get(step.reason.findingId)
     if (!finding) {
       ungrounded = true
-      return { kind: step.kind, ref: step.ref }
+      return withoutReason(step)
     }
     if (!records.has(finding.record)) {
       missingRecord = true
-      return { kind: step.kind, ref: step.ref }
+      return withoutReason(step)
     }
     return step
   })
@@ -266,6 +302,11 @@ function reasonDowngrade(
     return { decision: 'downgrade', ruleId: 'plan_reason_grounded', reasonCode: 'PLAN_REASON_UNGROUNDED', move }
   }
   return { decision: 'downgrade', ruleId: 'plan_finding_record', reasonCode: 'PLAN_FINDING_RECORD_MISSING', move }
+}
+
+function withoutReason(step: PlanStep): PlanStep {
+  const { reason: _dropped, ...rest } = step
+  return rest
 }
 
 // A check-in is on the plan in force, so there must be one.

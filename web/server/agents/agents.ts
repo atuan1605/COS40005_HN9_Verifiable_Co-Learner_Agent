@@ -20,6 +20,10 @@ export interface Teacher extends Agent<TeacherContext, TurnTools> {
   // The tokens the Teacher's calls used since the last take, for the Teacher run log. Absent when
   // its language model does not count them.
   takeUsage?: () => ModelTokenUsage
+  // After a reply written from retrieved passages: the passage the student
+  // should read, or null. The VerifyShield checks it names a passage of the
+  // context. Absent on a Teacher that never suggests reading.
+  suggestReading?: (context: TeacherContext, reply: string) => Promise<{ passageId: string } | null>
 }
 
 // What the turn handler calls.

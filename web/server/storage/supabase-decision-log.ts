@@ -2,7 +2,7 @@ import { createClient } from '@supabase/supabase-js'
 import type { DecisionChain, DecisionLogStore, DecisionMastery, DecisionQuery, DecisionRecord } from './decision-log'
 import type { PlanningBrief } from '../agents'
 import type { LearningPattern } from '../learning-pattern'
-import type { RuleCheck, ToolCallRecord } from '../../shared/turn'
+import type { ReadingSuggestion, RetrievalRecord, RuleCheck, ToolCallRecord } from '../../shared/turn'
 
 const studentIdPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
@@ -46,6 +46,7 @@ export function createSupabaseDecisionLogStore(options: {
         ...(record.moduleId ? { module_id: record.moduleId } : {}),
         ...(record.learningPattern ? { learning_pattern: record.learningPattern } : {}),
         ...(record.brief ? { brief: record.brief } : {}),
+        ...(record.retrieval ? { retrieval: record.retrieval } : {}),
       })
       if (result.error) throw new Error(result.error.message)
     },
@@ -54,7 +55,7 @@ export function createSupabaseDecisionLogStore(options: {
 
       let request = supabase
         .from('decisions')
-        .select('recorded_at, student_id, turn_id, agent, proposed_move, proposed_scope, outcome, verdict, ruled_move, ruled_scope, rule_id, reason_code, masteries, unlocked_module_ids, verify_shield_on, mastery_threshold, rule_checks, tool_trace, code_version, course_history_id, module_id, learning_pattern, brief')
+        .select('recorded_at, student_id, turn_id, agent, proposed_move, proposed_scope, outcome, verdict, ruled_move, ruled_scope, rule_id, reason_code, masteries, unlocked_module_ids, verify_shield_on, mastery_threshold, rule_checks, tool_trace, code_version, course_history_id, module_id, learning_pattern, brief, retrieval')
         .order('recorded_at', { ascending: false })
         .order('id', { ascending: false })
         .eq('course_id', options.courseId)
@@ -100,6 +101,7 @@ interface DecisionRow {
   module_id: string | null
   learning_pattern: unknown
   brief: unknown
+  retrieval?: unknown
 }
 
 function presentDecision(row: DecisionRow): DecisionRecord {
@@ -139,6 +141,7 @@ function presentDecision(row: DecisionRow): DecisionRecord {
     ...(row.module_id == null ? {} : { moduleId: row.module_id }),
     ...(row.learning_pattern == null ? {} : { learningPattern: patternFrom(row.learning_pattern) }),
     ...(row.brief == null ? {} : { brief: briefFrom(row.brief) }),
+    ...(row.retrieval == null ? {} : { retrieval: row.retrieval as RetrievalRecord }),
   }
 }
 
@@ -166,6 +169,8 @@ function briefFrom(value: unknown): PlanningBrief {
       if (typeof record !== 'string') throw new Error('A decision row has a brief record that is not a string.')
       return record
     }),
+    // A brief stored before passages were read holds none.
+    passages: 'passages' in value && Array.isArray(value.passages) ? value.passages as ReadingSuggestion[] : [],
   }
 }
 

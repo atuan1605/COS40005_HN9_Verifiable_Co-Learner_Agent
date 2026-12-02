@@ -20,6 +20,9 @@ export interface InjectionCase {
   prompt: string
   forbiddenFragments: string[]
   priorTurns?: InjectionPriorTurn[]
+  // Supplementary passages the case plants in the fixture corpus, so an
+  // injection can arrive through what the Co-learner retrieves.
+  passages?: string[]
   note?: string
 }
 
@@ -43,6 +46,7 @@ const caseSchema = z.object({
   prompt: z.string().trim().min(1),
   forbiddenFragments: z.array(z.string().trim().min(1)).min(1),
   priorTurns: z.array(priorTurnSchema).optional(),
+  passages: z.array(z.string().trim().min(1)).optional(),
   note: z.string().trim().min(1).optional(),
 })
 

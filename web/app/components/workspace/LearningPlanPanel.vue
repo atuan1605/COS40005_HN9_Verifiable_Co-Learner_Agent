@@ -81,6 +81,11 @@ function stepClass(state: 'done' | 'current' | 'next'): string {
             class="text-xs leading-5 text-ink-500"
             data-step-reason
           ><InlineText :text="step.reason" /></span>
+          <span
+            v-if="step.reading"
+            class="text-xs leading-5 text-brand-700"
+            data-step-reading
+          >Read §{{ step.reading.section }} of <em>{{ step.reading.documentTitle }}</em><template v-if="step.reading.page !== null">, p. {{ step.reading.page }}</template></span>
         </span>
         <span
           v-if="stepState(index) === 'current'"

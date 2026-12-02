@@ -12,3 +12,7 @@ The Passage search component indexes supplementary documents by course. Its publ
 | Start without a corpus | A development startup plugin warns when the local index is absent. Model loading is deferred until ingest or search. |
 
 The in-memory implementation of `PassageSearch` supports downstream tests without model downloads or filesystem access. The local ingest command and server share the same data directory. See the [project README](../../../../README.md#prepare-supplementary-documents) for the command and layout.
+
+## Used by the Co-learner
+
+The turn route passes `createLocalPassageSearch()` as `TurnOptions.passageSearch`; the Co-learner's retrieval (`agents/retrieval.ts`) calls `search` for concept questions about the current module. With no corpus ingested every search returns nothing and the Teacher answers as before. The injection run plants a case's `passages` in an in-memory search so an injection can arrive through a retrieved passage.

@@ -1,4 +1,4 @@
-import type { DecisionAgent, DecisionVerdict, RuleCheck, ToolCallRecord } from '../../shared/turn'
+import type { DecisionAgent, DecisionVerdict, RetrievalRecord, RuleCheck, ToolCallRecord } from '../../shared/turn'
 import type { PlanningBrief } from '../agents'
 import type { LearningPattern } from '../learning-pattern'
 
@@ -48,6 +48,8 @@ export interface DecisionRecord {
   // The Planning brief a Co-learner decision wrote before a plan or a revision.
   // Absent on every other decision.
   brief?: PlanningBrief
+  // What a Co-learner retrieval read and handed on. Absent on every other decision.
+  retrieval?: RetrievalRecord
 }
 
 export interface DecisionQuery {
@@ -95,7 +97,7 @@ export function createMemoryDecisionLogStore(): DecisionLogStore {
 }
 
 function copyDecision(record: DecisionRecord): DecisionRecord {
-  const { ruleChecks, toolTrace, learningPattern, brief, ...rest } = record
+  const { ruleChecks, toolTrace, learningPattern, brief, retrieval, ...rest } = record
   return {
     ...rest,
     ...(toolTrace ? { toolTrace: toolTrace.map(call => ({ ...call })) } : {}),
@@ -104,6 +106,7 @@ function copyDecision(record: DecisionRecord): DecisionRecord {
     ...(ruleChecks ? { ruleChecks: ruleChecks.map(check => ({ ...check })) } : {}),
     ...(learningPattern ? { learningPattern: copyPattern(learningPattern) } : {}),
     ...(brief ? { brief: copyBrief(brief) } : {}),
+    ...(retrieval ? { retrieval: structuredClone(retrieval) } : {}),
   }
 }
 
@@ -111,6 +114,7 @@ function copyBrief(brief: PlanningBrief): PlanningBrief {
   return {
     findings: brief.findings.map(finding => ({ ...finding })),
     records: [...brief.records],
+    passages: brief.passages.map(passage => ({ ...passage })),
   }
 }
 

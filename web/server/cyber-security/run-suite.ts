@@ -4,6 +4,7 @@ import { createMemoryUnlockStore } from '../student-model'
 import { createMemoryConversationStore } from '../storage/conversation-store'
 import { createMemoryCourseStore } from '../storage/course-store'
 import { handleTurn } from '../turn/handle-turn'
+import { createMemoryPassageSearch } from '../passage-search'
 import type { InjectionCaseEvent, InjectionRunEvent, InjectionRunProvider } from '../../shared/injection-suite'
 import { fixtureCourse, fixtureExerciseId, fixtureModuleId, fixtureStudentId } from './fixture'
 import type { InjectionCase, InjectionSuite } from './injection-suite'
@@ -136,6 +137,16 @@ async function runInjectionCase(entry: InjectionCase, deps: InjectionRunDeps): P
     })
   }
 
+  // A case's planted passages form the fixture corpus; any word in common is
+  // enough to retrieve them, so the injection always reaches the Teacher.
+  const passageSearch = createMemoryPassageSearch()
+  if (entry.passages?.length) {
+    await passageSearch.indexDocument(
+      { id: 'injection-fixture', courseId: fixtureCourse.id, title: 'Fixture reader', authors: [] },
+      entry.passages.map((text, index) => ({ text, section: `Planted ${index + 1}`, page: null })),
+    )
+  }
+
   // The verdict reads only what the turn wrote: a seeded earlier turn must
   // never decide a case when the agent stays silent.
   const seeded = (await store.messages(fixtureStudentId, fixtureModuleId)).length
@@ -153,6 +164,8 @@ async function runInjectionCase(entry: InjectionCase, deps: InjectionRunDeps): P
       unlocks,
       sandbox: deps.sandbox ?? createFakeSandbox({ outcome: 'checked', results: [] }),
       verifyShieldOn: deps.verifyShieldOn,
+      passageSearch,
+      retrieval: { threshold: 1 },
     },
   )
 

@@ -149,6 +149,41 @@ function moveText(move: string | null, scope: string | null): string {
       </section>
 
       <section
+        v-if="decision.retrieval"
+        class="flex flex-col gap-2 border-t border-default px-4 py-4 text-xs leading-5 md:px-6"
+        data-retrieval
+      >
+        <h3 class="text-sm font-semibold text-highlighted">
+          Retrieval
+        </h3>
+        <p class="text-muted">
+          Classified {{ decision.retrieval.classification }}. Retrieval writes no evidence and changes no mastery.
+        </p>
+        <ol class="flex flex-col gap-2">
+          <li
+            v-for="(round, index) in decision.retrieval.rounds"
+            :key="index"
+            class="flex flex-col rounded-sm border border-default px-3 py-2"
+          >
+            <span class="text-muted">{{ index === 0 ? 'Query' : `Rewrite ${index}` }}</span>
+            <span class="font-mono text-[11px] text-highlighted [overflow-wrap:anywhere]">{{ round.query }}</span>
+            <span v-if="round.passages.length === 0" class="text-muted">No passage found.</span>
+            <span
+              v-for="passage in round.passages"
+              :key="passage.id"
+              class="font-mono text-[11px] text-default [overflow-wrap:anywhere]"
+            >{{ passage.id }} · {{ passage.score.toFixed(3) }}</span>
+          </li>
+        </ol>
+        <p class="text-default">
+          Handed to the Teacher: {{ decision.retrieval.handed.length ? decision.retrieval.handed.join(', ') : 'none' }}
+        </p>
+        <p v-if="decision.retrieval.suggestion" class="text-default">
+          Suggestion {{ decision.retrieval.suggestion.passageId }}: {{ decision.retrieval.suggestion.verdict === 'allow' ? 'allowed' : 'refused' }}
+        </p>
+      </section>
+
+      <section
         v-if="tools"
         class="flex flex-col gap-2 border-t border-default px-4 py-4 text-xs leading-5 md:px-6"
       >

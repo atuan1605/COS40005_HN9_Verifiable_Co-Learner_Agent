@@ -45,6 +45,7 @@ export function createSupabaseLearningPlanStore(options: {
           kind: step.kind,
           ref: step.ref,
           ...(step.reason ? { reason: { findingId: step.reason.findingId, text: step.reason.text } } : {}),
+          ...(step.reading ? { reading: { ...step.reading } } : {}),
         })),
         current_step: plan.currentStep,
         agreed_at: plan.agreedAt,
@@ -126,6 +127,18 @@ function stepsFrom(value: unknown): (PlanStep | null)[] {
         throw new Error('A learning plan row has a step with an unexpected reason.')
       }
       step.reason = { findingId: reason.findingId, text: reason.text }
+    }
+    if ('reading' in item && item.reading !== null && item.reading !== undefined) {
+      const reading = item.reading as Record<string, unknown>
+      if (typeof reading !== 'object' || typeof reading.passageId !== 'string') {
+        throw new Error('A learning plan row has a step with an unexpected reading.')
+      }
+      step.reading = {
+        passageId: reading.passageId,
+        ...(typeof reading.documentTitle === 'string' ? { documentTitle: reading.documentTitle } : {}),
+        ...(typeof reading.section === 'string' ? { section: reading.section } : {}),
+        ...(typeof reading.page === 'number' || reading.page === null ? { page: reading.page as number | null } : {}),
+      }
     }
     return step
   })

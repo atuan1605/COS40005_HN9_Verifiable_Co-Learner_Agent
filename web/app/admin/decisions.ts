@@ -6,7 +6,7 @@ import type { ModelSettingsView } from '#shared/model-settings'
 import type { StaffAccessEntry } from '#shared/staff-review'
 import type { CoLearnerRunOverview } from '#shared/co-learner-run-log'
 import type { TeacherRunOverview } from '#shared/teacher-run-log'
-import { maxToolSteps, type DecisionAgent, type DecisionVerdict, type RuleCheck, type ToolCallRecord } from '#shared/turn'
+import { maxToolSteps, type DecisionAgent, type DecisionVerdict, type RetrievalRecord, type RuleCheck, type ToolCallRecord } from '#shared/turn'
 
 export type RuleCheckView = RuleCheck
 
@@ -43,6 +43,8 @@ export interface DecisionView {
     findings: readonly { id: string, record: string, moduleId: string, text: string }[]
     records: readonly string[]
   }
+  // What a Co-learner retrieval read and handed to the Teacher. Absent on every other decision.
+  retrieval?: RetrievalRecord
 }
 
 export interface AdminStudentView {
@@ -94,6 +96,12 @@ const reasons: Record<string, string> = {
   all_observations_passed: 'Every observation is plain prose about the evidence and reveals no answer.',
   observations_trimmed: 'Some observations quoted code, the reference solution or the answer, and were removed.',
   no_observation_passed: 'No observation passed: each quoted code, the reference solution or the answer.',
+  PASSAGE_RETRIEVED: 'The Teacher\'s reading suggestion names a passage the Co-learner retrieved this turn.',
+  PASSAGE_NOT_RETRIEVED: 'The Teacher\'s reading suggestion named a passage not retrieved this turn, so it was refused and the reply went out without it.',
+  NO_SUGGESTION: 'The Co-learner handed passages to the Teacher, who suggested no reading.',
+  NO_PASSAGE_ABOVE_THRESHOLD: 'No passage passed the threshold, so the Teacher answered without passages or a suggestion.',
+  PASSAGE_IN_BRIEF: 'Every reading on a plan step is on a materials step and names a passage of this turn\'s Planning brief.',
+  PASSAGE_NOT_IN_BRIEF: 'A plan step\'s reading was not on a materials step or named a passage outside this turn\'s Planning brief, so the reading was dropped and the step stayed.',
   BRIEF_FROM_RECORDS: 'The Co-learner wrote the brief from the student\'s verified records across the unlocked modules.',
   PLAN_REASONS_GROUNDED: 'Every plan step reason names a finding of this turn\'s Planning brief.',
   PLAN_FINDINGS_EXIST: 'Every finding a reason names is about a record the brief read.',

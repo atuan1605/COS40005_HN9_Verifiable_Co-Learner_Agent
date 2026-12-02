@@ -1,4 +1,4 @@
-import type { Quote } from '../../shared/turn'
+import type { Quote, ReadingSuggestion } from '../../shared/turn'
 
 export type MessageAuthor = 'student' | 'teacher' | 'event'
 
@@ -13,6 +13,8 @@ export interface StoredMessage {
   // times were recorded have none.
   createdAt: string | null
   quote: Quote | null
+  // The checked reading suggestion a Teacher reply carries, if any.
+  readingSuggestion?: ReadingSuggestion | null
 }
 
 export interface ResumePoint {
@@ -26,6 +28,7 @@ export interface NewMessage {
   text: string
   exerciseId: string
   quote?: Quote | null
+  readingSuggestion?: ReadingSuggestion | null
   clientMessageId?: string
 }
 
@@ -37,6 +40,9 @@ export interface ConversationStore {
   saveResumePoint: (studentId: string, point: ResumePoint) => Promise<void>
   messages: (studentId: string, moduleId: string) => Promise<StoredMessage[]>
   appendMessage: (studentId: string, moduleId: string, message: NewMessage) => Promise<AppendedMessage>
+  // Attaches the Teacher's reading suggestion to a reply already stored, so the
+  // reply is saved before the suggestion is asked for.
+  attachReadingSuggestion: (studentId: string, moduleId: string, messageId: string, suggestion: ReadingSuggestion) => Promise<void>
 }
 
 export function createMemoryConversationStore(
@@ -81,11 +87,16 @@ export function createMemoryConversationStore(
         exerciseId: message.exerciseId,
         createdAt: new Date().toISOString(),
         quote: message.quote ?? null,
+        ...(message.readingSuggestion ? { readingSuggestion: { ...message.readingSuggestion } } : {}),
       }
       stored.push(appended)
       conversations.set(conversation, stored)
       if (request) requestedMessages.set(request, appended)
       return { ...appended }
+    },
+    async attachReadingSuggestion(studentId, moduleId, messageId, suggestion) {
+      const message = conversations.get(key(studentId, moduleId))?.find(item => item.id === messageId)
+      if (message) message.readingSuggestion = { ...suggestion }
     },
   }
 }

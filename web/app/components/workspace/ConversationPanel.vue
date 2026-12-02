@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { type ConversationMessage, type Quote, type TurnTrace } from '#shared/turn'
+import { type ConversationMessage, type Quote, type ReadingSuggestion, type TurnTrace } from '#shared/turn'
 import { bubbleClass, eventClass, nameClass, portraitClass, portraitSrc } from '~/workspace/message-style'
 import { dateMessages } from '~/workspace/conversation-dates'
 import BusySpinner from '../BusySpinner.vue'
@@ -41,6 +41,8 @@ interface BubbleRow {
   day: string | null
   time: string | null
   quote: Quote | null
+  // The passage the Teacher suggests reading, shown as a card under the reply.
+  readingSuggestion: ReadingSuggestion | null
 }
 
 interface TypingRow {
@@ -111,6 +113,7 @@ const rows = computed(() => {
       day,
       time,
       quote: message.quote ?? null,
+      readingSuggestion: message.readingSuggestion ?? null,
     }
   })
 
@@ -127,6 +130,7 @@ const rows = computed(() => {
       day: null,
       time: null,
       quote: quote.value,
+      readingSuggestion: null,
     })
   }
   if (props.streamingTeacher) {
@@ -142,6 +146,7 @@ const rows = computed(() => {
       day: null,
       time: null,
       quote: null,
+      readingSuggestion: null,
     })
   }
   else if (props.sending) {
@@ -365,6 +370,17 @@ watch(() => props.sending, (sending) => {
               >
                 Open in Learn
               </button>
+              <aside
+                v-if="row.kind === 'bubble' && row.readingSuggestion"
+                class="mt-2 flex flex-col gap-0.5 rounded-sm border border-brand-200 bg-brand-50 px-2.5 py-1.5 text-[12px] leading-4 text-ink-800"
+                data-reading-suggestion
+              >
+                <span class="text-[11px] font-semibold text-brand-700">Suggested reading</span>
+                <span class="font-medium">{{ row.readingSuggestion.documentTitle }}</span>
+                <span class="text-ink-500">
+                  {{ row.readingSuggestion.section }}<template v-if="row.readingSuggestion.page !== null">, page {{ row.readingSuggestion.page }}</template>
+                </span>
+              </aside>
             </article>
           </div>
         </li>
