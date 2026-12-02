@@ -1,0 +1,18 @@
+{
+  "documents": [
+    {
+      "id": "python-textbook",
+      "courseId": "intro_python",
+      "title": "Example Python textbook",
+      "authors": ["Example Author"],
+      "file": "python-textbook.pdf"
+    },
+    {
+      "id": "python-paper",
+      "courseId": "intro_python",
+      "title": "Example Python paper",
+      "authors": ["Example Author"],
+      "file": "python-paper.md"
+    }
+  ]
+}

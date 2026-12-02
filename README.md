@@ -85,6 +85,14 @@ The schema and the demo accounts live in [`supabase/`](supabase/). To build them
 
 3. In `web/.env`, set `NUXT_PUBLIC_SUPABASE_URL` to `https://<your-project-ref>.supabase.co` and fill in that project's publishable and secret keys.
 
+### Prepare supplementary documents
+
+From `web`, copy `rag-manifest.example.json` to `.rag/manifest.json` and place the PDF, Markdown or plain-text files in `.rag/documents/`. Update each manifest entry with the course id, a stable document id within that course, the title, authors and the path relative to the documents folder. Keep the same document id when replacing a file. The `RAG_DATA_DIR` environment variable changes the data directory.
+
+Apply the supplementary documents migration to your configured Supabase project, then run `pnpm rag:ingest`. The command reads the existing `NUXT_PUBLIC_SUPABASE_URL` and `NUXT_SUPABASE_SECRET_KEY` environment settings. The first ingest downloads multilingual-e5-small. LanceDB and the model cache stay under the git-ignored `web/.rag/` folder by default. A failed ingest reports the document and exits with an error. Retry with the same manifest after fixing the failure.
+
+The development server starts without supplementary material and logs a warning when the index is missing. PDF bookmarks supply the section name. Markdown and text have no page number.
+
 ## Checking your setup
 
 ```bash

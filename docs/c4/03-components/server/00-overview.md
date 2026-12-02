@@ -41,6 +41,8 @@ flowchart LR
     pattern["<b>learning-pattern</b><br/>Weak spots, errors,<br/>attempts, rungs, study time"]:::comp
     plan["<b>learning-plan</b><br/>Plan steps, titles,<br/>the plan in force"]:::comp
     suggestion["<b>study-suggestion</b><br/>The one next step<br/>from the activity log"]:::comp
+    passage["<b>passage-search</b><br/>Indexes supplementary documents<br/>and searches their passages"]:::comp
+    startup["<b>Nitro startup plugin</b><br/>Checks for a local corpus in development"]:::comp
     shared["<b>shared</b><br/>Session helpers, types"]:::comp
   end
 
@@ -49,6 +51,8 @@ flowchart LR
   auth["<b>Supabase Auth</b>"]:::ext
   db[("<b>Postgres</b>")]:::db
   llm["<b>LLM provider</b>"]:::ext
+  ingest["<b>rag:ingest</b><br/>Local developer command"]:::near
+  corpus[("<b>LanceDB</b><br/>Local passage index")]:::db
 
   spa ==>|"POST /turn, POST /api/student,<br/>POST /api/submission, POST /api/admin,<br/>GET /api/admin/security-suite,<br/>POST /api/admin/security-run,<br/>GET and DELETE /api/admin/security-records"| routes
   routes -->|"handleTurn, streamTurn"| turn
@@ -99,6 +103,10 @@ flowchart LR
   agents -->|"materialsText"| shared
   agents -->|"createRealLanguageModel,<br/>resolveModelChoice"| lm
   lm -->|"AI SDK, HTTPS"| llm
+  startup -->|"hasLocalCorpus"| passage
+  ingest -->|"ingestDocuments"| passage
+  ingest -->|"upsert supplementary_documents"| db
+  passage -->|"Local vector reads and writes"| corpus
 
   style server fill:none,stroke:#8b949e,stroke-dasharray:5 4
 ```
@@ -126,6 +134,7 @@ flowchart LR
 | learning-pattern | `web/server/learning-pattern/` | [server/16-learning-pattern.md](16-learning-pattern.md) |
 | learning-plan | `web/server/learning-plan/` | [server/17-learning-plan.md](17-learning-plan.md) |
 | study-suggestion | `web/server/study-suggestion/` | [server/18-study-suggestion.md](18-study-suggestion.md) |
+| passage-search | `web/server/passage-search/` | [server/20-passage-search.md](20-passage-search.md) |
 | shared | `web/shared/` | [shared.md](../shared.md) |
 
 ## Type-only imports (not drawn)
