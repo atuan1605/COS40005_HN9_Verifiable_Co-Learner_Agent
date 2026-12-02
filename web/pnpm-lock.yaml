@@ -4,6 +4,9 @@ settings:
   autoInstallPeers: true
   excludeLinksFromLockfile: false
 
+overrides:
+  json-with-bigint: 3.5.12
+
 importers:
 
   .:
