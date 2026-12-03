@@ -70,14 +70,16 @@ export function estimateMastery(
   return moduleIds.map(moduleId => ({ ...estimates.get(moduleId)! }))
 }
 
-// The posterior for one observation, then the learning step.
+// The posterior for one observation, then the learning step. A wrong answer
+// never lowers mastery: it can hold it where it is, but the estimate only ever
+// moves up, so a student is not set back for a mistake made while learning.
 function afterObservation(mastery: number, correct: boolean, parameters: MasteryParameters, kind: Observation['kind']): number {
   const { slip, guess, learning } = parameters.byKind[kind]
   const knew = correct ? mastery * (1 - slip) : mastery * slip
   const guessed = correct ? (1 - mastery) * guess : (1 - mastery) * (1 - guess)
   const evidenceWeight = knew + guessed
   const posterior = evidenceWeight === 0 ? mastery : knew / evidenceWeight
-  return posterior + (1 - posterior) * learning
+  return Math.max(mastery, posterior + (1 - posterior) * learning)
 }
 
 // A module the unlocking chain can open: it needs content for the student to
