@@ -308,8 +308,15 @@ The student's own plain-words account of how they will solve an exercise, writte
 _Avoid_: plan (that is the Teacher's), answer, solution
 
 **Quiet period**:
-Three minutes in Practice mode without activity. The Teacher checks in once on the plan in force; any activity of the student ends the period, and only then may it check in again.
+Three minutes in Practice mode without activity. When the student allows **Teacher check-ins**, the Teacher may check in once, in the chat, and only on a **Support sign**, offering help but never a hint rung; any activity of the student ends the period, and only then may it check in again. Quiet alone is never a reason to speak.
 _Avoid_: timeout, inactivity
+
+**Support sign**:
+The Co-learner's reason, chosen by fixed rules, that a student may welcome a check-in: a learning plan in force, three verified failures in a row on one exercise or quiz question, or an unresolved verified **Recurring mistake** in the current module. A pass or right answer clears a failure run, and each sign is used once, whether the Teacher spoke or chose silence. It never comes from a Run, a message or an **Editor snapshot**, and it changes no mastery.
+_Avoid_: trigger, stuck, nudge
+
+**Teacher check-ins**:
+The student's choice in their profile, on by default, to let the Teacher check in during a **Quiet period**. While it is off the Teacher never speaks unasked, and each change is recorded in the **Activity log**.
 
 **Study suggestion**:
 The one next step a student is shown, drawn from how they have actually been studying: fixed rules read their activity log for the current course and choose at most one, among the modules they have unlocked and the work of the current module. They see it in a toast at the bottom of the workspace on a computer, under the panel tabs on a phone, and the workspace stays usable; it closes itself after ten seconds (paused while they point at, touch or focus it), or when they close it or follow it, and each of these dismisses it; following it only moves them somewhere they could already open, and never submits code for them. A closed step stays dismissed until it has ended and the rules choose it again, and a lower step does not take its place at the moment of dismissal. After any dismissal no step is shown for 15 minutes. The rules, not a language model, choose it. The Teacher's prompt includes the current step and the VerifyShield stops it advising the opposite. It is not a learning plan, and since the activity log is not evidence it changes no mastery, unlock or roadmap.
