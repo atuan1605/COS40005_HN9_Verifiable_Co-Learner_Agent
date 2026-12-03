@@ -40,6 +40,8 @@ export interface DecisionRecord {
   // Absent on a decision recorded before they were kept.
   codeVersion?: string | null
   courseHistoryId?: number | null
+  // The Learning context fingerprint the Teacher saw. Absent on older rows.
+  stateVersion?: string
   // The module the decision's turn was placed on. Absent on a row from before it was recorded.
   moduleId?: string
   // The learning pattern the Teacher saw this turn, a snapshot for audit. Absent

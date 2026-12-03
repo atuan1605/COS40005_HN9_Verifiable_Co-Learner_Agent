@@ -341,7 +341,8 @@ describe('admin handler', () => {
     expect(viewed.decisions).toHaveLength(1)
     expect(teacher?.turnId).toMatch(/^[0-9a-f-]{36}$/)
     expect(teacher?.time).toMatch(/^\d{4}-\d{2}-\d{2}T/)
-    expect(Object.keys(teacher ?? {}).sort()).toEqual(decisionFields)
+    expect(Object.keys(teacher ?? {}).sort()).toEqual([...decisionFields, 'stateVersion'].sort())
+    expect(teacher?.stateVersion).toMatch(/^[0-9a-f]{64}$/)
     expect(teacher).toMatchObject({
       studentId: signedInStudent,
       agent: 'teacher',

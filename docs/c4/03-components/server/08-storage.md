@@ -2,6 +2,14 @@
 
 > [C4 index](../../README.md) / Level 3: Components / Turn and admin server
 
+`LearningStateSourceStore.read(studentId, courseId)` supplies record metadata for the Co-learner's State version.
+The Supabase adapter calls the server-role-only, read-only `learning_state_sources` function: one database snapshot
+of each source's newest identity, timestamp and count, plus course history and a course-spec fingerprint. Every
+student record query is bound to both arguments, including Quiz retries, all Co-learner runs and Mistake records.
+No record text is returned. The additive `20261203190000_learning_state_version.sql` migration also adds nullable
+`decisions.state_version`; the decision adapter preserves absent values on legacy rows. Hashing includes a present
+version and retains the original input for a null version, without updating existing rows.
+
 Persistence behind interfaces. Each store has an interface with an in-memory version, and a Supabase version
 that talks to Postgres. The course store reads a course's stored course spec; the stores of student data
 (conversation, evidence, quiz answers, module unlocks, stored mastery, learning plans, decision log) are each created for one course

@@ -109,4 +109,7 @@ Chat containing Python code or a proposed answer schedules `analyseMessage` afte
 - The [learning plan](17-learning-plan.md) is asked for when `options.plans` is wired and the current module has no plan in force. The Co-learner builds and records the Planning brief before the separate call to `Teacher.plan`. The Teacher can cite its findings in plan steps. VerifyShield holds the plan to one to five steps for the current module and uses `planTargets` and `moduleWeakSpot` to check them. A `review_mistakes` step is available for a weak spot, and the `repeated_mistakes` trigger persists until a revision reviews the mistakes. A plan request from the panel reserves one of the student's 60 proposing turns. A plan proposed within a Teacher reply uses that reply's existing reservation. A proposal changes no mastery. Start appends `agreedAt` in the next revision.
 
 - Render text is streamed straight from the model to the student. In this file there is no check of the rendered text, only of the proposed move. See the note in [server/03-verify-shield.md](03-verify-shield.md).
+- The route supplies the read-only Learning-state source store. Each new Teacher decision copies the
+  `stateVersion` from the Learning context the Teacher saw, including introductory replies, plans, step-cap
+  decisions and research. It does not recompute the version after the Teacher or Co-learner writes records.
 - If a model call fails, the student sees a fixed fallback message and the server logs the cause with `console.error`.

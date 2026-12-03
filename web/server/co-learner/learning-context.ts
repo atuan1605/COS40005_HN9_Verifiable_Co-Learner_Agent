@@ -8,8 +8,10 @@ import { learningPattern as patternOf, weakSpotFailures as failuresOf, type Lear
 import { gatherLearningRecords, type LearningPatternSources } from '../learning-pattern/gather'
 import { readCheckedChat, type MistakeAnalysisStore, type MistakeRecordRow } from '../storage/mistake-analysis-store'
 import type { QuizAnswerRow } from '../storage/quiz-answer-store'
+import type { LearningStateSourceStore } from '../storage/learning-state-source-store'
 import type { PlanningBrief } from './planning-brief'
 import type { CoLearnerScope } from './scope'
+import { stateVersion, unorderedRecords } from './state-version'
 
 // How long the Recurring mistakes read may take before the turn goes on without them.
 const recurringMistakesReadMs = 1_000
@@ -19,9 +21,11 @@ const recurringMistakesReadMs = 1_000
 export const learningContextVersion = 1
 
 // What the Co-learner hands the Teacher about the student for one turn. Built from the records at
-// the start of the turn: no cache and no state version.
+// the start of the turn, without a cache.
 export interface LearningContext {
   contractVersion: typeof learningContextVersion
+  // Opaque equality-only fingerprint of the source records and course history.
+  stateVersion?: string
   // The student's learning pattern in the whole course.
   learningPattern: LearningPattern
   // Up to three recent checked analyses of the student's messages on this exercise, newest first.
@@ -64,10 +68,11 @@ export interface RecurringMistake {
 }
 
 export interface LearningContextInput {
-  course: Pick<Course, 'id' | 'modules' | 'studyModules'>
+  course: Pick<Course, 'id' | 'modules' | 'studyModules' | 'masteryThreshold'>
+  courseHistoryId?: number | null
   // The stores the pattern and the earlier records are read through. One the turn does not hold
   // contributes nothing.
-  sources: LearningPatternSources
+  sources: LearningPatternSources & { stateVersions?: LearningStateSourceStore }
   // The chat message analysed this turn, left out of the earlier analyses.
   excludeMessageId?: string
   // The quiz question answered this turn, left out of the earlier answers.
@@ -85,15 +90,29 @@ export interface LearningContextInput {
 export async function learningContext(scope: CoLearnerScope, input: LearningContextInput): Promise<LearningContext> {
   const checkedChat = readCheckedChat(input.sources.analysisRuns, scope.studentId, scope.courseId)
   const mistakeRead = readMistakeRecords(input.sources.analysisRuns, scope.studentId, scope.courseId)
-  const [records, chats, quizRows, mistakes] = await Promise.all([
+  const [records, chats, quizRows, mistakes, sourceVersions] = await Promise.all([
     gatherLearningRecords(input.sources, scope.studentId, input.course, checkedChat),
     checkedChat,
     quizRowsFor(scope, input.sources),
     mistakeRead,
+    input.sources.stateVersions?.read(scope.studentId, scope.courseId),
   ])
   const module = input.course.studyModules.find(item => item.id === scope.moduleId)
   return {
     contractVersion: learningContextVersion,
+    stateVersion: stateVersion(scope, {
+      course: input.course,
+      courseHistoryId: input.courseHistoryId ?? null,
+      sources: sourceVersions ?? {
+        evidence: unorderedRecords(records.evidence),
+        submissions: unorderedRecords(records.submissions),
+        quizAnswers: unorderedRecords(records.quizAnswers),
+        activity: unorderedRecords(records.activity),
+        decisions: unorderedRecords(records.decisions),
+        checkedChat: unorderedRecords(chats),
+        mistakes: mistakes.unavailable ? null : unorderedRecords(mistakes.records),
+      },
+    }),
     learningPattern: patternOf(records),
     weakSpotFailures: failuresOf(records),
     earlierMessageAnalyses: earlierAnalyses(scope, chats, input.excludeMessageId),

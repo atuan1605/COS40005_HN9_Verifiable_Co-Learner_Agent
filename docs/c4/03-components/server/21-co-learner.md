@@ -221,6 +221,14 @@ Type-only dependencies are permitted, matching the dashed arrows in this view.
 
 ## Notes
 
+- `LearningContext.stateVersion` is an optional, equality-only SHA-256 fingerprint, keeping contract version 1.
+  The Co-learner hashes canonical source metadata with the server's student and course, course definition,
+  threshold and supplied course-history id. Storage's read-only `LearningStateSourceStore` supplies the newest
+  record identity, time and count of every source, including Quiz retries and blocked or timed-out Co-learner runs,
+  plus the published course history and spec fingerprint. A failed metadata read fails the turn. In-memory callers
+  without that store fingerprint the records available through their supplied stores instead. No version is cached,
+  interpreted as an ordering, or rendered in the Teacher prompt. `learning-state-version.test.ts` and
+  `learning-state-version-migration.test.ts` cover deterministic versions, source changes, scope and persistence.
 - The turn builds the Learning context before this turn's analysis, because the analysis's weak-spot count reads the
   pattern in it. The Mistake analysis and the Planning brief therefore join the nested `TeacherContext.learning`
   after it is built; the operation takes them as input for a caller that already holds them.

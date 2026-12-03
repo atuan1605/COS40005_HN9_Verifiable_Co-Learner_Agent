@@ -42,6 +42,7 @@ import { chooseStudyStep, studySuggestionKey, visibleStudySuggestion, type Study
 import type { StudySuggestionStore } from '../storage/study-suggestion-store'
 import type { CheckedChatAnalysis, MistakeAnalysisStore } from '../storage/mistake-analysis-store'
 import type { TeacherRun, TeacherRunStore } from '../storage/teacher-run-log'
+import type { LearningStateSourceStore } from '../storage/learning-state-source-store'
 import type { TeacherRunOutcome } from '../../shared/teacher-run-log'
 import { chatWork, recordDiagnosticActivity } from './mistake-analysis'
 
@@ -100,6 +101,7 @@ export interface TurnRequest {
 }
 
 export interface TurnOptions {
+  stateVersions?: LearningStateSourceStore
   analysisRuns?: MistakeAnalysisStore
   // The Co-learner, built on the same settings row as the Teacher. Without it no evidence or chat
   // message is analysed.
@@ -725,6 +727,7 @@ async function* introduceModule(
     courseHistoryId: options?.courseHistoryId,
     moduleId: placement.module.id,
     learningPattern: context.learning.learningPattern,
+    stateVersion: context.learning.stateVersion,
   })
   const verdict = teaching ? proposedVerdict : introductionVerdict
 
@@ -890,6 +893,7 @@ async function ensurePlan(
     turnId,
     moduleId: placement.module.id,
     learningPattern: context.learning.learningPattern,
+    stateVersion: context.learning.stateVersion,
     codeVersion: options?.codeVersion,
     courseHistoryId: options?.courseHistoryId,
   })
@@ -1235,6 +1239,7 @@ async function* answerMessage(
     courseHistoryId: options?.courseHistoryId,
     moduleId: placement.module.id,
     learningPattern: context.learning.learningPattern,
+    stateVersion: context.learning.stateVersion,
   })
   const teacherVerdict = teacherVerdicts.find(verdict => verdict.agent === 'teacher')
   const planRequested = teacherVerdict?.decision !== 'block' && teacherVerdict?.move?.type === 'request_plan'
@@ -1310,7 +1315,7 @@ async function* answerMessage(
       if (reading?.card) await store.attachReadingSuggestion(studentId, placement.module.id, saved.id, reading.card)
     }
     // The retrieval is recorded even when the reply failed, with no suggestion.
-    if (retrieval) await recordRetrieval(studentId, turnId, placement, standing, context.learning.learningPattern, retrieval, reading?.record ?? null, options)
+    if (retrieval) await recordRetrieval(studentId, turnId, placement, standing, context.learning.learningPattern, retrieval, reading?.record ?? null, context.learning.stateVersion, options)
   }
 
   await recordTeacherRun(options, {
@@ -1488,6 +1493,7 @@ function ruledPairs(
 }
 
 interface DecisionsToRecord {
+  stateVersion?: string
   studentId: string
   ruled: readonly { proposal: Proposal, verdict: Verdict }[]
   snapshot: TurnSnapshot
@@ -1506,6 +1512,7 @@ interface DecisionsToRecord {
 }
 
 async function recordDecisions({
+  stateVersion,
   studentId,
   ruled,
   snapshot,
@@ -1537,6 +1544,7 @@ async function recordDecisions({
       : { codeVersion: codeVersion ?? null, courseHistoryId: courseHistoryId ?? null }),
     moduleId,
     learningPattern,
+    ...(agent === 'teacher' && stateVersion ? { stateVersion } : {}),
   })
   if (teacherTools?.ended === 'step_cap') {
     // Not a ruling: the Teacher never reached a move, so the VerifyShield had nothing to rule on.
@@ -1700,6 +1708,7 @@ async function recordRetrieval(
   learningPattern: LearningPattern,
   retrieval: ResearchResult,
   suggestion: RetrievalRecord['suggestion'],
+  stateVersion: string | undefined,
   options?: TurnOptions,
 ): Promise<void> {
   const decisions = options?.decisions
@@ -1708,6 +1717,7 @@ async function recordRetrieval(
   const reasonCode = suggestion?.reasonCode ?? (retrieval.passages.length ? 'NO_SUGGESTION' : 'NO_PASSAGE_ABOVE_THRESHOLD')
   await decisions.append({
     ...turnFields('teacher', studentId, turnId, placement, standing, learningPattern, options),
+    ...(stateVersion ? { stateVersion } : {}),
     outcome: 'ruled',
     proposedMove: retrievalProposal,
     verdict: blocked ? 'block' : 'allow',
@@ -1790,6 +1800,7 @@ async function teacherContext(
       { studentId, courseId: placement.course.id, moduleId: placement.module.id, exercise: placement.exercise },
       {
         course: placement.course,
+        courseHistoryId: options?.courseHistoryId,
         sources: { ...options, quizAnswers: quizStore },
         excludeMessageId: seen.chatAnalysis?.message.id,
         excludeQuizQuestionId: seen.quizAnswer?.questionId,

@@ -20,6 +20,7 @@ import { createSupabaseActivityLog } from '../storage/supabase-activity-log'
 import { createSupabaseSubmissionStore } from '../storage/supabase-submission-store'
 import { createSupabaseTeacherRunLog } from '../storage/supabase-teacher-run-log'
 import { createSupabaseMistakeAnalysisStore } from '../storage/supabase-mistake-analysis-store'
+import { createSupabaseLearningStateSourceStore } from '../storage/supabase-learning-state-source-store'
 import { createSubmissionSandbox } from '../sandbox'
 import { currentCodeVersion } from '../code-version'
 import { afterResponse } from '../turn/after-response'
@@ -62,6 +63,7 @@ export default defineEventHandler(async (event) => {
     activity: createSupabaseActivityLog(connection),
     submissions: createSupabaseSubmissionStore(studentData),
     analysisRuns: createSupabaseMistakeAnalysisStore(connection),
+    stateVersions: createSupabaseLearningStateSourceStore(connection),
     teacherRuns: createSupabaseTeacherRunLog(connection),
     deferAfterReply(work: () => Promise<void>) {
       waitUntil(afterResponse(event.node.res, work).catch(() => {
