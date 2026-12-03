@@ -282,6 +282,7 @@ const submissionStage = ref<SubmissionStage | null>(null)
 const submissionProgress = computed(() => {
   if (submissionStage.value === 'testing') return 'Running tests…'
   if (submissionStage.value === 'analysing') return 'Co-learner is talking to Teacher…'
+  if (submissionStage.value === 'checking') return 'Teacher is checking…'
   return ''
 })
 const liveDraft = ref<string | null>(null)

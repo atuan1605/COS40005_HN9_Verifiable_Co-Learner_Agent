@@ -224,7 +224,8 @@ export interface PracticeTestResult {
   actual: string
 }
 
-export type SubmissionStage = 'testing' | 'analysing' | 'answering'
+// `checking`: the Teacher's reply is buffered while the VerifyShield rules it.
+export type SubmissionStage = 'testing' | 'analysing' | 'answering' | 'checking'
 
 export type TurnEvent =
   | { type: 'text', author: 'teacher', delta: string }
