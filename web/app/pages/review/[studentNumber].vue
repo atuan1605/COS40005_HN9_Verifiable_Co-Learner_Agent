@@ -142,7 +142,7 @@ const activityTable = useTemplateRef<InstanceType<typeof LatestActivityTable>>('
           </p>
           <template v-else>
             <div class="overflow-x-auto rounded-lg border border-default bg-default shadow-xs">
-              <table class="w-full text-left text-sm">
+              <table class="review-table w-full text-left text-sm">
                 <thead class="border-b border-default bg-muted text-xs font-semibold tracking-wide text-muted uppercase">
                   <tr>
                     <th scope="col" class="px-3 py-2">Prompt</th>
@@ -157,17 +157,18 @@ const activityTable = useTemplateRef<InstanceType<typeof LatestActivityTable>>('
                     :key="index"
                     class="border-b border-default align-top last:border-b-0"
                   >
-                    <td class="px-3 py-2 font-medium whitespace-nowrap text-highlighted">{{ signalTitles[signal.kind] }}</td>
-                    <td class="px-3 py-2 font-mono text-xs text-muted">{{ signal.exerciseId }}</td>
-                    <td class="px-3 py-2 text-default">{{ signal.summary }}</td>
-                    <td class="px-3 py-2">
-                      <span class="flex flex-wrap gap-x-2 text-xs">
+                    <td class="lead px-3 py-2 font-medium whitespace-nowrap text-highlighted">{{ signalTitles[signal.kind] }}</td>
+                    <td class="px-3 py-2 font-mono text-xs text-muted" data-label="Exercise">{{ signal.exerciseId }}</td>
+                    <td class="lead px-3 py-2 text-default">{{ signal.summary }}</td>
+                    <td class="evidence px-3 py-2" data-label="Events">
+                      <span class="flex flex-wrap gap-x-2 text-xs max-md:inline-flex max-md:gap-x-1 max-md:align-middle">
                         <a
                           v-for="id in signal.eventIds"
                           :key="id"
                           :href="`#event-${id}`"
                           @click.exact.prevent="activityTable?.show(id)"
-                          class="font-medium text-brand-700 underline underline-offset-4"
+                          class="inline-flex items-center justify-center font-medium text-brand-700 underline underline-offset-4 max-md:min-h-11 max-md:min-w-11"
+                          :aria-label="`Event ${id}`"
                         >#{{ id }}</a>
                       </span>
                     </td>
@@ -257,7 +258,7 @@ const activityTable = useTemplateRef<InstanceType<typeof LatestActivityTable>>('
             No Mistake records yet.
           </p>
           <div v-else class="overflow-x-auto rounded-lg border border-default bg-default shadow-xs">
-            <table class="w-full text-left text-sm">
+            <table class="review-table w-full text-left text-sm">
               <thead class="border-b border-default bg-muted text-xs font-semibold tracking-wide text-muted uppercase">
                 <tr>
                   <th scope="col" class="px-3 py-2">When</th>
@@ -271,39 +272,39 @@ const activityTable = useTemplateRef<InstanceType<typeof LatestActivityTable>>('
               </thead>
               <tbody>
                 <tr v-for="record in data.mistakeRecords" :key="record.id" class="border-b border-default align-top last:border-b-0">
-                  <td class="px-3 py-2 text-xs whitespace-nowrap text-muted">
+                  <td class="px-3 py-2 text-xs whitespace-nowrap text-muted" data-label="When">
                     <time :datetime="record.time">{{ timeText(record.time) }}</time>
                   </td>
-                  <td class="px-3 py-2 whitespace-nowrap text-default">{{ mistakeSources[record.source].name }}</td>
-                  <td class="px-3 py-2 text-default">
+                  <td class="px-3 py-2 whitespace-nowrap text-default max-md:text-xs" data-label="Source">{{ mistakeSources[record.source].name }}</td>
+                  <td class="px-3 py-2 text-default max-md:text-xs" data-label="Module">
                     {{ record.moduleName }}
-                    <span class="block font-mono text-xs text-muted">{{ mistakeTarget(record) }}</span>
+                    <span class="block font-mono text-xs text-muted max-md:inline">{{ mistakeTarget(record) }}</span>
                   </td>
-                  <td class="px-3 py-2 text-default [overflow-wrap:anywhere]">{{ record.observation }}</td>
-                  <td class="px-3 py-2 font-mono text-xs text-muted">{{ record.errorKind }}</td>
-                  <td class="px-3 py-2 text-default">{{ record.confidence }}</td>
-                  <td class="px-3 py-2 text-xs whitespace-nowrap">
+                  <td class="lead px-3 py-2 text-default [overflow-wrap:anywhere]">{{ record.observation }}</td>
+                  <td class="px-3 py-2 font-mono text-xs text-muted" data-label="Kind">{{ record.errorKind }}</td>
+                  <td class="px-3 py-2 text-default max-md:text-xs" data-label="Confidence">{{ record.confidence }}</td>
+                  <td class="evidence px-3 py-2 text-xs whitespace-nowrap">
                     <a
                       v-if="record.evidence?.kind === 'submission'"
                       :href="`#submission-${record.evidence.submissionId}`"
-                      class="font-medium text-brand-700 underline underline-offset-4"
+                      class="inline-flex items-center font-medium text-brand-700 underline underline-offset-4 max-md:min-h-11"
                     >{{ mistakeSources[record.source].link }}</a>
                     <a
                       v-else-if="record.evidence?.kind === 'event'"
                       :href="`#event-${record.evidence.eventId}`"
                       @click.exact.prevent="activityTable?.show(record.evidence.eventId)"
-                      class="font-medium text-brand-700 underline underline-offset-4"
+                      class="inline-flex items-center font-medium text-brand-700 underline underline-offset-4 max-md:min-h-11"
                     >{{ mistakeSources[record.source].link }}</a>
                     <a
                       v-else-if="record.evidence?.kind === 'snapshot'"
                       :href="`#event-${record.evidence.eventId}`"
                       @click.exact.prevent="activityTable?.show(record.evidence.eventId)"
-                      class="font-medium text-brand-700 underline underline-offset-4"
+                      class="inline-flex items-center font-medium text-brand-700 underline underline-offset-4 max-md:min-h-11"
                     >{{ mistakeSources[record.source].link }}</a>
                     <NuxtLink
                       v-else-if="record.evidence?.kind === 'message'"
                       :to="`/review/${studentNumber}/conversations/${record.evidence.moduleId}#message-${record.evidence.messageId}`"
-                      class="font-medium text-brand-700 underline underline-offset-4"
+                      class="inline-flex items-center font-medium text-brand-700 underline underline-offset-4 max-md:min-h-11"
                     >{{ mistakeSources[record.source].link }}</NuxtLink>
                     <span v-else class="text-muted">Not available</span>
                   </td>

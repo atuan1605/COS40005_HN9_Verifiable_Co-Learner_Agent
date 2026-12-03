@@ -26,7 +26,7 @@ function target(run: ReviewCoLearnerRun): string {
       No Co-learner runs yet.
     </p>
     <div v-else class="overflow-x-auto rounded-lg border border-default bg-default shadow-xs">
-      <table class="w-full text-left text-sm">
+      <table class="review-table w-full text-left text-sm">
         <thead class="border-b border-default bg-muted text-xs font-semibold tracking-wide text-muted uppercase">
           <tr>
             <th scope="col" class="px-3 py-2">When</th>
@@ -42,18 +42,18 @@ function target(run: ReviewCoLearnerRun): string {
         </thead>
         <tbody>
           <tr v-for="run in runs" :key="run.turnId" class="border-b border-default align-top last:border-b-0">
-            <td class="px-3 py-2 text-xs whitespace-nowrap text-muted">
+            <td class="px-3 py-2 text-xs whitespace-nowrap text-muted" data-label="When">
               <time :datetime="run.startedAt">{{ timeText(run.startedAt) }}</time>
             </td>
-            <td class="px-3 py-2 whitespace-nowrap text-default">{{ runSourceText(run.source) }}</td>
-            <td class="px-3 py-2 text-default">
+            <td class="px-3 py-2 whitespace-nowrap text-default max-md:text-xs" data-label="Source">{{ runSourceText(run.source) }}</td>
+            <td class="px-3 py-2 text-default max-md:text-xs" data-label="Module">
               {{ run.moduleName }}
-              <span class="block font-mono text-xs text-muted">{{ target(run) }}</span>
+              <span class="block font-mono text-xs text-muted max-md:inline">{{ target(run) }}</span>
             </td>
-            <td class="px-3 py-2" :class="runFailed(run) ? 'text-rose-700' : 'text-default'">{{ runStatusText(run) }}</td>
-            <td class="px-3 py-2 font-mono text-xs whitespace-nowrap text-default">{{ run.modelMs }} ms · {{ run.verificationMs }} ms</td>
-            <td class="px-3 py-2 font-mono text-xs whitespace-nowrap text-default">{{ tokensText(run.tokens) }}</td>
-            <td class="px-3 py-2 text-default">
+            <td class="lead px-3 py-2 max-md:font-medium" :class="runFailed(run) ? 'text-rose-700' : 'text-default'">{{ runStatusText(run) }}</td>
+            <td class="px-3 py-2 font-mono text-xs whitespace-nowrap text-default" data-label="Model · check">{{ run.modelMs }} ms · {{ run.verificationMs }} ms</td>
+            <td class="px-3 py-2 font-mono text-xs whitespace-nowrap text-default" data-label="Tokens">{{ tokensText(run.tokens) }}</td>
+            <td class="lead px-3 py-2 text-default">
               <template v-if="run.analysis">
                 <ul class="flex flex-col gap-1">
                   <li v-for="(mistake, index) in run.analysis.mistakes" :key="index" class="[overflow-wrap:anywhere]">
@@ -67,37 +67,37 @@ function target(run: ReviewCoLearnerRun): string {
               </template>
               <span v-else class="text-muted">None</span>
             </td>
-            <td class="min-w-48 max-w-md px-3 py-2 text-default">
+            <td class="wide min-w-48 max-w-md px-3 py-2 text-default">
               <details v-if="run.rawOutput">
-                <summary class="cursor-pointer text-xs font-medium text-brand-700 underline-offset-4 hover:underline">
-                  Show
+                <summary class="cursor-pointer text-xs font-medium text-brand-700 underline-offset-4 hover:underline max-md:py-3.5">
+                  Show<span class="md:sr-only"> raw output</span>
                 </summary>
                 <pre class="mt-2 max-h-64 overflow-auto rounded-sm bg-muted p-2 font-mono text-xs whitespace-pre-wrap break-words">{{ run.rawOutput }}</pre>
               </details>
-              <span v-else class="text-xs text-muted">Not kept</span>
+              <span v-else class="text-xs text-muted">Not kept<span class="md:sr-only"> raw output</span></span>
             </td>
-            <td class="px-3 py-2 text-xs whitespace-nowrap">
+            <td class="evidence px-3 py-2 text-xs whitespace-nowrap">
               <a
                 v-if="run.evidence?.kind === 'submission'"
                 :href="`#submission-${run.evidence.submissionId}`"
-                class="font-medium text-brand-700 underline underline-offset-4"
+                class="inline-flex items-center font-medium text-brand-700 underline underline-offset-4 max-md:min-h-11"
               >Open</a>
               <a
                 v-else-if="run.evidence?.kind === 'event'"
                 :href="`#event-${run.evidence.eventId}`"
-                class="font-medium text-brand-700 underline underline-offset-4"
+                class="inline-flex items-center font-medium text-brand-700 underline underline-offset-4 max-md:min-h-11"
                 @click.exact.prevent="emit('showEvent', run.evidence.eventId)"
               >Open</a>
               <a
                 v-else-if="run.evidence?.kind === 'snapshot'"
                 :href="`#event-${run.evidence.eventId}`"
-                class="font-medium text-brand-700 underline underline-offset-4"
+                class="inline-flex items-center font-medium text-brand-700 underline underline-offset-4 max-md:min-h-11"
                 @click.exact.prevent="emit('showEvent', run.evidence.eventId)"
               >Open (code not kept)</a>
               <NuxtLink
                 v-else-if="run.evidence?.kind === 'message'"
                 :to="`/review/${studentNumber}/conversations/${run.evidence.moduleId}#message-${run.evidence.messageId}`"
-                class="font-medium text-brand-700 underline underline-offset-4"
+                class="inline-flex items-center font-medium text-brand-700 underline underline-offset-4 max-md:min-h-11"
               >Open</NuxtLink>
               <span v-else class="text-muted">Not available</span>
             </td>
