@@ -44,7 +44,7 @@ context does not change.
 ## Amendments
 
 - **One migration after all.** The decision log needs no migration, but the Teacher run of a blocked
-  package records its own outcome, `blocked`, so `20261203230000_teacher_run_blocked.sql` widens the
+  package records its own outcome, `blocked`, so `20261203235000_teacher_run_blocked.sql` widens the
   `teacher_runs.outcome` check constraint. It is additive: rollback is a revert plus restoring the old
   constraint once no `blocked` row remains.
 - **Redirects are fixed text.** A redirect's words come from the deterministic `redirectText` (or the fixed
