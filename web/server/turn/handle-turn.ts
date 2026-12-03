@@ -1,7 +1,7 @@
 import type { ActivityEvent, ActivityRecorder } from '../activity-recorder'
 import type { StudySuggestionView, ConversationMessage, CurrentExercise, FinishedRun, LearningPlanView, PracticeTestResult, ProgressView, QuizQuestionView, Quote, RedrawState, RunOutput, TurnEvent, TurnTrace, WeakSpotCard } from '../../shared/turn'
 import { createAgentTools, type TurnTools } from '../agent-tools'
-import { classifyTurn, defaultRetrievalConfig, retrievePassages, type Retrieval, type RetrievalConfig } from '../agents'
+import { defaultResearchConfig, researchDecision, researchOperation, type ResearchConfig, type ResearchResult } from '../agents'
 import type { PassageSearch } from '../passage-search'
 import { checkReadingSuggestion, readingSuggestionRuleId } from '../verify-shield'
 import type { ReadingSuggestion, RetrievalRecord } from '../../shared/turn'
@@ -144,7 +144,7 @@ export interface TurnOptions {
   // question. Without it no turn retrieves. `retrieval` overrides k, the
   // threshold and the number of rewrites.
   passageSearch?: PassageSearch
-  retrieval?: Partial<RetrievalConfig>
+  retrieval?: Partial<ResearchConfig>
 }
 
 export function studentIdForTurn(request: TurnRequest): string {
@@ -1286,7 +1286,7 @@ async function* answerMessage(
   // is still spoken by the Teacher, as the ruled move.
   else if ((teacherVerdict?.decision === 'allow' || teacherVerdict?.decision === 'downgrade')
     && teacherVerdict.move && teacherVerdict.move.type !== 'request_plan') {
-    const retrieval = await retrieveForTurn(agents, context, placement, teacherVerdict.move, studentMessage, options)
+    const retrieval = await researchForTurn(agents, context, placement, teacherVerdict.move, studentMessage, options)
     if (retrieval) {
       retrieved = retrieval.passages.length > 0
       context.passages = retrieval.passages.map(({ id, documentTitle, section, page, text }) => ({ id, documentTitle, section, page, text }))
@@ -1641,20 +1641,24 @@ async function recordTeacherRun(options: TurnOptions | undefined, run: TeacherRu
   }
 }
 
-// The Co-learner retrieves only for an answer or an explanation about the
+// The Teacher researches only for an answer or an explanation about the
 // module the student is on, which is unlocked. A locked-module or out-of-course
 // question has been redirected before this, and a greeting, a progress question
-// or an idle check-in is classified as needing no reading.
-async function retrieveForTurn(agents: Agents, context: TeacherContext, placement: Placement, move: Move, studentMessage: string, options?: TurnOptions): Promise<Retrieval | null> {
+// or an idle check-in is answered directly.
+async function researchForTurn(agents: Agents, context: TeacherContext, placement: Placement, move: Move, studentMessage: string, options?: TurnOptions): Promise<ResearchResult | null> {
   const search = options?.passageSearch
   if (!search || !studentMessage.trim()) return null
-  if ((move.type !== 'explain_concept' && move.type !== 'answer_question') || move.scope !== placement.module.id) return null
-  if (classifyTurn(studentMessage) !== 'needs_reading') return null
-  const config = { ...defaultRetrievalConfig, ...options?.retrieval }
+  if (researchDecision(move, placement.module.id, studentMessage) !== 'standard') return null
+  const config = { ...defaultResearchConfig, ...options?.retrieval }
   try {
-    const rewriteQuery = agents.rewriteQuery
-    const rewrite = rewriteQuery && ((message: string, moduleName: string) => rewriteQuery(message, moduleName, context.conversation))
-    return await retrievePassages(search, placement.course.id, studentMessage, nameOfModule(placement.course, placement.module.id), config, rewrite)
+    return await researchOperation(
+      { courseId: placement.course.id, moduleName: nameOfModule(placement.course, placement.module.id) },
+      studentMessage,
+      context.conversation,
+      search,
+      config,
+      agents.rewriteQuery,
+    )
   }
   catch (cause) {
     // A search that fails leaves the Teacher answering as before, from no passages.
@@ -1665,7 +1669,7 @@ async function retrieveForTurn(agents: Agents, context: TeacherContext, placemen
 
 // The Teacher's reading suggestion, checked by the VerifyShield: a passage not
 // handed on this turn is refused and the reply goes out without a card.
-async function readingSuggestionFor(agents: Agents, context: TeacherContext, retrieval: Retrieval, reply: string): Promise<{ card: ReadingSuggestion | null, record: RetrievalRecord['suggestion'] } | null> {
+async function readingSuggestionFor(agents: Agents, context: TeacherContext, retrieval: ResearchResult, reply: string): Promise<{ card: ReadingSuggestion | null, record: RetrievalRecord['suggestion'] } | null> {
   if (!retrieval.passages.length || !agents.teacher.suggestReading) return null
   let suggestion: { passageId: string } | null
   try {
@@ -1693,7 +1697,7 @@ async function recordRetrieval(
   placement: Placement,
   standing: CourseStanding,
   learningPattern: LearningPattern,
-  retrieval: Retrieval,
+  retrieval: ResearchResult,
   suggestion: RetrievalRecord['suggestion'],
   options?: TurnOptions,
 ): Promise<void> {

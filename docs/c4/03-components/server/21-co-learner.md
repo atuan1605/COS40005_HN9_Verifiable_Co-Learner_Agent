@@ -160,9 +160,10 @@ in shared mode ([ADR 0014](../../../adr/0014-co-learner-diagnoses-teacher-teache
 reads that row once and returns both. Without an analysis run store there is no Co-learner, and the turn runs without
 one.
 
-## Retrieval
+## Research
 
-Retrieval stays in `agents` as the temporary exception in [ADR 0020](../../../adr/0020-co-learner-student-intelligence-and-teacher-research.md),
+Research stays in `agents` (`research.ts`, with `researchDecision` and `researchOperation`) as the temporary
+exception in [ADR 0020](../../../adr/0020-co-learner-student-intelligence-and-teacher-research.md),
 because the standard RAG migration moves it. The Co-learner receives this turn's retrieved passages as Planning brief
 input; it does not search.
 
