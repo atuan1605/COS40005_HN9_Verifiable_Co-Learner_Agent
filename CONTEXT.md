@@ -23,11 +23,11 @@ A student's short identifier in the form SWB followed by at least four digits (S
 _Avoid_: student id, user id
 
 **Teacher agent**:
-The agent that speaks to the student, knows the full content of the current module, and may teach, correct, or suggest another module. The student may also choose any unlocked module themselves.
+The agent that speaks to the student and owns teaching, course-material research, explanations, hints, reading suggestions and learning-plan proposals and revisions. It uses current-turn evidence and the Co-learner's Learning context to guide the student through unlocked modules (ADR 0020).
 _Avoid_: tutor, assistant, bot, instructor
 
 **Co-learner agent**:
-The second agent, beside the Teacher. It examines a verified failure (or the student's own work in a chat message) and writes a short Mistake analysis for the Teacher. It proposes no move and has no student-facing reply: the Teacher chooses the move and speaks to the student. Its output passes the VerifyShield's analysis check before it reaches the Teacher or storage, and each check is a decision in the Decision log. It may run on its own language model. When the student asks about a concept, it also decides whether the course's supplementary documents may help, searches them, judges what it finds, and hands the best passages to the Teacher; that retrieval is a decision in the Decision log too.
+The student-intelligence side that prepares the Learning context and Planning brief, analyses the student's work and reads mastery for the Teacher (ADR 0020). Its Mistake analysis passes VerifyShield before reaching the Teacher or storage, and research remains a temporary responsibility until the Standard RAG migration.
 _Avoid_: diagnostic step, deskmate, classmate
 
 **Administrator**:
@@ -74,7 +74,7 @@ One short piece of a supplementary document, with the document's title and the s
 _Avoid_: chunk, snippet, excerpt
 
 **Reading suggestion**:
-The Teacher's pointer to a passage it answered from, such as "read §3.2 of *Think Python*, p. 41". It names only passages the Co-learner retrieved for that turn.
+The Teacher's pointer to a passage it answered from, such as "read §3.2 of *Think Python*, p. 41". It names a passage retrieved for that turn, with retrieval remaining on the Co-learner's side until the Standard RAG migration (ADR 0020).
 _Avoid_: citation, reference, source
 
 **Mastery threshold**:
@@ -268,7 +268,7 @@ Everything the Teacher reads to propose and render one turn: current-turn eviden
 _Avoid_: prompt context, model input
 
 **Planning brief**:
-The Co-learner's account, for the Teacher, of what the student's verified records and the supplementary documents say about their next module work: each finding names the record or passage it comes from. The Teacher builds or revises a learning plan from it, and each plan step's reason points back to one of its findings. Its findings may come from any unlocked module, each naming its module. The student never sees it.
+The Co-learner's findings from the student's verified records in unlocked modules, used by the Teacher to propose or revise a learning plan, with each finding naming its source. It also carries passage findings until the Standard RAG migration (ADR 0020).
 _Avoid_: student brief, profile, mistake analysis
 
 **Learning plan**:

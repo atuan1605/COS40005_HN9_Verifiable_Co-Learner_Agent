@@ -110,9 +110,9 @@ The Teacher's outputs are documented here, not changed by this shape: the propos
 The runtime import permissions are enforced by `web/tests/component-imports.test.ts` in the normal
 test command and CI. Teacher code may not import stores, the student model or Co-learner internals.
 Type-only imports are erased and are permitted. The named `agents/retrieval.ts` import of the passage-search
-interface is the sole temporary retrieval exception in spec #420, removed by the Standard RAG migration.
-Spec #420 names that ownership decision ADR 0019, while the checked-in ADR 0019 covers quiz retries.
-The spec is the ownership reference while that numbering conflict is reconciled.
+interface is the sole temporary retrieval exception under [ADR 0020](../../../adr/0020-co-learner-student-intelligence-and-teacher-research.md),
+removed by the Standard RAG migration. Spec #420 originally named the ownership decision ADR 0019,
+whose number was already used for Quiz retries.
 
 - Runtime: as in the diagram. `agents.ts`, `contexts.ts` have only type imports; `prompts.ts` also imports `weakSpotFor` from `learning-pattern` so the plan instructions can offer a `review_mistakes` step.
 - Runtime importers, through `index.ts`: `routes/turn.post.ts` (`agentsForTurn`, `agentsAndCoLearnerForTurn`), `turn/handle-turn.ts` (`moveKey`, `roleTable`, `submissionCheckForResult`), `co-learner/analyse.ts` (`submissionCheckForResult`), `decide.test.ts` (`roleTable`).

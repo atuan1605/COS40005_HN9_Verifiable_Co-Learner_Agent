@@ -160,7 +160,7 @@ one.
 
 ## Retrieval
 
-Retrieval stays in `agents` ([ADR 0016](../../../adr/0016-aws-architecture-proposal-queue-orchestration-and-agentic-rag.md)),
+Retrieval stays in `agents` as the temporary exception in [ADR 0020](../../../adr/0020-co-learner-student-intelligence-and-teacher-research.md),
 because the standard RAG migration moves it. The Co-learner receives this turn's retrieved passages as Planning brief
 input; it does not search.
 
