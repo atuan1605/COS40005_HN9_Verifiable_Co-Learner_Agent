@@ -4,6 +4,7 @@ import { moduleStandings, needsEvidence, type TimedObservation } from '../studen
 import type { StaffAccessLog } from '../storage/staff-access-log'
 import type { StaffReviewStore } from '../storage/staff-review-store'
 import { moduleName, type Course } from '../course'
+import { checkInReport } from '../co-learner'
 import { gatherLearningPattern, type LearningPatternSources } from '../learning-pattern/gather'
 import { planStepTitle, type LearningPlan } from '../learning-plan'
 import type { CourseStore } from '../storage/course-store'
@@ -57,6 +58,7 @@ export async function handleStaffReview(request: StaffReviewRequest): Promise<St
     signals,
     plans: reviewPlans(plans, course),
     learningPattern,
+    checkIns: checkInReport(events),
     mistakeRecords,
     coLearnerRuns,
     ...mastery,

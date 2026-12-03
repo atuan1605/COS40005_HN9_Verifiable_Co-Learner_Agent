@@ -18,6 +18,7 @@ flowchart LR
   linkStyle default stroke:#8b949e,stroke-width:1.5px
 
   handleTurn["<b>turn/handle-turn.ts</b>"]:::near
+  staffReview["<b>staff-review/handle-staff-review.ts</b>"]:::near
   configured["<b>agents/configured-agents.ts</b>"]:::near
   contexts["<b>agents/contexts.ts</b>"]:::near
   decide["<b>verify-shield/decide.ts</b>"]:::near
@@ -48,7 +49,8 @@ flowchart LR
     sign["<b>support-sign.ts</b><br/>Support sign and check-in report:<br/>fixed rules, no model call"]:::comp
   end
 
-  handleTurn -->|"learningContext, planningBrief,<br/>planningBriefMove, readMastery,<br/>supportSign, recordedSign, checkInReport"| index
+  handleTurn -->|"learningContext, planningBrief,<br/>planningBriefMove, readMastery,<br/>supportSign, recordedSign"| index
+  staffReview -->|"checkInReport"| index
   configured -->|"createCoLearner, analysisRequest"| index
   index --> learner
   index --> analyse
@@ -262,8 +264,8 @@ Type-only dependencies are permitted, matching the dashed arrows in this view.
   (`QuizAnswerRow`, `SubmissionStore`, `MistakeAnalysisStore`, `MistakeAnalysisRun`, `MistakeRecordRow`, `LearningStateSourceStore`), `verify-shield`
   (`DiagnosticActivity`, `DiagnosticMessage`, `MistakeAnalysisVerdict`), `shared` (`MistakeAnalysis`, the analysis
   schemas, `ReadingSuggestion`, `MistakeTarget`, `ErrorKind`).
-- Runtime importers: `turn/handle-turn.ts` (`learningContext`, `planningBrief`, `planningBriefMove`, `readMastery`, `supportSign`, `recordedSign`, `checkInReport`),
-  `agents/configured-agents.ts` (`createCoLearner`, `analysisRequest`). Type-only: `agents/contexts.ts`,
+- Runtime importers: `turn/handle-turn.ts` (`learningContext`, `planningBrief`, `planningBriefMove`, `readMastery`, `supportSign`, `recordedSign`),
+  `agents/configured-agents.ts` (`createCoLearner`, `analysisRequest`), `staff-review/handle-staff-review.ts` (`checkInReport`). Type-only: `agents/contexts.ts`,
   `storage/decision-log.ts`, `storage/supabase-decision-log.ts`, `turn/handle-turn.ts`.
 - Tests: `co-learner-component.test.ts` drives the interface with in-memory stores and a scripted model: the three
   evidence kinds each give a checked analysis, a run row and a decision; a timeout and a block; evidence from another
