@@ -3,7 +3,7 @@
 > [C4 index](../../README.md) / Level 3: Components / Turn and admin server
 
 `web/server/cyber-security/`, the injection suite and the run that tests the agents with it. It loads and validates
-the committed suite, turns it into the listing the Cyber Security page shows, and streams a Cyber test run
+the committed suite, turns it into the listing the Security page shows, and streams a Cyber test run
 case by case. When the stream closes it writes one Cyber test record, and the product owner's routes list, open and
 delete those records. Everything outside the folder goes through `index.ts`. Part of [server/00-overview.md](00-overview.md).
 
@@ -17,7 +17,7 @@ flowchart LR
   classDef ext fill:#8a5a00,stroke:#5c3c00,color:#ffffff
   linkStyle default stroke:#8b949e,stroke-width:1.5px
 
-  spa["<b>Cyber Security page</b>"]:::near
+  spa["<b>Security page</b>"]:::near
   suiteRoute["<b>api/admin/security-suite.get.ts</b>"]:::near
   runRoute["<b>api/admin/security-run.post.ts</b>"]:::near
   recordsRoute["<b>api/admin/security-records.get.ts</b>"]:::near
