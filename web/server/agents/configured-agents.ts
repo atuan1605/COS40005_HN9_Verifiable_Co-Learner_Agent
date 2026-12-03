@@ -28,16 +28,7 @@ export function createConfiguredAgents(settings: ModelSettings, options?: { prod
     studentId: options?.studentId,
     model: choice.model,
   })
-  if (settings.mode !== 'perAgent') return createAgents(teacher)
-  const coLearner = resolveModelChoice(settings, { production, role: 'coLearner' })
-  return createAgents(teacher, coLearner.model !== choice.model
-    ? createRealLanguageModel({
-        apiKey: choice.apiKey,
-        baseUrl: choice.baseUrl,
-        studentId: options?.studentId,
-        model: coLearner.model,
-      })
-    : teacher)
+  return createAgents(teacher)
 }
 
 // The Co-learner on the same settings row as the Teacher: its own model in perAgent mode,

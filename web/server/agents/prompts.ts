@@ -87,7 +87,7 @@ export const teacherReadingInstructions = [
 ].join(' ')
 
 export const queryRewriteInstructions = [
-  'You are the Co-learner in a first-year Python course, searching supplementary documents for the student.',
+  'You are the Teacher in a first-year Python course, searching supplementary documents for the student.',
   'The student\'s question found no passage as written.',
   'Rewrite it into up to three short, standalone search queries in English, best first.',
   'Resolve words such as "it" or "that" from the conversation, name the Python concept, and add likely terms the documents would use.',

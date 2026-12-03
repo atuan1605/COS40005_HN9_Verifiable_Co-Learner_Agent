@@ -1,6 +1,11 @@
-import { describe, expect, it, vi } from 'vitest'
-import { researchOperation } from '../server/agents'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { createAgents, createConfiguredAgents, researchOperation } from '../server/agents'
+import { createFakeLanguageModel } from '../server/language-model'
 import type { Passage, PassageSearch } from '../server/passage-search'
+
+afterEach(() => {
+  vi.unstubAllGlobals()
+})
 
 const scope = { courseId: 'course', moduleName: 'Lists' }
 
@@ -56,5 +61,47 @@ describe('researchOperation with a query rewriter', () => {
       expect(search.queries).toEqual(['How does slicing work?', 'slicing work', 'slicing work lists'])
     }
     error.mockRestore()
+  })
+})
+
+describe('the Teacher rewrites the query', () => {
+  it('rewrites on the Teacher model, never the Co-learner model, in per-agent mode', async () => {
+    const models: string[] = []
+    vi.stubGlobal('fetch', async (input: RequestInfo | URL, init?: RequestInit) => {
+      const request = input instanceof Request ? input : new Request(input, init)
+      const body = await request.json() as { model: string }
+      models.push(body.model)
+      const message = { role: 'assistant', content: JSON.stringify({ proposal: { queries: ['list slicing'] } }) }
+      return Response.json({ choices: [{ message, finish_reason: 'stop' }], usage: { prompt_tokens: 1, completion_tokens: 1 } })
+    })
+    const agents = createConfiguredAgents({
+      provider: 'real',
+      apiKey: 'sk-not-a-real-key',
+      baseUrl: 'https://api.deepseek.com',
+      modelName: 'shared-model',
+      mode: 'perAgent',
+      teacherModelName: 'teacher-model',
+      coLearnerModelName: 'co-learner-model',
+    })
+
+    await expect(agents.rewriteQuery!('how does that work?', 'Lists', [])).resolves.toEqual(['list slicing'])
+    expect(models).toEqual(['teacher-model'])
+  })
+
+  it('reports the rewrite tokens through the Teacher takeUsage', async () => {
+    const model = createFakeLanguageModel({ proposals: [JSON.stringify({ proposal: { queries: ['slicing'] } })] })
+    const used = { input: 0, output: 0 }
+    const agents = createAgents({
+      ...model,
+      async proposeMove(instructions, prompt, schema) {
+        used.input += 7
+        used.output += 3
+        return model.proposeMove(instructions, prompt, schema)
+      },
+      takeUsage: () => ({ ...used }),
+    })
+
+    await expect(agents.rewriteQuery!('how does that work?', 'Lists', [])).resolves.toEqual(['slicing'])
+    expect(agents.teacher.takeUsage!()).toEqual({ input: 7, output: 3 })
   })
 })

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { TeacherContext } from '../server/agents/contexts'
-import { teacherPlanPrompt, teacherPrompt, teacherReadingPrompt } from '../server/agents/prompts'
+import { queryRewriteInstructions, queryRewritePrompt, teacherPlanPrompt, teacherPrompt, teacherReadingPrompt } from '../server/agents/prompts'
 
 const moduleId = 'getting_started'
 
@@ -265,5 +265,18 @@ describe('teacher prompts', () => {
   it('pins the reading prompt for retrieved passages', async () => {
     await expect(teacherReadingPrompt(quizContext, 'Python runs your file from the top line to the bottom line.'))
       .toMatchFileSnapshot('./teacher-prompts/reading.txt')
+  })
+
+  it('pins the query rewrite instructions and prompt, with the question as data', async () => {
+    const conversation: TeacherContext['conversation'] = [
+      { author: 'student', text: 'What does print do?', approvedMove: 'answer_question' },
+      { author: 'teacher', text: 'It displays a value.', approvedMove: 'answer_question' },
+      { author: 'student', text: 'And the brackets?', approvedMove: 'answer_question' },
+      { author: 'teacher', text: 'They hold its arguments.', approvedMove: 'answer_question' },
+      { author: 'student', text: 'How does that work?', approvedMove: null },
+    ]
+    await expect([
+      queryRewriteInstructions, queryRewritePrompt('How does that work?', 'Lists', conversation),
+    ].join('\n\n')).toMatchFileSnapshot('./teacher-prompts/rewrite.txt')
   })
 })
