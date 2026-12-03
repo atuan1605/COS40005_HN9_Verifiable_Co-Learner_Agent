@@ -189,6 +189,7 @@ export interface ResearchFindings {
 // the passages of each round, the passages handed to the Teacher, and the
 // VerifyShield's verdict on the Teacher's reading suggestion, if it made one.
 export interface RetrievalRecord {
+  adaptive?: import('./research').ResearchTrace
   classification: 'needs_reading' | 'no_retrieval'
   rounds: { query: string, passages: { id: string, score: number }[] }[]
   handed: string[]

@@ -170,3 +170,5 @@ already used for Quiz retries.
 - The `<student_data>` delimiters and the line saying their content is data make prompt injection less likely, but they are instructions to the model too; the VerifyShield remains the guard.
 - The prompt tells the Teacher not to hand over a full solution, but that is an instruction to the model, not a rule the VerifyShield enforces. `reveal_answer` is no longer a move; the turn handler still labels stored messages approved as `reveal_answer` "Answer revealed".
 - The Planning brief is built from the same records the learning pattern reads, across every unlocked module, so a finding from an earlier module reaches a later module's brief. It is not stored in the state the student receives; staff read it beside the decision.
+
+- The turn optionally adds Teacher-owned `research` support (route, coverage, stop reason and assessed public module text), separate from Learning context v2 and Research findings. Only that optional render section changes prompts; legacy prompts remain byte-identical. Incomplete research instructs the Teacher to state uncertainty. Search and assessment failures are distinguished in the trace.

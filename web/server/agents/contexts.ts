@@ -32,6 +32,7 @@ export interface TeacherContext {
   // The Teacher's own research findings for this plan or revision, kept apart from the
   // Co-learner's Planning brief so a materials step can suggest reading one.
   researchFindings: ResearchFindings
+  research?: import('../../shared/research').ResearchSupport
   // The Quiz answer given this turn, when this is the answer turn; merged with the earlier answers for
   // the prompt by the one adapter in prompts.ts. The student's chosen text is set here only.
   quizAnswer: (AnsweredQuizResult & { questionId: string }) | null
