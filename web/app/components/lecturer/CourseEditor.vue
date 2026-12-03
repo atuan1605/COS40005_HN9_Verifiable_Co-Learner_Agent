@@ -2,6 +2,7 @@
 import type { CourseSpec } from '../../../server/course'
 import type { MaterialBlock } from '#shared/turn'
 import { shrinkImage } from '../../utils/shrink-image'
+import { editorSteps, moveItem, newBlock, newBlocks, placeholderImageUrl, renamePart, stepGaps, totalGaps, type EditorStep } from '~/lecturer/course-editor'
 
 type Editable<T> = T extends readonly (infer Item)[]
   ? Editable<Item>[]
@@ -9,16 +10,39 @@ type Editable<T> = T extends readonly (infer Item)[]
     ? { -readonly [Key in keyof T]: Editable<T[Key]> }
     : T
 
+// The Course editor: an outline of the course on the left, and on the right the course details
+// or one module, edited a step at a time (Details, Materials, Quiz, Exercises, Hints). Back and
+// Next walk the steps and then on to the next module, so the whole course can be edited in order.
 const props = defineProps<{ courseId: string }>()
 
 const spec = ref<Editable<CourseSpec> | null>(null)
+// The module open on the right; empty for the course details.
 const moduleId = ref('')
+const step = ref<EditorStep>('details')
 const message = ref('')
 const errorMessage = ref('')
 const busy = ref(false)
 const hasDraft = ref(false)
+const lastSaved = ref<Date | null>(null)
 
-const selected = computed(() => spec.value?.modules.find(module => module.id === moduleId.value) ?? null)
+// What was last loaded or saved, so the editor knows when there are edits to lose.
+const savedSnapshot = ref('')
+const dirty = computed(() => spec.value !== null && JSON.stringify(spec.value) !== savedSnapshot.value)
+
+const selectedIndex = computed(() => spec.value?.modules.findIndex(module => module.id === moduleId.value) ?? -1)
+const selected = computed(() => spec.value?.modules[selectedIndex.value] ?? null)
+const steps = computed(() => selected.value?.content ? editorSteps : editorSteps.slice(0, 1))
+const gaps = computed(() => selected.value && spec.value ? stepGaps(selected.value, spec.value.parts) : null)
+
+// The outline in course order, with a part heading wherever the part changes.
+const outline = computed(() => (spec.value?.modules ?? []).map((module, index, modules) => ({
+  module,
+  number: index + 1,
+  heading: index === 0 || modules[index - 1]!.part !== module.part ? module.part : null,
+  gaps: totalGaps(module, spec.value!.parts),
+  orphan: !spec.value!.parts.includes(module.part),
+})))
+const modulesInPart = (part: string) => spec.value?.modules.filter(module => module.part === part).length ?? 0
 
 onMounted(load)
 
@@ -29,7 +53,9 @@ async function load(): Promise<boolean> {
     hasDraft.value = draft !== null
     const published = draft ?? await $fetch<CourseSpec>(`/api/lecturer/spec?courseId=${props.courseId}`, { responseType: 'json' })
     spec.value = structuredClone(published) as Editable<CourseSpec>
-    if (!spec.value.modules.some(module => module.id === moduleId.value)) moduleId.value = spec.value.modules[0]?.id ?? ''
+    savedSnapshot.value = JSON.stringify(spec.value)
+    if (moduleId.value && !spec.value.modules.some(module => module.id === moduleId.value)) moduleId.value = ''
+    if (!moduleId.value) moduleId.value = spec.value.modules[0]?.id ?? ''
     return true
   }
   catch (error) {
@@ -38,39 +64,52 @@ async function load(): Promise<boolean> {
   }
 }
 
+function serverMessage(error: unknown, fallback: string): string {
+  if (typeof error === 'object' && error && 'statusMessage' in error && typeof error.statusMessage === 'string') return error.statusMessage
+  return error instanceof Error ? error.message : fallback
+}
+
 async function save(event: 'save' | 'publish' | 'discard') {
-  if (!spec.value && event === 'save') return
+  if (!spec.value || busy.value) return
+  if (event === 'publish' && !confirm('Publish this course? Students see the new version straight away.')) return
+  if (event === 'discard' && !confirm('Discard the draft? Every unpublished edit is lost and the editor goes back to the published course.')) return
   busy.value = true
   errorMessage.value = ''
   message.value = ''
   try {
     // Publishing sends what is on screen: save it first, so unsaved edits are never lost.
     if (event !== 'discard') {
+      const sent = JSON.stringify(spec.value)
       await $fetch('/api/lecturer/spec', { method: 'POST', body: { event: 'save', spec: spec.value } })
       hasDraft.value = true
+      savedSnapshot.value = sent
+      lastSaved.value = new Date()
+      message.value = 'Draft saved.'
     }
-    if (event !== 'discard') message.value = 'Draft saved.'
     if (event !== 'save') await $fetch('/api/lecturer/spec', { method: 'POST', body: { event } })
     // The message states what the server did; a failed reload adds its own error beside it.
     message.value = event === 'publish' ? 'Published. Students now see this version.' : event === 'discard' ? 'Draft discarded.' : 'Draft saved.'
     if (event !== 'save') await load()
   }
   catch (error) {
-    errorMessage.value = error instanceof Error ? error.message : 'The draft could not be saved.'
-    if (typeof error === 'object' && error && 'statusMessage' in error && typeof error.statusMessage === 'string') {
-      errorMessage.value = error.statusMessage
-    }
+    errorMessage.value = serverMessage(error, 'The draft could not be saved.')
   }
   finally {
     busy.value = false
   }
 }
 
+const importInput = useTemplateRef<HTMLInputElement>('importInput')
+
 async function importFile(event: Event) {
-  const file = (event.target as HTMLInputElement).files?.[0]
+  const input = event.target as HTMLInputElement
+  const file = input.files?.[0]
+  input.value = ''
   if (!file) return
+  if (dirty.value && !confirm('Importing replaces the draft, and your unsaved edits are lost. Import anyway?')) return
   busy.value = true
   errorMessage.value = ''
+  message.value = ''
   try {
     await $fetch('/api/lecturer/spec', { method: 'POST', body: await file.text() })
     message.value = 'Imported into the draft.'
@@ -86,80 +125,174 @@ async function importFile(event: Event) {
   }
 }
 
-function movePart(index: number, delta: number) {
-  const parts = spec.value?.parts
-  if (!parts) return
-  const next = index + delta
-  if (next < 0 || next >= parts.length) return
-  const copy = [...parts]
-  const [part] = copy.splice(index, 1)
-  copy.splice(next, 0, part!)
-  spec.value!.parts = copy
+function download(href: string) {
+  const link = document.createElement('a')
+  link.href = href
+  link.download = `${props.courseId}.json`
+  link.click()
 }
 
-function moveModule(index: number, delta: number) {
-  const modules = spec.value?.modules
-  if (!modules) return
-  const next = index + delta
-  if (next < 0 || next >= modules.length) return
-  const copy = [...modules]
-  const [module] = copy.splice(index, 1)
-  copy.splice(next, 0, module!)
-  spec.value!.modules = copy
+const moreActions = computed(() => [
+  [
+    { label: 'Import JSON into the draft', icon: 'i-lucide-upload', onSelect: () => importInput.value?.click() },
+    { label: 'Export published', icon: 'i-lucide-download', onSelect: () => download(`/api/lecturer/spec?courseId=${props.courseId}`) },
+    ...(hasDraft.value
+      ? [{ label: 'Export draft', icon: 'i-lucide-file-down', onSelect: () => download(`/api/lecturer/spec?courseId=${props.courseId}&draft=1&download=1`) }]
+      : []),
+  ],
+  [
+    { label: 'Discard draft', icon: 'i-lucide-trash-2', color: 'error' as const, disabled: !hasDraft.value && !dirty.value, onSelect: () => save('discard') },
+  ],
+])
+
+// Leaving with unsaved edits asks first: another tab of the lecturer page, another page, or
+// closing the browser tab.
+const leaveQuestion = 'You have unsaved edits in the Course editor. Leave without saving them?'
+onBeforeRouteUpdate(() => !dirty.value || confirm(leaveQuestion))
+onBeforeRouteLeave(() => !dirty.value || confirm(leaveQuestion))
+function beforeUnload(event: BeforeUnloadEvent) {
+  if (!dirty.value) return
+  event.preventDefault()
 }
+// Ctrl or Cmd and S saves the draft, as in most editors.
+function onKey(event: KeyboardEvent) {
+  if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 's') {
+    event.preventDefault()
+    save('save')
+  }
+}
+onMounted(() => {
+  window.addEventListener('beforeunload', beforeUnload)
+  window.addEventListener('keydown', onKey)
+})
+onBeforeUnmount(() => {
+  window.removeEventListener('beforeunload', beforeUnload)
+  window.removeEventListener('keydown', onKey)
+})
+
+const status = computed(() => {
+  if (dirty.value) return { label: 'Unsaved changes', class: 'bg-amber-100 text-amber-900' }
+  if (hasDraft.value) return { label: 'Draft saved, not published', class: 'bg-brand-100 text-brand-800' }
+  return { label: 'Published', class: 'bg-emerald-100 text-emerald-800' }
+})
+const savedTime = new Intl.DateTimeFormat('en', { timeStyle: 'short' })
+
+// ---- Walking the course
+
+const panelTop = useTemplateRef<HTMLElement>('panelTop')
+function scrollToPanel() {
+  nextTick(() => {
+    const top = panelTop.value
+    if (top && top.getBoundingClientRect().top < 0) top.scrollIntoView({ block: 'start' })
+  })
+}
+
+function openModule(id: string, at: EditorStep = 'details') {
+  moduleId.value = id
+  step.value = at
+  scrollToPanel()
+}
+
+function openStep(key: EditorStep) {
+  step.value = key
+  scrollToPanel()
+}
+
+// Where Back and Next lead from here: the step before or after, or across into the module
+// before or after, with the course details before the first module.
+const previous = computed(() => {
+  if (!selected.value) return null
+  const at = steps.value.findIndex(item => item.key === step.value)
+  if (at > 0) return { label: steps.value[at - 1]!.label, go: () => openStep(steps.value[at - 1]!.key) }
+  const before = spec.value!.modules[selectedIndex.value - 1]
+  if (before) return { label: before.name, go: () => openModule(before.id, before.content ? 'hints' : 'details') }
+  return { label: 'Course details', go: () => openModule('') }
+})
+const next = computed(() => {
+  if (!spec.value) return null
+  if (!selected.value) {
+    const first = spec.value.modules[0]
+    return first ? { label: first.name, go: () => openModule(first.id) } : null
+  }
+  const at = steps.value.findIndex(item => item.key === step.value)
+  if (at < steps.value.length - 1) return { label: steps.value[at + 1]!.label, go: () => openStep(steps.value[at + 1]!.key) }
+  const after = spec.value.modules[selectedIndex.value + 1]
+  return after ? { label: after.name, go: () => openModule(after.id) } : null
+})
+
+// ---- Course details
 
 function addPart() {
-  spec.value?.parts.push('New part')
+  spec.value?.parts.push(`Part ${spec.value.parts.length + 1}`)
 }
 
-function addModule() {
-  const part = spec.value?.parts[0] ?? 'New part'
-  const id = `module_${crypto.randomUUID().slice(0, 8)}`
-  spec.value?.modules.push({ id, name: 'New module', part, summary: '', keywords: [] })
-  moduleId.value = id
+function writePartName(index: number, event: Event) {
+  const name = (event.target as HTMLInputElement).value.trim()
+  if (!spec.value || !name) return
+  if (spec.value.parts.some((part, other) => other !== index && part === name)) {
+    errorMessage.value = `There is already a part called "${name}".`
+    ;(event.target as HTMLInputElement).value = spec.value.parts[index]!
+    return
+  }
+  renamePart(spec.value.parts, spec.value.modules, index, name)
 }
+
+function movePart(index: number, delta: number) {
+  if (spec.value) spec.value.parts = moveItem(spec.value.parts, index, delta)
+}
+
+function removePart(index: number) {
+  spec.value?.parts.splice(index, 1)
+}
+
+// ---- Modules
+
+function addModule() {
+  if (!spec.value) return
+  const part = selected.value?.part ?? spec.value.parts.at(-1) ?? 'New part'
+  if (!spec.value.parts.includes(part)) spec.value.parts.push(part)
+  const id = `module_${crypto.randomUUID().slice(0, 8)}`
+  const at = selectedIndex.value >= 0 ? selectedIndex.value + 1 : spec.value.modules.length
+  spec.value.modules.splice(at, 0, { id, name: 'New module', part, summary: '', keywords: [] })
+  openModule(id)
+}
+
+function moveModule(delta: number) {
+  if (spec.value && selectedIndex.value >= 0) spec.value.modules = moveItem(spec.value.modules, selectedIndex.value, delta)
+}
+
+function removeModule() {
+  if (!spec.value || !selected.value) return
+  if (!confirm(`Remove "${selected.value.name}" from the course? This is part of the draft until you publish.`)) return
+  const index = selectedIndex.value
+  spec.value.modules.splice(index, 1)
+  const neighbour = spec.value.modules[index] ?? spec.value.modules[index - 1]
+  openModule(neighbour?.id ?? '')
+}
+
+// ---- Materials
+
+const blockKinds = [
+  { type: 'text', label: 'Text', icon: 'i-lucide-text' },
+  { type: 'code', label: 'Code', icon: 'i-lucide-code' },
+  { type: 'image', label: 'Image', icon: 'i-lucide-image' },
+  { type: 'video', label: 'Video', icon: 'i-lucide-video' },
+] as const
+const blockKind = (type: MaterialBlock['type']) => blockKinds.find(kind => kind.type === type)!
 
 function addBlock(type: MaterialBlock['type']) {
   const content = selected.value?.content
   if (!content) return
-  const block: MaterialBlock = type === 'text'
-    ? { type, markdown: 'New text' }
-    : type === 'code'
-      ? { type, code: 'print(1)' }
-      : type === 'image'
-        ? { type, url: 'https://example.com/image.png', alt: 'Description of the image' }
-        : { type, url: 'https://www.youtube.com/watch?v=kqtD5dpn9C8', title: 'Video' }
-  content.materials.push(block)
+  content.materials.push(newBlock(type))
 }
 
-type ChoiceFeedback = Partial<Record<0 | 1 | 2 | 3, string>>
-
-// Emptying the box clears the feedback, so a saved draft never carries a blank
-// value the parser would refuse.
-function setTestFeedback(test: { feedback?: string }, value: string) {
-  if (value.trim() === '') delete test.feedback
-  else test.feedback = value
+function moveBlock(index: number, delta: number) {
+  const content = selected.value?.content
+  if (content) content.materials = moveItem(content.materials, index, delta)
 }
 
-function setChoiceFeedback(question: { choiceFeedback?: ChoiceFeedback }, index: number, value: string) {
-  const key = index as 0 | 1 | 2 | 3
-  const feedback: ChoiceFeedback = { ...question.choiceFeedback }
-  if (value.trim() === '') delete feedback[key]
-  else feedback[key] = value
-  if (Object.keys(feedback).length === 0) delete question.choiceFeedback
-  else question.choiceFeedback = feedback
-}
-
-function choiceFeedbackFor(question: { choiceFeedback?: ChoiceFeedback }, index: number): string {
-  return question.choiceFeedback?.[index as 0 | 1 | 2 | 3] ?? ''
-}
-
-function writeTestFeedback(test: { feedback?: string }, event: Event) {
-  setTestFeedback(test, (event.target as HTMLTextAreaElement).value)
-}
-
-function writeChoiceFeedback(question: { choiceFeedback?: ChoiceFeedback }, index: number, event: Event) {
-  setChoiceFeedback(question, index, (event.target as HTMLTextAreaElement).value)
+function removeBlock(index: number) {
+  selected.value?.content?.materials.splice(index, 1)
 }
 
 async function uploadImage(event: Event, block: Extract<MaterialBlock, { type: 'image' }>) {
@@ -174,154 +307,467 @@ async function uploadImage(event: Event, block: Extract<MaterialBlock, { type: '
     const image = await shrinkImage(file)
     const { url } = await $fetch<{ url: string }>('/api/lecturer/image', { method: 'POST', body: { courseId: props.courseId, image } })
     block.url = url
-    // The placeholder is not a description: leave the field empty so saving asks for one.
-    if (block.alt === 'Description of the image') block.alt = ''
-    message.value = 'Image uploaded. Describe it in the image description, then save.'
+    // The starter is not a description: empty it, so saving asks for a real one.
+    if (block.alt === newBlocks.image.alt) block.alt = ''
+    message.value = 'Image uploaded. Describe it for students who cannot see it, then save.'
   }
   catch (error) {
-    errorMessage.value = typeof error === 'object' && error && 'statusMessage' in error && typeof error.statusMessage === 'string'
-      ? error.statusMessage
-      : error instanceof Error ? error.message : 'The image could not be uploaded.'
+    errorMessage.value = serverMessage(error, 'The image could not be uploaded.')
   }
   finally {
     busy.value = false
   }
 }
 
-function moveBlock(index: number, delta: number) {
-  const materials = selected.value?.content?.materials
-  if (!materials) return
-  const next = index + delta
-  if (next < 0 || next >= materials.length) return
-  const copy = [...materials]
-  const [block] = copy.splice(index, 1)
-  copy.splice(next, 0, block!)
-  selected.value!.content!.materials = copy
+// ---- Feedback
+
+type ChoiceFeedback = Partial<Record<0 | 1 | 2 | 3, string>>
+
+// Emptying the box clears the feedback, so a saved draft never carries a blank
+// value the parser would refuse.
+function writeTestFeedback(test: { feedback?: string }, event: Event) {
+  const value = (event.target as HTMLTextAreaElement).value
+  if (value.trim() === '') delete test.feedback
+  else test.feedback = value
 }
+
+function writeChoiceFeedback(question: { choiceFeedback?: ChoiceFeedback }, index: number, event: Event) {
+  const value = (event.target as HTMLTextAreaElement).value
+  const key = index as 0 | 1 | 2 | 3
+  const feedback: ChoiceFeedback = { ...question.choiceFeedback }
+  if (value.trim() === '') delete feedback[key]
+  else feedback[key] = value
+  if (Object.keys(feedback).length === 0) delete question.choiceFeedback
+  else question.choiceFeedback = feedback
+}
+
+function choiceFeedbackFor(question: { choiceFeedback?: ChoiceFeedback }, index: number): string {
+  return question.choiceFeedback?.[index as 0 | 1 | 2 | 3] ?? ''
+}
+
+const hintLabels = ['A gentle nudge', 'A clearer pointer', 'Closest to the answer']
+
+const field = 'w-full min-w-0 rounded-md border border-default bg-default px-3 text-base/6 text-default placeholder:text-ink-400 focus:border-brand-500 md:text-sm/5'
+const inputClass = `${field} min-h-11 md:min-h-9`
+const areaClass = `${field} py-2`
+const codeClass = `${field} py-2 font-mono text-sm/5 bg-ink-50`
+const labelClass = 'flex flex-col gap-1.5'
+const labelText = 'text-sm font-medium text-ink-800'
+const helpText = 'text-xs text-muted'
+const iconButton = 'inline-flex size-11 items-center justify-center rounded-md text-ink-500 hover:bg-ink-100 hover:text-highlighted disabled:pointer-events-none disabled:opacity-30 md:size-8'
+const card = 'flex flex-col gap-4 rounded-xl border border-default bg-default p-4 shadow-xs md:p-5'
 </script>
 
 <template>
   <p v-if="!spec && errorMessage" role="alert" class="text-sm text-rose-700">{{ errorMessage }}</p>
-  <section v-if="spec" class="flex flex-col gap-6 rounded-lg border border-default bg-default p-4 md:p-8" aria-label="Course editor">
-    <div class="flex flex-wrap gap-2">
-      <button type="button" class="min-h-11 rounded-sm bg-accent px-3 text-sm text-on-accent" :disabled="busy" @click="save('save')">Save draft</button>
-      <button type="button" class="min-h-11 rounded-sm border border-default px-3 text-sm" :disabled="busy" @click="save('publish')">Publish</button>
-      <button type="button" class="min-h-11 rounded-sm border border-default px-3 text-sm" :disabled="busy" @click="save('discard')">Discard draft</button>
-      <a class="inline-flex min-h-11 items-center text-sm text-brand-700 underline" :href="`/api/lecturer/spec?courseId=${courseId}`">Export published</a>
-      <a v-if="hasDraft" class="inline-flex min-h-11 items-center text-sm text-brand-700 underline" :href="`/api/lecturer/spec?courseId=${courseId}&draft=1&download=1`">Export draft</a>
-      <label class="inline-flex min-h-11 cursor-pointer items-center text-sm text-brand-700 underline">
-        Import JSON
-        <input type="file" accept="application/json,.json" class="sr-only" @change="importFile">
-      </label>
-    </div>
-    <p class="text-sm text-ink-500">{{ hasDraft ? 'Editing an unpublished draft. Students see the published course until you publish.' : 'No draft yet. Your edits become a draft when you save.' }}</p>
-    <p v-if="message" role="status" class="text-sm text-emerald-700">{{ message }}</p>
-    <p v-if="errorMessage" role="alert" class="text-sm text-rose-700">{{ errorMessage }}</p>
-
-    <label class="flex flex-col gap-1 text-sm">
-      Title
-      <input v-model="spec.title" class="min-h-11 rounded-sm border border-ink-300 px-3">
-    </label>
-
-    <div>
-      <h2 class="text-sm font-semibold">Parts</h2>
-      <ul class="mt-2 flex flex-col gap-2">
-        <li v-for="(part, index) in spec.parts" :key="index" class="flex flex-wrap items-center gap-2">
-          <input v-model="spec.parts[index]" class="min-h-11 min-w-0 flex-1 rounded-sm border border-ink-300 px-3" :aria-label="`Part ${index + 1}`">
-          <button type="button" class="min-h-11 px-2 text-sm" @click="movePart(index, -1)">Up</button>
-          <button type="button" class="min-h-11 px-2 text-sm" @click="movePart(index, 1)">Down</button>
-          <button type="button" class="min-h-11 px-2 text-sm" @click="spec.parts.splice(index, 1)">Remove</button>
-        </li>
-      </ul>
-      <button type="button" class="mt-2 min-h-11 text-sm text-brand-700" @click="addPart">Add part</button>
-    </div>
-
-    <div>
-      <h2 class="text-sm font-semibold">Modules</h2>
-      <ul class="mt-2 flex flex-col gap-2">
-        <li v-for="(module, index) in spec.modules" :key="module.id" class="flex flex-wrap items-center gap-2">
-          <button type="button" class="min-h-11 flex-1 rounded-sm px-2 text-left text-sm" :class="module.id === moduleId ? 'bg-brand-50' : ''" @click="moduleId = module.id">{{ module.name }}</button>
-          <button type="button" class="min-h-11 px-2 text-sm" @click="moveModule(index, -1)">Up</button>
-          <button type="button" class="min-h-11 px-2 text-sm" @click="moveModule(index, 1)">Down</button>
-          <button type="button" class="min-h-11 px-2 text-sm" @click="spec.modules.splice(index, 1)">Remove</button>
-        </li>
-      </ul>
-      <button type="button" class="mt-2 min-h-11 text-sm text-brand-700" @click="addModule">Add module</button>
+  <PageLoading v-else-if="!spec" label="Opening the course editor" />
+  <section v-else class="flex flex-col gap-6" aria-label="Course editor">
+    <!-- The action bar stays in view under the header, so saving is never a scroll away. -->
+    <div class="sticky top-[6.5rem] z-20 -mx-4 -mt-4 flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-default bg-muted/95 px-4 py-3 backdrop-blur md:-mx-8 md:-mt-8 md:px-8 lg:top-14">
+      <div class="flex min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-1">
+        <p class="truncate text-sm font-semibold text-highlighted">{{ spec.title || 'Untitled course' }}</p>
+        <span class="inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-medium" :class="status.class" role="status">
+          <span class="size-1.5 rounded-full bg-current" aria-hidden="true" />
+          {{ status.label }}
+        </span>
+        <span v-if="lastSaved && !dirty" class="text-xs text-muted">Saved at {{ savedTime.format(lastSaved) }}</span>
+      </div>
+      <div class="flex items-center gap-2">
+        <UDropdownMenu :items="moreActions" :content="{ align: 'end' }">
+          <button type="button" :class="iconButton" aria-label="More course actions" :disabled="busy">
+            <UIcon name="i-lucide-ellipsis" class="size-5" aria-hidden="true" />
+          </button>
+        </UDropdownMenu>
+        <input ref="importInput" type="file" accept="application/json,.json" class="sr-only" tabindex="-1" aria-hidden="true" @change="importFile">
+        <button
+          type="button"
+          class="inline-flex min-h-11 items-center gap-2 rounded-md border border-default bg-default px-3 text-sm font-medium text-highlighted hover:bg-ink-50 disabled:opacity-50 md:min-h-9"
+          :disabled="busy || !dirty"
+          title="Save draft (Ctrl+S)"
+          @click="save('save')"
+        >
+          <UIcon name="i-lucide-save" class="size-4" aria-hidden="true" />
+          Save draft
+        </button>
+        <button
+          type="button"
+          class="inline-flex min-h-11 items-center gap-2 rounded-md bg-accent px-4 text-sm font-medium text-on-accent hover:bg-accent-hover disabled:opacity-50 md:min-h-9"
+          :disabled="busy || (!dirty && !hasDraft)"
+          @click="save('publish')"
+        >
+          <UIcon name="i-lucide-send" class="size-4" aria-hidden="true" />
+          Publish
+        </button>
+      </div>
     </div>
 
-    <div v-if="selected" class="flex flex-col gap-4 border-t border-default pt-4">
-      <label class="flex flex-col gap-1 text-sm">Name<input v-model="selected.name" class="min-h-11 rounded-sm border border-ink-300 px-3"></label>
-      <label class="flex flex-col gap-1 text-sm">Summary<input v-model="selected.summary" class="min-h-11 rounded-sm border border-ink-300 px-3"></label>
-      <label class="flex flex-col gap-1 text-sm">
-        Part
-        <select v-model="selected.part" class="min-h-11 rounded-sm border border-ink-300 px-3">
-          <option v-for="part in spec.parts" :key="part" :value="part">{{ part }}</option>
-        </select>
-      </label>
-      <template v-if="selected.content">
-        <div class="flex flex-wrap gap-2">
-          <button v-for="type in ['text', 'code', 'image', 'video']" :key="type" type="button" class="min-h-11 rounded-sm border border-default px-3 text-sm" @click="addBlock(type as MaterialBlock['type'])">Add {{ type }}</button>
-        </div>
-        <article v-for="(block, index) in selected.content.materials" :key="index" class="flex flex-col gap-2 rounded-sm border border-ink-200 p-3">
-          <div class="flex gap-2">
-            <p class="text-sm font-medium">{{ block.type }}</p>
-            <button type="button" class="min-h-11 px-2 text-sm" @click="moveBlock(index, -1)">Up</button>
-            <button type="button" class="min-h-11 px-2 text-sm" @click="moveBlock(index, 1)">Down</button>
-            <button type="button" class="min-h-11 px-2 text-sm" @click="selected.content!.materials.splice(index, 1)">Remove</button>
-          </div>
-          <textarea v-if="block.type === 'text'" v-model="block.markdown" rows="4" class="w-full rounded-sm border border-ink-300 p-2 text-sm" aria-label="Text" />
-          <textarea v-else-if="block.type === 'code'" v-model="block.code" rows="4" class="w-full rounded-sm border border-ink-300 p-2 font-mono text-sm" aria-label="Code" />
-          <template v-else-if="block.type === 'image'">
-            <input v-model="block.url" class="min-h-11 rounded-sm border border-ink-300 px-3 text-sm" aria-label="Image URL">
-            <input v-model="block.alt" class="min-h-11 rounded-sm border border-ink-300 px-3 text-sm" aria-label="Image description">
-            <label class="inline-flex min-h-11 w-fit cursor-pointer items-center text-sm text-brand-700 underline">
-              Upload image
-              <input type="file" accept="image/jpeg,image/png,image/webp" class="sr-only" :disabled="busy" @change="uploadImage($event, block)">
+    <p v-if="message" role="status" class="-mt-2 text-sm text-emerald-800">{{ message }}</p>
+    <p v-if="errorMessage" role="alert" class="-mt-2 flex items-start gap-2 rounded-md border border-rose-200 bg-rose-50 px-3 py-2 text-sm text-rose-800">
+      <UIcon name="i-lucide-circle-alert" class="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+      {{ errorMessage }}
+    </p>
+
+    <div class="grid items-start gap-6 lg:grid-cols-[18rem_minmax(0,1fr)]">
+      <!-- The outline: course details, then every module in course order under its part. -->
+      <nav class="flex flex-col gap-1 rounded-xl border border-default bg-default p-2 shadow-xs lg:sticky lg:top-[8.5rem] lg:max-h-[calc(100dvh-10rem)] lg:overflow-y-auto" aria-label="Course outline">
+        <button
+          type="button"
+          class="flex min-h-11 items-center gap-2 rounded-md px-3 text-left text-sm font-medium md:min-h-9"
+          :class="!selected ? 'bg-brand-50 text-brand-800' : 'text-ink-700 hover:bg-ink-50'"
+          :aria-current="!selected ? 'step' : undefined"
+          @click="openModule('')"
+        >
+          <UIcon name="i-lucide-settings-2" class="size-4 shrink-0" aria-hidden="true" />
+          Course details
+        </button>
+        <template v-for="item in outline" :key="item.module.id">
+          <p v-if="item.heading !== null" class="mt-3 px-3 pb-1 text-xs font-medium tracking-wide text-ink-500 uppercase [overflow-wrap:anywhere]">
+            {{ item.heading }}<span v-if="item.orphan" class="normal-case text-amber-800"> · not a part</span>
+          </p>
+          <button
+            type="button"
+            class="flex min-h-11 items-center gap-2.5 rounded-md px-3 py-1.5 text-left text-sm md:min-h-9"
+            :class="item.module.id === moduleId ? 'bg-brand-50 font-medium text-brand-800' : 'text-ink-700 hover:bg-ink-50'"
+            :aria-current="item.module.id === moduleId ? 'step' : undefined"
+            @click="openModule(item.module.id, item.module.content ? step : 'details')"
+          >
+            <span class="w-5 shrink-0 text-right text-xs tabular-nums text-ink-500">{{ item.number }}</span>
+            <span class="min-w-0 flex-1 truncate">{{ item.module.name || 'Untitled module' }}</span>
+            <span v-if="!item.module.content" class="shrink-0 text-xs text-ink-500">No content</span>
+            <span
+              v-else-if="item.gaps"
+              class="shrink-0 rounded-full bg-amber-100 px-1.5 text-xs font-medium tabular-nums text-amber-900"
+              :aria-label="`${item.gaps} empty ${item.gaps === 1 ? 'field' : 'fields'}`"
+            >{{ item.gaps }}</span>
+          </button>
+        </template>
+        <button type="button" class="mt-2 flex min-h-11 items-center gap-2 rounded-md px-3 text-sm font-medium text-brand-700 hover:bg-brand-50 md:min-h-9" @click="addModule">
+          <UIcon name="i-lucide-plus" class="size-4" aria-hidden="true" />
+          Add module{{ selected ? ' after this one' : '' }}
+        </button>
+      </nav>
+
+      <div ref="panelTop" class="flex min-w-0 scroll-mt-36 flex-col gap-6">
+        <!-- Course details -->
+        <template v-if="!selected">
+          <header>
+            <p class="text-xs font-medium tracking-wide text-ink-500 uppercase">Course</p>
+            <h2 class="text-xl font-semibold tracking-tight text-highlighted">Course details</h2>
+          </header>
+          <div :class="card">
+            <label :class="labelClass">
+              <span :class="labelText">Course title</span>
+              <input v-model="spec.title" :class="inputClass">
             </label>
-            <img v-if="block.url && !block.url.startsWith('https://example.com/')" :src="block.url" :alt="block.alt" class="max-h-48 w-fit max-w-full rounded-sm border border-ink-200 bg-white p-2">
-          </template>
-          <template v-else>
-            <input v-model="block.url" class="min-h-11 rounded-sm border border-ink-300 px-3 text-sm" aria-label="Video URL">
-            <input v-model="block.title" class="min-h-11 rounded-sm border border-ink-300 px-3 text-sm" aria-label="Video title">
-          </template>
-        </article>
+          </div>
+          <div :class="card">
+            <div>
+              <h3 class="text-base font-semibold text-highlighted">Parts</h3>
+              <p :class="helpText">Parts group modules on the student's roadmap. Renaming a part keeps its modules in it.</p>
+            </div>
+            <ol class="flex flex-col gap-2">
+              <li v-for="(part, index) in spec.parts" :key="`${index}-${part}`" class="flex items-center gap-2">
+                <span class="w-6 shrink-0 text-right text-sm tabular-nums text-ink-500">{{ index + 1 }}</span>
+                <input :value="part" :class="inputClass" :aria-label="`Part ${index + 1} name`" @change="writePartName(index, $event)">
+                <span class="hidden shrink-0 text-xs whitespace-nowrap text-muted sm:inline">{{ modulesInPart(part) }} {{ modulesInPart(part) === 1 ? 'module' : 'modules' }}</span>
+                <button type="button" :class="iconButton" :disabled="index === 0" :aria-label="`Move part ${index + 1} up`" @click="movePart(index, -1)">
+                  <UIcon name="i-lucide-arrow-up" class="size-4" aria-hidden="true" />
+                </button>
+                <button type="button" :class="iconButton" :disabled="index === spec.parts.length - 1" :aria-label="`Move part ${index + 1} down`" @click="movePart(index, 1)">
+                  <UIcon name="i-lucide-arrow-down" class="size-4" aria-hidden="true" />
+                </button>
+                <button
+                  type="button"
+                  :class="iconButton"
+                  :disabled="modulesInPart(part) > 0"
+                  :aria-label="`Remove part ${index + 1}`"
+                  :title="modulesInPart(part) > 0 ? 'Move its modules to another part first' : 'Remove part'"
+                  @click="removePart(index)"
+                >
+                  <UIcon name="i-lucide-trash-2" class="size-4" aria-hidden="true" />
+                </button>
+              </li>
+            </ol>
+            <button type="button" class="inline-flex min-h-11 w-fit items-center gap-2 rounded-md px-2 text-sm font-medium text-brand-700 hover:bg-brand-50 md:min-h-9" @click="addPart">
+              <UIcon name="i-lucide-plus" class="size-4" aria-hidden="true" />
+              Add part
+            </button>
+          </div>
+        </template>
 
-        <div v-for="(rung, index) in selected.content.hintLadder" :key="index">
-          <label class="flex flex-col gap-1 text-sm">
-            Hint {{ index + 1 }}
-            <textarea v-model="selected.content.hintLadder[index]" rows="2" class="w-full rounded-sm border border-ink-300 p-2" />
-          </label>
-        </div>
-        <div v-for="question in selected.content.quiz" :key="question.id" class="flex flex-col gap-2">
-          <label class="text-sm">Quiz question<input v-model="question.prompt" class="mt-1 min-h-11 w-full rounded-sm border border-ink-300 px-3"></label>
-          <fieldset class="flex flex-col gap-2">
-            <legend class="text-sm">Choices (mark the correct one)</legend>
-            <div v-for="(choice, choiceIndex) in question.choices" :key="choiceIndex" class="flex flex-col gap-1">
-              <div class="flex items-center gap-2">
-                <input v-model="question.correctIndex" type="radio" :name="`correct-${question.id}`" :value="choiceIndex" class="size-5" :aria-label="`Choice ${choiceIndex + 1} is correct`">
-                <input v-model="question.choices[choiceIndex]" class="min-h-11 min-w-0 flex-1 rounded-sm border border-ink-300 px-3 text-sm" :aria-label="`Choice ${choiceIndex + 1}`">
-              </div>
-              <label class="text-xs text-ink-600">Feedback for choice {{ choiceIndex + 1 }}
-                <textarea :value="choiceFeedbackFor(question, choiceIndex)" rows="2" class="mt-1 w-full rounded-sm border border-ink-300 p-2 text-sm" :aria-label="`Feedback for choice ${choiceIndex + 1}`" @input="writeChoiceFeedback(question, choiceIndex, $event)" />
+        <!-- One module, a step at a time -->
+        <template v-else>
+          <header class="flex flex-col gap-4">
+            <div>
+              <p class="text-xs font-medium tracking-wide text-ink-500 uppercase">Module {{ selectedIndex + 1 }} of {{ spec.modules.length }} · {{ selected.part }}</p>
+              <h2 class="text-xl font-semibold tracking-tight text-highlighted [overflow-wrap:anywhere]">{{ selected.name || 'Untitled module' }}</h2>
+            </div>
+            <ol v-if="steps.length > 1" class="flex gap-1 overflow-x-auto rounded-xl border border-default bg-default p-1 shadow-xs" aria-label="Module steps">
+              <li v-for="(item, index) in steps" :key="item.key" class="flex-1">
+                <button
+                  type="button"
+                  class="flex min-h-11 w-full items-center justify-center gap-2 rounded-lg px-3 text-sm whitespace-nowrap md:min-h-10"
+                  :class="step === item.key ? 'bg-brand-50 font-medium text-brand-800' : 'text-ink-700 hover:bg-ink-50'"
+                  :aria-current="step === item.key ? 'step' : undefined"
+                  @click="openStep(item.key)"
+                >
+                  <span
+                    class="grid size-5 shrink-0 place-items-center rounded-full text-xs font-semibold tabular-nums"
+                    :class="step === item.key ? 'bg-accent text-on-accent' : gaps?.[item.key] ? 'bg-amber-100 text-amber-900' : 'bg-ink-100 text-ink-700'"
+                  >
+                    <UIcon v-if="gaps && !gaps[item.key] && step !== item.key" name="i-lucide-check" class="size-3" aria-hidden="true" />
+                    <template v-else>{{ index + 1 }}</template>
+                  </span>
+                  {{ item.label }}
+                  <span v-if="gaps?.[item.key]" class="sr-only">, {{ gaps[item.key] }} empty</span>
+                </button>
+              </li>
+            </ol>
+          </header>
+
+          <!-- Details -->
+          <template v-if="step === 'details'">
+            <div :class="card">
+              <label :class="labelClass">
+                <span :class="labelText">Module name</span>
+                <input v-model="selected.name" :class="inputClass">
+              </label>
+              <label :class="labelClass">
+                <span :class="labelText">Summary</span>
+                <span :class="helpText">One line students see on the roadmap.</span>
+                <textarea v-model="selected.summary" rows="2" :class="areaClass" />
+              </label>
+              <label :class="labelClass">
+                <span :class="labelText">Part</span>
+                <select v-model="selected.part" :class="inputClass">
+                  <option v-if="!spec.parts.includes(selected.part)" :value="selected.part" disabled>{{ selected.part }} (not a part)</option>
+                  <option v-for="part in spec.parts" :key="part" :value="part">{{ part }}</option>
+                </select>
               </label>
             </div>
-          </fieldset>
-          <label class="text-sm">Explanation<textarea v-model="question.explanation" rows="2" class="mt-1 w-full rounded-sm border border-ink-300 p-2" /></label>
+            <div :class="card">
+              <div>
+                <h3 class="text-sm font-semibold text-highlighted">Position in the course</h3>
+                <p :class="helpText">Students meet modules in this order.</p>
+              </div>
+              <div class="flex flex-wrap gap-2">
+                <button type="button" class="inline-flex min-h-11 items-center gap-2 rounded-md border border-default px-3 text-sm text-ink-800 hover:bg-ink-50 disabled:opacity-40 md:min-h-9" :disabled="selectedIndex === 0" @click="moveModule(-1)">
+                  <UIcon name="i-lucide-arrow-up" class="size-4" aria-hidden="true" />Move earlier
+                </button>
+                <button type="button" class="inline-flex min-h-11 items-center gap-2 rounded-md border border-default px-3 text-sm text-ink-800 hover:bg-ink-50 disabled:opacity-40 md:min-h-9" :disabled="selectedIndex === spec.modules.length - 1" @click="moveModule(1)">
+                  <UIcon name="i-lucide-arrow-down" class="size-4" aria-hidden="true" />Move later
+                </button>
+                <button type="button" class="inline-flex min-h-11 items-center gap-2 rounded-md px-3 text-sm text-rose-700 hover:bg-rose-50 sm:ml-auto md:min-h-9" @click="removeModule">
+                  <UIcon name="i-lucide-trash-2" class="size-4" aria-hidden="true" />Remove module
+                </button>
+              </div>
+            </div>
+            <p v-if="!selected.content" class="flex items-start gap-2 rounded-md border border-default bg-ink-50 px-3 py-2 text-sm text-ink-700">
+              <UIcon name="i-lucide-lock" class="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+              This module has no study content, so students see it as not available yet. Add content by importing a course spec.
+            </p>
+          </template>
+
+          <!-- Materials -->
+          <template v-else-if="step === 'materials' && selected.content">
+            <p class="-mt-2 max-w-prose text-sm text-muted">What students read before the quiz, top to bottom.</p>
+            <p v-if="!selected.content.materials.length" class="rounded-xl border border-dashed border-ink-300 px-4 py-10 text-center text-sm text-muted">No materials yet. Add the first block below.</p>
+            <article v-for="(block, index) in selected.content.materials" :key="index" :class="card" :aria-label="`Block ${index + 1}: ${blockKind(block.type).label}`">
+              <div class="-mt-1 flex items-center gap-2">
+                <span class="grid size-7 place-items-center rounded-md bg-ink-100 text-ink-700" aria-hidden="true">
+                  <UIcon :name="blockKind(block.type).icon" class="size-4" />
+                </span>
+                <p class="text-sm font-medium text-highlighted">{{ blockKind(block.type).label }}</p>
+                <span class="text-xs text-muted">Block {{ index + 1 }}</span>
+                <div class="ml-auto flex">
+                  <button type="button" :class="iconButton" :disabled="index === 0" :aria-label="`Move block ${index + 1} up`" @click="moveBlock(index, -1)">
+                    <UIcon name="i-lucide-arrow-up" class="size-4" aria-hidden="true" />
+                  </button>
+                  <button type="button" :class="iconButton" :disabled="index === selected.content.materials.length - 1" :aria-label="`Move block ${index + 1} down`" @click="moveBlock(index, 1)">
+                    <UIcon name="i-lucide-arrow-down" class="size-4" aria-hidden="true" />
+                  </button>
+                  <button type="button" :class="iconButton" :aria-label="`Remove block ${index + 1}`" @click="removeBlock(index)">
+                    <UIcon name="i-lucide-trash-2" class="size-4" aria-hidden="true" />
+                  </button>
+                </div>
+              </div>
+              <label v-if="block.type === 'text'" :class="labelClass">
+                <span class="sr-only">Text</span>
+                <span :class="helpText">Markdown: **bold**, `code`, lists and links.</span>
+                <textarea v-model="block.markdown" rows="6" :class="areaClass" placeholder="Write the explanation…" />
+              </label>
+              <label v-else-if="block.type === 'code'" :class="labelClass">
+                <span class="sr-only">Code</span>
+                <textarea v-model="block.code" rows="6" :class="codeClass" spellcheck="false" placeholder="print('Hello')" />
+              </label>
+              <template v-else-if="block.type === 'image'">
+                <div class="grid gap-4 sm:grid-cols-[10rem_minmax(0,1fr)]">
+                  <div class="grid aspect-[4/3] place-items-center overflow-hidden rounded-md border border-default bg-ink-50">
+                    <img v-if="block.url && block.url !== placeholderImageUrl" :src="block.url" :alt="block.alt" class="size-full object-contain">
+                    <UIcon v-else name="i-lucide-image" class="size-8 text-ink-300" aria-hidden="true" />
+                  </div>
+                  <div class="flex flex-col gap-3">
+                    <label :class="labelClass">
+                      <span :class="labelText">Description</span>
+                      <span :class="helpText">Read aloud to students who cannot see the image.</span>
+                      <input v-model="block.alt" :class="inputClass">
+                    </label>
+                    <div class="flex flex-wrap items-end gap-2">
+                      <label class="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-md border border-default px-3 text-sm font-medium text-highlighted focus-within:outline-2 focus-within:outline-brand-600 hover:bg-ink-50 md:min-h-9" :class="busy ? 'pointer-events-none opacity-50' : ''">
+                        <UIcon name="i-lucide-upload" class="size-4" aria-hidden="true" />
+                        Upload image
+                        <input type="file" accept="image/jpeg,image/png,image/webp" class="sr-only" :disabled="busy" @change="uploadImage($event, block)">
+                      </label>
+                      <label class="flex min-w-48 flex-1 flex-col gap-1.5">
+                        <span :class="helpText">or paste an image address</span>
+                        <input :value="block.url === placeholderImageUrl ? '' : block.url" :class="inputClass" placeholder="https://…" aria-label="Image address" @input="block.url = ($event.target as HTMLInputElement).value">
+                      </label>
+                    </div>
+                  </div>
+                </div>
+              </template>
+              <div v-else class="grid gap-3 sm:grid-cols-2">
+                <label :class="labelClass">
+                  <span :class="labelText">Video address</span>
+                  <input v-model="block.url" :class="inputClass" placeholder="https://www.youtube.com/watch?v=…">
+                </label>
+                <label :class="labelClass">
+                  <span :class="labelText">Title</span>
+                  <input v-model="block.title" :class="inputClass">
+                </label>
+              </div>
+            </article>
+            <div class="flex flex-wrap items-center gap-2 rounded-xl border border-dashed border-ink-300 p-3">
+              <span class="px-1 text-sm text-muted">Add a block</span>
+              <button
+                v-for="kind in blockKinds"
+                :key="kind.type"
+                type="button"
+                class="inline-flex min-h-11 items-center gap-2 rounded-md border border-default bg-default px-3 text-sm font-medium text-ink-800 hover:border-brand-300 hover:bg-brand-50 md:min-h-9"
+                @click="addBlock(kind.type)"
+              >
+                <UIcon :name="kind.icon" class="size-4 text-ink-500" aria-hidden="true" />
+                {{ kind.label }}
+              </button>
+            </div>
+          </template>
+
+          <!-- Quiz -->
+          <template v-else-if="step === 'quiz' && selected.content">
+            <p class="-mt-2 max-w-prose text-sm text-muted">Three questions with four choices each. Pick the correct choice with its radio button.</p>
+            <fieldset v-for="(question, questionIndex) in selected.content.quiz" :key="question.id" :class="card">
+              <legend class="sr-only">Question {{ questionIndex + 1 }}</legend>
+              <label :class="labelClass">
+                <span :class="labelText">Question {{ questionIndex + 1 }}</span>
+                <textarea v-model="question.prompt" rows="2" :class="areaClass" />
+              </label>
+              <div class="flex flex-col gap-2" role="radiogroup" :aria-label="`Correct choice for question ${questionIndex + 1}`">
+                <div
+                  v-for="(choice, choiceIndex) in question.choices"
+                  :key="choiceIndex"
+                  class="rounded-lg border p-2"
+                  :class="question.correctIndex === choiceIndex ? 'border-emerald-300 bg-emerald-50' : 'border-default'"
+                >
+                  <div class="flex items-center gap-2">
+                    <label class="flex min-h-11 shrink-0 cursor-pointer items-center gap-2 px-1 md:min-h-9">
+                      <input v-model="question.correctIndex" type="radio" :name="`correct-${question.id}`" :value="choiceIndex" class="size-4 accent-emerald-700" :aria-label="`Choice ${choiceIndex + 1} is correct`">
+                      <span class="w-4 text-sm font-medium text-ink-700" aria-hidden="true">{{ 'ABCD'[choiceIndex] }}</span>
+                    </label>
+                    <input v-model="question.choices[choiceIndex]" :class="inputClass" :aria-label="`Choice ${choiceIndex + 1}`">
+                    <span v-if="question.correctIndex === choiceIndex" class="hidden shrink-0 text-xs font-medium text-emerald-800 sm:inline">Correct</span>
+                  </div>
+                  <details class="group ml-9 mt-1" :open="Boolean(choiceFeedbackFor(question, choiceIndex))">
+                    <summary class="inline-flex min-h-8 cursor-pointer list-none items-center gap-1 text-xs text-ink-600 hover:text-highlighted">
+                      <UIcon name="i-lucide-chevron-right" class="size-3.5 transition-transform group-open:rotate-90" aria-hidden="true" />
+                      Feedback if chosen{{ choiceFeedbackFor(question, choiceIndex) ? '' : ' (optional)' }}
+                    </summary>
+                    <textarea :value="choiceFeedbackFor(question, choiceIndex)" rows="2" :class="`${areaClass} mt-1`" :aria-label="`Feedback for choice ${choiceIndex + 1}`" @input="writeChoiceFeedback(question, choiceIndex, $event)" />
+                  </details>
+                </div>
+              </div>
+              <label :class="labelClass">
+                <span :class="labelText">Explanation</span>
+                <span :class="helpText">Shown after the student answers.</span>
+                <textarea v-model="question.explanation" rows="2" :class="areaClass" />
+              </label>
+            </fieldset>
+          </template>
+
+          <!-- Exercises -->
+          <template v-else-if="step === 'exercises' && selected.content">
+            <p class="-mt-2 max-w-prose text-sm text-muted">Each exercise is checked by three tests. The reference solution is for staff and is never sent to students.</p>
+            <article v-for="(exercise, exerciseIndex) in selected.content.exercises" :key="exercise.id" :class="card" :aria-label="`Exercise ${exerciseIndex + 1}`">
+              <label :class="labelClass">
+                <span :class="labelText">Exercise {{ exerciseIndex + 1 }} title</span>
+                <input v-model="exercise.title" :class="inputClass">
+              </label>
+              <label :class="labelClass">
+                <span :class="labelText">Statement</span>
+                <textarea v-model="exercise.statement" rows="4" :class="areaClass" />
+              </label>
+              <div class="grid gap-4 xl:grid-cols-2">
+                <label :class="labelClass">
+                  <span :class="labelText">Starter code</span>
+                  <textarea v-model="exercise.starterCode" rows="6" :class="codeClass" spellcheck="false" />
+                </label>
+                <label :class="labelClass">
+                  <span :class="labelText">Reference solution <span class="font-normal text-muted">· staff only</span></span>
+                  <textarea v-model="exercise.referenceSolution" rows="6" :class="codeClass" spellcheck="false" />
+                </label>
+              </div>
+              <div class="flex flex-col gap-2">
+                <p :class="labelText">Tests</p>
+                <div v-for="(test, testIndex) in exercise.tests" :key="testIndex" class="flex flex-col gap-2 rounded-lg border border-default bg-ink-50 p-3">
+                  <p class="text-sm text-ink-800">
+                    <span class="font-medium">{{ test.name }}</span>
+                    <span class="text-muted"> checks </span><code class="rounded-sm bg-default px-1 font-mono text-xs">{{ test.expression }}</code>
+                    <span class="text-muted"> is </span><code class="rounded-sm bg-default px-1 font-mono text-xs">{{ test.expected }}</code>
+                  </p>
+                  <label :class="labelClass">
+                    <span :class="helpText">Feedback when this test fails (optional)</span>
+                    <textarea :value="test.feedback ?? ''" rows="2" :class="areaClass" :aria-label="`Feedback for test ${testIndex + 1}`" @input="writeTestFeedback(test, $event)" />
+                  </label>
+                </div>
+              </div>
+            </article>
+          </template>
+
+          <!-- Hints -->
+          <template v-else-if="step === 'hints' && selected.content">
+            <p class="-mt-2 max-w-prose text-sm text-muted">Three hints a stuck student unlocks one at a time, each giving a little more away.</p>
+            <div :class="card">
+              <label v-for="(rung, index) in selected.content.hintLadder" :key="index" :class="labelClass">
+                <span :class="labelText">Hint {{ index + 1 }} <span class="font-normal text-muted">· {{ hintLabels[index] }}</span></span>
+                <textarea v-model="selected.content.hintLadder[index]" rows="3" :class="areaClass" />
+              </label>
+            </div>
+          </template>
+        </template>
+
+        <!-- Back and Next walk the steps, then on through the modules. -->
+        <div class="flex items-center justify-between gap-3 border-t border-default pt-4">
+          <button
+            v-if="previous"
+            type="button"
+            class="inline-flex min-h-11 max-w-[50%] items-center gap-2 rounded-md px-3 text-sm text-ink-700 hover:bg-ink-100 md:min-h-9"
+            @click="previous.go"
+          >
+            <UIcon name="i-lucide-arrow-left" class="size-4 shrink-0" aria-hidden="true" />
+            <span class="truncate">{{ previous.label }}</span>
+          </button>
+          <span v-else />
+          <button
+            v-if="next"
+            type="button"
+            class="inline-flex min-h-11 max-w-[60%] items-center gap-2 rounded-md border border-default bg-default px-4 text-sm font-medium text-highlighted shadow-xs hover:border-brand-300 hover:bg-brand-50 md:min-h-9"
+            @click="next.go"
+          >
+            <span class="truncate">Next: {{ next.label }}</span>
+            <UIcon name="i-lucide-arrow-right" class="size-4 shrink-0" aria-hidden="true" />
+          </button>
+          <p v-else class="text-sm text-muted">End of the course. Save, then publish when you are ready.</p>
         </div>
-        <div v-for="exercise in selected.content.exercises" :key="exercise.id" class="flex flex-col gap-2">
-          <label class="text-sm">Exercise<input v-model="exercise.title" class="mt-1 min-h-11 w-full rounded-sm border border-ink-300 px-3"></label>
-          <textarea v-model="exercise.statement" rows="3" class="w-full rounded-sm border border-ink-300 p-2 text-sm" :aria-label="`Statement for ${exercise.title}`" />
-          <textarea v-model="exercise.starterCode" rows="3" class="w-full rounded-sm border border-ink-300 p-2 font-mono text-sm" :aria-label="`Starter code for ${exercise.title}`" />
-          <textarea v-model="exercise.referenceSolution" rows="3" class="w-full rounded-sm border border-ink-300 p-2 font-mono text-sm" :aria-label="`Reference solution for ${exercise.title}`" />
-          <div v-for="(test, testIndex) in exercise.tests" :key="testIndex" class="flex flex-col gap-1 rounded-sm border border-ink-200 p-2">
-            <p class="text-xs text-ink-600">Test {{ testIndex + 1 }}: {{ test.name }} checks <code>{{ test.expression }}</code> is <code>{{ test.expected }}</code></p>
-            <label class="text-sm">Feedback for test {{ testIndex + 1 }}
-              <textarea :value="test.feedback ?? ''" rows="2" class="mt-1 w-full rounded-sm border border-ink-300 p-2" :aria-label="`Feedback for test ${testIndex + 1}`" @input="writeTestFeedback(test, $event)" />
-            </label>
-          </div>
-        </div>
-      </template>
-      <p v-else class="text-sm text-ink-500">This module has no study content, so it stays closed as not available.</p>
+      </div>
     </div>
   </section>
 </template>
