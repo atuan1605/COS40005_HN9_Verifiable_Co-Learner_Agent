@@ -5,7 +5,8 @@ import type { AnsweredQuizResult, SubmissionCheck, TeacherContext } from './cont
 import { moveKey, scopedMoveTypes, type Move } from './moves'
 import { roleTable } from './role-table'
 import { planStepTitle } from '../learning-plan'
-import { weakSpotFor } from '../learning-pattern'
+import { weakSpotFor, type FailureProvenance } from '../learning-pattern'
+import type { RecurringMistakeStanding } from '../co-learner'
 import { asData, dataRule } from './student-data'
 import { submissionCheckForResult } from './submission-feedback'
 
@@ -20,6 +21,10 @@ const teacherScopedMoves = roleTable.teacher.filter(move => scopedMoveTypes.incl
 // A learning plan is asked for on its own when a module opens, so it is not
 // among the moves the everyday proposing instructions offer.
 const teacherProposeMoves = roleTable.teacher.filter(move => move !== 'propose_plan')
+
+// The only words the propose prompt and its instructions use for these two standings.
+const provisionalWording = 'a possibility, not a diagnosis'
+const notACurrentDifficulty = 'not a current difficulty'
 
 // What each agent is told, and what it is shown. Plain strings: nothing here knows which provider
 // or SDK carries them to a language model.
@@ -36,6 +41,7 @@ export const teacherProposeInstructions = [
   'Propose revise_plan, with the steps of the new plan, only when that section lists a trigger, and use only ids the prompt lists.',
   'Propose continue_plan to check in on the current step of the plan, for example when the student has been quiet.',
   'Propose a review_mistakes step, with an empty ref, only when the prompt shows this module as a weak spot.',
+  `A provisional weak-spot failure or Recurring mistake is ${provisionalWording}. A resolved Recurring mistake is ${notACurrentDifficulty}. State a Recurring mistake only when the prompt lists it. When the prompt says nothing about Recurring mistakes, do not state any.`,
   'When the Planning brief lists a finding a step rests on, give that step a reason: a short sentence in the student\'s words, and the id of that finding. Use only finding ids the prompt lists.',
   'While the student has written an approach and not yet run or submitted code, let them try it: propose continue_plan, not a hint or a correction.',
   'Propose explain_mistake only when this turn carries a verified mistake: a failed test in the code the student just submitted, or the wrong quiz answer they just made. Earlier work, or a classmate\'s diagnosis on its own, does not count. Quote the lecturer\'s feedback shown for that test or choice when the prompt has it, and never invent feedback.',
@@ -224,6 +230,39 @@ function answeredQuiz(context: TeacherContext): AnsweredQuizResult[] {
   })
 }
 
+function provenanceLabel(provenance: FailureProvenance): string {
+  return provenance === 'provisional' ? `provisional (${provisionalWording})` : 'verified'
+}
+
+function standingLabel(standing: RecurringMistakeStanding): string {
+  if (standing === 'provisional') return `provisional (${provisionalWording})`
+  if (standing === 'resolved') return `resolved (${notACurrentDifficulty})`
+  return 'verified'
+}
+
+// Propose only. Render, plan and reading stay free of these lines, and an unavailable Recurring-mistakes
+// read says nothing about them so the Teacher cannot fill the gap in.
+function proposeLearningStateLines(context: TeacherContext): string[] {
+  const lines: string[] = []
+  const failures = context.learning.weakSpotFailures
+  if (failures) {
+    lines.push('Weak-spot failures (module, target, time, provenance): '
+      + (failures.length
+        ? failures.map(failure =>
+            `${failure.moduleId}, ${targetLabel(failure.target)}, ${failure.time}, ${provenanceLabel(failure.provenance)}`).join('; ')
+        : 'none'))
+  }
+  if (!context.learning.recurringMistakesUnavailable && context.learning.recurringMistakes) {
+    const mistakes = context.learning.recurringMistakes
+    lines.push('Recurring mistakes (module, kind, standing, targets, first seen, last seen): '
+      + (mistakes.length
+        ? mistakes.map(mistake =>
+            `${mistake.moduleId}, ${mistake.kind}, ${standingLabel(mistake.standing)}, on ${mistake.targets.map(targetLabel).join(' and ')}, first seen ${mistake.firstSeen}, last seen ${mistake.lastSeen}`).join('; ')
+        : 'none'))
+  }
+  return lines.length ? ['', ...lines] : []
+}
+
 function learningPatternLines(context: TeacherContext): string[] {
   const pattern = context.learning.learningPattern
   const none = 'none'
@@ -325,6 +364,7 @@ export function teacherPrompt(context: TeacherContext, move?: Move): string {
     '',
     ...hintLadderLines(context.hintLadder, move),
     ...learningPatternLines(context),
+    ...(move ? [] : proposeLearningStateLines(context)),
     ...planningBriefLines(context),
     ...planLines(context, move),
     ...studySuggestionLines(context),

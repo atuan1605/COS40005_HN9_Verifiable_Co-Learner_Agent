@@ -88,7 +88,9 @@ two, so the two views never count differently.
 - The Teacher's context carries the whole pattern; the Teacher's propose prompt has a `Learning
   pattern` section naming each weak spot (module, unresolved count, last seen, and the exercise or
   question each sits on), the recurring errors, the attempts per exercise,
-  the hint rungs per module and the seconds on materials per module.
+  the hint rungs per module and the seconds on materials per module. That section is shared with the
+  plan prompt and the render prompt. The propose prompt alone then names each weak-spot failure's
+  provenance, from `weakSpotFailures`, outside that section.
 - The VerifyShield's snapshot carries whether the placed module is a weak spot (`moduleWeakSpot`), so
   a plan may review that module's mistakes.
 - The plan reads the same weak spots: while the module is a weak spot and the plan's latest revision
