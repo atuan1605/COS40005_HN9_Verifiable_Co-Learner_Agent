@@ -160,6 +160,22 @@ describe('mastery estimator', () => {
     expect(masteryOf(estimated, 'getting_started')).toBeGreaterThanOrEqual(masteryParameters.prior)
   })
 
+  it('counts a wrong first answer and its retries until one is right, and none after', () => {
+    const question = (allPassed: boolean): Observation => ({ moduleId: 'getting_started', kind: 'quiz_answer', questionId: 'print-text', allPassed })
+    const rightOnRetry = estimateMastery([question(false), question(true)], moduleIds, masteryParameters)
+    const thenMore = estimateMastery([question(false), question(true), question(true), question(false)], moduleIds, masteryParameters)
+    const firstWrongOnly = estimateMastery([question(false)], moduleIds, masteryParameters)
+
+    expect(masteryOf(rightOnRetry, 'getting_started')).toBeGreaterThan(masteryOf(firstWrongOnly, 'getting_started'))
+    expect(masteryOf(thenMore, 'getting_started')).toBe(masteryOf(rightOnRetry, 'getting_started'))
+  })
+
+  it('ignores a second right answer to a question already answered right', () => {
+    const once = estimateMastery(quizPasses(1), moduleIds, masteryParameters)
+    const twice = estimateMastery([...quizPasses(1), ...quizPasses(1)], moduleIds, masteryParameters)
+    expect(masteryOf(twice, 'getting_started')).toBe(masteryOf(once, 'getting_started'))
+  })
+
   it('never moves mastery down from one observation to the next', () => {
     const ledger: Observation[] = [
       { kind: 'submission', moduleId: 'getting_started', exerciseId: 'say_hello', allPassed: true },
@@ -290,7 +306,7 @@ function quizPasses(count: number): Observation[] {
   const questionIds = ['print-text', 'comment-line', 'program-steps']
   return Array.from({ length: count }, (_, index) => ({
     moduleId: 'getting_started',
-    kind: 'quiz_answer', questionId: questionIds[index % questionIds.length]!,
+    kind: 'quiz_answer', questionId: questionIds[index] ?? `question-${index}`,
     allPassed: true,
   }))
 }

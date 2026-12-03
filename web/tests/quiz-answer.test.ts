@@ -36,16 +36,23 @@ describe('quiz answer in Learn mode', () => {
     expect(third.courseRoadmap[1]?.state).toBe('closed')
   })
 
-  it('marks a wrong answer and shows the correct choice and explanation', async () => {
+  it('marks a wrong answer without revealing the correct choice or explanation, and offers a retry', async () => {
     const store = memoryStore()
     const quiz: QuizAnswerStore = createMemoryQuizAnswerStore()
 
     const state = await handleTurn(answer({ questionId: 'print-text', choice: 0 }), store, undefined, { quizAnswers: quiz })
 
+    expect(questionOf(state, 'print-text').result).toMatchObject({ choice: 0, correctIndex: null, correct: false, explanation: null })
+    expect(questionOf(state, 'print-text').canPractise).toBe(true)
+  })
+
+  it('shows the correct choice and explanation once a right answer is given', async () => {
+    const state = await handleTurn(answer({ questionId: 'print-text', choice: 1 }), memoryStore(), undefined, { quizAnswers: createMemoryQuizAnswerStore() })
+
     expect(questionOf(state, 'print-text').result).toEqual({
-      choice: 0,
+      choice: 1,
       correctIndex: 1,
-      correct: false,
+      correct: true,
       explanation: 'Quotes make Hello literal text. print() displays that text.',
     })
   })

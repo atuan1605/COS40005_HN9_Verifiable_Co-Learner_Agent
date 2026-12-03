@@ -1,10 +1,14 @@
 import { createClient } from '@supabase/supabase-js'
-import { quizObservation, type QuizAnswerRow, type QuizAnswerStore, type RecordedQuizAnswer } from './quiz-answer-store'
+import { byTime, quizObservation, type QuizAnswerRow, type QuizAnswerStore, type RecordedQuizAnswer } from './quiz-answer-store'
 
 const selected = 'recorded_at, student_id, module_id, question_id, choice, correct'
 
 // Postgres raises this on a unique-constraint violation.
 const uniqueViolation = '23505'
+// PostgREST answers this for a table it does not know. Until the quiz_retries
+// migration is applied (the schema push runs after the deploy starts), the
+// store reads no retries and writes none, rather than failing every quiz view.
+const missingTable = 'PGRST205'
 
 // Scoped to one course: it reads and writes only that course's rows.
 export function createSupabaseQuizAnswerStore(options: {
@@ -32,21 +36,50 @@ export function createSupabaseQuizAnswerStore(options: {
     return presentQuizAnswer(result.data)
   }
 
+  async function allRows(table: 'quiz_answers' | 'quiz_retries', studentId: string) {
+    const rows: QuizAnswerRow[] = []
+    const pageSize = 500
+    for (let offset = 0; ; offset += pageSize) {
+      const result = await supabase.from(table).select(selected)
+        .eq('student_id', studentId)
+        .eq('course_id', options.courseId)
+        .order('recorded_at', { ascending: true })
+        .order('id', { ascending: true })
+        .range(offset, offset + pageSize - 1)
+      if (result.error?.code === missingTable && table === 'quiz_retries') return rows
+      if (result.error) throw new Error(result.error.message)
+      rows.push(...result.data.map(presentQuizAnswer))
+      if (result.data.length < pageSize) return rows
+    }
+  }
+
   return {
     async observationsForStudent(studentId) {
-      const observations = []
-      const pageSize = 500
-      for (let offset = 0; ; offset += pageSize) {
-        const result = await supabase.from('quiz_answers').select(selected)
-          .eq('student_id', studentId)
-          .eq('course_id', options.courseId)
-          .order('recorded_at', { ascending: true })
-          .order('id', { ascending: true })
-          .range(offset, offset + pageSize - 1)
-        if (result.error) throw new Error(result.error.message)
-        observations.push(...result.data.map(row => quizObservation(presentQuizAnswer(row))))
-        if (result.data.length < pageSize) return observations
+      const [answers, retries] = await Promise.all([allRows('quiz_answers', studentId), allRows('quiz_retries', studentId)])
+      return byTime([...answers, ...retries]).map(quizObservation)
+    },
+    async recordRetry(retry) {
+      const first = await supabase.from('quiz_answers').select('correct')
+        .eq('student_id', retry.studentId).eq('course_id', options.courseId)
+        .eq('module_id', retry.moduleId).eq('question_id', retry.questionId)
+        .maybeSingle()
+      if (first.error) throw new Error(first.error.message)
+      if (!first.data || first.data.correct) return { stored: false }
+      const result = await supabase.from('quiz_retries').insert({
+        student_id: retry.studentId,
+        course_id: options.courseId,
+        module_id: retry.moduleId,
+        question_id: retry.questionId,
+        choice: retry.choice,
+        correct: retry.correct,
+        event_id: retry.eventId,
+      })
+      // A resent event, or a second right retry, meets a unique index: nothing more is written.
+      if (result.error) {
+        if (result.error.code === uniqueViolation || result.error.code === missingTable) return { stored: false }
+        throw new Error(result.error.message)
       }
+      return { stored: true }
     },
     async record(answer): Promise<RecordedQuizAnswer> {
       const result = await supabase
@@ -81,7 +114,21 @@ export function createSupabaseQuizAnswerStore(options: {
         .order('recorded_at', { ascending: true })
         .order('id', { ascending: true })
       if (result.error) throw new Error(result.error.message)
-      return (result.data ?? []).map(presentQuizAnswer)
+      const retries = await supabase.from('quiz_retries').select(selected)
+        .eq('student_id', studentId)
+        .eq('course_id', options.courseId)
+        .eq('module_id', moduleId)
+        .order('recorded_at', { ascending: true })
+        .order('id', { ascending: true })
+      if (retries.error && retries.error.code !== missingTable) throw new Error(retries.error.message)
+      const retryRows = retries.data ?? []
+      return (result.data ?? []).map((row) => {
+        const latest = retryRows.filter(item => item.question_id === row.question_id).at(-1)
+        return {
+          ...presentQuizAnswer(row),
+          ...(latest ? { retry: { time: latest.recorded_at, choice: latest.choice, correct: latest.correct } } : {}),
+        }
+      })
     },
   }
 }

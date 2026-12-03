@@ -58,14 +58,17 @@ export interface CurrentExercise {
   tests: readonly [ExerciseCheck, ExerciseCheck, ExerciseCheck]
 }
 
-// The marking of a quiz question the student has answered: their choice, the
-// correct choice and the explanation. An unanswered question never carries any
-// of this, so the correct choice does not reach the client before the answer.
+// The marking of a quiz question the student has answered: their latest choice,
+// whether it is right, and, once a choice is right, the correct choice and the
+// explanation. A question answered only wrongly so far carries neither, so the
+// student can retry it for mastery without the answer in front of them
+// (ADR 0019); it carries the lecturer's feedback on the choice instead.
 export interface QuizResult {
   choice: number
-  correctIndex: 0 | 1 | 2 | 3
+  correctIndex: 0 | 1 | 2 | 3 | null
   correct: boolean
-  explanation: string
+  explanation: string | null
+  feedback?: string
 }
 
 export interface QuizQuestionView {
@@ -74,6 +77,7 @@ export interface QuizQuestionView {
   choices: readonly [string, string, string, string]
   // null until the student answers this question.
   result: QuizResult | null
+  // Set while the question has been answered only wrongly: it can be retried.
   canPractise?: boolean
 }
 
