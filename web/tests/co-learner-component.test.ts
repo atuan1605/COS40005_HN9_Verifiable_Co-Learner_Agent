@@ -290,6 +290,7 @@ describe('Co-learner Learning context', () => {
     expect(context.learningPattern.weakSpots).toContainEqual(expect.objectContaining({ moduleId }))
     expect(context.earlierMessageAnalyses).toEqual([chats[1]!.analysis, chats[0]!.analysis])
     expect(context.earlierQuizAnswers).toEqual([{
+      questionId: question.id,
       prompt: question.prompt,
       choice: 0,
       correctIndex: question.correctIndex,
@@ -365,5 +366,62 @@ describe('Co-learner Learning context', () => {
     finally {
       vi.useRealTimers()
     }
+  })
+
+  it('matches earlier quiz answers by question id when two questions share a prompt', async () => {
+    const twinCourse = structuredClone(pythonCourse)
+    const twinModule = twinCourse.studyModules.find(module => module.id === moduleId)!
+    const [first, second, third] = twinModule.quiz
+    second!.prompt = first!.prompt
+    third!.prompt = first!.prompt
+    const quizAnswers = createMemoryQuizAnswerStore()
+    await quizAnswers.record({ studentId, moduleId, questionId: second!.id, choice: 1, correct: false })
+    await quizAnswers.record({ studentId, moduleId, questionId: first!.id, choice: 2, correct: true })
+
+    const context = await learningContext(scope, { course: twinCourse, sources: { quizAnswers } })
+
+    expect(context.earlierQuizAnswers.map(answer => [answer.questionId, answer.choice, answer.correctIndex])).toEqual([
+      [first!.id, 2, first!.correctIndex],
+      [second!.id, 1, second!.correctIndex],
+    ])
+    expect(context.earlierQuizAnswers.some(answer => answer.questionId === third!.id)).toBe(false)
+  })
+
+  it('tags each failure behind a weak spot verified or provisional by its source', async () => {
+    const submissions = createMemorySubmissionStore()
+    await storedSubmission(submissions)
+    const quizAnswers = createMemoryQuizAnswerStore()
+    await quizAnswers.record({ studentId, moduleId, questionId: question.id, choice: 0, correct: false })
+    const chats = [checkedChat('message-1', '2020-01-01T10:00:00.000Z')]
+
+    const context = await learningContext(scope, {
+      course: pythonCourse,
+      sources: { submissions, quizAnswers, analysisRuns: analysisRunsWith(chats) },
+    })
+
+    const spot = context.learningPattern.weakSpots.find(item => item.moduleId === moduleId)!
+    expect(spot.count).toBe(3)
+    const failures = context.weakSpotFailures ?? []
+    expect(failures).toHaveLength(spot.count)
+    expect(failures).toContainEqual(expect.objectContaining({ target: { kind: 'exercise', id: exercise.id }, time: '2020-01-01T10:00:00.000Z', provenance: 'provisional' }))
+    expect(failures.filter(failure => failure.provenance === 'verified').map(failure => failure.target.kind).sort()).toEqual(['exercise', 'question'])
+    expect(context.contractVersion).toBe(1)
+  })
+
+  it('tags no failures from another student or another course', async () => {
+    const submissions = createMemorySubmissionStore()
+    await storedSubmission(submissions, 'other-student')
+    await storedSubmission(submissions, 'other-student')
+    const quizAnswers = createMemoryQuizAnswerStore()
+    await quizAnswers.record({ studentId: 'other-student', moduleId, questionId: question.id, choice: 0, correct: false })
+    const analysisRuns = analysisRunsWith([])
+    const otherCourse = vi.fn(async (ownerId: string, ownerCourseId: string) =>
+      ownerCourseId === courseId ? [] : [checkedChat('m', '2026-12-01T10:00:00.000Z'), checkedChat('n', '2026-12-02T10:00:00.000Z')])
+    analysisRuns.checkedChat = otherCourse
+
+    const context = await learningContext(scope, { course: pythonCourse, sources: { submissions, quizAnswers, analysisRuns } })
+
+    expect(context.weakSpotFailures).toEqual([])
+    expect(context.learningPattern.weakSpots).toEqual([])
   })
 })

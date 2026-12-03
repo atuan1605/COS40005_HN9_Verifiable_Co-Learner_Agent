@@ -111,8 +111,10 @@ whether to call the tool. The student model retains all computation and storage 
 
 **Learning context for a turn** returns everything the Teacher should be told about the student's records, as
 contract version 1: the whole-course learning pattern; up to three recent checked analyses of the student's messages
-on this exercise, newest first; the module's earlier answered Quiz questions in the Teacher's answered-quiz shape;
-this turn's Mistake analysis, or an unavailable marker; and the Planning brief when the turn writes one. It reads the
+on this exercise, newest first; the module's earlier answered Quiz questions in the Teacher's answered-quiz shape,
+each with its question id so the Teacher matches them to the course by id, never by prompt text; the optional
+`weakSpotFailures`, each unresolved failure behind a weak spot tagged `verified` (a failed Submission or wrong Quiz
+answer) or `provisional` (a failed Run or a checked student message), which no prompt renders yet; this turn's Mistake analysis, or an unavailable marker; and the Planning brief when the turn writes one. It reads the
 records at the start of the turn, with no cache and no state version, and takes the scope the server bound, so no
 model chooses the student, course, module or exercise. The chat message analysed this turn and the Quiz question
 answered this turn are left out of the earlier records, and each caller merges this turn's answer on the Teacher's
@@ -186,7 +188,9 @@ Type-only dependencies are permitted, matching the dashed arrows in this view.
   evidence kinds each give a checked analysis, a run row and a decision; a timeout and a block; evidence from another
   student, course, module or exercise refused; a chat message with no mistakes; one brief finding per record; the
   version 1 Learning context for a student with failures, Quiz answers and checked messages, with another student's
-  records kept out, this turn's Quiz answer and message left out, and no earlier analyses after the read limit.
+  records kept out, this turn's Quiz answer and message left out, and no earlier analyses after the read limit; two
+  Quiz questions with the same wording each matched to their own answer by id; and the provenance tags of weak-spot
+  failures, with another student's and another course's records tagging nothing.
   `submission-analysis-turn.test.ts`, `run-quiz-analysis-turn.test.ts` and `chat-analysis-turn.test.ts` drive the same
   operations through the turn handler; `planning-brief.test.ts` covers the builder alone.
 
