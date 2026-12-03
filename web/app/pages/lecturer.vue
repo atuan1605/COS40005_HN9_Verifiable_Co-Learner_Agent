@@ -20,8 +20,6 @@ definePageMeta({ middleware: 'signed-in' })
 // page) is the URL's query, so a reload, the back button and a shared link land on it.
 const route = useRoute()
 const router = useRouter()
-const paneLabel = computed(() => lecturerTabs.find(tab => tab.key === pane.value)!.label)
-useHead({ title: () => `${paneLabel.value} · Lecturer` })
 
 const { data, error, status, refresh } = useFetch<LecturerResponse>('/api/lecturer', {
   key: 'lecturer-courses',
@@ -34,6 +32,9 @@ const urlPlace = computed(() => readLecturerPlace(route.query, moduleIds.value))
 const pane = computed(() => urlPlace.value.tab)
 // The Course editor and Preview load a course of their own; the other tabs read the response.
 const readsCourses = computed(() => pane.value !== 'editor' && pane.value !== 'preview')
+// Declared after `pane`: the server resolves the title while setup runs.
+const paneLabel = computed(() => lecturerTabs.find(tab => tab.key === pane.value)!.label)
+useHead({ title: () => `${paneLabel.value} · Lecturer` })
 
 // One set of filters for the Students and Insights tabs, so switching between them keeps them.
 // They and the chosen module and page follow the URL, and write back to it.
