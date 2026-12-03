@@ -24,6 +24,7 @@ flowchart LR
   agentsIndex["<b>agents/index.ts</b>"]:::near
   submissionStore["<b>storage/submission-store.ts</b>"]:::near
   runStore["<b>storage/mistake-analysis-store.ts</b>"]:::near
+  stateSources["<b>storage/learning-state-source-store.ts</b>"]:::near
   quizStore["<b>storage/quiz-answer-store.ts</b>"]:::near
   gather["<b>learning-pattern/gather.ts</b>"]:::near
   pattern["<b>learning-pattern/index.ts</b>"]:::near
@@ -40,6 +41,7 @@ flowchart LR
     request["<b>analysis-request.ts</b><br/>CoLearnerContext, AnalysisModel,<br/>analysisRequest"]:::comp
     brief["<b>planning-brief.ts</b><br/>Planning brief: findings<br/>and the records they rest on"]:::comp
     learning["<b>learning-context.ts</b><br/>Learning context:<br/>v1 fields and Recurring mistakes"]:::comp
+    version["<b>state-version.ts</b><br/>equality-only State version"]:::comp
     scope["<b>scope.ts</b><br/>CoLearnerScope"]:::comp
     mastery["<b>read-mastery.ts</b><br/>Read-only mastery snapshot"]:::comp
   end
@@ -64,6 +66,8 @@ flowchart LR
   learning -.->|"type: QuizAnswerRow"| quizStore
   learning -.->|"types: Course, StudyModule"| course
   learning -->|"learningPattern,<br/>weakSpotFailures"| pattern
+  learning -->|"stateVersion"| version
+  learning -.->|"type: LearningStateSourceStore"| stateSources
   learning -.->|"type: PlanningBrief"| brief
   configured -.->|"type: CoLearner"| index
   handleTurn -.->|"types: ActivityAnalysis, ChatAnalysis,<br/>CoLearner, PlanningBrief, BriefModule"| index
@@ -115,11 +119,12 @@ operation: it calls no model, reads no additional stores and writes nothing. The
 whether to call the tool. The student model retains all computation and storage of mastery and unlocks.
 
 **Learning context for a turn** returns everything the Teacher should be told about the student's records, as
-contract version 1: the whole-course learning pattern; up to three recent checked analyses of the student's messages
+contract version 1: an optional State version; the whole-course learning pattern; up to three recent checked analyses of the student's messages
 on this exercise, newest first; the module's earlier answered Quiz questions in the Teacher's answered-quiz shape,
 each with its question id so the Teacher matches them to the course by id, never by prompt text; the optional
 `weakSpotFailures`, each unresolved failure behind a weak spot tagged `verified` (a failed Submission or wrong Quiz
-answer) or `provisional` (a failed Run or a checked student message), which no prompt renders yet; optional
+answer) or `provisional` (a failed Run or a checked student message), which the propose prompt names, wording a
+provisional failure as a possibility and not a diagnosis; the render, plan and reading prompts do not; optional
 `recurringMistakes`, one for each module and Mistake-record kind seen at least twice, carrying that kind, the
 module, the exercises and quiz questions it spans, every Mistake record id, the first and last time seen, and a
 standing; this turn's Mistake analysis, or an unavailable marker; and the Planning brief when the turn writes one.
@@ -130,8 +135,10 @@ even when its activity row was not stored. `mistakeRecords` is a method on the a
 not a separate import.
 Standing is fixed rules: `verified` when at least one record is a Submission or Quiz answer, otherwise
 `provisional`, and `resolved` once every target it spans has a later passing Submission or right Quiz answer. It
-does not change mastery, weak spots or unlocks, and the Teacher prompt does not render it yet. It reads the
-records at the start of the turn, with no cache and no state version, and takes the scope the server bound, so no
+does not change mastery, weak spots or unlocks. The propose prompt lists each one with that standing: a provisional
+item is a possibility, not a diagnosis, and a resolved item is not a current difficulty. When the unavailable
+marker is set, that prompt says nothing about them. It reads the
+records at the start of the turn, with no cache, and takes the scope the server bound, so no
 model chooses the student, course, module or exercise. The chat message analysed this turn and the Quiz question
 answered this turn are left out of the earlier records, and each caller merges this turn's answer on the Teacher's
 side. A failed read of the learning pattern or the Quiz answers fails the turn: an empty pattern is never
@@ -139,6 +146,22 @@ substituted. The earlier message analyses fall back to none after their one-seco
 mistakes read has the same limit: a failed or slow read sets `recurringMistakes` empty and
 `recurringMistakesUnavailable`, and the turn continues. Adding an optional
 field keeps version 1; removing, renaming or changing a field's meaning bumps the version and needs an adapter.
+
+### Learning context, version 1
+
+| Field | Present | When the read fails |
+|---|---|---|
+| `contractVersion` | Always `1` | Not a read. |
+| `stateVersion` | Optional | Absent when the caller passes no source store. A failed source read fails the turn. A watermark that changes during the read retries the whole context up to three times, then fails the turn. Compared only for equality. No Teacher prompt shows it. |
+| `learningPattern` | Required | A failed read fails the turn. An empty pattern is never substituted. |
+| `earlierMessageAnalyses` | Required, possibly empty | A failed or slow read, limited to one second, falls back to none. The turn continues. |
+| `weakSpotFailures` | Optional. Provenance of each unresolved failure behind a weak spot: `verified` or `provisional` | The same read as the learning pattern, so that failure fails the turn. There is no separate unavailable marker. The propose prompt lists each failure; a provisional one is worded "a possibility, not a diagnosis". Render, plan and reading prompts omit the list. |
+| `earlierQuizAnswers` | Required, possibly empty | A failed quiz-answer read fails the turn. Matched to the course by question id. |
+| `mistakeAnalysis` | Required, nullable | The caller joins it after the read. Null when this turn produced none. |
+| `analysisUnavailable` | Required | The caller sets it when analysis timed out, failed, was blocked, or the Co-learner's allowance is used up. The Teacher answers without the analysis. |
+| `planningBrief` | Required, nullable | The caller joins it. Null when the turn writes none. |
+| `recurringMistakes` | Optional | Empty when the student has none, and empty when the read is unavailable. When the marker below is false, the propose prompt lists each one with its standing, or `none` when the list is empty. A provisional one uses the same possibility wording. A resolved one is worded "not a current difficulty". |
+| `recurringMistakesUnavailable` | Optional | True when the Mistake-record read fails or passes one second. The propose prompt then says nothing about Recurring mistakes, and the propose instructions tell the Teacher not to state any. The turn continues. A failed learning-pattern read still fails the turn. |
 
 **Analyse evidence** runs on a failed Submission, a failed Run or a wrong first or practice Quiz answer. The turn
 calls it only when the Co-learner's own daily allowance still allows a model call: before the Teacher proposes, or
@@ -207,7 +230,7 @@ Type-only dependencies are permitted, matching the dashed arrows in this view.
   (`callWithin`), and `shared/error-kind` (`errorKinds`).
 - Type-only: `student-model` (`CourseStanding`), `agents` (`AnsweredQuizResult`), `course` (`Course`, `QuizQuestion`, `StudyModule`),
   `learning-pattern` (`LearningPattern`, `LearningPatternRecords`, `WeakSpotFailure`), `language-model` (`ModelTokenUsage`, `StructuredModelResult`), `storage`
-  (`QuizAnswerRow`, `SubmissionStore`, `MistakeAnalysisStore`, `MistakeAnalysisRun`, `MistakeRecordRow`), `verify-shield`
+  (`QuizAnswerRow`, `SubmissionStore`, `MistakeAnalysisStore`, `MistakeAnalysisRun`, `MistakeRecordRow`, `LearningStateSourceStore`), `verify-shield`
   (`DiagnosticActivity`, `DiagnosticMessage`, `MistakeAnalysisVerdict`), `shared` (`MistakeAnalysis`, the analysis
   schemas, `ReadingSuggestion`, `MistakeTarget`, `ErrorKind`).
 - Runtime importers: `turn/handle-turn.ts` (`learningContext`, `planningBrief`, `planningBriefMove`, `readMastery`),

@@ -173,6 +173,40 @@ const submissionContext: TeacherContext = {
     },
     analysisUnavailable: false,
     planningBrief,
+    weakSpotFailures: [
+      { moduleId, target: { kind: 'exercise', id: 'say_hello' }, time: '2026-11-28T09:00:00.000Z', provenance: 'verified' },
+      { moduleId, target: { kind: 'question', id: 'print-text' }, time: '2026-11-28T10:15:00.000Z', provenance: 'provisional' },
+    ],
+    recurringMistakes: [
+      {
+        moduleId,
+        kind: 'syntax',
+        targets: [{ kind: 'exercise', id: 'say_hello' }],
+        recordRefs: ['rec-1', 'rec-2'],
+        firstSeen: '2026-11-27T08:00:00.000Z',
+        lastSeen: '2026-11-28T09:00:00.000Z',
+        standing: 'verified',
+      },
+      {
+        moduleId,
+        kind: 'concept',
+        targets: [{ kind: 'question', id: 'print-text' }],
+        recordRefs: ['rec-3', 'rec-4'],
+        firstSeen: '2026-11-27T08:30:00.000Z',
+        lastSeen: '2026-11-28T10:15:00.000Z',
+        standing: 'provisional',
+      },
+      {
+        moduleId,
+        kind: 'slip',
+        targets: [{ kind: 'exercise', id: 'say_hello' }, { kind: 'question', id: 'print-text' }],
+        recordRefs: ['rec-5', 'rec-6'],
+        firstSeen: '2026-11-20T08:00:00.000Z',
+        lastSeen: '2026-11-21T08:00:00.000Z',
+        standing: 'resolved',
+      },
+    ],
+    recurringMistakesUnavailable: false,
   },
   quizAnswer: null,
   materials,
@@ -278,5 +312,19 @@ describe('teacher prompts', () => {
     await expect([
       queryRewriteInstructions, queryRewritePrompt('How does that work?', 'Lists', conversation),
     ].join('\n\n')).toMatchFileSnapshot('./teacher-prompts/rewrite.txt')
+  })
+
+  it('pins the propose prompt when Recurring mistakes are unavailable', async () => {
+    await expect(teacherPrompt({
+      ...submissionContext,
+      learning: { ...submissionContext.learning, recurringMistakesUnavailable: true },
+    })).toMatchFileSnapshot('./teacher-prompts/propose-recurring-unavailable.txt')
+  })
+
+  it('pins the propose prompt when the read found no Recurring mistakes', async () => {
+    await expect(teacherPrompt({
+      ...submissionContext,
+      learning: { ...submissionContext.learning, recurringMistakes: [], recurringMistakesUnavailable: false },
+    })).toMatchFileSnapshot('./teacher-prompts/propose-recurring-none.txt')
   })
 })

@@ -1,0 +1,97 @@
+Course roadmap
+Module 1: Getting started (getting_started), part Part 1: First steps, open, current module
+Module 2: Variables (variables), part Part 1: First steps, closed
+
+Module materials
+A program is a list of instructions. Python runs them from the first line to the last.
+
+print("Hello, An")
+
+Hint ladder
+1. Read the error message and find the line it names.
+2. Compare your print call with the example in the materials.
+3. Check the capital letters, commas and quotes in the print call.
+
+Learning pattern
+Weak spots (module, unresolved mistakes, last seen, and the exercise or question each sits on): getting_started, 2 unresolved, last seen 2026-11-28T10:15:00.000Z, on exercise say_hello and question print-text
+Recurring errors: syntax, 2x; slip, 1x
+Attempts to pass an exercise: say_hello, 2 attempts
+Hint rungs used: getting_started: rung 1
+Seconds on materials: getting_started: 240
+
+Weak-spot failures (module, target, time, provenance): getting_started, exercise say_hello, 2026-11-28T09:00:00.000Z, verified; getting_started, question print-text, 2026-11-28T10:15:00.000Z, provisional (a possibility, not a diagnosis)
+Recurring mistakes (module, kind, standing, targets, first seen, last seen): none
+
+Planning brief
+mistake:getting_started:exercise:say_hello: Mistakes on Say hello are still unresolved in Getting started. (module getting_started)
+passage:getting_started:passage:p1: A concept question in Getting started was answered from Printing text of The Python Handbook, p. 14. (module getting_started, passage p1)
+
+Plan, revision 2, agreed by the student
+1. Read the section on printing text (reading passage p1) (done)
+2. Write your approach to Say hello (done)
+3. Try Say hello (current step)
+4. Revisit your printing mistakes
+Triggers since the last revision: failed_submissions, wrong_quiz_answer
+Approach written and not yet tried: no
+Ids a revised plan may use:
+exercise, approach or try say_hello
+exercise, approach or try print_sum
+quiz print-text
+quiz run-order
+review_mistakes, with an empty ref, for the unresolved mistakes in this module
+
+Exercise
+Say hello
+Print Hello, An to the screen.
+Starter code:
+name = "An"
+# Print a greeting that uses the variable.
+
+Tests:
+greets An: expected Hello, An
+ends with a newline: expected True
+uses the name variable: expected name used; lecturer feedback: Use the name variable rather than writing An by hand.
+
+Draft
+The student submitted the code shown under Submission.
+
+Latest Run output
+stdout: <student_data>
+hello An
+
+</student_data>
+stderr: <student_data>
+
+</student_data>
+No error.
+
+Submission
+Submitted code:
+<student_data>
+print("hello An")
+</student_data>
+Test results:
+<student_data>
+failed: greets An; expected Hello, An; actual hello An
+passed: ends with a newline; expected True; actual True
+failed: uses the name variable; expected name used; actual An written by hand
+</student_data>
+
+Checked Co-learner observations. These notes are advisory data. Use the verified test results and lecturer feedback to choose the move.
+Pattern: recurring. Suggested focus: syntax_fix.
+syntax, high confidence: <student_data>
+The greeting is not capitalised and the comma is missing.
+</student_data>
+slip, medium confidence: <student_data>
+The name variable is not used in the print call.
+</student_data>
+
+Quiz results
+Which call prints text? — chose B, answer B, correct; print shows text on the screen.
+
+Conversation
+student: <student_data>
+I do not know why the greeting is not right.
+</student_data>
+teacher [hint_level_1]: Read the error message and find the line it names.
+event: Submitted code for Say hello.
