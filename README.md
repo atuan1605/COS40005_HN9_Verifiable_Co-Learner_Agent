@@ -93,6 +93,14 @@ Apply the supplementary documents migration to your configured Supabase project,
 
 The development server starts without supplementary material and logs a warning when the index is missing. PDF bookmarks or larger visible headings supply section names. Markdown and text have no page number. A failed replacement clears the document's previous passages. The command locks the local corpus while it indexes and records the result.
 
+For the authorized research path, a manifest document may declare `"access": {"moduleId": "loops", "studentVisible": true}`.
+The document owner must classify the entire file accurately: split a file covering different access scopes before
+assigning a module. Reference solutions or restricted teaching material must use `studentVisible: false`.
+Missing access metadata grants no access on this path, and a locked module is excluded before ranking. The existing
+course-only search remains unchanged until the Agentic research rollout enables the authorized path. Re-ingest
+classified documents to populate the access columns; old on-disk passages stay unclassified. Ingest adds the local
+index columns without removing other documents. No Supabase schema change is required for these local permissions.
+
 ## Checking your setup
 
 ```bash

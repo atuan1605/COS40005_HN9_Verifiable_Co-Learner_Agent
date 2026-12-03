@@ -15,6 +15,7 @@ const manifestSchema = z.object({
     courseId: nonEmpty,
     title: nonEmpty,
     authors: z.array(nonEmpty),
+    access: z.object({ moduleId: nonEmpty, studentVisible: z.boolean() }).strict().optional(),
     file: nonEmpty,
   })).min(1),
 })

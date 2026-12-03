@@ -1,4 +1,5 @@
 export { createLocalPassageSearch, hasLocalCorpus, ragDirectory } from './local'
 export { createMemoryPassageSearch } from './memory'
+export { createAuthorizedPassageSearch } from './access'
 export { ingestDocuments, type DocumentRecord } from './ingest'
-export type { Passage, PassageContent, PassageSearch, SupplementaryDocument } from './types'
+export type { AuthorizedPassageSearch, Passage, PassageAccess, PassageAccessScope, PassageContent, PassageSearch, SupplementaryDocument } from './types'
