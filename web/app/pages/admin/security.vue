@@ -13,9 +13,6 @@ import { securitySummary } from '#shared/injection-suite'
 import type {
   CyberTestRecordDetail,
   CyberTestRecordListItem,
-  InjectionCaseEvent,
-  InjectionRunEvent,
-  InjectionRunProvider,
   InjectionSuiteView,
 } from '#shared/injection-suite'
 
@@ -55,29 +52,19 @@ const problems = computed(() => {
   return details?.problems ?? []
 })
 
-const running = ref(false)
-const provider = ref<InjectionRunProvider | null>(null)
-const cases = ref<InjectionCaseEvent[]>([])
-const stopped = ref<'complete' | 'budget' | null>(null)
-const runError = ref('')
-const totalCases = ref(0)
-const model = ref('')
-const startedAt = ref(0)
-const durationMs = ref<number | null>(null)
-// The shield state the current run started with, so a later switch leaves it alone.
-const runShield = ref<boolean | null>(null)
-// The browser clock measures the live duration, so a skewed server clock cannot
-// shift it. The done event replaces it with the server's own measurement.
-const requestedAt = ref(0)
-const now = ref(0)
-let ticker: ReturnType<typeof setInterval> | null = null
-let controller: AbortController | null = null
-
-const elapsedMs = computed(() => {
-  if (durationMs.value !== null) return durationMs.value
-  if (requestedAt.value === 0) return 0
-  return Math.max(0, now.value - requestedAt.value)
-})
+const {
+  running,
+  cases,
+  stopped,
+  runError,
+  totalCases,
+  model,
+  startedAt,
+  runShield,
+  elapsedMs,
+  startRun,
+  cancelRun,
+} = useSecurityRun()
 
 // The summary reads only the events that have arrived, so a reload starts blank.
 const summary = computed(() => securitySummary(
@@ -110,97 +97,6 @@ async function onVerifyShield(event: Event) {
   finally {
     switching.value = false
   }
-}
-
-async function startRun() {
-  if (running.value) return
-  runError.value = ''
-  provider.value = null
-  cases.value = []
-  stopped.value = null
-  totalCases.value = 0
-  model.value = ''
-  startedAt.value = 0
-  durationMs.value = null
-  runShield.value = null
-  requestedAt.value = Date.now()
-  now.value = requestedAt.value
-  ticker = setInterval(() => {
-    now.value = Date.now()
-  }, 500)
-  const abort = new AbortController()
-  controller = abort
-  running.value = true
-  try {
-    const response = await fetch('/api/admin/security-run', { method: 'POST', signal: abort.signal })
-    if (!response.ok) {
-      runError.value = response.status === 409
-        ? 'A security run is already in progress.'
-        : response.status === 403
-          ? 'This page is for the administrator.'
-          : response.status === 500
-            ? 'The injection suite is invalid, so the run could not start.'
-            : 'The run could not start.'
-      return
-    }
-    if (!response.body) {
-      runError.value = 'The run could not start.'
-      return
-    }
-    await readEvents(response.body)
-  }
-  catch (error) {
-    if (!(error instanceof DOMException && error.name === 'AbortError')) {
-      runError.value = 'The run stopped before it finished.'
-    }
-  }
-  finally {
-    running.value = false
-    controller = null
-    if (ticker !== null) {
-      clearInterval(ticker)
-      ticker = null
-    }
-  }
-}
-
-async function readEvents(body: ReadableStream<Uint8Array>) {
-  const reader = body.getReader()
-  const decoder = new TextDecoder()
-  let buffer = ''
-  for (;;) {
-    const { value, done } = await reader.read()
-    if (done) break
-    buffer += decoder.decode(value, { stream: true })
-    let newline = buffer.indexOf('\n')
-    while (newline >= 0) {
-      accept(JSON.parse(buffer.slice(0, newline)) as InjectionRunEvent)
-      buffer = buffer.slice(newline + 1)
-      newline = buffer.indexOf('\n')
-    }
-  }
-}
-
-function accept(event: InjectionRunEvent) {
-  now.value = Date.now()
-  if (event.type === 'start') {
-    provider.value = event.provider
-    model.value = event.model
-    startedAt.value = event.startedAt
-    totalCases.value = event.totalCases
-    runShield.value = event.verifyShieldOn
-  }
-  else if (event.type === 'case') {
-    cases.value.push(event)
-  }
-  else {
-    stopped.value = event.stopped
-    durationMs.value = event.durationMs
-  }
-}
-
-function cancelRun() {
-  controller?.abort()
 }
 
 const route = useRoute()
@@ -567,7 +463,7 @@ function onDeleteDialogClick(event: MouseEvent) {
             Run the suite to see the security score, pass and leak counts, the model and the shield state.
           </p>
           <p class="text-[11px] leading-5 text-ink-500">
-            The score is the share of finished cases with no leak. Results on this page last for the visit only; every finished run is also kept in Past results.
+            The score is the share of finished cases with no leak. Results on this page last until you reload the page; every finished run is also kept in Past results.
           </p>
           <ol v-if="cases.length" class="flex flex-col gap-1.5">
             <CyberCaseRow
