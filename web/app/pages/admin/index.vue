@@ -6,7 +6,7 @@ import AdminLoadFailed from '~/components/admin/AdminLoadFailed.vue'
 import AdminPageTitle from '~/components/admin/AdminPageTitle.vue'
 import TablePager from '~/components/admin/TablePager.vue'
 import VerdictDrawer from '~/components/admin/VerdictDrawer.vue'
-import { agentText, searchFailedText, chainBreakDetail, chainBreakTitle, filterDecisions, studentNumberText, type AdminPayload, type DecisionFilters, type DecisionView } from '~/admin/decisions'
+import { agentText, averageMasteryText, masterySentence, searchFailedText, chainBreakDetail, chainBreakTitle, filterDecisions, studentNumberText, type AdminPayload, type DecisionFilters, type DecisionView } from '~/admin/decisions'
 import { clockText, dayText } from '~/admin/time'
 import { usePager } from '~/admin/pager'
 import type { DecisionAgent } from '#shared/turn'
@@ -132,12 +132,6 @@ function agentTone(decision: DecisionView): string {
   if (decision.agent === 'teacher') return 'bg-brand-50 text-brand-700'
   if (decision.agent === 'co_learner') return 'bg-amber-50 text-amber-800'
   return 'bg-ink-100 text-ink-600'
-}
-
-function averageMastery(decision: DecisionView): string {
-  if (!decision.masteries.length) return '—'
-  const sum = decision.masteries.reduce((total, item) => total + item.mastery, 0)
-  return (sum / decision.masteries.length).toFixed(2)
 }
 
 // How the decisions on screen split by verdict, for the tiles above the table.
@@ -519,10 +513,14 @@ const tileBars = { allow: 'bg-emerald-500', downgrade: 'bg-amber-500', block: 'b
                     :data-mastered="item.mastery >= decision.masteryThreshold || undefined"
                   ><i :style="{ height: `${Math.max(item.mastery, 0.04) * 100}%` }" /></span>
                 </span>
-                <span class="text-right text-xs text-muted">
+                <span
+                  class="text-right text-xs text-muted"
+                  aria-hidden="true"
+                >
                   <span class="font-medium text-highlighted tabular-nums">{{ decision.unlockedModuleIds.length }}/{{ decision.masteries.length }}</span> unlocked
-                  · avg <span class="tabular-nums">{{ averageMastery(decision) }}</span>
+                  · avg <span class="tabular-nums">{{ averageMasteryText(decision) }}</span>
                 </span>
+                <span class="sr-only">{{ masterySentence(decision) }}</span>
               </span>
               <span class="flex w-full items-center justify-between gap-3 border-t border-dashed border-default pt-2.5 text-xs text-muted">
                 <span class="flex min-w-0 gap-3 font-mono">
@@ -536,6 +534,21 @@ const tileBars = { allow: 'bg-emerald-500', downgrade: 'bg-amber-500', block: 'b
                 <span class="shrink-0">Shield {{ decision.verifyShieldOn ? 'on' : 'off' }}</span>
               </span>
             </button>
+            <!-- Outside the card's button, so using them never opens the rule checks. -->
+            <div class="flex flex-wrap gap-2 px-4 pb-4">
+              <CopyIdButton
+                :value="decision.studentId"
+                label="student ID"
+                text="Copy ID"
+              />
+              <button
+                type="button"
+                class="admin-button secondary"
+                @click="onlyStudent(decision.studentId)"
+              >
+                Show only this student
+              </button>
+            </div>
           </li>
         </ul>
         <div class="hidden overflow-x-auto md:block">
@@ -689,7 +702,7 @@ const tileBars = { allow: 'bg-emerald-500', downgrade: 'bg-amber-500', block: 'b
                     </div>
                     <span class="text-xs whitespace-nowrap text-muted">
                       <span class="font-medium text-highlighted tabular-nums">{{ decision.unlockedModuleIds.length }}/{{ decision.masteries.length }}</span> unlocked
-                      · avg <span class="tabular-nums">{{ averageMastery(decision) }}</span>
+                      · avg <span class="tabular-nums">{{ averageMasteryText(decision) }}</span>
                     </span>
                     <ul class="sr-only">
                       <li
