@@ -76,6 +76,11 @@ export function moveKey(move: Move): string {
 }
 
 // The Teacher's reading suggestion: one passage id of this turn's retrieval, or null.
+// Up to three standalone search queries for the supplementary documents.
+export const queryRewriteSchema = z.object({
+  proposal: z.union([z.null(), z.object({ queries: z.array(z.string().trim().min(1).max(200)).min(1).max(3) })]),
+})
+
 export const readingSuggestionSchema = z.object({
   proposal: z.union([z.null(), z.object({ passageId: z.string().min(1) })]),
 })

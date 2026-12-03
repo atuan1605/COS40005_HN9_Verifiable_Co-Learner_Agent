@@ -86,6 +86,23 @@ export const teacherReadingInstructions = [
   dataRule,
 ].join(' ')
 
+export const queryRewriteInstructions = [
+  'You are the Co-learner in a first-year Python course, searching supplementary documents for the student.',
+  'The student\'s question found no passage as written.',
+  'Rewrite it into up to three short, standalone search queries in English, best first.',
+  'Resolve words such as "it" or "that" from the conversation, name the Python concept, and add likely terms the documents would use.',
+  'Return null if the question is not about a Python concept.',
+  dataRule,
+].join(' ')
+
+// The question to rewrite, with the module and recent conversation that give it meaning.
+export function queryRewritePrompt(message: string, moduleName: string, conversation: TeacherContext['conversation']): string {
+  return [
+    `Module: ${moduleName}`, '', 'Conversation', ...formatConversation(conversation.slice(-4)),
+    '', 'Question to rewrite', asData(message),
+  ].join('\n')
+}
+
 // The passages and the reply they were used for, for the reading suggestion.
 export function teacherReadingPrompt(context: TeacherContext, reply: string): string {
   return [

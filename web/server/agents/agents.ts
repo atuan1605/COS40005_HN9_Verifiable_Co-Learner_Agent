@@ -30,4 +30,7 @@ export interface Teacher extends Agent<TeacherContext, TurnTools> {
 export interface Agents {
   teacher: Teacher
   coLearner?: CoLearner
+  // Rewrites a question that found no passage into search queries, from the
+  // conversation. Absent, retrieval rewrites by rule only.
+  rewriteQuery?: (message: string, moduleName: string, conversation: TeacherContext['conversation']) => Promise<string[]>
 }
