@@ -5,6 +5,8 @@ import { RunStopped, type PythonRunner, type RunResult, type TestReport } from '
 import BusySpinner from '../BusySpinner.vue'
 import InlineText from './InlineText.vue'
 import PythonEditor from './PythonEditor.vue'
+import { phoneMediaQuery } from '~/workspace/phone-panel'
+import { runOutputScroll } from '~/workspace/run-output'
 
 const props = defineProps<{
   moduleId: string
@@ -59,6 +61,19 @@ watch(draft, (code) => {
 
 watch(draft, code => emit('draft', code), { immediate: true })
 watch(outcome, result => emit('run', result))
+
+// A finished Run brings its output into view on a phone.
+const runOutput = ref<HTMLElement | null>(null)
+watch(outcome, async (result) => {
+  if (!result) return
+  const scroll = runOutputScroll({
+    isPhone: window.matchMedia(phoneMediaQuery).matches,
+    reducedMotion: window.matchMedia('(prefers-reduced-motion: reduce)').matches,
+  })
+  if (!scroll) return
+  await nextTick()
+  runOutput.value?.scrollIntoView(scroll)
+})
 
 function practiceRunInProgress(): boolean {
   return action.value === 'run' && (status.value === 'loading' || status.value === 'running')
@@ -249,11 +264,11 @@ function onStop() {
     >
       <p
         id="exercise-statement"
-        class="font-mono text-[11px] leading-[16.5px] text-ink-400 uppercase"
+        class="font-mono text-[11px] max-md:text-xs leading-[16.5px] text-ink-400 uppercase"
       >
         Problem statement
       </p>
-      <p class="text-[13px] leading-5 text-ink-700">
+      <p class="text-[13px] max-md:text-sm leading-5 text-ink-700">
         <InlineText
           :text="exercise.statement"
           code-style="statement"
@@ -276,7 +291,7 @@ function onStop() {
     </div>
 
     <!-- On phones Run and Submit stay pinned to the bottom while the student scrolls. -->
-    <div class="flex gap-2 max-md:sticky max-md:bottom-0 max-md:z-10 max-md:-mx-4 max-md:border-t max-md:border-ink-200 max-md:bg-paper/95 max-md:px-4 max-md:py-2 max-md:backdrop-blur max-md:[&>*]:flex-1 max-md:[&>*]:justify-center">
+    <div data-practice-actions class="flex gap-2 max-md:sticky max-md:bottom-0 max-md:z-10 max-md:-mx-4 max-md:border-t max-md:border-ink-200 max-md:bg-paper/95 max-md:px-4 max-md:py-2 max-md:backdrop-blur max-md:[&>*]:flex-1 max-md:[&>*]:justify-center">
       <UButton
         label="Run"
         color="neutral"
@@ -340,7 +355,8 @@ function onStop() {
 
       <div
         v-if="outcome"
-        class="space-y-3"
+        ref="runOutput"
+        class="scroll-mb-20 space-y-3"
       >
         <div>
           <h3 class="text-sm font-medium">

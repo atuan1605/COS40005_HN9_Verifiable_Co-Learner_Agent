@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { QuizQuestionView } from '#shared/turn'
-import { quizProgress, quizProgressText } from '../app/workspace/quiz-progress'
+import { quizCheck, quizProgress, quizProgressText } from '../app/workspace/quiz-progress'
 
 function question(id: string, result: 'right' | 'wrong' | null): QuizQuestionView {
   return {
@@ -40,5 +40,23 @@ describe('quiz progress', () => {
       { text: '1 to retry', tone: 'retry' },
       { text: '1 not tried', tone: 'plain' },
     ])
+  })
+})
+
+describe('quiz check', () => {
+  it('records nothing until an answer is chosen', () => {
+    expect(quizCheck(question('q1', null), null, false)).toBeNull()
+  })
+
+  it('records the chosen answer of an unanswered question', () => {
+    expect(quizCheck(question('q1', null), 2, false)).toEqual({ questionId: 'q1', choice: 2, practice: false })
+  })
+
+  it('records nothing for an answered question that is not being retried', () => {
+    expect(quizCheck(question('q1', 'wrong'), 1, false)).toBeNull()
+  })
+
+  it('records a retry of a wrong answer as practice', () => {
+    expect(quizCheck(question('q1', 'wrong'), 1, true)).toEqual({ questionId: 'q1', choice: 1, practice: true })
   })
 })

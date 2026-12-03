@@ -38,6 +38,11 @@ flowchart LR
     drafts["<b>drafts/store.ts</b><br/>createDraftStore, draftAfterSwitch"]:::comp
     arr["<b>mindmap/arrangement.ts</b><br/>Legacy import and canvas maths"]:::comp
     layout["<b>workspace/layout.ts</b><br/>Study and Mindmap layout ids"]:::comp
+    phonePanel["<b>workspace/phone-panel.ts</b><br/>phonePanelAfter"]:::comp
+    panelTabs["<b>workspace/panel-tabs.ts</b><br/>tabAfterKey"]:::comp
+    runOutput["<b>workspace/run-output.ts</b><br/>runOutputScroll"]:::comp
+    messageBox["<b>workspace/message-box.ts</b><br/>messageBoxKeyAction, messageBoxHeight"]:::comp
+    askButtonH["<b>workspace/ask-button.ts</b><br/>askButtonPlace"]:::comp
     md["<b>workspace/chat-markdown.ts</b><br/>parseChatMarkdown"]:::comp
     messageStyle["<b>workspace/message-style.ts</b><br/>Message classes by author"]:::comp
     dates["<b>workspace/conversation-dates.ts</b><br/>dateMessages"]:::comp
@@ -59,6 +64,13 @@ flowchart LR
   practice -->|"createDraftStore,<br/>draftAfterSwitch"| drafts
   canvas -->|"createArrangementStore, ..."| arr
   index -->|"resolveWorkspaceLayout, ..."| layout
+  index -->|"phonePanelAfter, phoneMediaQuery"| phonePanel
+  practice -->|"phoneMediaQuery"| phonePanel
+  canvas -->|"phoneMediaQuery"| phonePanel
+  index -->|"tabAfterKey"| panelTabs
+  practice -->|"runOutputScroll"| runOutput
+  chatPanel -->|"messageBoxKeyAction, ..."| messageBox
+  index -->|"askButtonPlace"| askButtonH
   mwlayout -->|"resolveWorkspaceLayout, ..."| layout
   chatmd -->|"parseChatMarkdown"| md
   chatPanel -->|"bubbleClass, ..."| messageStyle
@@ -106,6 +118,11 @@ flowchart LR
 | `drafts/store.ts` | Per-student, per-exercise draft code; `draftAfterSwitch` saves the draft being left and returns the one entered (or the starter code). | The storage object passed in; `PracticePanel` passes `localStorage`. |
 | `mindmap/arrangement.ts` | Where each module card sits on the canvas, zoom and pan maths, connectors, collision avoidance, and `readLegacyArrangement`. | Reads the legacy keys by student and size class from `localStorage` for one-time import. The account arrangement lives on the server. |
 | `workspace/layout.ts` | The two layouts (`study`, `mindmap`), the cookie name and options, and `resolveWorkspaceLayout` (query first, then cookie, then `study`). Old values `map` and `roadmap` open Mindmap. `ide` opens Study. | Cookie `workspace-layout`, set by `pages/index.vue`. |
+| `workspace/phone-panel.ts` | The phone panel rules: `phonePanelAfter` takes whether the screen is a phone (below 48rem), the Study panel showing (`working` or `conversation`), whether the "Teacher replied" notice is raised, and an event (`quote-asked`, `teacher-replied`, `submission-sent`, `quiz-answered`, `conversation-opened`), and returns the panel to show and the notice state. It also exports `phoneMediaQuery`, the one phone breakpoint the page, `PracticePanel.vue` and `MindmapCanvas.vue` match. A Quote shows the Conversation; a Teacher reply raises the notice unless the Conversation shows; a Submission or a Quiz answer keeps the panel; opening the Conversation clears the notice. Off a phone nothing switches and nothing is raised. Mindmap panels are not its concern. | None; `pages/index.vue` holds the panel and the notice. |
+| `workspace/message-box.ts` | The Conversation's message box: `messageBoxKeyAction` decides whether Enter sends (fine pointer) or adds a line (coarse pointer, Shift, or composing), and the box grows to five lines (`messageBoxHeight`, `messageBoxEnterKeyHint`). | None; `ConversationPanel.vue` reads the pointer. |
+| `workspace/ask-button.ts` | `askButtonPlace` puts the computer's Ask button just below a selection (above it when there is no room), clamped inside the viewport by the button's measured size. | None; `pages/index.vue` measures the button. |
+| `workspace/panel-tabs.ts` | `tabAfterKey` takes a key, the selected panel tab's index and the tab count, and returns the tab to move to: Left and Right wrap, Home and End go to the ends, other keys return `null`. | None; `pages/index.vue` focuses and opens the tab. |
+| `workspace/run-output.ts` | `runOutputScroll` takes whether the screen is a phone and whether reduced motion is preferred, and returns the `scrollIntoView` options that bring a finished Run's output into view: smooth, or instant under reduced motion; `null` off a phone. | None; `PracticePanel.vue` scrolls. |
 | `workspace/chat-markdown.ts` | Parses the Markdown subset into a node tree (paragraphs, inline code, bold, italic, lists, fenced code); never produces HTML; tolerant of half-streamed text. A heading in a reply stays bold text. Materials pass `{ headings: true }`, and that tree has a heading node. | None. |
 | `workspace/message-style.ts` | The classes and portraits of a message by author, shared by `ConversationPanel` and the staff conversation page. | None. |
 | `workspace/conversation-dates.ts` | The day separator and time of each message, in a given time zone (the browser's by default). | None. |
@@ -126,8 +143,8 @@ flowchart LR
 ## Verified imports
 
 - Imports from this repo: type-only, `mindmap/arrangement.ts` (`RoadmapModule` from `shared/turn`), `security/run-state.ts` (`InjectionCaseEvent`, `InjectionRunEvent` and `InjectionRunProvider` from `shared/injection-suite`) and `lecturer/course-insights.ts` (`errorKinds` from `shared/error-kind` at runtime; `shared/campus`, `shared/lecturer`, `moduleStateOf` from `lecturer/course-overview.ts` and `currentModule` from `lecturer/student-filters.ts`, which also uses `progressGroupOf`, which imports `shared/lecturer` and `shared/turn`). `composables/useSecurityRun.ts` imports the reducer from `security/run-state` and `InjectionRunEvent` from `shared/injection-suite` (type). The other files import nothing from this repo. `activity/record.ts` calls `$fetch`, which Nuxt provides.
-- Importers: `drafts/store` by `pages/index.vue`, `PracticePanel.vue`, `draft-store.test.ts`; `mindmap/arrangement` by `MindmapCanvas.vue`, `mindmap-arrangement.test.ts`; `workspace/layout` by `pages/index.vue`, `middleware/workspace-layout.ts`; `workspace/message-style` and `workspace/conversation-dates` by `ConversationPanel.vue` and `pages/review/conversation.vue`; `workspace/chat-markdown` by `ChatMarkdown.vue` and `ChatInline.vue` (type), `chat-markdown.test.ts`; `sign-in/intro` by `pages/sign-in.vue`, `sign-in-intro.test.ts`; `activity/record` by `pages/index.vue`, `pages/sign-in.vue` and `pages/sign-up.vue`; `staff/time-text` by `pages/review/[studentNumber].vue`, `ConversationList.vue`, `LearningPlanCard.vue`, `LatestActivityTable.vue` and `CoLearnerRunsTable.vue`; `staff/co-learner-run-text` by `CoLearnerRunsTable.vue`, `pages/admin/agents.vue`, `co-learner-run-text.test.ts`; `review/activity-pages` by `LatestActivityTable.vue`, `activity-pages.test.ts`; `lecturer/course-insights` by `CourseInsightsPanel.vue`, `CoursePath.vue`, `CommonMistakes.vue`, `PagePicker.vue`, `pages/lecturer.vue`, `course-insights.test.ts`; `security/run-state` by `composables/useSecurityRun.ts` and `security-run-state.test.ts`. `composables/useSecurityRun` is auto-imported by Nuxt and used by `pages/admin/security.vue`.
-- Each file here has a unit test under `web/tests/` except `workspace/layout.ts`, `workspace/message-style.ts`, `staff/time-text.ts`, `activity/record.ts` and `composables/useSecurityRun.ts`. What the server stores for a report is covered by `student-handler.test.ts`.
+- Importers: `drafts/store` by `pages/index.vue`, `PracticePanel.vue`, `draft-store.test.ts`; `mindmap/arrangement` by `MindmapCanvas.vue`, `mindmap-arrangement.test.ts`; `workspace/layout` by `pages/index.vue`, `middleware/workspace-layout.ts`; `workspace/phone-panel` by `pages/index.vue`, `PracticePanel.vue`, `MindmapCanvas.vue`, `phone-panel.test.ts`; `workspace/message-box` by `ConversationPanel.vue`, `message-box.test.ts`; `workspace/ask-button` by `pages/index.vue`, `ask-button.test.ts`; `workspace/panel-tabs` by `pages/index.vue`, `panel-tabs.test.ts`; `workspace/run-output` by `PracticePanel.vue`, `run-output-scroll.test.ts`; `workspace/message-style` and `workspace/conversation-dates` by `ConversationPanel.vue` and `pages/review/conversation.vue`; `workspace/chat-markdown` by `ChatMarkdown.vue` and `ChatInline.vue` (type), `chat-markdown.test.ts`; `sign-in/intro` by `pages/sign-in.vue`, `sign-in-intro.test.ts`; `activity/record` by `pages/index.vue`, `pages/sign-in.vue` and `pages/sign-up.vue`; `staff/time-text` by `pages/review/[studentNumber].vue`, `ConversationList.vue`, `LearningPlanCard.vue`, `LatestActivityTable.vue` and `CoLearnerRunsTable.vue`; `staff/co-learner-run-text` by `CoLearnerRunsTable.vue`, `pages/admin/agents.vue`, `co-learner-run-text.test.ts`; `review/activity-pages` by `LatestActivityTable.vue`, `activity-pages.test.ts`; `lecturer/course-insights` by `CourseInsightsPanel.vue`, `CoursePath.vue`, `CommonMistakes.vue`, `PagePicker.vue`, `pages/lecturer.vue`, `course-insights.test.ts`; `security/run-state` by `composables/useSecurityRun.ts` and `security-run-state.test.ts`. `composables/useSecurityRun` is auto-imported by Nuxt and used by `pages/admin/security.vue`.
+- Each file here has a unit test under `web/tests/` except `workspace/message-style.ts`, `staff/time-text.ts`, `activity/record.ts` and `composables/useSecurityRun.ts`. What the server stores for a report is covered by `student-handler.test.ts`.
 
 ## Notes
 

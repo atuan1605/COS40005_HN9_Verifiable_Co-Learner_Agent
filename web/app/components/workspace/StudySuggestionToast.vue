@@ -4,7 +4,8 @@ import type { StudySuggestionView } from '#shared/turn'
 // The one next step the rules chose from the student's activity, as a toast that leaves the
 // workspace usable. Closing it (X, Escape from inside it, or the 10-second timer) and following it all dismiss
 // this episode; only following it moves the student, and it never submits code. It never
-// takes focus. On phones it sits at the top so the composer stays clear. The page remounts it for each new suggestion, so the timer starts again.
+// takes focus. On phones the page places it in the flow under the top bar and panel tabs, so it
+// never covers them or the composer; on a computer it floats at the bottom right. The page remounts it for each new suggestion, so the timer starts again.
 const props = defineProps<{
   suggestion: StudySuggestionView
   busy: boolean
@@ -16,13 +17,14 @@ const emit = defineEmits<{ close: [], follow: [] }>()
 const lifetimeMs = 10_000
 const hovered = ref(false)
 const focused = ref(false)
+const touched = ref(false)
 let remainingMs = lifetimeMs
 let startedAt = 0
 let timer: ReturnType<typeof setTimeout> | undefined
 const panel = ref<HTMLElement | null>(null)
 
 // The timer runs only while nobody is reading the toast and no dismissal failed.
-const running = computed(() => !hovered.value && !focused.value && !props.busy && !props.error)
+const running = computed(() => !hovered.value && !touched.value && !focused.value && !props.busy && !props.error)
 
 function start() {
   startedAt = Date.now()
@@ -66,6 +68,21 @@ function onPointerLeave(event: PointerEvent) {
   if (event.pointerType === 'mouse') hovered.value = false
 }
 
+// A touch or pen press holds the timer only while the finger is down, so reading by touch pauses it.
+function onPointerDown(event: PointerEvent) {
+  if (event.pointerType !== 'mouse') touched.value = true
+}
+
+function onPointerUp() {
+  touched.value = false
+}
+
+// A scroll cancels the pointer while the finger is still down, so a cancelled touch
+// keeps the hold until the touch itself ends; a cancelled pen press lets go now.
+function onPointerCancel(event: PointerEvent) {
+  if (event.pointerType !== 'touch') touched.value = false
+}
+
 onMounted(() => {
   if (running.value) start()
 })
@@ -85,16 +102,21 @@ function onFocusOut(event: FocusEvent) {
     aria-live="polite"
     aria-labelledby="study-suggestion-title"
     data-study-suggestion
-    class="phone-safe fixed inset-x-0 top-0 z-40 flex flex-col gap-3 border-b border-ink-200 bg-paper p-4 shadow-md md:inset-x-auto md:top-auto md:right-4 md:bottom-4 md:border-t md:w-96 md:rounded-xl md:border"
+    class="z-40 flex shrink-0 flex-col gap-3 border-b border-ink-200 bg-paper p-4 max-md:relative md:fixed md:right-4 md:bottom-4 md:w-96 md:rounded-xl md:border md:shadow-md"
     @pointerenter="onPointerEnter"
     @pointerleave="onPointerLeave"
+    @pointerdown="onPointerDown"
+    @pointerup="onPointerUp"
+    @pointercancel="onPointerCancel"
+    @touchend="onPointerUp"
+    @touchcancel="onPointerUp"
     @keydown="onKeydown"
     @focusin="focused = true"
     @focusout="onFocusOut"
   >
     <div class="flex items-start gap-2">
       <div class="flex min-w-0 flex-1 flex-col gap-1">
-        <h2 id="study-suggestion-title" class="font-mono text-[10px] leading-4 tracking-[0.5px] text-ink-500 uppercase">
+        <h2 id="study-suggestion-title" class="font-mono text-[10px] max-md:text-xs leading-4 tracking-[0.5px] text-ink-500 uppercase">
           Your next step
         </h2>
         <p class="text-sm/5 text-ink-900">
@@ -116,7 +138,7 @@ function onFocusOut(event: FocusEvent) {
     <p
       v-if="error"
       role="alert"
-      class="rounded-sm border border-rose-200/80 bg-rose-50 px-[13px] py-[11px] text-xs leading-[19.5px] text-rose-700"
+      class="rounded-sm border border-rose-200/80 bg-rose-50 px-[13px] py-[11px] text-xs max-md:text-sm leading-[19.5px] text-rose-700"
     >
       {{ error }}
     </p>

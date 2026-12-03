@@ -17,6 +17,9 @@ import { createDraftStore } from '~/drafts/store'
 import { type Arrangement, type Point } from '~/mindmap/arrangement'
 import { recordStudentActivity } from '~/activity/record'
 import { clampStudyPanelWidth, initialStudyPanelWidths, resolveWorkspaceLayout, studyPanelBounds, type StudyPanel, workspaceLayoutCookie, workspaceLayoutCookieOptions, workspaceLayoutFrom, workspaceLayouts, type WorkspaceLayoutId } from '~/workspace/layout'
+import { type PhonePanelEvent, phoneMediaQuery, phonePanelAfter } from '~/workspace/phone-panel'
+import { askButtonPlace, type Box, type SelectionEdges } from '~/workspace/ask-button'
+import { tabAfterKey } from '~/workspace/panel-tabs'
 
 interface SubmissionPayload {
   code: string
@@ -260,7 +263,16 @@ const noteToNoteLinks = computed(() => noteLinks.value.flatMap((link) => {
   return target.kind === 'note' ? [{ id: link.id, fromNoteId: link.fromNoteId, toNoteId: target.noteId }] : []
 }))
 const incomingQuote = ref<Quote | null>(null)
-const askButton = ref<{ x: number, y: number, text: string, source: 'agent' | 'materials' } | null>(null)
+const askButton = ref<{ selection: SelectionEdges, viewport: Box, text: string, source: 'agent' | 'materials' } | null>(null)
+// The computer's Ask button is measured once shown, so its place uses its real size.
+const askButtonEl = ref<HTMLElement | null>(null)
+const askButtonSize = ref<Box>({ width: 0, height: 0 })
+const askButtonPosition = computed(() => askButton.value && askButtonPlace(askButton.value.selection, askButtonSize.value, askButton.value.viewport))
+watch(askButtonEl, (element) => {
+  if (element) askButtonSize.value = { width: element.offsetWidth, height: element.offsetHeight }
+})
+// On a phone the Ask bar rises above Practice's pinned Run and Submit bar while it shows.
+const askBarLift = ref(0)
 const sendError = ref('')
 const streamingTeacher = ref('')
 const submissionStage = ref<SubmissionStage | null>(null)
@@ -326,20 +338,23 @@ watch(layout, (value) => {
   if (value === 'study' && (phonePanel.value === 'notes' || phonePanel.value === 'roadmap')) phonePanel.value = 'working'
   selectedMindmapModuleId.value = ''
 })
-const conversationUnread = ref(false)
+// The "Teacher replied" notice under the phone panel tabs.
+const replyNoticeRaised = ref(false)
 const isPhone = ref(false)
 
-function conversationIsOpen() {
-  return !isPhone.value || phonePanel.value === 'conversation'
-}
-
-function noteReply() {
-  if (!conversationIsOpen()) conversationUnread.value = true
+// The phone panel rules decide what Study shows after an event; the page only
+// applies the result. The Mindmap panels are not theirs to switch.
+function applyPhonePanel(event: PhonePanelEvent) {
+  const panel = phonePanel.value
+  if (panel !== 'working' && panel !== 'conversation') return
+  const next = phonePanelAfter({ isPhone: isPhone.value, panel, noticeRaised: replyNoticeRaised.value }, event)
+  phonePanel.value = next.panel
+  replyNoticeRaised.value = next.noticeRaised
 }
 
 function choosePanel(panel: (typeof phonePanels.value)[number]['id']) {
-  phonePanel.value = panel
-  if (panel === 'conversation') conversationUnread.value = false
+  if (panel === 'conversation') applyPhonePanel('conversation-opened')
+  else phonePanel.value = panel
 }
 
 // On phones Study's Learn and Practice sit in the panel tabs beside Chat, the
@@ -451,14 +466,30 @@ watch(phonePanel, () => {
 // The phone tabs' underline is one bar that slides to the selected tab.
 const phoneTabIndex = computed(() => phoneTabs.value.findIndex(tab => tab.selected))
 
+// Learn and Practice both show the working panel; the Conversation has its own.
+const phoneTabPanelId = (key: string) => key === 'conversation' ? 'phone-panel-conversation' : 'phone-panel-working'
+const workingTabKey = computed(() => workingMode.value === 'practice' ? 'practice' : 'learn')
+const phoneTabList = ref<HTMLElement | null>(null)
+
+// Arrow keys move between the panel tabs, and the tab they reach opens.
+function onPhoneTabKeydown(event: KeyboardEvent) {
+  const next = tabAfterKey(event.key, phoneTabIndex.value, phoneTabs.value.length)
+  if (next === null) return
+  event.preventDefault()
+  const tab = phoneTabs.value[next]
+  if (!tab) return
+  tab.choose()
+  phoneTabList.value?.querySelector<HTMLElement>(`#phone-tab-${tab.key}`)?.focus()
+}
+
 watch(streamingTeacher, (teacher) => {
-  if (teacher) noteReply()
+  if (teacher) applyPhonePanel('teacher-replied')
 })
 
 watch(() => workspace.value?.conversation, (messages, previous) => {
   if (!messages || !previous || messages.length <= previous.length) return
   const added = messages.slice(previous.length)
-  if (added.some(message => message.author === 'teacher')) noteReply()
+  if (added.some(message => message.author === 'teacher')) applyPhonePanel('teacher-replied')
 })
 
 let phoneMedia: MediaQueryList | undefined
@@ -468,7 +499,7 @@ function syncPhone() {
 }
 
 onMounted(() => {
-  phoneMedia = window.matchMedia('(width < 48rem)')
+  phoneMedia = window.matchMedia(phoneMediaQuery)
   syncPhone()
   phoneMedia.addEventListener('change', syncPhone)
   document.addEventListener('selectionchange', onSelectionChange)
@@ -1001,6 +1032,7 @@ async function answerQuiz(answer: QuizSelection) {
     practiceEventId = pendingQuizPractice.eventId
   }
 
+  applyPhonePanel('quiz-answered')
   selecting.value = true
   answering.value = answer
   selectError.value = ''
@@ -1214,16 +1246,32 @@ function onSelectionChange() {
     return
   }
   const rect = selection.getRangeAt(0).getBoundingClientRect()
-  askButton.value = { x: rect.left, y: rect.bottom + 8, text: selection.toString().trim(), source }
+  // On a phone the Ask bar is pinned at the bottom instead, so only its lift is used.
+  const actions = document.querySelector('[data-practice-actions]')?.getBoundingClientRect()
+  askBarLift.value = actions && actions.height > 0 && actions.top < window.innerHeight ? window.innerHeight - actions.top : 0
+  askButton.value = {
+    selection: { top: rect.top, bottom: rect.bottom, left: rect.left },
+    viewport: { width: window.innerWidth, height: window.innerHeight },
+    text: selection.toString().trim(),
+    source,
+  }
 }
 
-function askQuote() {
+async function askQuote() {
   const ask = askButton.value
   const moduleId = workspace.value?.workingArea.moduleId
   if (!ask || !moduleId) return
   incomingQuote.value = { text: ask.text, source: ask.source, moduleId }
   askButton.value = null
   document.getSelection()?.removeAllRanges()
+  // The Conversation lives in Study, so a Quote asked from another layout goes there.
+  if (layout.value !== 'study') await navigateTo(layoutTarget('study'))
+  applyPhonePanel('quote-asked')
+}
+
+// A keyboard click (no pointer press) asks; a pointer already asked on its press.
+function onAskClick(event: MouseEvent) {
+  if (event.detail === 0) void askQuote()
 }
 
 async function sendMessage(text: string, quote: Quote | null) {
@@ -1256,6 +1304,7 @@ async function submitCode(submission: SubmissionPayload) {
   const area = workspace.value?.workingArea
   if (!area || sending.value || selecting.value) return
   markPracticeActivity()
+  applyPhonePanel('submission-sent')
   if (pendingSubmission?.moduleId !== area.moduleId || pendingSubmission.exerciseId !== area.exercise.id || pendingSubmission.code !== submission.code) {
     pendingSubmission = { moduleId: area.moduleId, exerciseId: area.exercise.id, code: submission.code, attemptId: crypto.randomUUID() }
   }
@@ -1523,15 +1572,20 @@ function initialsOf(name: string): string {
     <div
       v-show="layout === 'study'"
       class="relative flex shrink-0 border-b border-ink-200 bg-paper px-1 md:hidden [&>button]:flex-1 [&>button]:justify-center"
+      ref="phoneTabList"
       role="tablist"
       aria-label="Panels"
+      @keydown="onPhoneTabKeydown"
     >
       <button
         v-for="tab in phoneTabs"
         :key="tab.key"
         type="button"
+        :id="`phone-tab-${tab.key}`"
         role="tab"
         :aria-label="tab.name"
+        :aria-controls="phoneTabPanelId(tab.key)"
+        :tabindex="tab.selected || (phoneTabIndex < 0 && tab.key === 'learn') ? 0 : -1"
         class="relative flex min-h-11 items-center gap-1.5 px-3 text-sm transition-colors duration-200"
         :class="tab.selected ? 'font-medium text-ink-900' : 'text-ink-500'"
         :aria-selected="tab.selected"
@@ -1544,11 +1598,9 @@ function initialsOf(name: string): string {
         </svg>
         {{ tab.short }}
         <span
-          v-if="tab.key === 'conversation' && conversationUnread"
-          class="size-2 rounded-full bg-brand-600"
-          role="img"
-          aria-label="New reply"
-        />
+          v-if="tab.key === 'conversation' && replyNoticeRaised"
+          class="rounded-full bg-brand-100 px-1.5 text-xs font-medium leading-5 text-brand-800"
+        >New</span>
       </button>
       <span
         v-show="phoneTabIndex >= 0"
@@ -1559,6 +1611,39 @@ function initialsOf(name: string): string {
         <span class="absolute inset-x-2 inset-y-0 rounded-full bg-brand-600" />
       </span>
     </div>
+    <!-- The live region stays mounted so a raised notice is announced. -->
+    <div
+      v-show="layout === 'study'"
+      class="shrink-0 md:hidden"
+      aria-live="polite"
+    >
+      <div
+        v-if="replyNoticeRaised"
+        class="flex items-center justify-between gap-3 border-b border-brand-200 bg-brand-50 px-4 py-1.5 text-sm text-ink-900"
+      >
+        <span>The Teacher replied</span>
+        <button
+          type="button"
+          class="min-h-11 rounded-lg px-3 font-medium text-brand-700 hover:bg-brand-100"
+          @click="choosePanel('conversation')"
+        >
+          Open
+        </button>
+      </div>
+    </div>
+    <!-- On phones the Study suggestion sits in the flow under the top bar and panel tabs;
+         on a computer it floats at the bottom right. -->
+    <Transition name="toast" mode="out-in">
+      <StudySuggestionToast
+        v-if="workspace.studySuggestion && campus !== null"
+        :key="workspace.studySuggestion.key"
+        :suggestion="workspace.studySuggestion"
+        :busy="suggestionBusy"
+        :error="suggestionError"
+        @close="closeSuggestion(false)"
+        @follow="closeSuggestion(true)"
+      />
+    </Transition>
     <WeakSpotsBoard
       v-if="layout === 'weak-spots'"
       class="min-h-0 min-w-0 flex-1"
@@ -1635,7 +1720,13 @@ function initialsOf(name: string): string {
         @select-module="selectModule"
         @prefetch-module="prefetchModule"
       />
-      <div v-show="layout === 'study'" :class="studyFrame('working')">
+      <div
+        v-show="layout === 'study'"
+        id="phone-panel-working"
+        :role="isPhone && layout === 'study' ? 'tabpanel' : undefined"
+        :aria-labelledby="isPhone && layout === 'study' ? `phone-tab-${workingTabKey}` : undefined"
+        :class="studyFrame('working')"
+      >
         <SyllabusPanel
           v-if="syllabusOpen"
           :course="workspace.course"
@@ -1676,12 +1767,14 @@ function initialsOf(name: string): string {
         />
       </div>
       <div
-        :role="layout === 'mindmap' ? 'complementary' : undefined"
+        :id="layout === 'study' ? 'phone-panel-conversation' : undefined"
+        :role="layout === 'mindmap' ? 'complementary' : isPhone ? 'tabpanel' : undefined"
         :aria-label="layout === 'mindmap' ? 'Mindmap panel' : undefined"
+        :aria-labelledby="layout === 'study' && isPhone ? 'phone-tab-conversation' : undefined"
         :class="layout === 'study' ? studyFrame('conversation') : [
           mindmapPanelChrome,
           'z-10 min-h-0 min-w-0 flex-col gap-3 overflow-hidden bg-paper p-4',
-          'max-md:absolute max-md:inset-x-0 max-md:bottom-0 max-md:h-[min(75%,36rem)] max-md:rounded-t-2xl max-md:border max-md:border-ink-200',
+          'max-md:absolute max-md:inset-x-0 max-md:bottom-0 max-md:h-[min(75%,36rem)] max-md:rounded-t-2xl max-md:border max-md:border-ink-200 max-md:pb-[max(1rem,env(safe-area-inset-bottom))]',
           'md:absolute md:top-4 md:right-4 md:max-h-[min(40rem,calc(100%-2rem))] md:w-[360px]',
           !mindmapPanelOpen ? 'hidden' : phonePanel === 'notes' ? 'flex' : 'max-md:hidden md:flex',
         ]"
@@ -1766,23 +1859,40 @@ function initialsOf(name: string): string {
         Notes
       </UButton>
     </div>
-    <Transition name="toast" mode="out-in">
-      <StudySuggestionToast
-        v-if="workspace.studySuggestion && campus !== null"
-        :key="workspace.studySuggestion.key"
-        :suggestion="workspace.studySuggestion"
-        :busy="suggestionBusy"
-        :error="suggestionError"
-        @close="closeSuggestion(false)"
-        @follow="closeSuggestion(true)"
-      />
-    </Transition>
+    <!-- Ask about a Quote. A pointer press (mouse, touch or pen) asks before the
+         tap can clear the selection, and touchstart and mousedown are cancelled too
+         so iOS keeps the selection; a keyboard click covers the rest. On a phone it
+         is a bar above the bottom safe area, clear of the native selection menu,
+         and above Practice's Run and Submit bar while that shows. -->
+    <div
+      v-if="askButton && isPhone"
+      class="fixed inset-x-0 z-30 px-3 pt-2"
+      :class="askBarLift ? 'pb-2' : 'pb-[max(0.75rem,env(safe-area-inset-bottom))]'"
+      :style="{ bottom: `${askBarLift}px` }"
+    >
+      <button
+        type="button"
+        aria-label="Ask the Teacher about the selected text"
+        class="flex min-h-12 w-full items-center justify-center rounded-full bg-accent px-4 text-base hover:bg-accent-hover font-medium text-on-accent shadow-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-600"
+        @pointerdown.prevent="askQuote"
+        @touchstart.prevent
+        @mousedown.prevent
+        @click="onAskClick"
+      >
+        Ask the Teacher
+      </button>
+    </div>
     <button
-      v-if="askButton"
+      v-else-if="askButton"
+      ref="askButtonEl"
       type="button"
-      class="fixed z-30 min-h-11 rounded-full bg-accent px-3 text-sm font-medium text-on-accent shadow-md"
-      :style="{ left: `${askButton.x}px`, top: `${askButton.y}px` }"
-      @mousedown.prevent="askQuote"
+      aria-label="Ask the Teacher about the selected text"
+      class="fixed z-30 min-h-11 rounded-full bg-accent px-3 text-sm font-medium text-on-accent shadow-md hover:bg-accent-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-600"
+      :style="{ left: `${askButtonPosition?.x ?? 0}px`, top: `${askButtonPosition?.y ?? 0}px` }"
+      @pointerdown.prevent="askQuote"
+      @touchstart.prevent
+      @mousedown.prevent
+      @click="onAskClick"
     >
       Ask
     </button>
