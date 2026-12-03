@@ -5,6 +5,7 @@ import { averageMasteryText, chainBreakDetail, chainBreakTitle, filterDecisions,
 import { explainChainBreak } from '../server/storage/decision-log'
 import { shieldBanner } from '../app/admin/verify-shield'
 import { trappedFocus } from '../app/admin/menu-focus'
+import { deleteConfirmed } from '../app/admin/delete-confirm'
 
 // Every administrator page shows times in UTC, whatever the browser's zone.
 describe('admin times', () => {
@@ -180,5 +181,25 @@ describe('the phone menu focus trap', () => {
 
   it('has nowhere to send focus in an empty menu', () => {
     expect(trappedFocus({ count: 0, current: -1, backwards: false })).toBeNull()
+  })
+})
+
+// Deleting a student asks for their Student number, so one slip can't delete the wrong student.
+describe('confirming a student delete', () => {
+  it('confirms when the typed number is the Student number', () => {
+    expect(deleteConfirmed('SWB0042', 'SWB0042')).toBe(true)
+  })
+
+  it('confirms whatever the case, and with spaces around the number', () => {
+    expect(deleteConfirmed('  swb0042 ', 'SWB0042')).toBe(true)
+    expect(deleteConfirmed('Swb0042\t', 'SWB0042')).toBe(true)
+  })
+
+  it('does not confirm a near miss', () => {
+    expect(deleteConfirmed('SWB0043', 'SWB0042')).toBe(false)
+    expect(deleteConfirmed('SWB00420', 'SWB0042')).toBe(false)
+    expect(deleteConfirmed('SWB 0042', 'SWB0042')).toBe(false)
+    expect(deleteConfirmed('SWB004', 'SWB0042')).toBe(false)
+    expect(deleteConfirmed('', 'SWB0042')).toBe(false)
   })
 })
