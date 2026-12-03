@@ -140,21 +140,27 @@ mistakes read has the same limit: a failed or slow read sets `recurringMistakes`
 `recurringMistakesUnavailable`, and the turn continues. Adding an optional
 field keeps version 1; removing, renaming or changing a field's meaning bumps the version and needs an adapter.
 
-**Analyse evidence** runs on a failed Submission, a failed Run or a wrong first or practice Quiz answer, when the
-turn's daily allowance still allows analysis. Preparation refuses evidence that does not belong to the scope: a
-Submission read from another student's row, or activity whose student, course, module or exercise differs, returns
-null without calling the model. Otherwise the model gets five seconds; the VerifyShield's `checkMistakeAnalysis` then
-runs whether or not the move check is switched off, and turns the output into allow, trim or block against the same
-evidence. The decision recorder writes the ruling to the decision log, and the run log then gets the row (the model
-gets five seconds and the run write one; the decision write is awaited without a bound). A run is `ok` when the verdict accepts an analysis,
-`blocked` when there is no verdict or it accepts nothing, and `timeout` when the model missed the deadline; only the
-first two carry a verdict, and a timeout or failed model call writes no decision. The accepted analysis, or null, is
-returned.
+**Analyse evidence** runs on a failed Submission, a failed Run or a wrong first or practice Quiz answer. The turn
+calls it only when the Co-learner's own daily allowance still allows a model call: before the Teacher proposes, or
+in the background after the notice when the Teacher's allowance is used up. A used-up Co-learner allowance makes no
+call; the turn sets the same unavailable marker as a timeout. Preparation refuses evidence that does not belong to
+the scope: a Submission read from another student's row, or activity whose student, course, module or exercise
+differs, returns null without calling the model. Otherwise the model gets five seconds; the VerifyShield's
+`checkMistakeAnalysis` then runs whether or not the move check is switched off, and turns the output into allow,
+trim or block against the same evidence. The run row is written first (one second). A duplicate on the unique key
+`(student, course, source, evidence)` stores nothing more and writes no decision; the accepted analysis is still
+returned, so a repeat does not become the unavailable marker. Otherwise the decision recorder
+writes the ruling, including when the run write timed out or failed, and that write is awaited without a bound. A
+run is `ok` when the verdict accepts an analysis, `blocked` when there is no verdict or it accepts nothing, and
+`timeout` when the model missed the deadline; only the first two carry a verdict, and a timeout or failed model
+call writes no decision. The accepted analysis, or null, is returned. A run started after the notice is the same
+row the Agents page reads.
 
-**Analyse a message after the reply** runs after the Teacher's response, for a chat message that carries Python code
-or a proposed answer. It uses the same bounded call and check, with the chat schema, which may hold no mistakes; a
-result with no observations is blocked like any other. Its target is the student message, so the next Teacher turn on
-the exercise can read the accepted analysis.
+**Analyse a message after the reply** runs for a chat message that carries Python code or a proposed answer,
+whenever the Co-learner's allowance permits, including when the Teacher did not reply. It uses the same bounded
+call and check, with the chat schema, which may hold no mistakes; a result with no observations is blocked like
+any other. Its target is the student message, so the next Teacher turn on the exercise can read the accepted
+analysis.
 
 **Planning brief** is a pure function of the student's verified records across every unlocked module: weak spots,
 wrong Quiz answers, mastery below the course threshold, approaches written but not tried, and this turn's retrieved
@@ -169,6 +175,7 @@ Each analysis run records the turn id, the student, course, module and target (e
 student message and its time), the evidence id, the model and verification times, the tokens the model reported
 (`null` when it did not answer), the outcome and verdict, the accepted analysis, and the model's raw output capped at
 20,000 characters for staff review. The model's tokens are the Co-learner's own; they are not the Teacher's usage.
+A run that starts after the Teacher's notice is stored the same way, and the Agents page lists it with the others.
 
 ## Model choice
 

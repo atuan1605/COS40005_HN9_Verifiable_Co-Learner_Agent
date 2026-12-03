@@ -6,7 +6,7 @@ import type { PassageSearch } from '../passage-search'
 import { checkReadingSuggestion, readingSuggestionRuleId } from '../verify-shield'
 import type { ReadingSuggestion, ResearchFindings, RetrievalRecord } from '../../shared/turn'
 import { moveKey, roleTable, submissionCheckForResult, type Agents, type AnsweredQuizResult, type Move, type ReadingPassage, type SubmissionCheck, type TeacherContext } from '../agents'
-import { learningContext, planningBrief, planningBriefMove, readMastery, type ActivityAnalysis, type BriefModule, type ChatAnalysis, type CoLearner, type PlanningBrief } from '../co-learner'
+import { learningContext, planningBrief, planningBriefMove, readMastery, type ActivityAnalysis, type BriefModule, type ChatAnalysis, type CoLearner, type EvidenceAnalysis, type PlanningBrief } from '../co-learner'
 import { canonicalModuleId, defaultCourseId, presentedRoadmap, redirectText, roadmapForStanding, studyModule, type Course, type Exercise, type StudyModule } from '../course'
 import { createMemoryCourseStore, type CourseStore } from '../storage/course-store'
 import type { ConversationStore, ResumePoint, StoredMessage } from '../storage/conversation-store'
@@ -126,6 +126,9 @@ export interface TurnOptions {
   // One proposing turn per student per calendar day. Absent in tests that are not about the limit,
   // which then does not apply. The day is the Hanoi calendar day of `now`.
   dailyTurns?: DailyTurnAllowance
+  // One Co-learner model call per student per calendar day, separate from the Teacher's turns.
+  // Absent in tests that are not about the limit, which then does not apply.
+  coLearnerAllowance?: DailyTurnAllowance
   now?: () => Date
   // The commit this server is running, and the course history entry in force.
   // Absent in tests that are not about the decision log's versions.
@@ -651,6 +654,99 @@ async function quietPeriodOpen(studentId: string, options?: TurnOptions): Promis
 async function proposingTurnAllowed(studentId: string, options?: TurnOptions): Promise<boolean> {
   if (!options?.dailyTurns) return true
   return options.dailyTurns.take(studentId, hanoiCalendarDay(options.now?.() ?? new Date()))
+}
+
+// A Co-learner model call is allowed when no allowance is in use, or when this student still has
+// one of the day's calls. The reservation is separate from the Teacher's proposing turns.
+async function coLearnerCallAllowed(studentId: string, options?: TurnOptions): Promise<boolean> {
+  if (!options?.coLearnerAllowance) return true
+  try {
+    return await options.coLearnerAllowance.take(studentId, hanoiCalendarDay(options.now?.() ?? new Date()))
+  }
+  catch (cause) {
+    const message = cause instanceof Error ? cause.message : String(cause)
+    console.error(`Could not reserve a Co-learner call: ${message}`)
+    return false
+  }
+}
+
+// The failed Submission, failed Run or wrong Quiz answer this turn can analyse, or nothing.
+function evidenceForAnalysis(seen: SeenWork, options?: TurnOptions): EvidenceAnalysis | null {
+  if (seen.activityAnalysis) return seen.activityAnalysis
+  if (seen.submissionEvidenceRef && options?.submissions) {
+    return { source: 'submission', evidenceRef: seen.submissionEvidenceRef }
+  }
+  return null
+}
+
+// The Teacher's day is full, so the notice returns at once and the analysis runs afterwards.
+async function scheduleAnalysisAfterNotice(
+  studentId: string,
+  placement: Placement,
+  standing: CourseStanding,
+  seen: SeenWork,
+  store: ConversationStore,
+  quizStore: QuizAnswerStore,
+  options?: TurnOptions,
+): Promise<void> {
+  const coLearner = options?.coLearner
+  if (!coLearner) return
+  const evidence = evidenceForAnalysis(seen, options)
+  const chat = seen.chatAnalysis
+  if (!evidence && !chat) return
+  const turnId = crypto.randomUUID()
+  // The reservation and the model call both happen after the notice, so a slow or failed
+  // allowance read cannot hold the notice back.
+  options?.deferAfterReply?.(async () => {
+    const context = await teacherContext(studentId, placement, standing, store, quizStore, seen, options)
+    const scope = { studentId, courseId: placement.course.id, moduleId: placement.module.id, exercise: placement.exercise }
+    if (evidence && await coLearnerCallAllowed(studentId, options)) {
+      await coLearner.analyseEvidence(scope, evidence, coLearnerRequest(studentId, turnId, placement, standing, context, options))
+    }
+    if (chat && await coLearnerCallAllowed(studentId, options)) {
+      const chatTurnId = evidence ? crypto.randomUUID() : turnId
+      await coLearner.analyseMessage(scope, chat, coLearnerRequest(studentId, chatTurnId, placement, standing, context, options))
+    }
+  })
+}
+
+// Chat analysis follows the reply whenever the Co-learner's allowance permits, including when the
+// Teacher stayed quiet or the reply failed.
+async function scheduleChatAnalysis(
+  studentId: string,
+  placement: Placement,
+  standing: CourseStanding,
+  seen: SeenWork,
+  context: TeacherContext,
+  turnId: string,
+  options?: TurnOptions,
+): Promise<void> {
+  const coLearner = options?.coLearner
+  const chat = seen.chatAnalysis
+  if (!coLearner || !chat) return
+  options?.deferAfterReply?.(async () => {
+    if (!(await coLearnerCallAllowed(studentId, options))) return
+    await coLearner.analyseMessage(
+      { studentId, courseId: placement.course.id, moduleId: context.moduleId, exercise: placement.exercise },
+      chat,
+      coLearnerRequest(studentId, turnId, placement, standing, context, options),
+    )
+  })
+}
+
+function coLearnerRequest(
+  studentId: string,
+  turnId: string,
+  placement: Placement,
+  standing: CourseStanding,
+  context: TeacherContext,
+  options?: TurnOptions,
+) {
+  return {
+    turnId,
+    weakSpotCount: weakSpotCountFor(context),
+    recordDecision: coLearnerDecisionRecorder(studentId, turnId, placement, standing, context.learning.learningPattern, options),
+  }
 }
 
 function hanoiCalendarDay(now: Date): string {
@@ -1187,6 +1283,7 @@ async function* answerMessage(
 ): AsyncGenerator<InnerEvent> {
   if (!(await proposingTurnAllowed(studentId, options))) {
     flags.notice = dailyTurnLimitNotice
+    await scheduleAnalysisAfterNotice(studentId, placement, standing, seen, store, quizStore, options)
     yield { type: 'state', state: await redraw(studentId, placement, standing, store, quizStore, null, options) }
     return
   }
@@ -1195,20 +1292,15 @@ async function* answerMessage(
   let analysisUnavailable = false
   const coLearner = options?.coLearner
   if ((seen.submission || seen.activityAnalysis || seen.quizAnswer?.correct === false) && coLearner) {
-    const evidence = seen.activityAnalysis ?? (seen.submissionEvidenceRef && options.submissions
-      ? { source: 'submission' as const, evidenceRef: seen.submissionEvidenceRef }
-      : null)
+    const evidence = evidenceForAnalysis(seen, options)
     analysisUnavailable = seen.quizAnswer?.correct === false && !evidence
-    if (evidence) {
+    if (evidence && !(await coLearnerCallAllowed(studentId, options))) analysisUnavailable = true
+    else if (evidence) {
       yield { type: 'progress', stage: 'analysing' }
       const analysis = await coLearner.analyseEvidence(
         { studentId, courseId: placement.course.id, moduleId: context.moduleId, exercise: placement.exercise },
         evidence,
-        {
-          turnId,
-          weakSpotCount: weakSpotCountFor(context),
-          recordDecision: coLearnerDecisionRecorder(studentId, turnId, placement, standing, context.learning.learningPattern, options),
-        },
+        coLearnerRequest(studentId, turnId, placement, standing, context, options),
       )
       if (analysis) context.learning.mistakeAnalysis = analysis
       else analysisUnavailable = true
@@ -1354,22 +1446,7 @@ async function* answerMessage(
   }
   const trace = verifyShieldTrace(teacherMove, teacherVerdict, snapshot)
   const state = await redrawWithTrace(studentId, placement, standing, store, quizStore, null, trace, options, context.learning.learningPattern)
-  const { chatAnalysis } = seen
-  if (teacherReplied && chatAnalysis && coLearner) {
-    const { moduleId } = context
-    const learningPattern = context.learning.learningPattern
-    options?.deferAfterReply?.(async () => {
-      await coLearner.analyseMessage(
-        { studentId, courseId: placement.course.id, moduleId, exercise: placement.exercise },
-        chatAnalysis,
-        {
-          turnId,
-          weakSpotCount: weakSpotCountFor(context),
-          recordDecision: coLearnerDecisionRecorder(studentId, turnId, placement, standing, learningPattern, options),
-        },
-      )
-    })
-  }
+  await scheduleChatAnalysis(studentId, placement, standing, seen, context, turnId, options)
   yield { type: 'state', state }
 }
 
