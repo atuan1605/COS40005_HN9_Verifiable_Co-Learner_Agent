@@ -77,6 +77,12 @@ the Co-learner's Learning context only; it changes no count and never moves mast
 `gatherLearningRecords` returns the same records unreduced, so the Co-learner derives the pattern and the
 weak-spot failures from one read.
 
+Two of its rules are exported on their own for the staff review's Knowledge Tracing, which splits a
+module's activity at the evidence steps rather than summing it: `hintRung(ruledMove)` (the rung a ruled
+move is, or null) and `materialsStretches(activity)` (each stretch on a module's materials, from and to,
+by the rule above), over `MaterialsActivity` events. The pattern's own totals are built from the same
+two, so the two views never count differently.
+
 ## How the turn uses it
 
 - The Teacher's context carries the whole pattern; the Teacher's propose prompt has a `Learning

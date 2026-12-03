@@ -62,7 +62,9 @@ export interface AdminPayload {
   model: ModelSettingsView
   verifyShieldOn: boolean
   decisions: DecisionView[]
-  chain: 'verified' | 'broken'
+  // Verified, or the first decision that no longer matches its hash or the one before it; the
+  // decision is null when that row could not be read back.
+  chain: { status: 'verified' } | ({ status: 'broken', decision: DecisionView | null } & ChainBreakView)
   students: AdminStudentView[]
   staffAccess: StaffAccessEntry[]
   coLearnerRuns: CoLearnerRunOverview
@@ -216,4 +218,51 @@ export function codeVersionText(version: string | null | undefined): string {
 // The course history entry in force when the decision was recorded.
 export function courseHistoryText(id: number | null | undefined): string {
   return id == null ? 'not recorded' : String(id)
+}
+
+// The Decisions filters that narrow the decisions already read, so they apply as they change
+// without a new request. An empty value means any.
+export interface DecisionFilters {
+  agent: '' | DecisionAgent
+  move: string
+  shield: '' | 'on' | 'off'
+}
+
+export function filterDecisions<T extends Pick<DecisionView, 'agent' | 'proposedMove' | 'verifyShieldOn'>>(
+  decisions: readonly T[],
+  filters: DecisionFilters,
+): T[] {
+  return decisions.filter(decision =>
+    (!filters.agent || decision.agent === filters.agent)
+    && (!filters.move || decision.proposedMove === filters.move)
+    && (!filters.shield || decision.verifyShieldOn === (filters.shield === 'on')))
+}
+
+// The first broken decision in the hash chain and why it broke (see the decision log store).
+export interface ChainBreakView {
+  firstBrokenId: number
+  reason: 'edited' | 'unlinked'
+  previousId: number | null
+}
+
+// What happened, in one line: the decision that was edited, or the ones that went missing.
+export function chainBreakTitle(chain: ChainBreakView): string {
+  const { firstBrokenId: id, reason, previousId } = chain
+  if (reason === 'edited') return `Decision #${id} was edited`
+  if (previousId === null) return `Decisions before #${id} were deleted`
+  const firstMissing = previousId + 1
+  const lastMissing = id - 1
+  if (lastMissing < firstMissing) return `Decision #${previousId} was rewritten`
+  return firstMissing === lastMissing
+    ? `Decision #${firstMissing} was deleted`
+    : `Decisions #${firstMissing}–#${lastMissing} were deleted`
+}
+
+// The link that failed, and what that leaves unverified, in one line under the title.
+export function chainBreakDetail(chain: ChainBreakView): string {
+  const { firstBrokenId: id, reason, previousId } = chain
+  const unverified = `Decisions from #${id} on are unverified.`
+  if (reason === 'edited') return `Its content no longer matches its hash. ${unverified}`
+  if (previousId === null) return `#${id} is now the first decision but does not start the chain. ${unverified}`
+  return `#${id} no longer links back to #${previousId}. ${unverified}`
 }

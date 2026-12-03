@@ -58,10 +58,33 @@ export interface DecisionRecord {
 export interface DecisionQuery {
   verdict?: NonNullable<DecisionRecord['verdict']>
   studentId?: string
+  // Every matching decision rather than the newest hundred. Only a read for one student should ask.
+  all?: boolean
 }
 
-// What the administrator sees of the hash chain: the hashes themselves stay in the database.
-export type DecisionChain = 'verified' | 'broken'
+// What the administrator sees of the hash chain: verified, or the first decision that no longer
+// matches its own hash or the decision before it, so they can find what changed. The hashes
+// themselves stay in the database. `decision` is null if that row cannot be read back.
+export type DecisionChain =
+  | { status: 'verified' }
+  | ({ status: 'broken', firstBrokenId: number, decision: DecisionRecord | null } & ChainBreak)
+
+// Why the first broken decision failed. `edited`: its link to the decision before it holds, so its
+// own content changed. `unlinked`: that link no longer matches, so the decision before it was
+// deleted or rewritten. `previousId` is the decision now stored before it, if any.
+export interface ChainBreak {
+  reason: 'edited' | 'unlinked'
+  previousId: number | null
+}
+
+export function explainChainBreak(
+  firstBrokenId: number,
+  previousHash: string | null,
+  previous: { id: number, contentHash: string | null } | null,
+): ChainBreak {
+  const expected = previous ? previous.contentHash : 'genesis'
+  return { reason: previousHash === expected ? 'edited' : 'unlinked', previousId: previous?.id ?? null }
+}
 
 export interface DecisionLogStore {
   append(record: DecisionRecord): Promise<void>
@@ -89,12 +112,12 @@ export function createMemoryDecisionLogStore(): DecisionLogStore {
           if (left.record.time !== right.record.time) return left.record.time < right.record.time ? 1 : -1
           return right.index - left.index
         })
-        .slice(0, 100)
+        .slice(0, query.all ? undefined : 100)
         .map(item => copyDecision(item.record))
     },
     // The in-memory log has no edit, so its chain is intact. The database is what an edit can break.
     async chain() {
-      return 'verified'
+      return { status: 'verified' as const }
     },
   }
 }

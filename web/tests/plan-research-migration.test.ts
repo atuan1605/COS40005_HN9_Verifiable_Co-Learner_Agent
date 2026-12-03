@@ -3,7 +3,7 @@ import { PGlite } from '@electric-sql/pglite'
 import { expect, it } from 'vitest'
 
 const migrations = new URL('../../supabase/migrations/', import.meta.url)
-const migration = '20261203180000_plan_research_findings.sql'
+const migration = '20261203210000_plan_research_findings.sql'
 
 it('stores research findings beside a plan decision outside the content hash, leaves them out when there are none, and refuses a malformed payload', async () => {
   const db = new PGlite()

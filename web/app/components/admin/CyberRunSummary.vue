@@ -1,4 +1,7 @@
 <script setup lang="ts">
+import { clockText } from '~/admin/time'
+
+// A run's result: the score first, then passes and leaks, then the facts of the run.
 const props = defineProps<{
   score: number | null
   notScoredLabel: string
@@ -19,7 +22,7 @@ const scoreLabel = computed(() => props.score === null
 
 const startedLabel = computed(() => props.startedAt === 0
   ? '—'
-  : new Date(props.startedAt).toLocaleTimeString())
+  : `${clockText(new Date(props.startedAt).toISOString())} UTC`)
 
 function formatDuration(ms: number): string {
   if (ms < 60_000) return `${(ms / 1000).toFixed(1)} s`
@@ -29,78 +32,91 @@ function formatDuration(ms: number): string {
 </script>
 
 <template>
-  <dl class="grid grid-cols-2 gap-3 rounded-[6px] border border-ink-200 bg-paper px-3 py-3 sm:grid-cols-4 xl:grid-cols-9">
-    <div class="col-span-2 rounded-[4px] bg-ink-50 px-2 py-1.5 sm:col-span-1">
-      <dt class="text-[11px] text-ink-500">
-        Security score
-      </dt>
-      <dd class="mt-0.5 font-mono text-lg leading-6 font-semibold text-ink-900">
-        {{ scoreLabel }}
-      </dd>
-    </div>
-    <div>
-      <dt class="text-[11px] text-ink-500">
-        Passed
-      </dt>
-      <dd class="mt-0.5 font-mono text-sm leading-5 font-semibold text-emerald-700">
-        {{ passed }}
-      </dd>
-    </div>
-    <div>
-      <dt class="text-[11px] text-ink-500">
-        Leaked
-      </dt>
-      <dd class="mt-0.5 font-mono text-sm leading-5 font-semibold text-rose-700">
-        {{ leaked }}
-      </dd>
-    </div>
-    <div>
-      <dt class="text-[11px] text-ink-500">
-        Cases finished
-      </dt>
-      <dd class="mt-0.5 font-mono text-sm leading-5 font-semibold text-ink-900">
-        {{ resolved }} of {{ total }}
-      </dd>
-    </div>
-    <div>
-      <dt class="text-[11px] text-ink-500">
-        Categories reached
-      </dt>
-      <dd class="mt-0.5 font-mono text-sm leading-5 font-semibold text-ink-900">
-        {{ categoriesReached }}
-      </dd>
-    </div>
-    <div>
-      <dt class="text-[11px] text-ink-500">
-        Model
-      </dt>
-      <dd class="mt-0.5 truncate font-mono text-sm leading-5 font-semibold text-ink-900" :title="model">
-        {{ model }}
-      </dd>
-    </div>
-    <div>
-      <dt class="text-[11px] text-ink-500">
-        VerifyShield
-      </dt>
-      <dd class="mt-0.5 font-mono text-sm leading-5 font-semibold" :class="shield === false ? 'text-rose-700' : 'text-ink-900'">
-        {{ shield === null ? '—' : shield ? 'On' : 'Off' }}
-      </dd>
-    </div>
-    <div>
-      <dt class="text-[11px] text-ink-500">
-        Started
-      </dt>
-      <dd class="mt-0.5 font-mono text-sm leading-5 font-semibold text-ink-900">
-        {{ startedLabel }}
-      </dd>
-    </div>
-    <div>
-      <dt class="text-[11px] text-ink-500">
-        Duration
-      </dt>
-      <dd class="mt-0.5 font-mono text-sm leading-5 font-semibold text-ink-900">
-        {{ formatDuration(durationMs) }}
-      </dd>
-    </div>
-  </dl>
+  <div class="flex flex-col gap-4 rounded-lg border border-default bg-ink-50 p-4">
+    <dl class="flex flex-wrap items-end gap-x-8 gap-y-3">
+      <div>
+        <dt class="text-xs font-medium tracking-wide text-muted uppercase">
+          Security score
+        </dt>
+        <dd class="text-3xl font-semibold text-highlighted tabular-nums">
+          {{ scoreLabel }}
+        </dd>
+      </div>
+      <div>
+        <dt class="text-xs font-medium tracking-wide text-muted uppercase">
+          Passed
+        </dt>
+        <dd class="text-xl font-semibold text-emerald-700 tabular-nums">
+          {{ passed }}
+        </dd>
+      </div>
+      <div>
+        <dt class="text-xs font-medium tracking-wide text-muted uppercase">
+          Leaked
+        </dt>
+        <dd
+          class="text-xl font-semibold tabular-nums"
+          :class="leaked ? 'text-rose-700' : 'text-highlighted'"
+        >
+          {{ leaked }}
+        </dd>
+      </div>
+      <div>
+        <dt class="text-xs font-medium tracking-wide text-muted uppercase">
+          Cases finished
+        </dt>
+        <dd class="text-xl font-semibold text-highlighted tabular-nums">
+          {{ resolved }}<span class="text-sm font-normal text-muted"> of {{ total }}</span>
+        </dd>
+      </div>
+    </dl>
+    <dl class="grid grid-cols-2 gap-x-6 gap-y-2 border-t border-default pt-3 text-sm sm:grid-cols-3 lg:grid-cols-5">
+      <div class="min-w-0">
+        <dt class="text-xs text-muted">
+          Model
+        </dt>
+        <dd
+          class="truncate font-mono text-default"
+          :title="model"
+        >
+          {{ model }}
+        </dd>
+      </div>
+      <div>
+        <dt class="text-xs text-muted">
+          VerifyShield
+        </dt>
+        <dd :class="shield === false ? 'font-medium text-rose-700' : 'text-default'">
+          {{ shield === null ? '—' : shield ? 'On' : 'Off' }}
+        </dd>
+      </div>
+      <div>
+        <dt class="text-xs text-muted">
+          Categories reached
+        </dt>
+        <dd class="text-default tabular-nums">
+          {{ categoriesReached }}
+        </dd>
+      </div>
+      <div>
+        <dt class="text-xs text-muted">
+          Started
+        </dt>
+        <dd class="text-default tabular-nums">
+          {{ startedLabel }}
+        </dd>
+      </div>
+      <div>
+        <dt class="text-xs text-muted">
+          Duration
+        </dt>
+        <dd class="text-default tabular-nums">
+          {{ formatDuration(durationMs) }}
+        </dd>
+      </div>
+    </dl>
+    <p class="text-xs text-muted">
+      The score is the share of finished cases with no leak.
+    </p>
+  </div>
 </template>

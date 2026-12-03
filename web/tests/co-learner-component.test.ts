@@ -11,7 +11,8 @@ import {
   type PlanningBrief,
   type PlanningBriefInput,
 } from '../server/co-learner'
-import type { CheckedChatAnalysis, MistakeAnalysisRun, MistakeAnalysisStore } from '../server/storage/mistake-analysis-store'
+import type { CheckedChatAnalysis, MistakeAnalysisRun, MistakeAnalysisStore, MistakeRecordRow } from '../server/storage/mistake-analysis-store'
+import { createMemoryActivityLog } from '../server/activity-recorder'
 import { createMemoryQuizAnswerStore } from '../server/storage/quiz-answer-store'
 import { createMemorySubmissionStore, type SubmissionStore } from '../server/storage/submission-store'
 import { createMemoryMasteryStore, standingFor, storedCourseEstimate } from '../server/student-model'
@@ -100,6 +101,16 @@ function setup(analyse: AnalysisModel = model(), submissions: SubmissionStore = 
     recordDecision,
     request: { turnId: 'turn-1', weakSpotCount: 1, recordDecision },
   }
+}
+
+async function passedSubmission(submissions: SubmissionStore, exerciseId: string, storedModuleId = moduleId) {
+  return submissions.record({
+    studentId, moduleId: storedModuleId, exerciseId,
+    code: 'def hello(name):\n    return "Hello, " + name',
+    results: [{ ...failedTest, passed: true }],
+    outcome: 'passed',
+    message: null,
+  })
 }
 
 async function storedSubmission(submissions: SubmissionStore, ownerId = studentId, storedModuleId = moduleId, exerciseId = exercise.id) {
@@ -251,6 +262,29 @@ function checkedChat(evidenceRef: string, checkedAt: string, recordModuleId = mo
 
 function analysisRunsWith(chats: readonly CheckedChatAnalysis[]): MistakeAnalysisStore {
   return { record: vi.fn(async () => {}), checkedChat: vi.fn(async () => chats) }
+}
+
+function analysisRunsReading(records: readonly MistakeRecordRow[]): MistakeAnalysisStore {
+  return {
+    record: vi.fn(async () => {}),
+    mistakeRecords: vi.fn(async () => records.map(record => ({ ...record }))),
+  }
+}
+
+function mistakeRow(id: string, overrides: Partial<MistakeRecordRow> = {}): MistakeRecordRow {
+  return {
+    id,
+    studentId,
+    courseId,
+    source: 'run',
+    moduleId,
+    exerciseId: exercise.id,
+    questionId: null,
+    evidenceRef: id,
+    errorKind: 'logic',
+    recordedAt: '2026-04-01T00:00:00.000Z',
+    ...overrides,
+  }
 }
 
 function briefFor(): PlanningBrief {
@@ -423,5 +457,282 @@ describe('Co-learner Learning context', () => {
 
     expect(context.weakSpotFailures).toEqual([])
     expect(context.learningPattern.weakSpots).toEqual([])
+  })
+
+  it('groups Mistake records that share a module and a kind once there are two', async () => {
+    const sayHello = exercise.id
+    const joinWords = content.exercises[1]!.id
+    const signOff = content.exercises[2]!.id
+    const context = await learningContext(scope, {
+      course: pythonCourse,
+      sources: {
+        analysisRuns: analysisRunsReading([
+          mistakeRow('late', { exerciseId: joinWords, recordedAt: '2026-04-02T00:00:00.000Z' }),
+          mistakeRow('early', { source: 'student_message', recordedAt: '2026-04-01T00:00:00.000Z' }),
+          mistakeRow('again', { recordedAt: '2026-04-03T00:00:00.000Z' }),
+          mistakeRow('solo', { errorKind: 'slip', recordedAt: '2026-04-09T00:00:00.000Z' }),
+          mistakeRow('syn-b', { errorKind: 'syntax', exerciseId: signOff, recordedAt: '2026-05-02T00:00:00.000Z' }),
+          mistakeRow('syn-a', { errorKind: 'syntax', exerciseId: sayHello, recordedAt: '2026-05-01T00:00:00.000Z' }),
+          mistakeRow('var-2', { moduleId: 'variables', exerciseId: 'whole_number', recordedAt: '2026-03-02T00:00:00.000Z' }),
+          mistakeRow('var-1', { moduleId: 'variables', exerciseId: 'total_cost', recordedAt: '2026-03-01T00:00:00.000Z' }),
+        ]),
+      },
+    })
+
+    expect(context.contractVersion).toBe(1)
+    expect(context.recurringMistakesUnavailable).toBe(false)
+    expect(context.recurringMistakes).toEqual([
+      {
+        moduleId,
+        kind: 'syntax',
+        targets: [{ kind: 'exercise', id: sayHello }, { kind: 'exercise', id: signOff }],
+        recordRefs: ['syn-a', 'syn-b'],
+        firstSeen: '2026-05-01T00:00:00.000Z',
+        lastSeen: '2026-05-02T00:00:00.000Z',
+        standing: 'provisional',
+      },
+      {
+        moduleId,
+        kind: 'logic',
+        targets: [{ kind: 'exercise', id: sayHello }, { kind: 'exercise', id: joinWords }],
+        recordRefs: ['early', 'late', 'again'],
+        firstSeen: '2026-04-01T00:00:00.000Z',
+        lastSeen: '2026-04-03T00:00:00.000Z',
+        standing: 'provisional',
+      },
+      {
+        moduleId: 'variables',
+        kind: 'logic',
+        targets: [{ kind: 'exercise', id: 'total_cost' }, { kind: 'exercise', id: 'whole_number' }],
+        recordRefs: ['var-1', 'var-2'],
+        firstSeen: '2026-03-01T00:00:00.000Z',
+        lastSeen: '2026-03-02T00:00:00.000Z',
+        standing: 'provisional',
+      },
+    ])
+  })
+
+  it('marks a Recurring mistake verified when a Submission or Quiz record backs it, otherwise provisional', async () => {
+    const otherQuestion = content.quiz[1]!.id
+    const context = await learningContext(scope, {
+      course: pythonCourse,
+      sources: {
+        analysisRuns: analysisRunsReading([
+          mistakeRow('sub', { source: 'submission', recordedAt: '2026-01-01T00:00:00.000Z' }),
+          mistakeRow('ran', { source: 'run', exerciseId: content.exercises[1]!.id, recordedAt: '2026-01-02T00:00:00.000Z' }),
+          mistakeRow('quiz', { source: 'quiz_answer', exerciseId: null, questionId: question.id, errorKind: 'concept', recordedAt: '2026-02-01T00:00:00.000Z' }),
+          mistakeRow('msg', { source: 'student_message', exerciseId: content.exercises[1]!.id, questionId: null, errorKind: 'concept', recordedAt: '2026-02-02T00:00:00.000Z' }),
+          mistakeRow('run-a', { source: 'run', errorKind: 'strategy', recordedAt: '2026-03-01T00:00:00.000Z' }),
+          mistakeRow('run-b', { source: 'student_message', errorKind: 'strategy', exerciseId: content.exercises[2]!.id, recordedAt: '2026-03-02T00:00:00.000Z' }),
+          mistakeRow('other-quiz', { source: 'quiz_answer', moduleId: 'variables', exerciseId: null, questionId: otherQuestion, errorKind: 'slip', recordedAt: '2026-04-01T00:00:00.000Z' }),
+          mistakeRow('other-run', { source: 'run', moduleId: 'variables', exerciseId: 'total_cost', errorKind: 'slip', recordedAt: '2026-04-02T00:00:00.000Z' }),
+        ]),
+      },
+    })
+
+    expect(context.recurringMistakes?.map(item => [item.moduleId, item.kind, item.standing, item.targets])).toEqual([
+      [moduleId, 'logic', 'verified', [{ kind: 'exercise', id: exercise.id }, { kind: 'exercise', id: content.exercises[1]!.id }]],
+      [moduleId, 'concept', 'verified', [{ kind: 'question', id: question.id }, { kind: 'exercise', id: content.exercises[1]!.id }]],
+      [moduleId, 'strategy', 'provisional', [{ kind: 'exercise', id: exercise.id }, { kind: 'exercise', id: content.exercises[2]!.id }]],
+      ['variables', 'slip', 'verified', [{ kind: 'question', id: otherQuestion }, { kind: 'exercise', id: 'total_cost' }]],
+    ])
+  })
+
+  it('resolves a Recurring mistake only once every target has a later pass or right answer', async () => {
+    const joinWords = content.exercises[1]!.id
+    const submissions = createMemorySubmissionStore()
+    await passedSubmission(submissions, exercise.id)
+    await passedSubmission(submissions, joinWords)
+    await passedSubmission(submissions, 'total_cost', 'variables')
+    await passedSubmission(submissions, 'whole_number', 'variables')
+    const quizAnswers = createMemoryQuizAnswerStore()
+    await quizAnswers.record({ studentId, moduleId, questionId: question.id, choice: question.correctIndex, correct: true })
+    const activity = createMemoryActivityLog(() => new Date('2026-06-01T00:00:00.000Z'))
+    await activity.record({
+      studentId,
+      courseId,
+      type: 'quiz_answered',
+      payload: { moduleId, questionId: content.quiz[1]!.id, correct: true, repeat: true, eventId: 'retry-1' },
+    })
+    await activity.record({
+      studentId,
+      courseId,
+      type: 'run_finished',
+      payload: { moduleId, exerciseId: content.exercises[2]!.id, outcome: 'completed', eventId: 'run-1' },
+    })
+
+    const context = await learningContext(scope, {
+      course: pythonCourse,
+      sources: {
+        submissions,
+        quizAnswers,
+        activity,
+        analysisRuns: analysisRunsReading([
+          mistakeRow('logic-a', { source: 'submission', recordedAt: '2020-01-01T00:00:00.000Z' }),
+          mistakeRow('logic-b', { source: 'run', exerciseId: joinWords, recordedAt: '2020-01-02T00:00:00.000Z' }),
+          mistakeRow('open-a', { source: 'submission', errorKind: 'runtime', recordedAt: '2020-02-01T00:00:00.000Z' }),
+          mistakeRow('open-b', { source: 'run', errorKind: 'runtime', exerciseId: joinWords, recordedAt: '2099-01-01T00:00:00.000Z' }),
+          mistakeRow('quiz-a', { source: 'quiz_answer', errorKind: 'concept', exerciseId: null, questionId: question.id, recordedAt: '2020-03-01T00:00:00.000Z' }),
+          mistakeRow('quiz-b', { source: 'student_message', errorKind: 'concept', exerciseId: content.exercises[2]!.id, recordedAt: '2020-03-02T00:00:00.000Z' }),
+          mistakeRow('retry-a', { source: 'quiz_answer', errorKind: 'strategy', exerciseId: null, questionId: content.quiz[1]!.id, recordedAt: '2020-04-01T00:00:00.000Z' }),
+          mistakeRow('retry-b', { source: 'quiz_answer', errorKind: 'strategy', exerciseId: null, questionId: content.quiz[1]!.id, recordedAt: '2020-04-02T00:00:00.000Z' }),
+          mistakeRow('run-a', { source: 'run', errorKind: 'slip', exerciseId: content.exercises[2]!.id, recordedAt: '2020-05-01T00:00:00.000Z' }),
+          mistakeRow('run-b', { source: 'student_message', errorKind: 'slip', exerciseId: content.exercises[2]!.id, recordedAt: '2020-05-02T00:00:00.000Z' }),
+          mistakeRow('future', { source: 'submission', errorKind: 'syntax', recordedAt: '2099-06-01T00:00:00.000Z' }),
+          mistakeRow('past', { source: 'run', errorKind: 'syntax', exerciseId: joinWords, recordedAt: '2020-01-01T00:00:00.000Z' }),
+          mistakeRow('var-a', { source: 'run', moduleId: 'variables', exerciseId: 'total_cost', errorKind: 'logic', recordedAt: '2020-01-01T00:00:00.000Z' }),
+          mistakeRow('var-b', { source: 'student_message', moduleId: 'variables', exerciseId: 'whole_number', errorKind: 'logic', recordedAt: '2020-01-02T00:00:00.000Z' }),
+        ]),
+      },
+    })
+
+    const standing = Object.fromEntries((context.recurringMistakes ?? []).map(item => [`${item.moduleId}:${item.kind}`, item.standing]))
+    expect(standing).toEqual({
+      [`${moduleId}:logic`]: 'resolved',
+      [`${moduleId}:runtime`]: 'verified',
+      [`${moduleId}:concept`]: 'verified',
+      [`${moduleId}:strategy`]: 'resolved',
+      [`${moduleId}:slip`]: 'provisional',
+      [`${moduleId}:syntax`]: 'verified',
+      'variables:logic': 'resolved',
+    })
+  })
+
+  it('marks Recurring mistakes unavailable when the read fails or runs past its limit, and still returns the context', async () => {
+    const failed = await learningContext(scope, {
+      course: pythonCourse,
+      sources: { analysisRuns: { record: vi.fn(async () => {}), mistakeRecords: vi.fn(async () => { throw new Error('down') }) } },
+    })
+    expect(failed.recurringMistakes).toEqual([])
+    expect(failed.recurringMistakesUnavailable).toBe(true)
+    expect(failed.contractVersion).toBe(1)
+
+    vi.useFakeTimers()
+    try {
+      const pending = learningContext(scope, {
+        course: pythonCourse,
+        sources: { analysisRuns: { record: vi.fn(async () => {}), mistakeRecords: vi.fn(() => new Promise(() => {})) } },
+      })
+      await vi.advanceTimersByTimeAsync(1_000)
+      const slow = await pending
+      expect(slow.recurringMistakes).toEqual([])
+      expect(slow.recurringMistakesUnavailable).toBe(true)
+      expect(slow.learningPattern.weakSpots).toEqual([])
+    }
+    finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('still fails when the learning pattern cannot be read', async () => {
+    const submissions = createMemorySubmissionStore()
+    submissions.forStudent = async () => { throw new Error('learning records unavailable') }
+    const context = learningContext(scope, {
+      course: pythonCourse,
+      sources: {
+        submissions,
+        analysisRuns: analysisRunsReading([
+          mistakeRow('a'),
+          mistakeRow('b', { recordedAt: '2026-04-02T00:00:00.000Z' }),
+        ]),
+      },
+    })
+    await expect(context).rejects.toThrow('learning records unavailable')
+  })
+
+  it('keeps another student\'s and another course\'s Mistake records out of Recurring mistakes', async () => {
+    const mistakeRecords = vi.fn(async () => [
+      mistakeRow('own-1', { recordedAt: '2026-04-01T00:00:00.000Z' }),
+      mistakeRow('own-2', { recordedAt: '2026-04-02T00:00:00.000Z' }),
+      mistakeRow('foreign-1', { studentId: 'other-student' }),
+      mistakeRow('foreign-2', { studentId: 'other-student', recordedAt: '2026-04-02T00:00:00.000Z' }),
+      mistakeRow('other-course-1', { courseId: 'other_course' }),
+      mistakeRow('other-course-2', { courseId: 'other_course', recordedAt: '2026-04-02T00:00:00.000Z' }),
+    ])
+    const context = await learningContext(scope, {
+      course: pythonCourse,
+      sources: { analysisRuns: { record: vi.fn(async () => {}), mistakeRecords } },
+    })
+    expect(context.recurringMistakes).toEqual([expect.objectContaining({ recordRefs: ['own-1', 'own-2'] })])
+    expect(context.recurringMistakesUnavailable).toBe(false)
+    expect(mistakeRecords).toHaveBeenCalledWith(studentId, courseId, expect.any(AbortSignal))
+  })
+
+  it('times a chat Recurring mistake at the message, so a pass before the record is stored still resolves it', async () => {
+    const joinWords = content.exercises[1]!.id
+    const submissions = createMemorySubmissionStore()
+    await passedSubmission(submissions, exercise.id)
+    await passedSubmission(submissions, joinWords)
+    const chats = [
+      checkedChat('message-1', '2020-01-01T00:00:00.000Z'),
+      checkedChat('message-2', '2020-01-02T00:00:00.000Z', moduleId, joinWords),
+    ]
+    const context = await learningContext(scope, {
+      course: pythonCourse,
+      sources: {
+        submissions,
+        analysisRuns: {
+          record: vi.fn(async () => {}),
+          checkedChat: vi.fn(async () => chats),
+          mistakeRecords: vi.fn(async () => [
+            mistakeRow('late-1', { source: 'student_message', evidenceRef: 'message-1', recordedAt: '2099-01-01T00:00:00.000Z' }),
+            mistakeRow('late-2', { source: 'student_message', evidenceRef: 'message-2', exerciseId: joinWords, recordedAt: '2099-01-02T00:00:00.000Z' }),
+          ]),
+        },
+      },
+    })
+    expect(context.recurringMistakes).toEqual([expect.objectContaining({
+      standing: 'resolved',
+      firstSeen: '2020-01-01T00:00:00.000Z',
+      lastSeen: '2020-01-02T00:00:00.000Z',
+      recordRefs: ['late-1', 'late-2'],
+    })])
+  })
+
+  it('resolves a question from a later right practice answer when no activity row was stored', async () => {
+    const quizAnswers = createMemoryQuizAnswerStore()
+    await quizAnswers.record({ studentId, moduleId, questionId: question.id, choice: 0, correct: false })
+    await quizAnswers.recordRetry({
+      studentId, moduleId, questionId: question.id, choice: question.correctIndex, correct: true, eventId: 'retry-1',
+    })
+    const context = await learningContext(scope, {
+      course: pythonCourse,
+      sources: {
+        quizAnswers,
+        analysisRuns: analysisRunsReading([
+          mistakeRow('q1', { source: 'quiz_answer', exerciseId: null, questionId: question.id, recordedAt: '2020-01-01T00:00:00.000Z' }),
+          mistakeRow('q2', { source: 'quiz_answer', exerciseId: null, questionId: question.id, recordedAt: '2020-01-02T00:00:00.000Z' }),
+        ]),
+      },
+    })
+    expect(context.recurringMistakes?.map(item => item.standing)).toEqual(['resolved'])
+  })
+
+  it('leaves weak spots unchanged when Mistake records describe the same failures', async () => {
+    const submissions = createMemorySubmissionStore()
+    await storedSubmission(submissions)
+    await storedSubmission(submissions)
+    const mastery = createMemoryMasteryStore()
+    const rows = [{ moduleId, mastery: 0.4, passedExercise: false, everMastered: false }]
+    await mastery.save(studentId, rows)
+    const without = await learningContext(scope, { course: pythonCourse, sources: { submissions } })
+    const withRecords = await learningContext(scope, {
+      course: pythonCourse,
+      sources: {
+        submissions,
+        analysisRuns: analysisRunsReading([
+          mistakeRow('a', { source: 'submission' }),
+          mistakeRow('b', { source: 'submission', recordedAt: '2026-04-02T00:00:00.000Z' }),
+          mistakeRow('c', { source: 'submission', recordedAt: '2026-04-03T00:00:00.000Z' }),
+        ]),
+      },
+    })
+    expect(withRecords.learningPattern).toEqual(without.learningPattern)
+    expect(withRecords.weakSpotFailures).toEqual(without.weakSpotFailures)
+    expect(withRecords.learningPattern.weakSpots).toEqual([expect.objectContaining({ moduleId, count: 2 })])
+    expect(withRecords.recurringMistakes).toHaveLength(1)
+    expect(await mastery.forStudent(studentId)).toEqual(rows)
+    expect(withRecords).not.toHaveProperty('mastery')
+    expect(withRecords).not.toHaveProperty('unlockedModuleIds')
   })
 })
