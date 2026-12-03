@@ -27,6 +27,6 @@ export {
 export type { BriefFinding, BriefModule, PlanningBrief, PlanningBriefInput } from './planning-brief'
 export type { CoLearnerScope } from './scope'
 export { readMastery } from './read-mastery'
-export { recordedSign, supportSign } from './support-sign'
-export type { RecordedSign, SupportSign, SupportSignInput } from './support-sign'
+export { checkInReport, recordedSign, supportSign } from './support-sign'
+export type { CheckInReport, RecordedSign, RecurringSignal, SupportSign, SupportSignInput } from './support-sign'
 export type { MasteryRead, MasteryReadInput } from './read-mastery'
