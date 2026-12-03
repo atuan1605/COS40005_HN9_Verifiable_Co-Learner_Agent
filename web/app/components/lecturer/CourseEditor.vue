@@ -2,7 +2,8 @@
 import type { CourseSpec } from '../../../server/course'
 import type { MaterialBlock } from '#shared/turn'
 import { shrinkImage } from '../../utils/shrink-image'
-import { editorSteps, moveItem, newBlock, newBlocks, placeholderImageUrl, renamePart, stepGaps, totalGaps, type EditorStep } from '~/lecturer/course-editor'
+import { removeBlock, restoreBlock, useUndoOffer, type RemovedBlock } from '~/lecturer/block-undo'
+import { editorSteps, moveItem, newBlock, newBlocks, panelOutOfView, placeholderImageUrl, renamePart, stepGaps, totalGaps, type EditorStep } from '~/lecturer/course-editor'
 
 type Editable<T> = T extends readonly (infer Item)[]
   ? Editable<Item>[]
@@ -27,7 +28,8 @@ const lastSaved = ref<Date | null>(null)
 
 // What was last loaded or saved, so the editor knows when there are edits to lose.
 const savedSnapshot = ref('')
-const dirty = computed(() => spec.value !== null && JSON.stringify(spec.value) !== savedSnapshot.value)
+const current = computed(() => spec.value === null ? '' : JSON.stringify(spec.value))
+const dirty = computed(() => spec.value !== null && current.value !== savedSnapshot.value)
 
 const selectedIndex = computed(() => spec.value?.modules.findIndex(module => module.id === moduleId.value) ?? -1)
 const selected = computed(() => spec.value?.modules[selectedIndex.value] ?? null)
@@ -179,11 +181,18 @@ const savedTime = new Intl.DateTimeFormat('en', { timeStyle: 'short' })
 
 // ---- Walking the course
 
+// Choosing a module or step brings the panel's top into view when it is hidden, above under the
+// pinned header and save bar, or below the screen (on a phone the outline sits above the panel).
+// The panel's scroll margin, set in CSS, is how much the pinned bars cover.
 const panelTop = useTemplateRef<HTMLElement>('panelTop')
 function scrollToPanel() {
   nextTick(() => {
     const top = panelTop.value
-    if (top && top.getBoundingClientRect().top < 0) top.scrollIntoView({ block: 'start' })
+    if (!top) return
+    const clearance = Number.parseFloat(getComputedStyle(top).scrollMarginTop) || 0
+    if (!panelOutOfView(top.getBoundingClientRect().top, clearance, window.innerHeight)) return
+    const instant = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    top.scrollIntoView({ block: 'start', behavior: instant ? 'instant' : 'smooth' })
   })
 }
 
@@ -291,8 +300,34 @@ function moveBlock(index: number, delta: number) {
   if (content) content.materials = moveItem(content.materials, index, delta)
 }
 
-function removeBlock(index: number) {
-  selected.value?.content?.materials.splice(index, 1)
+// Removing a block happens at once, with an Undo offer where it was. Undo puts it back in
+// place; the offer ends after ten seconds or at the next edit.
+const undo = useUndoOffer<RemovedBlock>(() => current.value)
+const undoId = useId()
+const blockId = (index: number) => `${undoId}-block-${index}`
+// Where the Undo offer shows in the open module's materials, or -1 when it belongs elsewhere.
+const undoAt = computed(() => {
+  const removed = undo.offer.value
+  const materials = selected.value?.content?.materials
+  if (!removed || !materials || step.value !== 'materials' || removed.moduleId !== selected.value?.id) return -1
+  return Math.min(removed.index, materials.length)
+})
+
+function removeMaterial(index: number) {
+  const module = selected.value
+  if (!module?.content) return
+  const removed = removeBlock(module.content.materials, index, module.id)
+  if (!removed) return
+  undo.open(removed)
+  nextTick(() => document.getElementById(undoId)?.focus())
+}
+
+function undoRemoval() {
+  const removed = undo.take()
+  const materials = spec.value?.modules.find(module => module.id === removed?.moduleId)?.content?.materials
+  if (!removed || !materials) return
+  restoreBlock(materials, removed)
+  nextTick(() => document.getElementById(blockId(Math.min(removed.index, materials.length - 1)))?.focus())
 }
 
 async function uploadImage(event: Event, block: Extract<MaterialBlock, { type: 'image' }>) {
@@ -350,7 +385,7 @@ const hintLabels = ['A gentle nudge', 'A clearer pointer', 'Closest to the answe
 const field = 'w-full min-w-0 rounded-md border border-default bg-default px-3 text-base/6 text-default placeholder:text-ink-400 focus:border-brand-500 md:text-sm/5'
 const inputClass = `${field} min-h-11 md:min-h-9`
 const areaClass = `${field} py-2`
-const codeClass = `${field} py-2 font-mono text-sm/5 bg-ink-50`
+const codeClass = `${field} py-2 font-mono bg-ink-50`
 const labelClass = 'flex flex-col gap-1.5'
 const labelText = 'text-sm font-medium text-ink-800'
 const helpText = 'text-xs text-muted'
@@ -361,16 +396,18 @@ const card = 'flex flex-col gap-4 rounded-xl border border-default bg-default p-
 <template>
   <p v-if="!spec && errorMessage" role="alert" class="text-sm text-rose-700">{{ errorMessage }}</p>
   <PageLoading v-else-if="!spec" label="Opening the course editor" />
-  <section v-else class="flex flex-col gap-6" aria-label="Course editor">
-    <!-- The action bar stays in view under the header, so saving is never a scroll away. -->
-    <div class="sticky top-(--pinned-header-height) z-20 -mx-4 -mt-4 flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-default bg-muted/95 px-4 py-3 backdrop-blur md:-mx-8 md:-mt-8 md:px-8">
-      <div class="flex min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-1">
-        <p class="truncate text-sm font-semibold text-highlighted">{{ spec.title || 'Untitled course' }}</p>
-        <span class="inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-medium" :class="status.class" role="status">
+  <section v-else class="course-editor flex flex-col gap-6" aria-label="Course editor">
+    <!-- The action bar stays in view under the header, so saving is never a scroll away. Its
+         height is fixed in CSS (two rows below md, one from md), so the panel can clear it. -->
+    <div class="course-editor-save-bar sticky top-(--pinned-header-height) z-20 -mx-4 -mt-4 flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-default bg-muted/95 px-4 py-3 backdrop-blur md:-mx-8 md:-mt-8 md:px-8">
+      <div class="flex h-6 min-w-0 basis-full items-center gap-x-3 md:flex-1">
+        <!-- A span, not a p: the global p { text-wrap: pretty } would undo truncate's nowrap. -->
+        <span class="min-w-0 truncate text-sm font-semibold text-highlighted">{{ spec.title || 'Untitled course' }}</span>
+        <span class="inline-flex shrink-0 items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-medium whitespace-nowrap" :class="status.class" role="status">
           <span class="size-1.5 rounded-full bg-current" aria-hidden="true" />
           {{ status.label }}
         </span>
-        <span v-if="lastSaved && !dirty" class="text-xs text-muted">Saved at {{ savedTime.format(lastSaved) }}</span>
+        <span v-if="lastSaved && !dirty" class="hidden min-w-0 truncate text-xs text-muted sm:inline">Saved at {{ savedTime.format(lastSaved) }}</span>
       </div>
       <div class="flex items-center gap-2">
         <UDropdownMenu :items="moreActions" :content="{ align: 'end' }">
@@ -409,7 +446,7 @@ const card = 'flex flex-col gap-4 rounded-xl border border-default bg-default p-
 
     <div class="grid items-start gap-6 lg:grid-cols-[18rem_minmax(0,1fr)]">
       <!-- The outline: course details, then every module in course order under its part. -->
-      <nav class="flex flex-col gap-1 rounded-xl border border-default bg-default p-2 shadow-xs lg:sticky lg:top-[calc(var(--pinned-header-height)+5rem)] lg:max-h-[calc(100dvh-10rem)] lg:overflow-y-auto" aria-label="Course outline">
+      <nav class="flex flex-col gap-1 rounded-xl border border-default bg-default p-2 shadow-xs lg:sticky lg:top-[calc(var(--pinned-header-height)+var(--save-bar-height)+1.25rem)] lg:max-h-[calc(100dvh-10rem)] lg:overflow-y-auto" aria-label="Course outline">
         <button
           type="button"
           class="flex min-h-11 items-center gap-2 rounded-md px-3 text-left text-sm font-medium md:min-h-9"
@@ -447,7 +484,7 @@ const card = 'flex flex-col gap-4 rounded-xl border border-default bg-default p-
         </button>
       </nav>
 
-      <div ref="panelTop" class="flex min-w-0 scroll-mt-36 flex-col gap-6">
+      <div ref="panelTop" class="course-editor-panel flex min-w-0 flex-col gap-6">
         <!-- Course details -->
         <template v-if="!selected">
           <header>
@@ -572,71 +609,87 @@ const card = 'flex flex-col gap-4 rounded-xl border border-default bg-default p-
           <template v-else-if="step === 'materials' && selected.content">
             <p class="-mt-2 max-w-prose text-sm text-muted">What students read before the quiz, top to bottom.</p>
             <p v-if="!selected.content.materials.length" class="rounded-xl border border-dashed border-ink-300 px-4 py-10 text-center text-sm text-muted">No materials yet. Add the first block below.</p>
-            <article v-for="(block, index) in selected.content.materials" :key="index" :class="card" :aria-label="`Block ${index + 1}: ${blockKind(block.type).label}`">
-              <div class="-mt-1 flex items-center gap-2">
-                <span class="grid size-7 place-items-center rounded-md bg-ink-100 text-ink-700" aria-hidden="true">
-                  <UIcon :name="blockKind(block.type).icon" class="size-4" />
-                </span>
-                <p class="text-sm font-medium text-highlighted">{{ blockKind(block.type).label }}</p>
-                <span class="text-xs text-muted">Block {{ index + 1 }}</span>
-                <div class="ml-auto flex">
-                  <button type="button" :class="iconButton" :disabled="index === 0" :aria-label="`Move block ${index + 1} up`" @click="moveBlock(index, -1)">
-                    <UIcon name="i-lucide-arrow-up" class="size-4" aria-hidden="true" />
-                  </button>
-                  <button type="button" :class="iconButton" :disabled="index === selected.content.materials.length - 1" :aria-label="`Move block ${index + 1} down`" @click="moveBlock(index, 1)">
-                    <UIcon name="i-lucide-arrow-down" class="size-4" aria-hidden="true" />
-                  </button>
-                  <button type="button" :class="iconButton" :aria-label="`Remove block ${index + 1}`" @click="removeBlock(index)">
-                    <UIcon name="i-lucide-trash-2" class="size-4" aria-hidden="true" />
-                  </button>
-                </div>
-              </div>
-              <label v-if="block.type === 'text'" :class="labelClass">
-                <span class="sr-only">Text</span>
-                <span :class="helpText">Markdown: **bold**, `code`, lists and links.</span>
-                <textarea v-model="block.markdown" rows="6" :class="areaClass" placeholder="Write the explanation…" />
-              </label>
-              <label v-else-if="block.type === 'code'" :class="labelClass">
-                <span class="sr-only">Code</span>
-                <textarea v-model="block.code" rows="6" :class="codeClass" spellcheck="false" placeholder="print('Hello')" />
-              </label>
-              <template v-else-if="block.type === 'image'">
-                <div class="grid gap-4 sm:grid-cols-[10rem_minmax(0,1fr)]">
-                  <div class="grid aspect-[4/3] place-items-center overflow-hidden rounded-md border border-default bg-ink-50">
-                    <img v-if="block.url && block.url !== placeholderImageUrl" :src="block.url" :alt="block.alt" class="size-full object-contain">
-                    <UIcon v-else name="i-lucide-image" class="size-8 text-ink-300" aria-hidden="true" />
+            <template v-for="(block, index) in selected.content.materials" :key="index">
+              <p v-if="undoAt === index" role="status" class="flex items-center justify-between gap-3 rounded-xl border border-dashed border-ink-300 bg-ink-50 py-1 pr-1 pl-4 text-sm text-ink-700">
+                Block removed.
+                <button :id="undoId" type="button" class="inline-flex min-h-11 items-center gap-1.5 rounded-md px-3 font-medium text-brand-700 hover:bg-brand-100 md:min-h-9" @click="undoRemoval">
+                  <UIcon name="i-lucide-undo-2" class="size-4" aria-hidden="true" />
+                  Undo
+                </button>
+              </p>
+              <article :id="blockId(index)" tabindex="-1" :class="card" :aria-label="`Block ${index + 1}: ${blockKind(block.type).label}`">
+                <div class="-mt-1 flex items-center gap-2">
+                  <span class="grid size-7 place-items-center rounded-md bg-ink-100 text-ink-700" aria-hidden="true">
+                    <UIcon :name="blockKind(block.type).icon" class="size-4" />
+                  </span>
+                  <p class="text-sm font-medium text-highlighted">{{ blockKind(block.type).label }}</p>
+                  <span class="text-xs text-muted">Block {{ index + 1 }}</span>
+                  <div class="ml-auto flex">
+                    <button type="button" :class="iconButton" :disabled="index === 0" :aria-label="`Move block ${index + 1} up`" @click="moveBlock(index, -1)">
+                      <UIcon name="i-lucide-arrow-up" class="size-4" aria-hidden="true" />
+                    </button>
+                    <button type="button" :class="iconButton" :disabled="index === selected.content.materials.length - 1" :aria-label="`Move block ${index + 1} down`" @click="moveBlock(index, 1)">
+                      <UIcon name="i-lucide-arrow-down" class="size-4" aria-hidden="true" />
+                    </button>
+                    <button type="button" :class="iconButton" :aria-label="`Remove block ${index + 1}`" @click="removeMaterial(index)">
+                      <UIcon name="i-lucide-trash-2" class="size-4" aria-hidden="true" />
+                    </button>
                   </div>
-                  <div class="flex flex-col gap-3">
-                    <label :class="labelClass">
-                      <span :class="labelText">Description</span>
-                      <span :class="helpText">Read aloud to students who cannot see the image.</span>
-                      <input v-model="block.alt" :class="inputClass">
-                    </label>
-                    <div class="flex flex-wrap items-end gap-2">
-                      <label class="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-md border border-default px-3 text-sm font-medium text-highlighted focus-within:outline-2 focus-within:outline-brand-600 hover:bg-ink-50 md:min-h-9" :class="busy ? 'pointer-events-none opacity-50' : ''">
-                        <UIcon name="i-lucide-upload" class="size-4" aria-hidden="true" />
-                        Upload image
-                        <input type="file" accept="image/jpeg,image/png,image/webp" class="sr-only" :disabled="busy" @change="uploadImage($event, block)">
+                </div>
+                <label v-if="block.type === 'text'" :class="labelClass">
+                  <span class="sr-only">Text</span>
+                  <span :class="helpText">Markdown: **bold**, `code`, lists and links.</span>
+                  <textarea v-model="block.markdown" rows="6" :class="areaClass" placeholder="Write the explanation…" />
+                </label>
+                <label v-else-if="block.type === 'code'" :class="labelClass">
+                  <span class="sr-only">Code</span>
+                  <textarea v-model="block.code" rows="6" :class="codeClass" spellcheck="false" placeholder="print('Hello')" />
+                </label>
+                <template v-else-if="block.type === 'image'">
+                  <div class="grid gap-4 sm:grid-cols-[10rem_minmax(0,1fr)]">
+                    <div class="grid aspect-[4/3] place-items-center overflow-hidden rounded-md border border-default bg-ink-50">
+                      <img v-if="block.url && block.url !== placeholderImageUrl" :src="block.url" :alt="block.alt" class="size-full object-contain">
+                      <UIcon v-else name="i-lucide-image" class="size-8 text-ink-300" aria-hidden="true" />
+                    </div>
+                    <div class="flex flex-col gap-3">
+                      <label :class="labelClass">
+                        <span :class="labelText">Description</span>
+                        <span :class="helpText">Read aloud to students who cannot see the image.</span>
+                        <input v-model="block.alt" :class="inputClass">
                       </label>
-                      <label class="flex min-w-48 flex-1 flex-col gap-1.5">
-                        <span :class="helpText">or paste an image address</span>
-                        <input :value="block.url === placeholderImageUrl ? '' : block.url" :class="inputClass" placeholder="https://…" aria-label="Image address" @input="block.url = ($event.target as HTMLInputElement).value">
-                      </label>
+                      <div class="flex flex-wrap items-end gap-2">
+                        <label class="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-md border border-default px-3 text-sm font-medium text-highlighted focus-within:outline-2 focus-within:outline-brand-600 hover:bg-ink-50 md:min-h-9" :class="busy ? 'pointer-events-none opacity-50' : ''">
+                          <UIcon name="i-lucide-upload" class="size-4" aria-hidden="true" />
+                          Upload image
+                          <input type="file" accept="image/jpeg,image/png,image/webp" class="sr-only" :disabled="busy" @change="uploadImage($event, block)">
+                        </label>
+                        <label class="flex min-w-48 flex-1 flex-col gap-1.5">
+                          <span :class="helpText">or paste an image address</span>
+                          <input :value="block.url === placeholderImageUrl ? '' : block.url" :class="inputClass" placeholder="https://…" aria-label="Image address" @input="block.url = ($event.target as HTMLInputElement).value">
+                        </label>
+                      </div>
                     </div>
                   </div>
+                </template>
+                <div v-else class="grid gap-3 sm:grid-cols-2">
+                  <label :class="labelClass">
+                    <span :class="labelText">Video address</span>
+                    <input v-model="block.url" :class="inputClass" placeholder="https://www.youtube.com/watch?v=…">
+                  </label>
+                  <label :class="labelClass">
+                    <span :class="labelText">Title</span>
+                    <input v-model="block.title" :class="inputClass">
+                  </label>
                 </div>
-              </template>
-              <div v-else class="grid gap-3 sm:grid-cols-2">
-                <label :class="labelClass">
-                  <span :class="labelText">Video address</span>
-                  <input v-model="block.url" :class="inputClass" placeholder="https://www.youtube.com/watch?v=…">
-                </label>
-                <label :class="labelClass">
-                  <span :class="labelText">Title</span>
-                  <input v-model="block.title" :class="inputClass">
-                </label>
-              </div>
-            </article>
+              </article>
+            </template>
+            <p v-if="undoAt === selected.content.materials.length" role="status" class="flex items-center justify-between gap-3 rounded-xl border border-dashed border-ink-300 bg-ink-50 py-1 pr-1 pl-4 text-sm text-ink-700">
+              Block removed.
+              <button :id="undoId" type="button" class="inline-flex min-h-11 items-center gap-1.5 rounded-md px-3 font-medium text-brand-700 hover:bg-brand-100 md:min-h-9" @click="undoRemoval">
+                <UIcon name="i-lucide-undo-2" class="size-4" aria-hidden="true" />
+                Undo
+              </button>
+            </p>
             <div class="flex flex-wrap items-center gap-2 rounded-xl border border-dashed border-ink-300 p-3">
               <span class="px-1 text-sm text-muted">Add a block</span>
               <button

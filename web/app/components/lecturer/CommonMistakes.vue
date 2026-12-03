@@ -27,7 +27,7 @@ const selectId = useId()
       <select
         :id="selectId"
         :value="view.module.id"
-        class="min-h-11 w-full max-w-md rounded-sm border border-ink-300 bg-paper px-3 text-sm text-highlighted"
+        class="min-h-11 w-full max-w-md rounded-sm border border-ink-300 bg-paper px-3 text-base text-highlighted md:text-sm"
         @change="chosen = ($event.target as HTMLSelectElement).value"
       >
         <option v-for="(module, index) in course.modules" :key="module.id" :value="module.id">
