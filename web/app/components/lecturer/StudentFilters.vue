@@ -1,12 +1,13 @@
 <script setup lang="ts">
 import { campuses } from '#shared/campus'
 import type { LecturerCourse } from '#shared/lecturer'
-import { progressGroups, type ProgressGroupKey } from '~/lecturer/course-overview'
+import { progressGroupColours, progressGroups, type ProgressGroupKey } from '~/lecturer/course-overview'
 import { isFiltering, noFilters, noModuleOpen, progressPieStudents, type StudentFilterValues } from '~/lecturer/student-filters'
 
 // The filter bar of the Students and Insights tabs, which share one set of filters. The Course
-// progress groups are chips with a count each, worked out under the other filters, so a lecturer
-// sees how many students a chip leaves before choosing it.
+// progress groups are tiles with a count each, worked out under the other filters, so a lecturer
+// sees how many students a tile leaves before choosing it. Choosing the chosen tile again, or
+// Show all, turns the group off.
 const props = defineProps<{ courses: LecturerCourse[] }>()
 const filters = defineModel<StudentFilterValues>({ required: true })
 
@@ -21,17 +22,11 @@ function set(key: keyof StudentFilterValues, value: string) {
   filters.value = { ...filters.value, [key]: value }
 }
 
-// "Starting (1–29%)" splits into its name and its range, so a phone can show the name alone and
-// keep the range for screen readers, and the chips fit two rows instead of one each.
-function chipText(label: string) {
-  const at = label.indexOf(' (')
-  return at < 0 ? { name: label, range: '' } : { name: label.slice(0, at), range: label.slice(at) }
-}
-
 function toggleGroup(key: ProgressGroupKey) {
   set('group', filters.value.group === key ? '' : key)
 }
 
+const progressLabel = useId()
 const selectClass = 'min-h-11 w-full min-w-0 rounded-md border border-default bg-default pr-8 pl-3 text-base/6 text-default md:min-h-9 md:text-sm/5'
 </script>
 
@@ -70,32 +65,37 @@ const selectClass = 'min-h-11 w-full min-w-0 rounded-md border border-default bg
       </button>
     </div>
 
-    <div class="flex flex-wrap items-center gap-2" role="group" aria-label="Course progress">
-      <span class="mr-1 text-xs font-medium tracking-wide text-ink-500 uppercase max-sm:basis-full">Progress</span>
-      <button
-        type="button"
-        class="inline-flex min-h-11 items-center gap-2 rounded-full border px-3 text-sm transition-colors md:min-h-8"
-        :class="filters.group === '' ? 'border-brand-500 bg-brand-50 font-medium text-brand-800' : 'border-default text-ink-700 hover:bg-ink-50'"
-        :aria-pressed="filters.group === ''"
-        @click="set('group', '')"
-      >
-        All
-      </button>
-      <button
-        v-for="group in groups"
-        :key="group.key"
-        type="button"
-        class="inline-flex min-h-11 items-center gap-2 rounded-full border px-3 text-sm transition-colors md:min-h-8"
-        :class="filters.group === group.key ? 'border-brand-500 bg-brand-50 font-medium text-brand-800' : 'border-default text-ink-700 hover:bg-ink-50'"
-        :aria-pressed="filters.group === group.key"
-        @click="toggleGroup(group.key)"
-      >
-        <span>{{ chipText(group.label).name }}<span class="max-sm:sr-only">{{ chipText(group.label).range }}</span></span>
-        <span
-          class="min-w-6 rounded-full px-1.5 text-center text-xs font-semibold tabular-nums"
-          :class="filters.group === group.key ? 'bg-brand-100 text-brand-800' : 'bg-ink-100 text-ink-700'"
-        >{{ group.count }}</span>
-      </button>
+    <div class="flex flex-col gap-2" role="group" :aria-labelledby="progressLabel">
+      <div class="flex min-h-11 items-center justify-between gap-3 md:min-h-8">
+        <span :id="progressLabel" class="text-xs font-medium tracking-wide text-ink-500 uppercase">Course progress</span>
+        <button
+          v-if="filters.group"
+          type="button"
+          class="-mr-2 inline-flex min-h-11 items-center rounded-md px-2 text-sm font-medium text-brand-700 hover:bg-brand-50 hover:text-brand-800 md:min-h-8"
+          @click="set('group', '')"
+        >
+          Show all
+        </button>
+      </div>
+      <div class="grid grid-cols-2 gap-2 sm:grid-cols-4 lg:max-w-4xl">
+        <button
+          v-for="group in groups"
+          :key="group.key"
+          type="button"
+          class="flex min-h-14 min-w-0 items-center gap-2 rounded-lg border px-2.5 py-2 text-left transition-colors"
+          :class="filters.group === group.key ? 'border-brand-500 bg-brand-50 ring-1 ring-brand-500' : 'border-transparent bg-ink-50 hover:bg-ink-100'"
+          :aria-pressed="filters.group === group.key"
+          :aria-label="`${group.name}, ${group.range}: ${group.count} ${group.count === 1 ? 'student' : 'students'}`"
+          @click="toggleGroup(group.key)"
+        >
+          <span class="h-8 w-1 shrink-0 rounded-full" :class="progressGroupColours[group.key].swatch" aria-hidden="true" />
+          <span class="min-w-0 flex-1">
+            <span class="block text-sm/tight font-medium text-highlighted">{{ group.name }}</span>
+            <span class="block text-xs text-ink-500 tabular-nums">{{ group.range }}</span>
+          </span>
+          <span class="text-lg font-semibold text-highlighted tabular-nums">{{ group.count }}</span>
+        </button>
+      </div>
     </div>
   </div>
 </template>
