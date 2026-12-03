@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import SignOutButton from '~/components/SignOutButton.vue'
 import { isLecturer } from '~/staff/landing'
-import { trappedFocus } from '~/admin/menu-focus'
+import { closeMenuPastPhone, phoneMenuQuery, trappedFocus } from '~/admin/menu-focus'
 
 // The header both administrator pages share: the nav between Decisions and
 // Settings, and the switch to the lecturer page for an administrator who also
@@ -30,8 +30,9 @@ const linkClass = 'inline-flex min-h-11 items-center rounded-md px-3 text-sm tex
 // Below lg the tabs fold into a full-screen menu behind a burger button. The open menu behaves
 // like a dialog: focus moves to its first link, Tab and Shift+Tab stay among its controls and the
 // burger button, the page behind is inert, and Escape or the button returns focus to the button.
+// The header says when the menu opens and closes; the layout that holds the page makes it inert.
+const emit = defineEmits<{ menu: [open: boolean] }>()
 const menuOpen = ref(false)
-const header = ref<HTMLElement | null>(null)
 const menu = ref<HTMLElement | null>(null)
 const menuButton = ref<HTMLButtonElement | null>(null)
 watch(() => route.path, () => { menuOpen.value = false })
@@ -63,19 +64,10 @@ function onKey(event: KeyboardEvent) {
   controls[next]?.focus()
 }
 
-// Everything beside the header in the admin frame (the VerifyShield banner and the page) is the
-// page behind the menu.
-function setPageInert(inert: boolean) {
-  const siblings = header.value?.parentElement?.children ?? []
-  for (const element of siblings) {
-    if (element !== header.value) (element as HTMLElement).inert = inert
-  }
-}
-
 watch(menuOpen, async (open) => {
+  emit('menu', open)
   if (!import.meta.client) return
   document.documentElement.style.overflow = open ? 'hidden' : ''
-  setPageInert(open)
   if (open) {
     window.addEventListener('keydown', onKey)
     await nextTick()
@@ -85,10 +77,18 @@ watch(menuOpen, async (open) => {
     window.removeEventListener('keydown', onKey)
   }
 })
+
+// The menu is hidden from lg up, so widening the window past lg closes it rather than leave the
+// page inert behind a menu nobody can see.
+let stopWidthWatch: (() => void) | null = null
+onMounted(() => {
+  stopWidthWatch = closeMenuPastPhone(window.matchMedia(phoneMenuQuery), () => { menuOpen.value = false })
+})
 onBeforeUnmount(() => {
+  stopWidthWatch?.()
   window.removeEventListener('keydown', onKey)
   document.documentElement.style.overflow = ''
-  setPageInert(false)
+  if (menuOpen.value) emit('menu', false)
 })
 
 // The phone menu's own Sign out button uses the same sign-out as the header's icon.
@@ -97,7 +97,6 @@ const signOut = useSignOut()
 
 <template>
   <header
-    ref="header"
     class="phone-safe-top sticky top-0 z-30 shrink-0 bg-feature text-on-feature shadow-sm">
     <div class="mx-auto flex h-15 w-full max-w-[90rem] items-stretch gap-6 px-4 md:px-8 lg:h-14">
       <p class="flex min-w-0 items-center lg:shrink-0 gap-2.5 text-sm font-semibold tracking-tight">

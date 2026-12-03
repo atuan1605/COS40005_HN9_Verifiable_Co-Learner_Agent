@@ -336,7 +336,7 @@ describe('admin handler', () => {
       { proposal: { type: 'explain_concept', scope: 'lists_and_tuples' }, text: lesson },
     ), { decisions })
 
-    const viewed = await handleAdmin(ownerRequest({ decisions }))
+    const viewed = await handleAdmin(ownerRequest({ decisions, students: createMemoryStudentDirectoryStore([]) }))
     const teacher = viewed.decisions.find(decision => decision.agent === 'teacher')
 
     expect(viewed.decisions).toHaveLength(1)
@@ -1237,7 +1237,7 @@ describe('admin decisions by Student number', () => {
     expect(viewed.decisionFilterMessage).toBe('No student has the Student number SWB9999.')
   })
 
-  it('leaves the chain check as the log reports it', async () => {
+  it('leaves the chain check as the log reports it, whatever the student filter', async () => {
     const decisions = await threeStudentsDecisions()
     const [stored] = await decisions.list()
     const broken = { status: 'broken' as const, firstBrokenId: 7, decision: stored!, reason: 'edited' as const, previousId: 6 }
@@ -1251,7 +1251,40 @@ describe('admin decisions by Student number', () => {
     }))
 
     expect(verified.chain).toEqual({ status: 'verified' })
-    expect(viewed.chain).toEqual(broken)
+    expect(viewed.chain).toEqual({ ...broken, decision: { ...stored, studentNumber: null } })
+  })
+
+  it('names the first broken decision\'s student by Student number, looked up at read time', async () => {
+    const decisions = await threeStudentsDecisions()
+    const stored = (await decisions.list()).find(decision => decision.turnId === 'binh-turn')!
+    const broken = { status: 'broken' as const, firstBrokenId: 7, decision: stored, reason: 'edited' as const, previousId: 6 }
+    const gone = (await decisions.list()).find(decision => decision.turnId === 'gone-turn')!
+    const students = createMemoryStudentDirectoryStore([an, binh])
+
+    const viewed = await handleAdmin(ownerRequest({ decisions: { ...decisions, async chain() { return broken } }, students }))
+    const viewedGone = await handleAdmin(ownerRequest({
+      decisions: { ...decisions, async chain() { return { ...broken, decision: gone } } },
+      students,
+    }))
+
+    expect(viewed.chain).toEqual({ ...broken, decision: { ...stored, studentNumber: 'SWB0002' } })
+    expect(viewedGone.chain).toMatchObject({ decision: { turnId: 'gone-turn', studentNumber: null } })
+  })
+
+  it('says the student directory is unavailable, rather than that nobody has the number, when it cannot be read', async () => {
+    const viewed = await handleAdmin(ownerRequest({
+      decisions: await threeStudentsDecisions(),
+      body: { event: 'read', studentId: 'SWB0001' },
+    }))
+
+    expect(viewed.decisions).toEqual([])
+    expect(viewed.decisionFilterMessage).toBe('The student directory is unavailable, so decisions cannot be found by Student number.')
+  })
+
+  it('leaves each decision\'s Student number unknown, not deleted, when the student directory cannot be read', async () => {
+    const viewed = await handleAdmin(ownerRequest({ decisions: await threeStudentsDecisions() }))
+
+    expect(viewed.decisions.map(decision => decision.studentNumber)).toEqual([undefined, undefined, undefined])
   })
 })
 

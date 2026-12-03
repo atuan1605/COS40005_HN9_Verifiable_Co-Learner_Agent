@@ -5,6 +5,7 @@ import AdminNotice from '~/components/admin/AdminNotice.vue'
 import AdminPageTitle from '~/components/admin/AdminPageTitle.vue'
 import AdminTabs from '~/components/admin/AdminTabs.vue'
 import TrashIcon from '~/components/admin/TrashIcon.vue'
+import VerifyShieldNotice from '~/components/admin/VerifyShieldNotice.vue'
 import VerifyShieldSwitch from '~/components/admin/VerifyShieldSwitch.vue'
 import BusySpinner from '~/components/BusySpinner.vue'
 import PageLoading from '~/components/PageLoading.vue'
@@ -12,7 +13,7 @@ import CyberCaseRow from '~/components/admin/CyberCaseRow.vue'
 import CyberRunSummary from '~/components/admin/CyberRunSummary.vue'
 import TablePager from '~/components/admin/TablePager.vue'
 import { usePager } from '~/admin/pager'
-import { messageFrom } from '~/admin/message'
+import { messageFrom, refusedRead } from '~/admin/message'
 import { clockText, dayText } from '~/admin/time'
 import { createRunWakeLock } from '~/security/wake-lock'
 import type { RunWakeLock } from '~/security/wake-lock'
@@ -39,7 +40,7 @@ const { data, error, refresh } = useAsyncData(
 // switch never shows a guess.
 const { data: shieldState, error: shieldError, status: shieldStatus, refresh: refreshShield } = useAdminSettings()
 
-const refused = computed(() => error.value?.statusCode === 403)
+const refused = computed(() => refusedRead(error.value))
 const problems = computed(() => {
   const details = error.value?.data as { problems?: string[] } | undefined
   return details?.problems ?? []
@@ -61,9 +62,8 @@ const {
 } = useSecurityRun()
 
 // A run that ended with the VerifyShield off, while it is still off for every student, offers to
-// turn it back on, through the same save as the frame's banner.
+// turn it back on, through the same notice and save as the frame's banner.
 const shieldBackOnOffered = computed(() => offersShieldOn(shieldState.value?.verifyShieldOn))
-const { turningOn, turnOnError, turnOn } = useTurnVerifyShieldOn()
 
 // The summary reads only the events that have arrived, so a reload starts blank.
 const summary = computed(() => securitySummary(
@@ -448,35 +448,12 @@ async function confirmDelete() {
         >
           {{ runError }}
         </AdminNotice>
-        <AdminNotice
+        <VerifyShieldNotice
           v-if="shieldBackOnOffered"
-          tone="warning"
-          class="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between sm:gap-4"
-        >
-          <p class="flex flex-col gap-0.5">
-            <span class="font-semibold">Turn the VerifyShield back on?</span>
-            <span>This run used it off, and it is still off for every student.</span>
-          </p>
-          <p
-            v-if="turnOnError"
-            class="text-rose-700"
-          >
-            {{ turnOnError }}
-          </p>
-          <button
-            type="button"
-            class="admin-button primary shrink-0"
-            :disabled="turningOn"
-            :aria-busy="turningOn"
-            @click="turnOn"
-          >
-            <BusySpinner
-              v-if="turningOn"
-              class="text-on-accent"
-            />
-            Turn it back on
-          </button>
-        </AdminNotice>
+          title="Turn the VerifyShield back on?"
+          detail="This run used it off, and it is still off for every student."
+          action="Turn it back on"
+        />
         <CyberRunSummary
           v-if="startedAt"
           :score="summary.score"

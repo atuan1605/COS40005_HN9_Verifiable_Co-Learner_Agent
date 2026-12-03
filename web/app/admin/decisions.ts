@@ -14,7 +14,7 @@ export interface DecisionView {
   time: string
   studentId: string
   // The student's Student number, looked up when the log is read; null once the student is deleted.
-  // Absent on the first broken decision of the hash chain, which is read as stored.
+  // Absent when the student directory could not be read, so the number is unknown.
   studentNumber?: string | null
   turnId: string
   agent: DecisionAgent
@@ -227,6 +227,13 @@ export function agentText(agent: DecisionAgent): string {
 export function studentNumberText(decision: Pick<DecisionView, 'studentNumber'>): string | null {
   if (decision.studentNumber === undefined) return null
   return decision.studentNumber ?? 'Deleted student'
+}
+
+// What a worded Copy ID button copies, for its accessible name: whose student ID it is.
+export function copyIdLabel(decision: Pick<DecisionView, 'studentNumber'>): string {
+  if (decision.studentNumber) return `student ID of ${decision.studentNumber}`
+  if (decision.studentNumber === null) return 'student ID of a deleted student'
+  return 'student ID'
 }
 
 type MasteryPick = Pick<DecisionView, 'masteries' | 'unlockedModuleIds'>

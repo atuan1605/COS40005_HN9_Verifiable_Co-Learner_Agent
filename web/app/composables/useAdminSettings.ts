@@ -8,7 +8,7 @@ import { messageFrom } from '~/admin/message'
 export function useAdminSettings() {
   const requestFetch = useRequestFetch()
   return useAsyncData(
-    'administrator-settings',
+    'admin-settings',
     () => requestFetch<AdminPayload>('/api/admin', { method: 'POST', body: { event: 'read' } }),
     { lazy: true },
   )

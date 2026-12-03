@@ -7,6 +7,7 @@ import { matchesSearch, usePager } from '~/admin/pager'
 import { clockText, dayText } from '~/admin/time'
 import type { AdminPayload } from '~/admin/decisions'
 import type { StaffAccessEntry } from '#shared/staff-review'
+import { refusedRead } from '~/admin/message'
 
 definePageMeta({ layout: 'admin', middleware: 'signed-in' })
 useHead({ title: 'Staff access log' })
@@ -18,7 +19,7 @@ const { data, error, refresh } = useAsyncData(
   { lazy: true },
 )
 
-const refused = computed(() => error.value?.statusCode === 403)
+const refused = computed(() => refusedRead(error.value))
 
 // What was opened, named the same in the table and in its filter.
 const openedLabels: Record<StaffAccessEntry['opened'], string> = {
