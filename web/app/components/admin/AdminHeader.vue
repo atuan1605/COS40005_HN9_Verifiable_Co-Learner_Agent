@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import SignOutButton from '~/components/SignOutButton.vue'
 import { isLecturer } from '~/staff/landing'
+import { trappedFocus } from '~/admin/menu-focus'
 
 // The header both administrator pages share: the nav between Decisions and
 // Settings, and the switch to the lecturer page for an administrator who also
@@ -10,7 +11,7 @@ const route = useRoute()
 const pages = [
   { to: '/admin', label: 'Decisions' },
   { to: '/admin/students', label: 'Students' },
-  { to: '/admin/access-log', label: 'Access log' },
+  { to: '/admin/access-log', label: 'Staff access log' },
   { to: '/admin/agents', label: 'Agents' },
   { to: '/admin/security', label: 'Security' },
   { to: '/admin/settings', label: 'Settings' },
@@ -26,21 +27,68 @@ onMounted(async () => {
 
 const linkClass = 'inline-flex min-h-11 items-center rounded-md px-3 text-sm text-feature-muted transition-colors hover:bg-feature-line hover:text-on-feature focus-visible:outline-2 focus-visible:outline-feature-accent md:min-h-9'
 
-// Below lg the tabs fold into a full-screen menu behind a burger button.
+// Below lg the tabs fold into a full-screen menu behind a burger button. The open menu behaves
+// like a dialog: focus moves to its first link, Tab and Shift+Tab stay among its controls and the
+// burger button, the page behind is inert, and Escape or the button returns focus to the button.
 const menuOpen = ref(false)
+const header = ref<HTMLElement | null>(null)
+const menu = ref<HTMLElement | null>(null)
+const menuButton = ref<HTMLButtonElement | null>(null)
 watch(() => route.path, () => { menuOpen.value = false })
-function onKey(event: KeyboardEvent) {
-  if (event.key === 'Escape') menuOpen.value = false
+
+function closeMenu() {
+  menuOpen.value = false
+  menuButton.value?.focus()
 }
-watch(menuOpen, (open) => {
+
+function trapControls(): HTMLElement[] {
+  const inside = menu.value ? [...menu.value.querySelectorAll<HTMLElement>('a[href], button:not([disabled])')] : []
+  return menuButton.value ? [...inside, menuButton.value] : inside
+}
+
+function onKey(event: KeyboardEvent) {
+  if (event.key === 'Escape') {
+    closeMenu()
+    return
+  }
+  if (event.key !== 'Tab') return
+  const controls = trapControls()
+  const next = trappedFocus({
+    count: controls.length,
+    current: controls.indexOf(document.activeElement as HTMLElement),
+    backwards: event.shiftKey,
+  })
+  if (next === null) return
+  event.preventDefault()
+  controls[next]?.focus()
+}
+
+// Everything beside the header in the admin frame (the VerifyShield banner and the page) is the
+// page behind the menu.
+function setPageInert(inert: boolean) {
+  const siblings = header.value?.parentElement?.children ?? []
+  for (const element of siblings) {
+    if (element !== header.value) (element as HTMLElement).inert = inert
+  }
+}
+
+watch(menuOpen, async (open) => {
   if (!import.meta.client) return
   document.documentElement.style.overflow = open ? 'hidden' : ''
-  if (open) window.addEventListener('keydown', onKey)
-  else window.removeEventListener('keydown', onKey)
+  setPageInert(open)
+  if (open) {
+    window.addEventListener('keydown', onKey)
+    await nextTick()
+    menu.value?.querySelector<HTMLElement>('a[href]')?.focus()
+  }
+  else {
+    window.removeEventListener('keydown', onKey)
+  }
 })
 onBeforeUnmount(() => {
   window.removeEventListener('keydown', onKey)
   document.documentElement.style.overflow = ''
+  setPageInert(false)
 })
 
 // The phone menu's own Sign out button uses the same sign-out as the header's icon.
@@ -48,9 +96,11 @@ const signOut = useSignOut()
 </script>
 
 <template>
-  <header class="phone-safe-top sticky top-0 z-30 shrink-0 bg-feature text-on-feature shadow-sm">
+  <header
+    ref="header"
+    class="phone-safe-top sticky top-0 z-30 shrink-0 bg-feature text-on-feature shadow-sm">
     <div class="mx-auto flex h-15 w-full max-w-[90rem] items-stretch gap-6 px-4 md:px-8 lg:h-14">
-      <p class="flex min-w-0 shrink-0 items-center gap-2.5 text-sm font-semibold tracking-tight">
+      <p class="flex min-w-0 items-center lg:shrink-0 gap-2.5 text-sm font-semibold tracking-tight">
         <span class="grid size-8 shrink-0 place-items-center rounded-md bg-paper p-0.5">
           <img
             src="/swinburne-fpt-logo.webp"
@@ -61,8 +111,8 @@ const signOut = useSignOut()
           >
         </span>
         <span class="truncate">Verifiable Co-Learner</span>
-        <span class="shrink-0 rounded-full bg-feature-line px-2 py-0.5 text-xs font-semibold tracking-wide text-feature-accent uppercase">
-          Admin
+        <span class="min-w-0 truncate rounded-full bg-feature-line px-2 py-0.5 text-xs font-semibold tracking-wide text-feature-accent uppercase">
+          Administrator
         </span>
       </p>
 
@@ -99,12 +149,13 @@ const signOut = useSignOut()
       </div>
 
       <button
+        ref="menuButton"
         type="button"
         class="-mr-2 ml-auto inline-flex size-11 shrink-0 items-center justify-center self-center rounded-md text-on-feature transition-colors hover:bg-feature-line lg:hidden"
         :aria-expanded="menuOpen"
         aria-controls="admin-menu"
         :aria-label="menuOpen ? 'Close menu' : 'Open menu'"
-        @click="menuOpen = !menuOpen"
+        @click="menuOpen ? closeMenu() : (menuOpen = true)"
       >
         <svg
           viewBox="0 0 24 24"
@@ -138,6 +189,7 @@ const signOut = useSignOut()
       <div
         v-if="menuOpen"
         id="admin-menu"
+        ref="menu"
         class="fixed inset-x-0 top-[calc(3.75rem+env(safe-area-inset-top))] bottom-0 flex flex-col overflow-y-auto border-t border-feature-line bg-feature px-4 pt-3 pb-[max(1.5rem,env(safe-area-inset-bottom))] lg:hidden"
       >
         <nav

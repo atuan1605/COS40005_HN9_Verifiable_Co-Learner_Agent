@@ -9,7 +9,7 @@ import type { AdminPayload } from '~/admin/decisions'
 import type { StaffAccessEntry } from '#shared/staff-review'
 
 definePageMeta({ layout: 'admin', middleware: 'signed-in' })
-useHead({ title: 'Access log' })
+useHead({ title: 'Staff access log' })
 
 const requestFetch = useRequestFetch()
 const { data, error, refresh } = useAsyncData(
