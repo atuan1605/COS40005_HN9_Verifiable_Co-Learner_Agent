@@ -30,24 +30,70 @@ export interface ModuleMastery {
   everMastered: boolean
 }
 
+// One item of evidence replayed through the estimate. `raised` moved mastery up;
+// `held` left it where it was (a mistake never lowers it, ADR 0018);
+// `did_not_count` was not an observation at all, for the reason given (ADR 0019).
+export type TraceTag = 'raised' | 'held' | 'did_not_count'
+export type UncountedReason = 'exercise_already_passed' | 'question_already_answered_right'
+
+export interface TraceStep<O extends Observation = Observation> {
+  observation: O
+  before: number
+  after: number
+  tag: TraceTag
+  reason: UncountedReason | null
+  // This step first made the module mastered: threshold reached with a passed exercise.
+  firstMastered: boolean
+}
+
+export interface ModuleTrace<O extends Observation = Observation> {
+  moduleId: string
+  prior: number
+  steps: TraceStep<O>[]
+}
+
 export function estimateMastery(
   evidence: readonly Observation[],
   moduleIds: readonly string[],
   parameters: MasteryParameters,
 ): ModuleMastery[] {
+  return replay(evidence, moduleIds, parameters).map(({ estimate }) => ({ ...estimate }))
+}
+
+// The BKT estimate as a replay: every evidence step per module, in ledger order.
+// The estimate above is the last step of this, so the two never diverge.
+export function traceMastery<O extends Observation>(
+  evidence: readonly O[],
+  moduleIds: readonly string[],
+  parameters: MasteryParameters,
+): ModuleTrace<O>[] {
+  return replay(evidence, moduleIds, parameters).map(({ estimate, steps }) => ({
+    moduleId: estimate.moduleId,
+    prior: parameters.prior,
+    steps,
+  }))
+}
+
+function replay<O extends Observation>(
+  evidence: readonly O[],
+  moduleIds: readonly string[],
+  parameters: MasteryParameters,
+): { estimate: ModuleMastery, steps: TraceStep<O>[] }[] {
   const estimates = new Map(moduleIds.map(moduleId => [moduleId, {
-    moduleId,
-    mastery: parameters.prior,
-    passedExercise: false,
-    everMastered: false,
+    estimate: { moduleId, mastery: parameters.prior, passedExercise: false, everMastered: false } as ModuleMastery,
+    steps: [] as TraceStep<O>[],
   }]))
 
   const passedExercises = new Set<string>()
   const answeredQuestions = new Set<string>()
 
   for (const observation of evidence) {
-    const estimate = estimates.get(observation.moduleId)
-    if (!estimate) continue
+    const entry = estimates.get(observation.moduleId)
+    if (!entry) continue
+    const { estimate } = entry
+    const before = estimate.mastery
+    const uncounted = (reason: UncountedReason) =>
+      entry.steps.push({ observation, before, after: before, tag: 'did_not_count', reason, firstMastered: false })
     // A submission is one observation per exercise, correct only when every
     // test passed. Once an exercise is passed, later submissions on it, passes
     // and failures alike, stop being observations, so experimenting on a
@@ -56,12 +102,18 @@ export function estimateMastery(
     // after (ADR 0019).
     if (observation.kind === 'quiz_answer') {
       const question = `${observation.moduleId} ${observation.questionId}`
-      if (answeredQuestions.has(question)) continue
+      if (answeredQuestions.has(question)) {
+        uncounted('question_already_answered_right')
+        continue
+      }
       if (observation.allPassed) answeredQuestions.add(question)
     }
     if (observation.kind === 'submission') {
       const exercise = `${observation.moduleId} ${observation.exerciseId}`
-      if (passedExercises.has(exercise)) continue
+      if (passedExercises.has(exercise)) {
+        uncounted('exercise_already_passed')
+        continue
+      }
       if (observation.allPassed) {
         passedExercises.add(exercise)
         estimate.passedExercise = true
@@ -69,12 +121,21 @@ export function estimateMastery(
     }
     estimate.mastery = afterObservation(estimate.mastery, observation.allPassed, parameters, observation.kind)
     // Mastered, and so ever-mastered, needs the threshold and a passed exercise.
+    const wasMastered = estimate.everMastered
     if (estimate.mastery >= parameters.threshold && estimate.passedExercise) {
       estimate.everMastered = true
     }
+    entry.steps.push({
+      observation,
+      before,
+      after: estimate.mastery,
+      tag: estimate.mastery > before ? 'raised' : 'held',
+      reason: null,
+      firstMastered: estimate.everMastered && !wasMastered,
+    })
   }
 
-  return moduleIds.map(moduleId => ({ ...estimates.get(moduleId)! }))
+  return moduleIds.map(moduleId => estimates.get(moduleId)!)
 }
 
 // The posterior for one observation, then the learning step. A wrong answer

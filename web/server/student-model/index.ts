@@ -3,8 +3,8 @@
 // set of modules that are open. Nothing else decides whether a student moves on.
 // Where the student left off (the resume point) is not here; the conversation store keeps it.
 // The Supabase version of the ledger stays in the storage component.
-export { estimateMastery, unlockedModuleIds } from './estimate'
-export type { MasteryParameters, ModuleMastery, Observation, UnlockableModule } from './estimate'
+export { estimateMastery, traceMastery, unlockedModuleIds } from './estimate'
+export type { MasteryParameters, ModuleMastery, ModuleTrace, Observation, TraceStep, TraceTag, UncountedReason, UnlockableModule } from './estimate'
 export { learningParameters, masteryParametersFor } from './mastery-parameters'
 export { estimateCourse, furthestUnlockedModuleId, standingFor } from './course-standing'
 export type { CourseEstimate, CourseStanding, StudiedCourse, StudiedModule } from './course-standing'
