@@ -100,3 +100,13 @@ export function stepGaps(module: EditableModule, parts: readonly string[]): Reco
 export function totalGaps(module: EditableModule, parts: readonly string[]): number {
   return Object.values(stepGaps(module, parts)).reduce((sum, count) => sum + count, 0)
 }
+
+// The room the edit panel's heading needs to be read, below its top edge.
+const headingRoom = 64
+
+// Whether choosing a module or step should scroll the edit panel into view: its top is hidden
+// under the pinned header and save bar (`clearance`, from the top of the screen), or so far
+// down that its heading is not fully on screen. All values are in CSS pixels.
+export function panelOutOfView(top: number, clearance: number, viewportHeight: number): boolean {
+  return top < clearance || top + headingRoom > viewportHeight
+}

@@ -31,10 +31,25 @@ describe('the pinned header height', () => {
   })
 
   it('is what the course editor\'s save bar pins under, at every width', () => {
-    const saveBar = editor.match(/<div class="([^"]*\bsticky\b[^"]*)">\s*<div class="flex min-w-0 flex-1/)?.[1]
+    const saveBar = editor.match(/<div class="(course-editor-save-bar\b[^"]*)">/)?.[1]
     expect(saveBar).toBeDefined()
     expect(saveBar).toMatch(/(?:^| )top-\(--pinned-header-height\)(?: |$)/)
     expect(saveBar).not.toMatch(/top-\[|top-14/)
+  })
+})
+
+describe('the course editor\'s save bar and edit panel', () => {
+  it('fixes the save bar\'s height in one CSS value, two rows below 48rem', () => {
+    expect(rule('.course-editor').join('\n')).toMatch(/--save-bar-height: calc\(3\.75rem \+ 1px\)/)
+    expect(rule('.course-editor').join('\n')).toMatch(/--save-bar-height: calc\(6\.25rem \+ 1px\)/)
+    expect(rule('.course-editor-save-bar').join('\n')).toMatch(/height: var\(--save-bar-height\)/)
+    expect(editor).toMatch(/<section v-else class="course-editor\b/)
+  })
+
+  it('lands the edit panel clear of both the header and the save bar', () => {
+    expect(rule('.course-editor-panel').join('\n'))
+      .toMatch(/scroll-margin-top: calc\(var\(--pinned-header-height\) \+ var\(--save-bar-height\) \+ 1rem\)/)
+    expect(editor).toMatch(/<div ref="panelTop" class="course-editor-panel\b/)
   })
 })
 
