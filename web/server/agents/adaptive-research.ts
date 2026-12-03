@@ -88,7 +88,7 @@ export async function adaptiveResearch(
   const passages = new Map<string, Passage>()
   const modules = new Map<string, ResearchModuleContent>()
   const tried = new Set<string>()
-  let supportedPassages: string[] = [], supportedModules: string[] = []
+  let supportedPassages: Passage[] = [], supportedModules: ResearchModuleContent[] = []
   const active = (signal: AbortSignal) => { if (signal.aborted) throw new Error('Research stopped.') }
 
   async function retrieve(queries: string[], signal: AbortSignal) {
@@ -140,14 +140,17 @@ export async function adaptiveResearch(
       if ([...assessment.supportingPassageIds, ...assessment.conflictingPassageIds].some(id => !shownIds.has(id))
         || assessment.supportingPassageIds.some(id => assessment.conflictingPassageIds.includes(id))
         || assessment.supportingModuleIds.some(id => !modules.has(id))
+        || (assessment.next.type === 'module' && assessment.next.moduleIds.some(id => !availableModules.has(id)))
         || (assessment.coverage === 'sufficient' && !assessment.supportingPassageIds.length && !assessment.supportingModuleIds.length)) {
         trace.stopReason = 'invalid'; return
       }
-      supportedPassages = [...new Set(assessment.supportingPassageIds)]
-      supportedModules = [...new Set(assessment.supportingModuleIds)]
+      // Keep the content that was actually shown and assessed. A later query
+      // may see a re-ingested document with the same stable passage id.
+      supportedPassages = [...new Set(assessment.supportingPassageIds)].map(id => structuredClone(shown.find(passage => passage.id === id)!))
+      supportedModules = [...new Set(assessment.supportingModuleIds)].map(id => structuredClone(modules.get(id)!))
       trace.coverage = assessment.coverage
       trace.steps.push({ kind: 'assessment', round: trace.rounds, coverage: assessment.coverage,
-        supportingPassageIds: supportedPassages, conflictingPassageIds: [...assessment.conflictingPassageIds], supportingModuleIds: supportedModules, next: assessment.next.type })
+        supportingPassageIds: supportedPassages.map(passage => passage.id), conflictingPassageIds: [...assessment.conflictingPassageIds], supportingModuleIds: supportedModules.map(module => module.id), next: assessment.next.type })
       for (const id of assessment.conflictingPassageIds) passages.delete(id)
       if (assessment.coverage === 'sufficient' || assessment.next.type === 'finish') {
         trace.stopReason = assessment.coverage === 'partial' ? 'insufficient' : assessment.coverage
@@ -160,7 +163,6 @@ export async function adaptiveResearch(
       }
       else {
         const requested = [...new Set(assessment.next.moduleIds)]
-        if (requested.some(id => !availableModules.has(id))) { trace.stopReason = 'invalid'; return }
         const unread = requested.filter(id => !modules.has(id)).slice(0, limits.tools - trace.toolCalls)
         if (!unread.length) { trace.stopReason = 'budget'; return }
         trace.rounds++
@@ -179,7 +181,7 @@ export async function adaptiveResearch(
   // the deadline, but can neither change the released result nor start another call.
   return structuredClone({
     classification: 'needs_reading', rounds,
-    passages: supportedPassages.map(id => passages.get(id)).filter((passage): passage is Passage => Boolean(passage)).slice(0, config.maxPassages),
-    moduleContents: supportedModules.map(id => modules.get(id)!), adaptive: trace,
+    passages: supportedPassages.slice(0, config.maxPassages),
+    moduleContents: supportedModules, adaptive: trace,
   })
 }

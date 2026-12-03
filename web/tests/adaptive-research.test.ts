@@ -116,6 +116,34 @@ describe('evidence-dependent Teacher research', () => {
     expect(result.passages).toEqual([])
   })
 
+  it.each(['sufficient', 'partial'] as const)('refuses an unauthorized next action before accepting %s support', async (coverage) => {
+    const result = await researchOperation(scope, 'question', [], await corpus(), config, undefined, {
+      moduleIds: ['loops'], modules: [],
+      async assess(input) {
+        return assessment({ coverage, supportingPassageIds: input.passages.map(passage => passage.id), next: { type: 'module', moduleIds: ['locked'] } })
+      },
+    })
+    expect(result.adaptive?.stopReason).toBe('invalid')
+    expect(result.passages).toEqual([])
+  })
+
+  it('keeps the assessed text if re-ingestion replaces a source before a later assessment fails', async () => {
+    const store = await corpus()
+    let calls = 0
+    const result = await researchOperation(scope, 'question', [], store, config, undefined, {
+      moduleIds: ['loops'], modules: [],
+      async assess(input) {
+        if (++calls > 1) throw new Error('Assessment failed')
+        const supported = input.passages.map(passage => passage.id)
+        await store.indexDocument({ id: 'notes', courseId: 'python', title: 'Replacement', authors: [], access: { moduleId: 'loops', studentVisible: true } },
+          [{ text: 'replacement UNASSESSED NEW EVIDENCE', section: 'New', page: 2 }])
+        return assessment({ supportingPassageIds: supported, next: { type: 'search', queries: ['replacement'] } })
+      },
+    })
+    expect(result.adaptive?.stopReason).toBe('failed')
+    expect(result.passages.map(passage => passage.text)).toEqual(['question a b c loop evidence'])
+  })
+
   it('reads only public allowed module content and requires an assessment before handing it on', async () => {
     let calls = 0
     const result = await researchOperation(scope, 'question', [], await corpus(), config, undefined, {

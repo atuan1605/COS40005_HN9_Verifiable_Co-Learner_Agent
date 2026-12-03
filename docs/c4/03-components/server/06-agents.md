@@ -117,7 +117,9 @@ The initial authorized Standard search is assessed for relevance, coverage and c
 stops as Standard research. Otherwise the assessor may request additional queries (independent ones run together)
 or public content of an allowed module. Only source ids actually shown/read may support the answer. Contradictory
 passages are removed, invented ids and unauthorized actions are refused, and only evidence accepted by a valid
-assessment is handed back. Learning summaries are reduced to allowed module ids and bounded unresolved counts.
+assessment is handed back. All requested action ids are validated before accepting support or stopping early.
+Accepted evidence keeps the text that was assessed, even if re-ingestion replaces the same stable passage id
+between rounds. Learning summaries are reduced to allowed module ids and bounded unresolved counts.
 
 Hard ceilings are three evidence rounds, four queries, eight read-tool calls, three assessments and a ten-second
 phase deadline; overrides can only reduce them. Counts are reserved before parallel work begins. Question/query,
