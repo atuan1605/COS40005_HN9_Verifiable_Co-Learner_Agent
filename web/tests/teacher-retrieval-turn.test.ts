@@ -5,6 +5,7 @@ import { defaultCourseId } from '../server/course'
 import { createMemoryPassageSearch, type Passage, type PassageSearch } from '../server/passage-search'
 import { createMemoryConversationStore, type ConversationStore } from '../server/storage/conversation-store'
 import { createMemoryDecisionLogStore } from '../server/storage/decision-log'
+import { createMemoryTeacherRunLog } from '../server/storage/teacher-run-log'
 import { handleTurn } from '../server/turn/handle-turn'
 
 const student = '6f1b0c1e-2222-4222-8222-222222222222'
@@ -20,13 +21,16 @@ async function corpus(): Promise<PassageSearch> {
   return search
 }
 
-// Records every query, so a test can see whether the turn searched at all.
+// Records every query and course, so a test can see whether the turn searched at all.
 function counting(search: PassageSearch) {
   const queries: string[] = []
+  const courseIds: string[] = []
   return {
     queries,
+    courseIds,
     search: { ...search, search: (courseId: string, query: string, limit: number) => {
       queries.push(query)
+      courseIds.push(courseId)
       return search.search(courseId, query, limit)
     } } satisfies PassageSearch,
   }
@@ -49,7 +53,7 @@ async function firstPassageId(search: PassageSearch): Promise<Passage> {
   return (await search.search(defaultCourseId, 'print statement displays value screen', 1))[0]!
 }
 
-describe('the Co-learner retrieves passages for the Teacher', () => {
+describe('the Teacher retrieves passages for the reply', () => {
   it('answers a concept question with a reading suggestion naming a retrieved passage', async () => {
     const search = await corpus()
     const passage = await firstPassageId(search)
@@ -59,6 +63,45 @@ describe('the Co-learner retrieves passages for the Teacher', () => {
     const reply = state.conversation.at(-1)!
     expect(reply.author).toBe('teacher')
     expect(reply.readingSuggestion).toEqual({ passageId: passage.id, documentTitle: 'Think Python', section: '1.3 The first program', page: 4 })
+  })
+
+  it('searches with the queries the Teacher rewrites', async () => {
+    const { search, queries, courseIds } = counting(await corpus())
+    const decisions = createMemoryDecisionLogStore()
+    const team = createFakeAgents({
+      proposal: { type: 'explain_concept', scope: 'getting_started' },
+      rewrite: ['print function writes argument'],
+    })
+    await handleTurn({ sessionStudentId: student, body: { event: 'message', text: 'Explain the zen banner again please' } },
+      createMemoryConversationStore({ [student]: 'An' }), team, { decisions, passageSearch: search, retrieval })
+    expect(team.rewrites).toEqual([{ message: 'Explain the zen banner again please', moduleName: 'Getting Started with Programming and Python' }])
+    expect(queries).toEqual(['Explain the zen banner again please', 'print function writes argument'])
+    expect(courseIds).toEqual([defaultCourseId, defaultCourseId])
+    const record = (await decisions.list()).find(decision => decision.proposedMove === 'retrieve_passages')!
+    expect(record.retrieval!.rounds.map(round => round.query)).toEqual(['Explain the zen banner again please', 'print function writes argument'])
+  })
+
+  it('counts the rewrite tokens in the Teacher turn run', async () => {
+    const search = await corpus()
+    const decisions = createMemoryDecisionLogStore()
+    const teacherRuns = createMemoryTeacherRunLog()
+    const scripted = createFakeAgents({
+      proposal: { type: 'explain_concept', scope: 'getting_started' },
+      rewrite: ['print function writes argument'],
+    })
+    const tokens = { input: 10, output: 2 }
+    const team = {
+      ...scripted,
+      rewriteQuery: async () => {
+        tokens.input += 5
+        tokens.output += 3
+        return ['print function writes argument']
+      },
+      teacher: { ...scripted.teacher, takeUsage: () => ({ ...tokens }) },
+    }
+    await handleTurn({ sessionStudentId: student, body: { event: 'message', text: 'Explain the zen banner again please' } },
+      createMemoryConversationStore({ [student]: 'An' }), team, { decisions, passageSearch: search, retrieval, teacherRuns })
+    expect(teacherRuns.runs).toMatchObject([{ phase: 'turn', tokens: { input: 15, output: 5 } }])
   })
 
   it('rewrites a low-scoring query and stops after two rewrites', async () => {
@@ -101,12 +144,12 @@ describe('the Co-learner retrieves passages for the Teacher', () => {
     expect(team.exchanges.some(exchange => exchange.phase === 'reading')).toBe(false)
   })
 
-  it('records every retrieval as a Co-learner decision with its rounds, scores and verdict', async () => {
+  it('records every retrieval as a Teacher decision with its rounds, scores and verdict', async () => {
     const search = await corpus()
     const passage = await firstPassageId(search)
     const { decisions } = await ask('What does the print statement do on the screen?', { search, reading: { passageId: passage.id } })
     const record = decisions.find(decision => decision.proposedMove === 'retrieve_passages')!
-    expect(record).toMatchObject({ agent: 'co_learner', verdict: 'allow', ruleId: 'reading_suggestion_retrieved' })
+    expect(record).toMatchObject({ agent: 'teacher', verdict: 'allow', ruleId: 'reading_suggestion_retrieved' })
     expect(record.retrieval).toMatchObject({
       classification: 'needs_reading',
       handed: [passage.id],

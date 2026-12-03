@@ -171,4 +171,4 @@ are erased and are permitted. Its own configuration interface remains internal t
 
 ## Reading suggestions
 
-`check-reading-suggestion.ts` exports `checkReadingSuggestion(passageId, handed)`: rule `reading_suggestion_retrieved` allows a Teacher reading suggestion only when it names a passage the Co-learner handed on this turn (`PASSAGE_RETRIEVED`), and blocks any other id (`PASSAGE_NOT_RETRIEVED`), so the Teacher can never cite an invented source. The turn records the verdict on the retrieval's `co_learner` decision.
+`check-reading-suggestion.ts` exports `checkReadingSuggestion(passageId, handed)`: rule `reading_suggestion_retrieved` allows a Teacher reading suggestion only when it names a passage the Teacher handed on this turn (`PASSAGE_RETRIEVED`), and blocks any other id (`PASSAGE_NOT_RETRIEVED`), so the Teacher can never cite an invented source. The turn records the verdict on the retrieval's `teacher` decision; a retrieval stored before this change keeps its `co_learner` row.

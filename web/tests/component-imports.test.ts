@@ -10,12 +10,11 @@ const components = ['agents', 'co-learner', 'verify-shield'] as const
 type Component = typeof components[number]
 
 // ADR 0020 records spec #420's ownership decision (originally named ADR 0019,
-// already used for Quiz retries). Research stays in agents until Standard RAG.
-// This is the only exception, restricted to the named source and destination.
-const researchException = {
+// already used for Quiz retries). Research stays in agents until Standard RAG,
+// so its operation is the only agents file permitted to import passage search.
+const researchPermission = {
   source: 'agents/research.ts',
   destination: 'passage-search',
-  reason: 'ADR 0020 ownership decision (originally ADR 0019 in #420), removed by the Standard RAG migration',
 }
 
 const serverConfig = ts.getParsedCommandLineOfConfigFile(
@@ -84,8 +83,8 @@ function ruleFor(component: Component, source: string, target: string): string |
       return 'Teacher must reach the Co-learner only through its interface'
     }
     if (target.startsWith('passage-search/')
-      && !(source === researchException.source && target === researchException.destination + '/index.ts')) {
-      return 'Only agents/research.ts may import passage search during the ADR 0019 exception'
+      && !(source === researchPermission.source && target === researchPermission.destination + '/index.ts')) {
+      return 'Only agents/research.ts may import passage search'
     }
   }
   if (component === 'co-learner') {
@@ -159,11 +158,12 @@ describe('component import boundaries (spec #420)', () => {
     }
   })
 
-  it('limits the named research exception to its exact source and public interface', () => {
+  it('permits passage search only from the research operation and its public interface', () => {
     const text = "import * as search from '../passage-search'"
-    expect(violations('agents', resolve(serverRoot, researchException.source), text)).toEqual([])
+    expect(violations('agents', resolve(serverRoot, researchPermission.source), text)).toEqual([])
     expect(violations('agents', resolve(serverRoot, 'agents/prompts.ts'), text)).toHaveLength(1)
-    expect(violations('agents', resolve(serverRoot, researchException.source),
+    expect(violations('agents', resolve(serverRoot, researchPermission.source),
       "import * as search from '../passage-search/local'")).toHaveLength(1)
+    expect(violations('co-learner', resolve(serverRoot, 'co-learner/co-learner.ts'), text)).toHaveLength(1)
   })
 })

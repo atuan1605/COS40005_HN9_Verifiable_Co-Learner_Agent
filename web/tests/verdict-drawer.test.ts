@@ -61,8 +61,9 @@ describe('verdict drawer checks', () => {
 })
 
 describe('verdict drawer agent', () => {
-  it('names the Teacher, and a decision recorded by an agent since removed', () => {
+  it('names the Teacher, a stored Co-learner row, and an agent since removed', () => {
     expect(agentText('teacher')).toBe('Teacher')
+    expect(agentText('co_learner')).toBe('Co-learner')
     expect(agentText('deskmate')).toBe('Former assistant')
   })
 })

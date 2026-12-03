@@ -13,13 +13,14 @@ import {
   teacherRenderInstructions,
 } from './prompts'
 
-// The Teacher proposes and renders. The Co-learner's model needs no Teacher, so it
-// is built by its own component.
-export function createAgents(languageModel: LanguageModel, rewriteModel = languageModel): Agents {
+// The Teacher proposes, renders and rewrites. The Co-learner's model needs no
+// Teacher, so it is built by its own component.
+export function createAgents(languageModel: LanguageModel): Agents {
   return {
-    // The Co-learner's model rewrites, as retrieval is the Co-learner's work.
+    // The Teacher's model rewrites, as research is the Teacher's work. Its tokens
+    // land in the Teacher run, through the same takeUsage as propose and render.
     async rewriteQuery(message, moduleName, conversation) {
-      const proposal = await rewriteModel.proposeMove(queryRewriteInstructions, queryRewritePrompt(message, moduleName, conversation), queryRewriteSchema)
+      const proposal = await languageModel.proposeMove(queryRewriteInstructions, queryRewritePrompt(message, moduleName, conversation), queryRewriteSchema)
       return proposal?.queries ?? []
     },
     teacher: {
