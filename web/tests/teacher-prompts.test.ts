@@ -51,7 +51,7 @@ const submission: TeacherContext['submission'] = {
   ],
 }
 
-const learningPattern: TeacherContext['learningPattern'] = {
+const learningPattern: TeacherContext['learning']['learningPattern'] = {
   weakSpots: [{
     moduleId,
     count: 2,
@@ -64,7 +64,7 @@ const learningPattern: TeacherContext['learningPattern'] = {
   materialsSeconds: [{ moduleId, seconds: 240 }],
 }
 
-const planningBrief: NonNullable<TeacherContext['planningBrief']> = {
+const planningBrief: NonNullable<TeacherContext['learning']['planningBrief']> = {
   findings: [
     {
       id: 'mistake:getting_started:exercise:say_hello',
@@ -103,7 +103,7 @@ const plan: NonNullable<TeacherContext['plan']> = {
   approachAwaitingTry: false,
 }
 
-const answeredPrintQuestion: TeacherContext['answeredQuiz'][number] = {
+const answeredPrintQuestion: TeacherContext['learning']['earlierQuizAnswers'][number] = {
   prompt: 'Which call prints text?',
   choice: 1,
   correctIndex: 1,
@@ -147,24 +147,33 @@ function longConversation(): TeacherContext['conversation'] {
 }
 
 const submissionContext: TeacherContext = {
-  mistakeAnalysis: {
-    mistakes: [
-      {
-        evidenceRef: 'exercise:say_hello',
-        errorKind: 'syntax',
-        observation: 'The greeting is not capitalised and the comma is missing.',
-        confidence: 'high',
-      },
-      {
-        evidenceRef: 'exercise:say_hello',
-        errorKind: 'slip',
-        observation: 'The name variable is not used in the print call.',
-        confidence: 'medium',
-      },
-    ],
-    pattern: 'recurring',
-    suggestedFocus: 'syntax_fix',
+  learning: {
+    contractVersion: 1,
+    learningPattern,
+    earlierMessageAnalyses: [],
+    earlierQuizAnswers: [answeredPrintQuestion],
+    mistakeAnalysis: {
+      mistakes: [
+        {
+          evidenceRef: 'exercise:say_hello',
+          errorKind: 'syntax',
+          observation: 'The greeting is not capitalised and the comma is missing.',
+          confidence: 'high',
+        },
+        {
+          evidenceRef: 'exercise:say_hello',
+          errorKind: 'slip',
+          observation: 'The name variable is not used in the print call.',
+          confidence: 'medium',
+        },
+      ],
+      pattern: 'recurring',
+      suggestedFocus: 'syntax_fix',
+    },
+    analysisUnavailable: false,
+    planningBrief,
   },
+  quizAnswer: null,
   materials,
   hintLadder,
   moduleId,
@@ -180,9 +189,6 @@ const submissionContext: TeacherContext = {
     { author: 'event', text: 'Submitted code for Say hello.', approvedMove: null },
   ],
   roadmap,
-  answeredQuiz: [answeredPrintQuestion],
-  learningPattern,
-  planningBrief,
   plan,
   studySuggestion: null,
   passages: [],
@@ -192,16 +198,34 @@ const submissionContext: TeacherContext = {
 const planContext: TeacherContext = { ...submissionContext, plan: null }
 
 const quizContext: TeacherContext = {
-  earlierMessageAnalyses: [{
-    mistakes: [{
-      evidenceRef: 'message:17',
-      errorKind: 'concept',
-      observation: 'The student thought print returns the text it shows.',
-      confidence: 'medium',
+  learning: {
+    contractVersion: 1,
+    learningPattern,
+    earlierMessageAnalyses: [{
+      mistakes: [{
+        evidenceRef: 'message:17',
+        errorKind: 'concept',
+        observation: 'The student thought print returns the text it shows.',
+        confidence: 'medium',
+      }],
+      pattern: 'new',
+      suggestedFocus: 'concept',
     }],
-    pattern: 'new',
-    suggestedFocus: 'concept',
-  }],
+    earlierQuizAnswers: [answeredPrintQuestion],
+    mistakeAnalysis: null,
+    analysisUnavailable: false,
+    planningBrief: null,
+  },
+  quizAnswer: {
+    questionId: 'run-order',
+    prompt: 'Which line runs first?',
+    choice: 2,
+    chosenAnswer: 'The last line',
+    correctIndex: 0,
+    correct: false,
+    explanation: 'Python runs the file from top to bottom.',
+    feedback: 'Read the file from the top.',
+  },
   materials,
   hintLadder,
   moduleId,
@@ -213,20 +237,6 @@ const quizContext: TeacherContext = {
   submission: null,
   conversation: longConversation(),
   roadmap,
-  answeredQuiz: [
-    answeredPrintQuestion,
-    {
-      prompt: 'Which line runs first?',
-      choice: 2,
-      chosenAnswer: 'The last line',
-      correctIndex: 0,
-      correct: false,
-      explanation: 'Python runs the file from top to bottom.',
-      feedback: 'Read the file from the top.',
-    },
-  ],
-  learningPattern,
-  planningBrief: null,
   plan: null,
   studySuggestion: null,
   passages,

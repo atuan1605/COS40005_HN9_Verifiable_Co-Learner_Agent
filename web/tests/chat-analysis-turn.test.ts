@@ -64,13 +64,13 @@ it('finishes the reply before analysis and exposes the completed observation on 
 
   const background = turn.afterReply[0]!()
   await turn.send('Could you say that again?')
-  expect(turn.lastProposal()).not.toHaveProperty('earlierMessageAnalyses')
+  expect(turn.lastProposal()?.learning.earlierMessageAnalyses).toEqual([])
 
   complete()
   await background
   expect(turn.runs).toMatchObject([{ source: 'student_message', evidenceRef: message?.id, outcome: 'ok' }])
   await turn.send('What should I try next?')
-  expect(turn.lastProposal()).toMatchObject({ earlierMessageAnalyses: [{ mistakes: [{ evidenceRef: message?.id, observation }] }] })
+  expect(turn.lastProposal()).toMatchObject({ learning: { earlierMessageAnalyses: [{ mistakes: [{ evidenceRef: message?.id, observation }] }] } })
   expect(turn.afterReply).toHaveLength(1)
   expect(turn.take).toHaveBeenCalledTimes(3)
 })
@@ -101,10 +101,10 @@ it('counts each original message once even when its diagnosis contains multiple 
   await turn.send(code)
   await turn.afterReply[0]!()
   await turn.send('My answer is that Python treats the name as plain text.')
-  expect(turn.lastProposal()?.learningPattern.weakSpots).toEqual([])
+  expect(turn.lastProposal()?.learning.learningPattern.weakSpots).toEqual([])
   await turn.afterReply[1]!()
   await turn.send('Could you explain the difference?')
-  expect(turn.lastProposal()?.learningPattern.weakSpots).toMatchObject([{ moduleId, count: 2 }])
+  expect(turn.lastProposal()?.learning.learningPattern.weakSpots).toMatchObject([{ moduleId, count: 2 }])
   expect(turn.runs).toHaveLength(2)
   expect(turn.runs[0]?.evidenceRef).not.toBe(turn.runs[1]?.evidenceRef)
 })
@@ -133,8 +133,8 @@ it('skips ordinary chat with editor code and prevents blocked output from reachi
   expect(JSON.stringify(turn.runs)).not.toContain('print(Hello)')
   expect(turn.runs[0]?.rawOutput).toContain(rejected)
   await turn.send('Thanks for the help.')
-  expect(turn.lastProposal()).not.toHaveProperty('earlierMessageAnalyses')
-  expect(turn.lastProposal()?.learningPattern.weakSpots).toEqual([])
+  expect(turn.lastProposal()?.learning.earlierMessageAnalyses).toEqual([])
+  expect(turn.lastProposal()?.learning.learningPattern.weakSpots).toEqual([])
   expect(turn.afterReply).toHaveLength(1)
 })
 
@@ -146,7 +146,7 @@ it('offers both results when two messages finish analysis out of order', async (
   await turn.afterReply[1]!()
   await turn.afterReply[0]!()
   await turn.send('What should I try next?')
-  expect(turn.lastProposal()?.earlierMessageAnalyses?.map(analysis => analysis.mistakes[0]?.evidenceRef))
+  expect(turn.lastProposal()?.learning.earlierMessageAnalyses.map(analysis => analysis.mistakes[0]?.evidenceRef))
     .toEqual(messages.map(message => message.id))
 })
 

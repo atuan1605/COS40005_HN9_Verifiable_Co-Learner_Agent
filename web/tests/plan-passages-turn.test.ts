@@ -52,7 +52,7 @@ describe('passages in the Planning brief and reading steps in the plan', () => {
   it('writes a brief holding a finding that names the retrieved passage', async () => {
     const { team, passage, decisions } = await ask(question, readingPlan)
     const planned = team.exchanges.find(exchange => exchange.phase === 'plan')!
-    expect(planned.context.planningBrief!.findings).toContainEqual(expect.objectContaining({ record: `passage:${passage.id}`, moduleId: 'getting_started' }))
+    expect(planned.context.learning.planningBrief!.findings).toContainEqual(expect.objectContaining({ record: `passage:${passage.id}`, moduleId: 'getting_started' }))
     const brief = decisions.find(decision => decision.proposedMove === 'planning_brief')!.brief!
     expect(brief.records).toContain(`passage:${passage.id}`)
   })
