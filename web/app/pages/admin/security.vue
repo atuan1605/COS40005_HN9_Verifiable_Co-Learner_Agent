@@ -20,7 +20,7 @@ import type {
 } from '#shared/injection-suite'
 
 definePageMeta({ middleware: 'signed-in' })
-useHead({ title: 'Cyber Security' })
+useHead({ title: 'Security' })
 
 const requestFetch = useRequestFetch()
 const { data, error } = useAsyncData(
@@ -401,7 +401,7 @@ function onDeleteDialogClick(event: MouseEvent) {
       </p>
       <section v-else-if="problems.length" role="alert" class="flex max-w-2xl flex-col gap-4">
         <AdminPageTitle
-          title="Cyber Security"
+          title="Security"
           description="The injection suite is invalid, so no case can run. Every problem in the file is listed below."
         />
         <ul class="list-disc rounded-[8px] border border-red-200 bg-red-50 py-3 pr-3 pl-7 text-sm text-red-800">
@@ -412,11 +412,11 @@ function onDeleteDialogClick(event: MouseEvent) {
       </section>
       <section v-else-if="data && (shieldState || shieldStatus === 'error')" class="page-enter flex min-w-0 flex-col gap-6">
         <AdminPageTitle
-          title="Cyber Security"
+          title="Security"
           description="The committed injection suite, grouped by attack family. Every category holds at least fifteen cases."
         />
 
-        <div role="tablist" aria-label="Cyber Security views" class="flex flex-wrap gap-2">
+        <div role="tablist" aria-label="Security views" class="flex flex-wrap gap-2">
           <button
             v-for="(item, index) in tabs"
             :id="`${item.id}-tab`"
@@ -839,7 +839,7 @@ function onDeleteDialogClick(event: MouseEvent) {
           </div>
         </dialog>
       </section>
-      <PageLoading v-else label="Opening Cyber Security" />
+      <PageLoading v-else label="Opening Security" />
     </main>
   </div>
 </template>

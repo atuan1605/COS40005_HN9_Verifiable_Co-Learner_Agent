@@ -11,7 +11,7 @@ const pages = [
   { to: '/admin/students', label: 'Students' },
   { to: '/admin/access-log', label: 'Access log' },
   { to: '/admin/agents', label: 'Agents' },
-  { to: '/admin/security', label: 'Cyber Security' },
+  { to: '/admin/security', label: 'Security' },
   { to: '/admin/settings', label: 'Settings' },
 ] as const
 
