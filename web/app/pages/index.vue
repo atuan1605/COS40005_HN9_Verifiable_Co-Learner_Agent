@@ -17,6 +17,7 @@ import { createDraftStore } from '~/drafts/store'
 import { type Arrangement, type Point } from '~/mindmap/arrangement'
 import { recordStudentActivity } from '~/activity/record'
 import { clampStudyPanelWidth, initialStudyPanelWidths, resolveWorkspaceLayout, studyPanelBounds, type StudyPanel, workspaceLayoutCookie, workspaceLayoutCookieOptions, workspaceLayoutFrom, workspaceLayouts, type WorkspaceLayoutId } from '~/workspace/layout'
+import { type PhonePanelEvent, phonePanelAfter } from '~/workspace/phone-panel'
 
 interface SubmissionPayload {
   code: string
@@ -326,20 +327,23 @@ watch(layout, (value) => {
   if (value === 'study' && (phonePanel.value === 'notes' || phonePanel.value === 'roadmap')) phonePanel.value = 'working'
   selectedMindmapModuleId.value = ''
 })
-const conversationUnread = ref(false)
+// The "Teacher replied" notice under the phone panel tabs.
+const replyNoticeRaised = ref(false)
 const isPhone = ref(false)
 
-function conversationIsOpen() {
-  return !isPhone.value || phonePanel.value === 'conversation'
-}
-
-function noteReply() {
-  if (!conversationIsOpen()) conversationUnread.value = true
+// The phone panel rules decide what Study shows after an event; the page only
+// applies the result. The Mindmap panels are not theirs to switch.
+function applyPhonePanel(event: PhonePanelEvent) {
+  const panel = phonePanel.value
+  if (panel !== 'working' && panel !== 'conversation') return
+  const next = phonePanelAfter({ isPhone: isPhone.value, panel, noticeRaised: replyNoticeRaised.value }, event)
+  phonePanel.value = next.panel
+  replyNoticeRaised.value = next.noticeRaised
 }
 
 function choosePanel(panel: (typeof phonePanels.value)[number]['id']) {
-  phonePanel.value = panel
-  if (panel === 'conversation') conversationUnread.value = false
+  if (panel === 'conversation') applyPhonePanel('conversation-opened')
+  else phonePanel.value = panel
 }
 
 // On phones Study's Learn and Practice sit in the panel tabs beside Chat, the
@@ -452,13 +456,13 @@ watch(phonePanel, () => {
 const phoneTabIndex = computed(() => phoneTabs.value.findIndex(tab => tab.selected))
 
 watch(streamingTeacher, (teacher) => {
-  if (teacher) noteReply()
+  if (teacher) applyPhonePanel('teacher-replied')
 })
 
 watch(() => workspace.value?.conversation, (messages, previous) => {
   if (!messages || !previous || messages.length <= previous.length) return
   const added = messages.slice(previous.length)
-  if (added.some(message => message.author === 'teacher')) noteReply()
+  if (added.some(message => message.author === 'teacher')) applyPhonePanel('teacher-replied')
 })
 
 let phoneMedia: MediaQueryList | undefined
@@ -1001,6 +1005,7 @@ async function answerQuiz(answer: QuizSelection) {
     practiceEventId = pendingQuizPractice.eventId
   }
 
+  applyPhonePanel('quiz-answered')
   selecting.value = true
   answering.value = answer
   selectError.value = ''
@@ -1223,6 +1228,7 @@ function askQuote() {
   if (!ask || !moduleId) return
   incomingQuote.value = { text: ask.text, source: ask.source, moduleId }
   askButton.value = null
+  applyPhonePanel('quote-asked')
   document.getSelection()?.removeAllRanges()
 }
 
@@ -1256,6 +1262,7 @@ async function submitCode(submission: SubmissionPayload) {
   const area = workspace.value?.workingArea
   if (!area || sending.value || selecting.value) return
   markPracticeActivity()
+  applyPhonePanel('submission-sent')
   if (pendingSubmission?.moduleId !== area.moduleId || pendingSubmission.exerciseId !== area.exercise.id || pendingSubmission.code !== submission.code) {
     pendingSubmission = { moduleId: area.moduleId, exerciseId: area.exercise.id, code: submission.code, attemptId: crypto.randomUUID() }
   }
@@ -1544,11 +1551,9 @@ function initialsOf(name: string): string {
         </svg>
         {{ tab.short }}
         <span
-          v-if="tab.key === 'conversation' && conversationUnread"
-          class="size-2 rounded-full bg-brand-600"
-          role="img"
-          aria-label="New reply"
-        />
+          v-if="tab.key === 'conversation' && replyNoticeRaised"
+          class="rounded-full bg-brand-100 px-1.5 text-xs font-medium leading-5 text-brand-800"
+        >New</span>
       </button>
       <span
         v-show="phoneTabIndex >= 0"
@@ -1558,6 +1563,26 @@ function initialsOf(name: string): string {
       >
         <span class="absolute inset-x-2 inset-y-0 rounded-full bg-brand-600" />
       </span>
+    </div>
+    <!-- The live region stays mounted so a raised notice is announced. -->
+    <div
+      v-show="layout === 'study'"
+      class="shrink-0 md:hidden"
+      aria-live="polite"
+    >
+      <div
+        v-if="replyNoticeRaised"
+        class="flex items-center justify-between gap-3 border-b border-brand-200 bg-brand-50 px-4 py-1.5 text-sm text-ink-900"
+      >
+        <span>The Teacher replied</span>
+        <button
+          type="button"
+          class="min-h-11 rounded-lg px-3 font-medium text-brand-700 hover:bg-brand-100"
+          @click="choosePanel('conversation')"
+        >
+          Open
+        </button>
+      </div>
     </div>
     <WeakSpotsBoard
       v-if="layout === 'weak-spots'"
