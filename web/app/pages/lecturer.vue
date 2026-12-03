@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import PageLoading from '~/components/PageLoading.vue'
+import UnavailableNotice from '~/components/UnavailableNotice.vue'
 import type { LecturerCourse, LecturerResponse } from '#shared/lecturer'
 import ClassOverview from '~/components/lecturer/ClassOverview.vue'
 import CourseEditor from '~/components/lecturer/CourseEditor.vue'
@@ -11,6 +12,7 @@ import StudentRoster from '~/components/lecturer/StudentRoster.vue'
 import { lecturerPlaceQuery, readLecturerPlace, reviewFrom, type LecturerPlace } from '~/lecturer/place'
 import { filterStudents } from '~/lecturer/student-filters'
 import { lecturerTabs } from '~/lecturer/tabs'
+import { dateTimeText, zoneText } from '~/staff/local-time'
 
 definePageMeta({ middleware: 'signed-in' })
 
@@ -21,7 +23,7 @@ const router = useRouter()
 const paneLabel = computed(() => lecturerTabs.find(tab => tab.key === pane.value)!.label)
 useHead({ title: () => `${paneLabel.value} · Lecturer` })
 
-const { data, error, status } = useFetch<LecturerResponse>('/api/lecturer', {
+const { data, error, status, refresh } = useFetch<LecturerResponse>('/api/lecturer', {
   key: 'lecturer-courses',
   lazy: true,
   getCachedData: () => undefined,
@@ -143,11 +145,9 @@ async function saveThreshold(course: LecturerCourse) {
     saving.value = null
   }
 }
-const dateTime = new Intl.DateTimeFormat('en', {
-  dateStyle: 'medium',
-  timeStyle: 'short',
-  timeZone: 'UTC',
-})
+// Course history times are in the viewer's zone. It is UTC until the page mounts, so the server and
+// the browser's first render draw the same text.
+const timeZone = useViewerTimeZone()
 </script>
 
 <template>
@@ -161,9 +161,12 @@ const dateTime = new Intl.DateTimeFormat('en', {
       <CoursePreviewPanel v-else-if="pane === 'preview'" course-id="intro_python" />
       <template v-else-if="readsCourses">
         <PageLoading v-if="status === 'pending' && !data" label="Opening your courses" />
-        <p v-else-if="error" role="alert" class="text-sm text-default">
-          {{ error.statusCode === 403 ? 'This page is for lecturers.' : 'Courses are unavailable right now.' }}
+        <p v-else-if="error?.statusCode === 403" role="alert" class="text-sm text-default">
+          This page is for lecturers.
         </p>
+        <UnavailableNotice v-else-if="error" :pending="status === 'pending'" @retry="refresh()">
+          Courses are unavailable right now.
+        </UnavailableNotice>
         <div v-else-if="!courses.length" class="rounded-xl border border-default bg-default px-6 py-16 text-center shadow-xs">
           <p class="text-sm font-medium text-highlighted">You have no courses yet</p>
           <p class="mt-1 text-sm text-muted">Courses you own show here with their students.</p>
@@ -256,6 +259,7 @@ const dateTime = new Intl.DateTimeFormat('en', {
               </div>
               <section class="rounded-xl border border-default bg-default shadow-xs p-5 md:col-span-2 xl:col-span-1">
                 <h3 class="text-sm font-semibold text-highlighted">Course history</h3>
+                <p class="text-xs text-muted">Times in {{ zoneText(timeZone) }}</p>
                 <p v-if="!course.history.length" class="mt-3 text-sm text-muted">No course history yet.</p>
                 <ul v-else class="mt-1 max-h-64 divide-y divide-default overflow-y-auto">
                   <li
@@ -269,7 +273,7 @@ const dateTime = new Intl.DateTimeFormat('en', {
                       </template>
                       <template v-else>{{ historyLabels[entry.action] ?? entry.action }}</template>
                     </p>
-                    <p class="text-xs text-muted [overflow-wrap:anywhere]">{{ entry.actorEmail }}, <time :datetime="entry.time">{{ dateTime.format(new Date(entry.time)) }} UTC</time></p>
+                    <p class="text-xs text-muted [overflow-wrap:anywhere]">{{ entry.actorEmail }}, <time :datetime="entry.time">{{ dateTimeText(entry.time, timeZone) }}</time></p>
                   </li>
                 </ul>
               </section>

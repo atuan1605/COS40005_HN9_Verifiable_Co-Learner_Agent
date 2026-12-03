@@ -39,12 +39,13 @@ watch(() => props.students, () => {
     <h4 class="text-sm font-semibold text-highlighted">Where each student is now</h4>
     <p class="mb-3 text-sm text-muted">A student stands on the first module open to them. Choose a module to list its students.</p>
 
-    <div class="grid grid-cols-[repeat(auto-fill,minmax(4rem,1fr))] gap-2" role="group" aria-label="Modules">
+    <!-- Each stop shows its number and a short name, clamped to two lines, so names do not hang on hover. -->
+    <div class="grid grid-cols-[repeat(auto-fill,minmax(5.5rem,1fr))] gap-2" role="group" aria-label="Modules">
       <button
         v-for="stop in stops"
         :key="stop.id"
         type="button"
-        class="flex h-24 flex-col items-center justify-end gap-1 rounded-lg border p-1.5 focus-visible:outline-2 focus-visible:outline-brand-600"
+        class="flex h-32 min-w-0 flex-col items-center justify-end gap-1 rounded-lg border p-1.5 focus-visible:outline-2 focus-visible:outline-brand-600"
         :class="stop.id === current.id ? 'border-brand-500 bg-brand-50' : 'border-default hover:bg-ink-50'"
         :aria-pressed="stop.id === current.id"
         :aria-label="stop.number ? `${stop.name}: ${studentCountText(stop.here.length)} working here` : `${stop.name}: ${studentCountText(stop.here.length)}`"
@@ -53,7 +54,8 @@ watch(() => props.students, () => {
       >
         <span class="text-xs font-semibold text-highlighted">{{ stop.here.length }}</span>
         <span class="w-4 rounded-t-sm bg-brand-500" :style="{ height: `${(stop.here.length * 2.5) / tallest}rem` }" />
-        <span class="text-xs text-muted">{{ stop.number ?? 'None' }}</span>
+        <span class="text-xs font-medium text-default tabular-nums">{{ stop.number ?? '–' }}</span>
+        <span class="line-clamp-2 h-8 w-full text-center text-xs/4 text-muted [overflow-wrap:anywhere]" data-stop-name>{{ stop.name }}</span>
       </button>
     </div>
 
