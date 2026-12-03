@@ -165,13 +165,24 @@ function moveText(move: string | null, scope: string | null): string {
         <p class="text-muted">
           Classified {{ decision.retrieval.classification }}. Retrieval writes no evidence and changes no mastery.
         </p>
+        <div v-if="decision.retrieval.adaptive" class="flex flex-col gap-1" data-adaptive-research>
+          <p>{{ decision.retrieval.adaptive.route }} · {{ decision.retrieval.adaptive.coverage }} · stopped: {{ decision.retrieval.adaptive.stopReason }}</p>
+          <p>{{ decision.retrieval.adaptive.rounds }} rounds · {{ decision.retrieval.adaptive.searchQueries }} queries · {{ decision.retrieval.adaptive.toolCalls }} tools · {{ decision.retrieval.adaptive.assessments }} assessments</p>
+          <ol>
+            <li v-for="(step, index) in decision.retrieval.adaptive.steps" :key="index">
+              Round {{ step.round }}: {{ step.kind }}
+              <template v-if="step.kind === 'module'"> · {{ step.moduleId }}</template>
+              <template v-if="step.kind === 'assessment'"> · {{ step.coverage }} → {{ step.next }} · supporting: {{ [...step.supportingPassageIds, ...step.supportingModuleIds].join(', ') || 'none' }} · conflicting: {{ step.conflictingPassageIds.join(', ') || 'none' }}</template>
+            </li>
+          </ol>
+        </div>
         <ol class="flex flex-col gap-2">
           <li
             v-for="(round, index) in decision.retrieval.rounds"
             :key="index"
             class="flex flex-col rounded-md border border-default px-3 py-2"
           >
-            <span class="text-muted">{{ index === 0 ? 'Query' : `Rewrite ${index}` }}</span>
+            <span class="text-muted">{{ decision.retrieval.adaptive ? `Query ${index + 1}` : index === 0 ? 'Query' : `Rewrite ${index}` }}</span>
             <span class="font-mono text-sm md:text-xs text-highlighted [overflow-wrap:anywhere]">{{ round.query }}</span>
             <span v-if="round.passages.length === 0" class="text-muted">No passage found.</span>
             <span

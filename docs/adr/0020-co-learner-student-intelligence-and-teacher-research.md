@@ -29,7 +29,7 @@ prompt text, VerifyShield checks, decisions and student standing retain their be
 
 The component import test and Teacher input contract test enforce the boundary. The Teacher's existing
 mastery tool reads through the Co-learner while retaining its output and decision trace. The Learning
-context is built from the records for each turn. Adding an optional field keeps version 1. Removing,
+context is built from the records for each turn. Adding an optional field keeps the version. Removing,
 renaming or changing a field's meaning requires a new version and an adapter.
 
 Two temporary exceptions preserve behavior until the Standard RAG migration. Retrieval and query rewriting
@@ -38,6 +38,10 @@ decisions. The Planning brief still carries findings from passages retrieved thi
 in force, so VerifyShield can ground a materials step's reading. This decision supersedes the research
 ownership in ADR 0017 and the Co-learner Agentic RAG direction proposed in ADR 0016. The Standard RAG
 migration moves retrieval implementation, and Agentic RAG follows in its own spec.
+
+Amendment (spec #441): the Standard RAG contract step removed both temporary exceptions described above. The
+Planning brief now holds only the student's verified records, and the Teacher's research findings ground plan
+reasons and readings.
 
 The Teacher output contract remains version 1, documented in the agents C4 page. Stored learning state,
 proactive intervention and the single final VerifyShield gate belong to later specs.

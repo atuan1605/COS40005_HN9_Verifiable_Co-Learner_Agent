@@ -151,26 +151,24 @@ export interface ReadingSuggestion {
   page: number | null
 }
 
-// The record a passage finding names. The Planning brief and a plan decision's
-// research both word it this way.
+// The record a research finding names. A plan decision's research words a
+// passage this way, and the VerifyShield reads the same record.
 export function passageRecord(passageId: string): string {
   return `passage:${passageId}`
 }
 
-// The id a passage finding carries, naming its module, so the Planning brief
-// and a plan decision's research build it the same way.
+// The id a research finding carries, naming its module.
 export function passageFindingId(moduleId: string, record: string): string {
   return `passage:${moduleId}:${record}`
 }
 
-// The one sentence a passage finding states, so the Planning brief and a plan
-// decision's research word it the same way.
+// The one sentence a research finding states.
 export function passageFindingText(moduleName: string, passage: ReadingSuggestion): string {
   return `A concept question in ${moduleName} was answered from §${passage.section} of ${passage.documentTitle}${passage.page === null ? '' : `, p. ${passage.page}`}.`
 }
 
-// One research finding a plan decision keeps: the Planning brief's passage
-// finding, plus where the passage is.
+// One research finding a plan decision keeps: the passage the Teacher retrieved
+// or a reading the plan in force carries, plus where the passage is.
 export interface ResearchFinding {
   id: string
   record: string
@@ -191,6 +189,7 @@ export interface ResearchFindings {
 // the passages of each round, the passages handed to the Teacher, and the
 // VerifyShield's verdict on the Teacher's reading suggestion, if it made one.
 export interface RetrievalRecord {
+  adaptive?: import('./research').ResearchTrace
   classification: 'needs_reading' | 'no_retrieval'
   rounds: { query: string, passages: { id: string, score: number }[] }[]
   handed: string[]
@@ -226,7 +225,8 @@ export interface PracticeTestResult {
   actual: string
 }
 
-export type SubmissionStage = 'testing' | 'analysing' | 'answering'
+// `checking`: the Teacher's reply is buffered while the VerifyShield rules it.
+export type SubmissionStage = 'testing' | 'analysing' | 'answering' | 'checking'
 
 export type TurnEvent =
   | { type: 'text', author: 'teacher', delta: string }
@@ -271,7 +271,7 @@ export interface LearningPlanStepView {
   // step carries no grounded reason.
   reason: string | null
   // On a materials step: the passage of the supplementary documents to read,
-  // as the VerifyShield checked it against the Planning brief, or null.
+  // as the VerifyShield checked it against the research findings, or null.
   reading: ReadingSuggestion | null
 }
 

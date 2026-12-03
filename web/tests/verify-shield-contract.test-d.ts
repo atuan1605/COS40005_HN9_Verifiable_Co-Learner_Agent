@@ -29,6 +29,7 @@ describe('VerifyShield snapshot contract', () => {
       studyStepModuleId: string | null
       briefFindings: readonly { id: string, record: string, moduleId: string }[]
       briefRecords: readonly string[]
+      researchFindings: readonly { id: string, record: string, moduleId: string }[]
     }>()
   })
 

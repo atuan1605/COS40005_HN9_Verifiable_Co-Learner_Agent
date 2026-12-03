@@ -1,10 +1,11 @@
 import type { ActivityEvent, ActivityRecorder } from '../activity-recorder'
 import type { StudySuggestionView, ConversationMessage, CurrentExercise, FinishedRun, LearningPlanView, PracticeTestResult, ProgressView, QuizQuestionView, Quote, RedrawState, RunOutput, TurnEvent, TurnTrace, WeakSpotCard } from '../../shared/turn'
 import { createAgentTools, type TurnTools } from '../agent-tools'
-import { defaultResearchConfig, researchDecision, researchFindingsFor, researchOperation, ResearchSearchFailed, type ResearchConfig, type ResearchResult } from '../agents'
+import { defaultResearchConfig, researchDecision, researchFindingsFor, researchOperation, ResearchSearchFailed, type AdaptiveResearchOptions, type ResearchConfig, type ResearchLimits, type ResearchResult } from '../agents'
+import { materialsText } from '../../shared/materials'
 import type { PassageSearch } from '../passage-search'
-import { checkReadingSuggestion, readingSuggestionRuleId } from '../verify-shield'
-import type { ReadingSuggestion, ResearchFindings, RetrievalRecord } from '../../shared/turn'
+import { readingSuggestionRuleId, ruleResponsePackage, type ResponsePackageGate, type ResponsePackageVerdict, type RuleCheck } from '../verify-shield'
+import { passageRecord, type ReadingSuggestion, type ResearchFindings, type RetrievalRecord } from '../../shared/turn'
 import { moveKey, roleTable, submissionCheckForResult, type Agents, type AnsweredQuizResult, type Move, type ReadingPassage, type SubmissionCheck, type TeacherContext } from '../agents'
 import { learningContext, planningBrief, planningBriefMove, readMastery, type ActivityAnalysis, type BriefModule, type ChatAnalysis, type CoLearner, type EvidenceAnalysis, type PlanningBrief } from '../co-learner'
 import { canonicalModuleId, defaultCourseId, presentedRoadmap, redirectText, roadmapForStanding, studyModule, type Course, type Exercise, type StudyModule } from '../course'
@@ -33,13 +34,14 @@ import type { DecisionLogStore, DecisionRecord } from '../storage/decision-log'
 import type { LearningPlanStore, NewLearningPlan } from '../storage/learning-plan-store'
 import type { NewSubmission, SubmissionStore } from '../storage/submission-store'
 import { couldNotCheck, type Sandbox, type SandboxReport } from '../sandbox'
-import { decide, type MistakeAnalysisVerdict, type Proposal, type TurnSnapshot, type Verdict } from '../verify-shield'
+import { type DiagnosticActivity, type MistakeAnalysisVerdict, type Proposal, type TurnSnapshot, type Verdict } from '../verify-shield'
 import { planProgress, planStepTitle, planTriggers, planView, type LearningPlan, type PlanProgress, type PlanRecords, type PlanStep } from '../learning-plan'
 import { gatherLearningPattern } from '../learning-pattern/gather'
 import type { LearningPattern, MistakeTarget } from '../learning-pattern'
 import { weakSpotFor } from '../learning-pattern'
 import { chooseStudyStep, studySuggestionKey, visibleStudySuggestion, type StudyStep } from '../study-suggestion'
 import type { StudySuggestionStore } from '../storage/study-suggestion-store'
+import type { ProfileStore } from '../storage/profile-store'
 import type { CheckedChatAnalysis, MistakeAnalysisStore } from '../storage/mistake-analysis-store'
 import type { TeacherRun, TeacherRunStore } from '../storage/teacher-run-log'
 import type { LearningStateSourceStore } from '../storage/learning-state-source-store'
@@ -101,6 +103,9 @@ export interface TurnRequest {
 }
 
 export interface TurnOptions {
+  // The VerifyShield's Response package gate. Absent, the real one rules; a test replaces it
+  // only to see the turn fail closed.
+  responseGate?: typeof ruleResponsePackage
   stateVersions?: LearningStateSourceStore
   analysisRuns?: MistakeAnalysisStore
   // The Co-learner, built on the same settings row as the Teacher. Without it no evidence or chat
@@ -123,6 +128,12 @@ export interface TurnOptions {
   courseId?: string
   // Append-only activity. Absent in tests that are not about the log.
   activity?: ActivityRecorder
+  // The student's profile, read for their editor observation choice (ADR 0022).
+  // Without it observation counts as off.
+  profile?: ProfileStore
+  // Whether the server accepts Editor snapshots at all. Absent means on; the
+  // route turns it off from configuration for a rollback without a deploy.
+  editorSnapshotsOn?: boolean
   // One proposing turn per student per calendar day. Absent in tests that are not about the limit,
   // which then does not apply. The day is the Hanoi calendar day of `now`.
   dailyTurns?: DailyTurnAllowance
@@ -150,6 +161,8 @@ export interface TurnOptions {
   // threshold and the number of rewrites.
   passageSearch?: PassageSearch
   retrieval?: Partial<ResearchConfig>
+  // Server-only opt-in. Overrides can only reduce the hard research ceilings.
+  agenticResearch?: { limits?: Partial<ResearchLimits> }
 }
 
 export function studentIdForTurn(request: TurnRequest): string {
@@ -267,6 +280,44 @@ async function* turnBody(
   let placement = settled.placement
   const openedPoint = settled.point
   let standing = standingFor(estimate, placement.module.id)
+
+  if (isEditorSnapshotRequest(body)) {
+    const moduleId = typeof body.moduleId === 'string' ? canonicalModuleId(body.moduleId) : ''
+    const exerciseId = typeof body.exerciseId === 'string' ? body.exerciseId : ''
+    const hash = typeof body.hash === 'string' ? body.hash : ''
+    const named = typeof body.studentId === 'string' ? body.studentId : null
+    const module = studyModule(course, moduleId)
+    const exercise = module?.exercises.find(item => item.id === exerciseId)
+    // The flag, ownership, the unlocked module and the hash shape are refused before the
+    // profile is read. Nothing about a refused snapshot is kept and no model is called.
+    const canRecord = options?.editorSnapshotsOn !== false
+      && (named === null || named === studentId)
+      && module !== undefined && standing.unlockedModuleIds.includes(module.id)
+      && exercise !== undefined
+      && /^[0-9a-f]{8}$/.test(hash)
+    if (canRecord && module && exercise && await editorObservationFor(options?.profile, studentId)) {
+      const eventId = crypto.randomUUID()
+      const saved = await recordDiagnosticActivity(options?.activity, {
+        studentId,
+        courseId: course.id,
+        type: 'editor_snapshot',
+        payload: { eventId, exerciseId: exercise.id, hash },
+      })
+      const code = typeof body.code === 'string' ? body.code : ''
+      if (saved === 'stored' && code.trim() && options?.coLearner) {
+        scheduleSnapshotAnalysis(
+          studentId,
+          { course, module, exercise },
+          standingFor(estimate, module.id),
+          code,
+          { source: 'snapshot', id: eventId, studentId, courseId: course.id, moduleId: module.id, exerciseId: exercise.id },
+          store, quizStore, options,
+        )
+      }
+    }
+    yield { type: 'state', state: await redraw(studentId, placement, standing, store, quizStore, null, options) }
+    return
+  }
 
   if (isOpenEvent(body)) {
     const existing = await store.messages(studentId, placement.module.id)
@@ -710,6 +761,29 @@ async function scheduleAnalysisAfterNotice(
   })
 }
 
+// An accepted snapshot is recorded first, then its draft is analysed after the response under the
+// Co-learner's own allowance. The draft lives only in this call and is never stored (ADR 0022).
+function scheduleSnapshotAnalysis(
+  studentId: string,
+  placement: Placement,
+  standing: CourseStanding,
+  code: string,
+  proof: Extract<DiagnosticActivity, { source: 'snapshot' }>,
+  store: ConversationStore,
+  quizStore: QuizAnswerStore,
+  options?: TurnOptions,
+): void {
+  options?.deferAfterReply?.(async () => {
+    if (!(await coLearnerCallAllowed(studentId, options))) return
+    const context = await teacherContext(studentId, placement, standing, store, quizStore, noSeenWork(), options)
+    await options?.coLearner?.analyseEvidence(
+      { studentId, courseId: placement.course.id, moduleId: placement.module.id, exercise: placement.exercise },
+      { proof, code },
+      coLearnerRequest(studentId, crypto.randomUUID(), placement, standing, context, options),
+    )
+  })
+}
+
 // Chat analysis follows the reply whenever the Co-learner's allowance permits, including when the
 // Teacher stayed quiet or the reply failed.
 async function scheduleChatAnalysis(
@@ -797,23 +871,40 @@ async function* introduceModule(
     }
     return
   }
+  const gate = responseGateFor(snapshot, placement, await openQuizQuestion(studentId, placement, quizStore, seen))
   const proposed = proposal ? { agent: 'teacher' as const, move: proposal } : null
-  const proposedVerdict = proposed
-    ? decide([proposed], snapshot, roleTable, placement.course.scope)[0]
-    : undefined
+  const proposedVerdict = proposed ? ruleMove(proposed, gate, options) : undefined
   const trace = verifyShieldTrace(proposal, proposedVerdict, snapshot)
   const teaching = Boolean(proposal && isTeachingMove(proposal))
   const introduction = teaching
     ? null
     : { agent: 'teacher' as const, move: { type: 'explain_concept' as const, scope: placement.module.id } }
-  const introductionVerdict = introduction
-    ? decide([introduction], snapshot, roleTable, placement.course.scope)[0]
-    : undefined
+  const introductionVerdict = introduction ? ruleMove(introduction, gate, options) : undefined
+  // The move ruled to be spoken, and that ruling as recorded: once the introduction's words
+  // are ruled, the recorded ruling holds the Response package's checks too.
+  const spokenMove = teaching ? proposedVerdict : introductionVerdict
+  let spokenRecord = spokenMove
+  // Held until the decisions are recorded, as before the gate.
+  const spokenEvents: InnerEvent[] = []
+  if (spokenMove?.decision === 'allow' && spokenMove.move && isTeachingMove(spokenMove.move)) {
+    yield { type: 'progress', stage: 'checking' }
+    const text = await renderTeacherReply(agents, context, spokenMove.move)
+    if (text) {
+      const ruled = ruleTeacherPackage({ reply: text, readingSuggestion: null, gate, options })
+      spokenRecord = packageVerdict(spokenMove, ruled)
+      for await (const event of releaseTeacherReply({ studentId, placement, store, move: spokenMove.move, text, ruled })) spokenEvents.push(event)
+    }
+  }
+  else if (gateFailed(spokenMove)) {
+    await rememberTeacherCouldNotAnswer(studentId, placement, store)
+    spokenEvents.push({ type: 'text', author: 'teacher', delta: teacherFallback })
+  }
+  const recorded = (verdict: Verdict) => verdict === spokenMove && spokenRecord ? spokenRecord : verdict
   await recordDecisions({
     studentId,
     ruled: [
-      ...(proposed && proposedVerdict ? [{ proposal: proposed, verdict: proposedVerdict }] : []),
-      ...(introduction && introductionVerdict ? [{ proposal: introduction, verdict: introductionVerdict }] : []),
+      ...(proposed && proposedVerdict ? [{ proposal: proposed, verdict: recorded(proposedVerdict) }] : []),
+      ...(introduction && introductionVerdict ? [{ proposal: introduction, verdict: recorded(introductionVerdict) }] : []),
     ],
     snapshot,
     masteryThreshold: placement.course.masteryThreshold,
@@ -825,24 +916,14 @@ async function* introduceModule(
     learningPattern: context.learning.learningPattern,
     stateVersion: context.learning.stateVersion,
   })
-  const verdict = teaching ? proposedVerdict : introductionVerdict
 
-  if (verdict?.move?.type === 'redirect_to_module') {
-    const text = redirectText(placement.course, verdict.move.scope, snapshot.moduleId)
+  // A redirect is fixed text, released without the gate.
+  if (spokenMove?.move?.type === 'redirect_to_module') {
+    const text = redirectText(placement.course, spokenMove.move.scope, snapshot.moduleId)
     yield { type: 'text', author: 'teacher', delta: text }
     await speakRedirect(studentId, placement, store, text)
   }
-  else if (verdict?.decision === 'allow' && verdict.move && isTeachingMove(verdict.move)) {
-    const text = yield* streamTeacherReply(agents, context, verdict.move)
-    if (text) {
-      await store.appendMessage(studentId, placement.module.id, {
-        author: 'teacher',
-        approvedMove: moveKey(verdict.move),
-        text,
-        exerciseId: placement.exercise.id,
-      })
-    }
-  }
+  else yield* spokenEvents
 
   yield { type: 'state', state: await redrawWithTrace(studentId, placement, standing, store, quizStore, 'learn', trace, options, context.learning.learningPattern) }
 }
@@ -856,7 +937,6 @@ async function planningBriefFor(
   quizStore: QuizAnswerStore,
   options: TurnOptions | undefined,
   pattern: LearningPattern,
-  retrieved: readonly Pick<ReadingPassage, 'id' | 'documentTitle' | 'section' | 'page'>[] = [],
 ): Promise<PlanningBrief> {
   const unlocked = new Set(standing.unlockedModuleIds)
   const modules: BriefModule[] = []
@@ -883,15 +963,9 @@ async function planningBriefFor(
     if (!moduleId || !exerciseId || !unlocked.has(moduleId)) return []
     return [{ moduleId, exerciseId }]
   })
-  // The passages the Teacher retrieved this turn for a concept question in
-  // the open module, or the readings of the plan in force for a revision,
-  // a finding each, so a materials step can suggest one.
-  const passages = retrieved.length && unlocked.has(placement.module.id)
-    ? retrieved.map(({ id, documentTitle, section, page }) => ({ moduleId: placement.module.id, passage: { passageId: id, documentTitle, section, page } }))
-    : []
-  return planningBrief({ studentId, courseId: placement.course.id, moduleId: placement.module.id, exercise: placement.exercise }, {
+  // The brief from the student's verified records across the unlocked modules.
+  return planningBrief({
     modules,
-    passages,
     weakSpots: pattern.weakSpots.map(spot => ({ moduleId: spot.moduleId, targets: spot.targets })),
     quizAnswers,
     masteries: standing.masteries,
@@ -900,11 +974,10 @@ async function planningBriefFor(
   })
 }
 
-// The research a Teacher plan or revision decision was built beside: each
-// passage the Planning brief found, telling where it sits. Empty when the plan
-// had no passage behind it.
-function researchFindingsForBrief(placement: Placement, brief: PlanningBrief): ResearchFindings {
-  return researchFindingsFor(brief.passages.map(passage => ({
+// The research a Teacher plan or revision decision was built beside: one finding
+// per passage, telling where it sits. Empty when the plan had no passage behind it.
+function researchFindingsForPlan(placement: Placement, passages: readonly ReadingSuggestion[]): ResearchFindings {
+  return researchFindingsFor(passages.map(passage => ({
     moduleId: placement.module.id,
     moduleName: nameOfModule(placement.course, placement.module.id),
     passage,
@@ -963,8 +1036,16 @@ async function ensurePlan(
   const context = work?.context ?? await teacherContext(studentId, placement, standing, store, quizStore, seen, options)
   // The Co-learner writes the brief the plan is built from, before the Teacher is asked for it.
   const turnId = crypto.randomUUID()
-  const brief = await planningBriefFor(studentId, placement, standing, quizStore, options, context.learning.learningPattern, context.passages)
+  const brief = await planningBriefFor(studentId, placement, standing, quizStore, options, context.learning.learningPattern)
   context.learning.planningBrief = brief
+  context.researchFindings = researchFindingsForPlan(placement, (!context.research || context.research.stopReason === 'sufficient') && new Set(standing.unlockedModuleIds).has(placement.module.id)
+    ? context.passages.map(passage => ({
+      passageId: passage.id,
+      documentTitle: passage.documentTitle,
+      section: passage.section,
+      page: passage.page,
+    }))
+    : [])
   await recordPlanningBrief(studentId, turnId, placement, standing, brief, context.learning.learningPattern, options)
   const snapshot = turnSnapshot(placement, standing, '', context, seen, options)
   let proposal: Move | null = null
@@ -989,7 +1070,7 @@ async function ensurePlan(
     return null
   }
   const proposed = { agent: 'teacher' as const, move: proposal }
-  const verdict = decide([proposed], snapshot, roleTable, placement.course.scope)[0]
+  const verdict = ruleMove(proposed, responseGateFor(snapshot, placement, null), options)
   await planRun(verdict && verdict.decision !== 'block' ? 'ok' : 'quiet', verdict)
   await recordDecisions({
     studentId,
@@ -1003,13 +1084,13 @@ async function ensurePlan(
     stateVersion: context.learning.stateVersion,
     codeVersion: options?.codeVersion,
     courseHistoryId: options?.courseHistoryId,
-    research: researchFindingsForBrief(placement, brief),
+    research: context.researchFindings,
   })
   if (!verdict || verdict.decision === 'block' || verdict.move?.type !== 'propose_plan') return null
   const plan: NewLearningPlan = {
     moduleId: placement.module.id,
     revision: (existing?.revision ?? 0) + 1,
-    steps: withReadings(verdict.move.steps, brief),
+    steps: withReadings(verdict.move.steps, context.researchFindings),
     currentStep: 0,
     agreedAt: null,
     trigger: null,
@@ -1027,13 +1108,15 @@ async function ensurePlan(
   return plans.latest(studentId, placement.module.id)
 }
 
-// Each step's reading gains where its passage is, from the brief the
+// Each step's reading gains where its passage is, from the research findings the
 // VerifyShield checked it against.
-function withReadings(steps: readonly PlanStep[], brief: PlanningBrief | null): PlanStep[] {
+function withReadings(steps: readonly PlanStep[], research: ResearchFindings | null): PlanStep[] {
   return steps.map((step) => {
     if (!step.reading) return { ...step }
-    const passage = brief?.passages.find(item => item.passageId === step.reading!.passageId)
-    return passage ? { ...step, reading: { ...passage } } : { ...step, reading: { passageId: step.reading.passageId } }
+    const finding = research?.findings.find(item => item.record === passageRecord(step.reading!.passageId))
+    return finding
+      ? { ...step, reading: { passageId: step.reading.passageId, documentTitle: finding.documentTitle, section: finding.section, page: finding.page } }
+      : { ...step, reading: { passageId: step.reading.passageId } }
   })
 }
 
@@ -1211,6 +1294,7 @@ function turnSnapshot(
     studyStepModuleId: context.studySuggestion?.moduleId ?? null,
     briefFindings: context.learning.planningBrief?.findings.map(finding => ({ ...finding })) ?? [],
     briefRecords: [...(context.learning.planningBrief?.records ?? [])],
+    researchFindings: context.researchFindings.findings.map(finding => ({ id: finding.id, record: finding.record, moduleId: finding.moduleId })),
   }
 }
 
@@ -1250,23 +1334,126 @@ function isTeachingMove(move: Move): boolean {
   return move.type === 'explain_concept' || move.type === 'answer_question'
 }
 
-async function* streamTeacherReply(
-  agents: Agents,
-  context: TeacherContext,
-  move: Move,
-): AsyncGenerator<InnerEvent, string | null> {
+type QuizQuestion = Placement['module']['quiz'][number]
+
+// What the VerifyShield rules the Teacher's Response package against on this turn.
+function responseGateFor(snapshot: TurnSnapshot, placement: Placement, openQuestion: QuizQuestion | null, handed: readonly string[] = []): ResponsePackageGate {
+  return {
+    snapshot,
+    roleTable,
+    course: placement.course.scope,
+    handed,
+    referenceSolution: placement.exercise.referenceSolution,
+    quizOption: openQuestion ? { text: openQuestion.choices[openQuestion.correctIndex]!, index: openQuestion.correctIndex } : null,
+  }
+}
+
+// The Quiz question the student is on: the one answered this turn, else the first of the
+// module's questions not yet solved. Its correct option is screened on every gated reply.
+async function openQuizQuestion(studentId: string, placement: Placement, quizStore: QuizAnswerStore, seen: SeenWork): Promise<QuizQuestion | null> {
+  const quiz = placement.module.quiz
+  const answered = seen.quizAnswer && quiz.find(item => item.id === seen.quizAnswer?.questionId)
+  if (answered) return answered
+  const rows = await quizStore.forStudentModule(studentId, placement.module.id)
+  const solved = new Set(rows.filter(row => row.correct || row.retry?.correct).map(row => row.questionId))
+  return quiz.find(item => !solved.has(item.id)) ?? null
+}
+
+// The check recorded when the gate itself throws: the package is blocked.
+const gateFailedCheck: RuleCheck = { ruleId: 'response_package', passed: false, reasonCode: 'GATE_FAILED' }
+
+function logGateFailure(cause: unknown): void {
+  console.error(`The VerifyShield could not rule the Response package: ${cause instanceof Error ? cause.message : String(cause)}`)
+}
+
+// The VerifyShield's ruling on a rendered reply and its reading suggestion. It fails
+// closed: a gate that throws returns null, which withholds the reply.
+function ruleTeacherPackage(ruling: {
+  reply: string
+  readingSuggestion: { passageId: string } | null
+  gate: ResponsePackageGate
+  options?: TurnOptions
+}): ResponsePackageVerdict | null {
+  try {
+    return (ruling.options?.responseGate ?? ruleResponsePackage)(
+      { move: null, reply: ruling.reply, readingSuggestion: ruling.readingSuggestion },
+      ruling.gate,
+    )
+  }
+  catch (cause) {
+    logGateFailure(cause)
+    return null
+  }
+}
+
+// The Teacher's move ruled as a Response package that holds only the move: the move is
+// ruled before the Teacher renders it. It fails closed: a gate that throws blocks the move
+// with GATE_FAILED, and the turn speaks the could-not-answer message.
+function ruleMove(proposal: Proposal, gate: ResponsePackageGate, options?: TurnOptions): Verdict | undefined {
+  try {
+    return (options?.responseGate ?? ruleResponsePackage)({ move: proposal, reply: null, readingSuggestion: null }, gate).move ?? undefined
+  }
+  catch (cause) {
+    logGateFailure(cause)
+    return { agent: proposal.agent, decision: 'block', move: null, ruleId: gateFailedCheck.ruleId, reasonCode: gateFailedCheck.reasonCode, ruleChecks: [gateFailedCheck] }
+  }
+}
+
+function gateFailed(verdict: Verdict | undefined): boolean {
+  return verdict?.decision === 'block' && verdict.reasonCode === gateFailedCheck.reasonCode
+}
+
+// Releases a rendered reply once its Response package is ruled: an approved reply is stored
+// (with its reading card) and yielded whole; a blocked one is discarded, never stored,
+// recorded or regenerated, and the could-not-answer message goes out instead.
+async function* releaseTeacherReply(release: {
+  studentId: string
+  placement: Placement
+  store: ConversationStore
+  move: Move
+  text: string
+  ruled: ResponsePackageVerdict | null
+  card?: ReadingSuggestion | null
+}): AsyncGenerator<InnerEvent, boolean> {
+  const { studentId, placement, store } = release
+  if (release.ruled?.decision === 'allow') {
+    await store.appendMessage(studentId, placement.module.id, {
+      author: 'teacher',
+      approvedMove: moveKey(release.move),
+      text: release.text,
+      exerciseId: placement.exercise.id,
+      ...(release.card ? { readingSuggestion: release.card } : {}),
+    })
+    yield { type: 'text', author: 'teacher', delta: release.text }
+    return true
+  }
+  await rememberTeacherCouldNotAnswer(studentId, placement, store)
+  yield { type: 'text', author: 'teacher', delta: teacherFallback }
+  return false
+}
+
+// The Teacher's words for the ruled move, buffered whole: nothing reaches the student
+// before the VerifyShield rules the Response package.
+async function renderTeacherReply(agents: Agents, context: TeacherContext, move: Move): Promise<string | null> {
   let text = ''
   try {
-    for await (const delta of agents.teacher.render(context, move)) {
-      text += delta
-      yield { type: 'text', author: 'teacher', delta }
-    }
+    for await (const delta of agents.teacher.render(context, move)) text += delta
   }
   catch (cause) {
     logModelFailure('teacher render', cause)
     return null
   }
   return text.trim().length > 0 ? text : null
+}
+
+// The Teacher's decision once its Response package is ruled: the package's checks join the
+// move's, and a blocked package, or a gate that failed, blocks the decision.
+function packageVerdict(verdict: Verdict, ruled: ResponsePackageVerdict | null): Verdict {
+  const checks = ruled?.ruleChecks ?? [gateFailedCheck]
+  const ruleChecks = [...verdict.ruleChecks, ...checks]
+  if (ruled?.decision === 'allow') return { ...verdict, ruleChecks }
+  const deciding = checks.find(check => !check.passed) ?? gateFailedCheck
+  return { ...verdict, decision: 'block', move: null, ruleId: deciding.ruleId, reasonCode: deciding.reasonCode, ruleChecks }
 }
 
 async function* answerMessage(
@@ -1314,14 +1501,13 @@ async function* answerMessage(
   let brief: PlanningBrief | null = null
   let research: ResearchFindings | undefined
   if (context.plan && context.plan.triggers.length > 0) {
-    // The plan in force's readings go into the brief, so a revision can keep
-    // the reading on a materials step it leaves unchanged.
-    const readings = context.plan.steps.flatMap(step => step.reading
-      ? [{ id: step.reading.passageId, documentTitle: step.reading.documentTitle, section: step.reading.section, page: step.reading.page }]
-      : [])
-    brief = await planningBriefFor(studentId, placement, standing, quizStore, options, context.learning.learningPattern, readings)
+    // The plan in force's readings become this turn's research findings, so a
+    // revision can keep the reading on a materials step it leaves unchanged.
+    const readings = context.plan.steps.flatMap(step => step.reading ? [{ ...step.reading }] : [])
+    brief = await planningBriefFor(studentId, placement, standing, quizStore, options, context.learning.learningPattern)
     context.learning.planningBrief = brief
-    research = researchFindingsForBrief(placement, brief)
+    context.researchFindings = researchFindingsForPlan(placement, readings)
+    research = context.researchFindings
   }
   const tools = teacherTools(studentId, placement, standing, options)
   agents.teacher.takeUsage?.()
@@ -1332,10 +1518,22 @@ async function* answerMessage(
   const teacherMove = proposal?.type === 'propose_plan' || (proposal?.type === 'request_plan' && !canRequestPlan) ? null : proposal
   const snapshot = turnSnapshot(placement, standing, studentMessage, context, seen, options)
   const teacherProposals = teacherMove ? [{ agent: 'teacher' as const, move: teacherMove }] : []
-  const teacherVerdicts = decide(teacherProposals, snapshot, roleTable, placement.course.scope)
-  await recordDecisions({
+  const openQuestion = await openQuizQuestion(studentId, placement, quizStore, seen)
+  const gate = responseGateFor(snapshot, placement, openQuestion)
+  const teacherVerdicts = teacherProposals.flatMap(proposal => ruleMove(proposal, gate, options) ?? [])
+  const teacherVerdict = teacherVerdicts.find(verdict => verdict.agent === 'teacher')
+  const quizAnswer = seen.quizAnswer
+  const quizQuestion = quizAnswer ? openQuestion : null
+  // The paths that render the Teacher's words. Their decision is recorded once the
+  // Response package is ruled, so its rule checks hold the package's checks too.
+  const renders = !(analysisUnavailable && (!teacherVerdict?.move || teacherVerdict.decision === 'block'))
+    && teacherSettled.status !== 'rejected'
+    && teacherVerdict?.move?.type !== 'redirect_to_module'
+    && (teacherVerdict?.decision === 'allow' || teacherVerdict?.decision === 'downgrade')
+    && Boolean(teacherVerdict.move) && teacherVerdict.move?.type !== 'request_plan'
+  const recordTeacherDecision = (verdicts: Verdict[]) => recordDecisions({
     studentId,
-    ruled: ruledPairs(teacherProposals, teacherVerdicts),
+    ruled: ruledPairs(teacherProposals, verdicts),
     snapshot,
     masteryThreshold: placement.course.masteryThreshold,
     decisions: options?.decisions,
@@ -1348,7 +1546,7 @@ async function* answerMessage(
     research,
     stateVersion: context.learning.stateVersion,
   })
-  const teacherVerdict = teacherVerdicts.find(verdict => verdict.agent === 'teacher')
+  if (!renders) await recordTeacherDecision(teacherVerdicts)
   const planRequested = teacherVerdict?.decision !== 'block' && teacherVerdict?.move?.type === 'request_plan'
     && teacherVerdict.move.scope === placement.module.id
   if (teacherVerdict && teacherVerdict.decision !== 'block' && teacherVerdict.move?.type === 'revise_plan') {
@@ -1356,10 +1554,11 @@ async function* answerMessage(
     await reviseTurnPlan(studentId, placement, quizStore, context, teacherVerdict.move.steps, turnId, options)
   }
 
-  const quizAnswer = seen.quizAnswer
-  const quizQuestion = quizAnswer && placement.module.quiz.find(item => item.id === quizAnswer.questionId)
   let teacherReplied = false
   let renderFailed = false
+  let packageBlocked = false
+  // The Teacher verdict as recorded: once a package is ruled, it holds the package's checks.
+  let recordedVerdict = teacherVerdict
   // Set when the Teacher retrieved at least one passage this turn: a concept
   // question with reading behind it, a first sign for a plan.
   let retrieved = false
@@ -1385,6 +1584,11 @@ async function* answerMessage(
     logModelFailure('teacher propose', teacherSettled.reason)
     await rememberTeacherCouldNotAnswer(studentId, placement, store)
   }
+  else if (gateFailed(teacherVerdict)) {
+    packageBlocked = true
+    await rememberTeacherCouldNotAnswer(studentId, placement, store)
+    yield { type: 'text', author: 'teacher', delta: teacherFallback }
+  }
   else if (teacherVerdict?.move?.type === 'redirect_to_module') {
     const scope = teacherVerdict.move.scope
     const text = teacherVerdict.reasonCode === 'PLAN_REQUEST_OTHER_MODULE'
@@ -1395,34 +1599,46 @@ async function* answerMessage(
     teacherReplied = true
   }
   // A downgrade whose move is not a redirect (the hint ladder lowering a rung)
-  // is still spoken by the Teacher, as the ruled move.
+  // is still spoken by the Teacher, as the ruled move. Its words are buffered and
+  // released only once the VerifyShield has ruled the whole Response package.
   else if ((teacherVerdict?.decision === 'allow' || teacherVerdict?.decision === 'downgrade')
     && teacherVerdict.move && teacherVerdict.move.type !== 'request_plan') {
     const retrieval = await researchForTurn(agents, context, placement, teacherVerdict.move, studentMessage, options)
     if (retrieval) {
-      retrieved = retrieval.passages.length > 0
+      retrieved = retrieval.passages.length > 0 && (!retrieval.adaptive || retrieval.adaptive.stopReason === 'sufficient')
       context.passages = retrieval.passages.map(({ id, documentTitle, section, page, text }) => ({ id, documentTitle, section, page, text }))
+      if (retrieval.adaptive) context.research = {
+        route: retrieval.adaptive.route, coverage: retrieval.adaptive.coverage,
+        stopReason: retrieval.adaptive.stopReason, moduleContents: retrieval.moduleContents ?? [],
+      }
     }
-    const text = yield* streamTeacherReply(agents, context, teacherVerdict.move)
-    let reading: Awaited<ReturnType<typeof readingSuggestionFor>> = null
+    yield { type: 'progress', stage: 'checking' }
+    const text = await renderTeacherReply(agents, context, teacherVerdict.move)
+    let reading: RetrievalRecord['suggestion'] = null
+    let packagedVerdict: Verdict = teacherVerdict
     if (!text) {
       renderFailed = true
       await rememberTeacherCouldNotAnswer(studentId, placement, store)
     }
     else {
-      // The reply is stored first; the reading suggestion is attached to it afterwards.
-      const saved = await store.appendMessage(studentId, placement.module.id, {
-        author: 'teacher',
-        approvedMove: moveKey(teacherVerdict.move),
-        text,
-        exerciseId: placement.exercise.id,
-      })
-      teacherReplied = true
-      reading = retrieval && !retrieval.searchFailed ? await readingSuggestionFor(agents, context, retrieval, text) : null
-      if (reading?.card) await store.attachReadingSuggestion(studentId, placement.module.id, saved.id, reading.card)
+      // The reading suggestion is asked for before release and ruled in the same package.
+      const suggestion = retrieval && !retrieval.searchFailed ? await readingSuggestionFor(agents, context, retrieval, text) : null
+      const handed = retrieval?.passages.map(passage => passage.id) ?? []
+      const ruled = ruleTeacherPackage({ reply: text, readingSuggestion: suggestion, gate: { ...gate, handed }, options })
+      packagedVerdict = packageVerdict(teacherVerdict, ruled)
+      recordedVerdict = packagedVerdict
+      if (suggestion) {
+        const check = ruled?.readingSuggestion
+        reading = { passageId: suggestion.passageId, verdict: check?.decision ?? 'block', reasonCode: check?.reasonCode ?? 'PASSAGE_NOT_RETRIEVED' }
+      }
+      const passage = suggestion && retrieval?.passages.find(item => item.id === suggestion.passageId)
+      const card = passage ? { passageId: passage.id, documentTitle: passage.documentTitle, section: passage.section, page: passage.page } : null
+      teacherReplied = yield* releaseTeacherReply({ studentId, placement, store, move: teacherVerdict.move, text, ruled, card })
+      packageBlocked = !teacherReplied
     }
+    await recordTeacherDecision(teacherVerdicts.map(verdict => verdict === teacherVerdict ? packagedVerdict : verdict))
     // The retrieval is recorded even when the reply failed, with no suggestion.
-    if (retrieval) await recordRetrieval(studentId, turnId, placement, standing, context.learning.learningPattern, retrieval, reading?.record ?? null, context.learning.stateVersion, options)
+    if (retrieval) await recordRetrieval(studentId, turnId, placement, standing, context.learning.learningPattern, retrieval, reading, context.learning.stateVersion, options)
   }
 
   await recordTeacherRun(options, {
@@ -1431,8 +1647,8 @@ async function* answerMessage(
     tokens: agents.teacher.takeUsage?.() ?? { input: null, output: null },
     outcome: teacherSettled.status === 'rejected' || renderFailed
       ? 'failed'
-      : tools.ended === 'step_cap' ? 'step_cap' : teacherReplied || planRequested ? 'ok' : 'quiet',
-    verdict: teacherVerdict?.decision ?? null,
+      : packageBlocked ? 'blocked' : tools.ended === 'step_cap' ? 'step_cap' : teacherReplied || planRequested ? 'ok' : 'quiet',
+    verdict: packageBlocked ? 'block' : teacherVerdict?.decision ?? null,
   })
   if (!context.plan && (planRequested || snapshot.failedTest || snapshot.wrongQuizAnswer || retrieved)) {
     const plan = await ensurePlan(studentId, placement, standing, store, quizStore, agents, options, { context, seen })
@@ -1444,7 +1660,7 @@ async function* answerMessage(
       })
     }
   }
-  const trace = verifyShieldTrace(teacherMove, teacherVerdict, snapshot)
+  const trace = verifyShieldTrace(teacherMove, recordedVerdict, snapshot)
   const state = await redrawWithTrace(studentId, placement, standing, store, quizStore, null, trace, options, context.learning.learningPattern)
   await scheduleChatAnalysis(studentId, placement, standing, seen, context, turnId, options)
   yield { type: 'state', state }
@@ -1468,7 +1684,7 @@ async function reviseTurnPlan(
   const candidate: LearningPlan = {
     ...current,
     revision: current.revision + 1,
-    steps: withReadings(steps, context.learning.planningBrief),
+    steps: withReadings(steps, context.researchFindings),
     createdAt: (options?.now?.() ?? new Date()).toISOString(),
   }
   const records = await planRecordsFor(studentId, placement, quizStore, options, context.learning.learningPattern)
@@ -1761,15 +1977,27 @@ async function researchForTurn(agents: Agents, context: TeacherContext, placemen
   if (!search || !studentMessage.trim()) return null
   if (researchDecision(move, placement.module.id, studentMessage) !== 'standard') return null
   const config = { ...defaultResearchConfig, ...options?.retrieval }
+  const moduleIds = context.roadmap.filter(module => module.state !== 'closed').map(module => module.id)
+  const adaptive: AdaptiveResearchOptions | undefined = options?.agenticResearch ? {
+    moduleIds,
+    modules: placement.course.studyModules.filter(module => moduleIds.includes(module.id)).map(module => ({
+      id: module.id, title: nameOfModule(placement.course, module.id), text: materialsText(module.materials),
+    })),
+    learning: context.learning.learningPattern.weakSpots.map(spot => ({ moduleId: spot.moduleId, unresolved: spot.count })),
+    assess: agents.assessResearch ?? (async () => null),
+    limits: options.agenticResearch.limits,
+  } : undefined
   try {
-    return await researchOperation(
+    const result = await researchOperation(
       { courseId: placement.course.id, moduleName: nameOfModule(placement.course, placement.module.id) },
       studentMessage,
       context.conversation,
       search,
       config,
       agents.rewriteQuery,
+      adaptive,
     )
+    return result.adaptive?.failureStage === 'search' ? { ...result, passages: [], moduleContents: [], searchFailed: true } : result
   }
   catch (cause) {
     // A search that fails leaves the Teacher answering as before, from no
@@ -1783,26 +2011,18 @@ async function researchForTurn(agents: Agents, context: TeacherContext, placemen
   }
 }
 
-// The Teacher's reading suggestion, checked by the VerifyShield: a passage not
-// handed on this turn is refused and the reply goes out without a card.
-async function readingSuggestionFor(agents: Agents, context: TeacherContext, retrieval: ResearchResult, reply: string): Promise<{ card: ReadingSuggestion | null, record: RetrievalRecord['suggestion'] } | null> {
+// The Teacher's reading suggestion for a reply from passages, part of its Response package.
+// The VerifyShield rules it with the reply.
+async function readingSuggestionFor(agents: Agents, context: TeacherContext, retrieval: ResearchResult, reply: string): Promise<{ passageId: string } | null> {
+  if (retrieval.adaptive && retrieval.adaptive.stopReason !== 'sufficient') return null
   if (!retrieval.passages.length || !agents.teacher.suggestReading) return null
-  let suggestion: { passageId: string } | null
   try {
-    suggestion = await agents.teacher.suggestReading(context, reply)
+    const suggestion = await agents.teacher.suggestReading(context, reply)
+    return suggestion ? { passageId: suggestion.passageId } : null
   }
   catch (cause) {
     logModelFailure('teacher reading suggestion', cause)
     return null
-  }
-  if (!suggestion) return null
-  const check = checkReadingSuggestion(suggestion.passageId, retrieval.passages.map(passage => passage.id))
-  const passage = retrieval.passages.find(item => item.id === suggestion.passageId)
-  return {
-    card: check.decision === 'allow' && passage
-      ? { passageId: passage.id, documentTitle: passage.documentTitle, section: passage.section, page: passage.page }
-      : null,
-    record: { passageId: suggestion.passageId, verdict: check.decision, reasonCode: check.reasonCode },
   }
 }
 
@@ -1821,6 +2041,7 @@ async function recordRetrieval(
   const decisions = options?.decisions
   if (!decisions) return
   const record: RetrievalRecord = {
+    ...(retrieval.adaptive ? { adaptive: retrieval.adaptive } : {}),
     classification: retrieval.classification,
     rounds: retrieval.rounds.map(round => ({ query: round.query, passages: round.passages.map(passage => ({ ...passage })) })),
     handed: retrieval.passages.map(passage => passage.id),
@@ -1961,6 +2182,7 @@ async function teacherContext(
     studySuggestion: await studyStepFor(studentId, placement, standing, options)
       .then(step => step ? { sentence: step.sentence, moduleId: step.moduleId } : null),
     passages: [],
+    researchFindings: { findings: [] },
   }
 }
 
@@ -2550,6 +2772,30 @@ function isOpenEvent(input: unknown): input is { event: 'open' } {
     && input !== null
     && 'event' in input
     && input.event === 'open'
+}
+
+function isEditorSnapshotRequest(input: unknown): input is { event: 'editor_snapshot' } & Record<string, unknown> {
+  return typeof input === 'object'
+    && input !== null
+    && 'event' in input
+    && input.event === 'editor_snapshot'
+}
+
+async function editorObservationFor(profile: ProfileStore | undefined, studentId: string): Promise<boolean> {
+  if (!profile) return false
+  try {
+    return (await profile.read(studentId)).editorObservation === true
+  }
+  catch {
+    return false
+  }
+}
+
+// Editor snapshot ingestion is on unless the environment says off, so a rollback
+// is a configuration change rather than a deploy.
+export function editorSnapshotsEnabled(envValue: string | null | undefined): boolean {
+  const value = (envValue ?? '').trim().toLowerCase()
+  return value !== 'off' && value !== 'false' && value !== '0'
 }
 
 function isSelectModule(input: unknown): input is { event: 'select_module', moduleId: string } {

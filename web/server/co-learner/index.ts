@@ -15,11 +15,11 @@ export type {
   AnalysisRequest,
   ChatAnalysis,
   EvidenceAnalysis,
+  SnapshotAnalysis,
 } from './analyse'
 export { analysisRequest } from './analysis-request'
 export type { AnalysisModel, CoLearnerContext } from './analysis-request'
 export {
-  briefPassageIds,
   buildPlanningBrief,
   planningBrief,
   planningBriefMove,

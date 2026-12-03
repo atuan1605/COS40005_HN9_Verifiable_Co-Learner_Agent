@@ -72,7 +72,16 @@ The Co-learner uses `LanguageModel.analyse`, which sends the caller's JSON schem
 
 The turn reads the singleton settings and constructs the Teacher model and, when selected, the Co-learner model. Both use the same provider connection settings and student cache identity. Shared mode uses one client.
 
+## Bounded structured calls
+
+`analyse` also accepts an optional output limit, a positive integer no greater than its existing 2,048-token
+default. Existing Co-learner calls retain that default. Teacher research supplies 512, keeps provider retries at
+zero and passes the phase abort signal. Structured calls still return their own usage rather than counting it in
+the provider's teaching accumulator: `agents/create-agents.ts` combines research usage with Teacher usage once.
+The language-model component gains no dependency on research or any agent schema.
+
 ## Verified imports
+
 
 - Runtime: as in the diagram. `language-model.ts` has only a type import (`zod`). Nothing here imports from `agents`.
 - Runtime importers, through `index.ts`: `agents/configured-agents.ts` (`resolveModelChoice`, `modelAddressLocked`, `createRealLanguageModel`), `admin/handle-admin.ts` (`resolveModelChoice`, `modelAddressLocked`, `testConnection`, `UnusableSettingsError`).

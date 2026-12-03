@@ -14,6 +14,7 @@ import type { Campus } from '#shared/campus'
 import type { FinishedRun, StudySuggestionView, PracticeTestResult, QuizSelection, Quote, RedrawState, RunOutput, SubmissionStage, TurnEvent, TurnTrace } from '#shared/turn'
 import { sessionStudentId, studentIdFromAuth } from '#shared/student-id'
 import { createDraftStore } from '~/drafts/store'
+import type { EditorSnapshot } from '~/drafts/editor-snapshot'
 import { type Arrangement, type Point } from '~/mindmap/arrangement'
 import { recordStudentActivity } from '~/activity/record'
 import { clampStudyPanelWidth, initialStudyPanelWidths, resolveWorkspaceLayout, studyPanelBounds, type StudyPanel, workspaceLayoutCookie, workspaceLayoutCookieOptions, workspaceLayoutFrom, workspaceLayouts, type WorkspaceLayoutId } from '~/workspace/layout'
@@ -178,6 +179,8 @@ const pendingRunReviews: { run: FinishedRun, eventId: string }[] = []
 const portraitUrl = useState<string | null>('student-picture-url', () => null)
 // Unknown until the profile opens; null means the student has not chosen one yet.
 const campus = ref<Campus | null | undefined>(undefined)
+// Off until the profile says otherwise (ADR 0022). The workspace sends snapshots only when on.
+const editorObservation = ref(false)
 interface NoteItem {
   id: string
   text: string
@@ -279,6 +282,7 @@ const submissionStage = ref<SubmissionStage | null>(null)
 const submissionProgress = computed(() => {
   if (submissionStage.value === 'testing') return 'Running tests…'
   if (submissionStage.value === 'analysing') return 'Co-learner is talking to Teacher…'
+  if (submissionStage.value === 'checking') return 'Teacher is checking…'
   return ''
 })
 const liveDraft = ref<string | null>(null)
@@ -719,18 +723,20 @@ async function unlinkNotes(linkId: string) {
 
 async function loadPortrait() {
   try {
-    const state = await $fetch<MindmapState & { profile: { pictureUrl: string | null, campus: Campus | null } }>('/api/student', {
+    const state = await $fetch<MindmapState & { profile: { pictureUrl: string | null, campus: Campus | null, editorObservation: boolean } }>('/api/student', {
       method: 'POST',
       body: { event: 'open' },
     })
     portraitUrl.value = state.profile.pictureUrl
     campus.value = state.profile.campus
+    editorObservation.value = state.profile.editorObservation
     savedPositions = state.mindmap.positions
     modulePositions.value = savedPositions
     applyMindmap(state)
   }
   catch {
     portraitUrl.value = null
+    editorObservation.value = false
     arrangementError.value = 'Could not load the arrangement. Reload to try again.'
   }
 }
@@ -1183,6 +1189,16 @@ function onRun(result: RunOutput | null) {
 function onDraft(code: string) {
   liveDraft.value = code
   markPracticeActivity()
+}
+
+// Sent only after the editor's own pause and throttle rules (ADR 0022). It carries
+// the hash and the live draft for the Co-learner's in-memory analysis; the server
+// keeps only the hash, and a refused snapshot changes nothing in the workspace.
+function onSnapshot(snapshot: EditorSnapshot) {
+  void $fetch('/api/turn', {
+    method: 'POST',
+    body: { event: 'editor_snapshot', ...snapshot, code: liveDraft.value ?? '' },
+  }).catch(() => {})
 }
 
 function onPasted(characters: number) {
@@ -1751,10 +1767,12 @@ function initialsOf(name: string): string {
           :answering="answering"
           :selecting-exercise-id="selectingExerciseId"
           :expanded="workingAreaExpanded"
+          :editor-observation="editorObservation"
           @update:mode="chooseMode"
           @update:expanded="workingAreaExpanded = $event"
           @select-exercise="selectExercise"
           @draft="onDraft"
+          @snapshot="onSnapshot"
           @run="onRun"
           @run-finished="onRunFinished"
           @pasted="onPasted"

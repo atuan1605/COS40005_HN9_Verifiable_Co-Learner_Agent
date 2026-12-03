@@ -91,7 +91,6 @@ flowchart LR
   coLearner -->|"readCheckedChat"| storage
   coLearner -->|"checkMistakeAnalysis"| shield
   coLearner -->|"submissionCheckForResult,<br/>asData, dataRule"| agents
-  shield -->|"briefPassageIds"| coLearner
   turn -->|"createAgentTools"| agentTools
   agents -->|"maxToolSteps"| agentTools
   agentTools -.->|"type: ModelTool"| lm
@@ -167,8 +166,8 @@ flowchart LR
 | staff-review | storage, shared, student-model, learning-pattern, course | `StaffReviewStore`, `StaffAccessLog`, `DecisionLogStore`, `CourseStore`; `StaffReview`, `KnowledgeTrace` and their parts; `traceMastery`, `masteryParametersFor`, `EvidenceStore`, `TimedObservation`; `hintRung`, `materialsStretches`; `moduleName`, `defaultCourseId` |
 
 language-model imports nothing from agents: agents passes it the proposal schema as an argument, so the move set is
-known only to agents. The Co-learner and the VerifyShield name each other's interface (`checkMistakeAnalysis` one way,
-`briefPassageIds` the other), and the Co-learner reads `submissionCheckForResult` from agents while agents builds it
+known only to agents. The Co-learner and the VerifyShield name only each other's analysis check
+(`checkMistakeAnalysis`, one way); the Co-learner reads `submissionCheckForResult` from agents while agents builds it
 with `createConfiguredCoLearner`; those pairs are function-level cycles, reached only after both modules initialise,
 so no component code runs at import time.
 

@@ -2,13 +2,8 @@
 // before every revision. It is read from the student's verified records across
 // every unlocked module, never from what an agent said. Each finding names the
 // record it rests on and the module that record belongs to, so a plan step can
-// carry a reason that quotes it. A passage the Teacher retrieved for a
-// concept question is a finding too, naming the passage as passage:<id>, so a
-// materials step can suggest reading it.
-
-import type { ReadingSuggestion } from '../../shared/turn'
-import { passageFindingId, passageFindingText, passageRecord } from '../../shared/turn'
-import type { CoLearnerScope } from './scope'
+// carry a reason that quotes it. Passages are the Teacher's research findings,
+// kept apart from the brief.
 
 // One finding: what the records show, in one short sentence.
 export interface BriefFinding {
@@ -25,15 +20,6 @@ export interface PlanningBrief {
   // Every record the brief was built from. The VerifyShield refuses a finding
   // that names a record this list does not hold.
   records: readonly string[]
-  // The passages the brief's passage findings name, for the reading a
-  // materials step may suggest.
-  passages: readonly ReadingSuggestion[]
-}
-
-// The passage ids the brief's findings name: the only passages a plan step may
-// suggest reading.
-export function briefPassageIds(findings: readonly { record: string }[]): string[] {
-  return findings.flatMap(finding => finding.record.startsWith('passage:') ? [finding.record.slice('passage:'.length)] : [])
 }
 
 // The Co-learner's move for the brief, as the decision log records it.
@@ -62,15 +48,10 @@ export interface PlanningBriefInput {
   masteryThreshold: number
   // Each approach the student wrote, by module and exercise.
   approaches: readonly { moduleId: string, exerciseId: string }[]
-  // Passages the Teacher retrieved for a concept question, by module.
-  passages?: readonly { moduleId: string, passage: ReadingSuggestion }[]
 }
 
-// The Planning brief for the turn's module. Readings of another module are
-// ignored, so a materials step can only suggest reading in the open module.
-export function planningBrief(scope: CoLearnerScope, input: PlanningBriefInput): PlanningBrief {
-  const passages = input.passages?.filter(item => item.moduleId === scope.moduleId)
-  return buildPlanningBrief({ ...input, passages })
+export function planningBrief(input: PlanningBriefInput): PlanningBrief {
+  return buildPlanningBrief(input)
 }
 
 export function buildPlanningBrief(input: PlanningBriefInput): PlanningBrief {
@@ -149,26 +130,11 @@ export function buildPlanningBrief(input: PlanningBriefInput): PlanningBrief {
     })
   }
 
-  const passages = new Map<string, ReadingSuggestion>()
-  for (const { moduleId, passage } of input.passages ?? []) {
-    const module = modules.get(moduleId)
-    if (!module) continue
-    const record = passageRecord(passage.passageId)
-    if (!passages.has(passage.passageId)) passages.set(passage.passageId, { ...passage })
-    add({
-      id: passageFindingId(moduleId, record),
-      record,
-      moduleId,
-      text: passageFindingText(module.name, passage),
-    })
-  }
-
   const order = new Map(input.modules.map((module, index) => [module.id, index]))
   return {
     findings: [...findings.values()].sort((left, right) =>
       (order.get(left.moduleId) ?? 0) - (order.get(right.moduleId) ?? 0) || left.id.localeCompare(right.id)),
     records: [...records].sort(),
-    passages: [...passages.values()],
   }
 }
 

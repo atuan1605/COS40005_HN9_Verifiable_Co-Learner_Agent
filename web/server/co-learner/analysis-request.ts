@@ -10,6 +10,7 @@ export type CoLearnerContext = {
   | { source: 'run', exercise: string, error: { type: string | null, message: string } }
   | { source: 'quiz_answer', quiz: { questionId: string, prompt: string, choice: number, answer: string, feedback?: string } }
   | { source: 'student_message', exercise: string, text: string }
+  | { source: 'snapshot', exercise: string, code: string }
 )
 
 // The analysis model the component calls: one evidence context in, one structured result out.
@@ -38,12 +39,22 @@ export function analysisRequest(context: CoLearnerContext) {
       schema: chatAnalysisSchema,
     }
   }
+  if (context.source === 'snapshot') {
+    return {
+      instructions: `${instructions} For an editor snapshot, observe only mistakes evident in the student's own proposed work. Return no observations if the work is correct or there is too little information.`,
+      prompt,
+      schema: chatAnalysisSchema,
+    }
+  }
   return { instructions, prompt, schema: mistakeAnalysisSchema }
 }
 
 function evidencePrompt(context: CoLearnerContext): string[] {
   if (context.source === 'student_message') {
     return [`Exercise: ${context.exercise}`, 'Student message:', asData(context.text)]
+  }
+  if (context.source === 'snapshot') {
+    return [`Exercise: ${context.exercise}`, 'Student code:', asData(context.code)]
   }
   if (context.source === 'quiz_answer') {
     const { quiz } = context

@@ -143,7 +143,6 @@ function copyBrief(brief: PlanningBrief): PlanningBrief {
   return {
     findings: brief.findings.map(finding => ({ ...finding })),
     records: [...brief.records],
-    passages: brief.passages.map(passage => ({ ...passage })),
   }
 }
 

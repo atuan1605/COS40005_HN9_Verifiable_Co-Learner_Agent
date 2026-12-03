@@ -78,7 +78,6 @@ flowchart LR
   analyse -.->|"types: SubmissionStore"| submissionStore
   analyse -.->|"types: MistakeAnalysisRun,<br/>MistakeAnalysisStore"| runStore
   analyse -.->|"types: ModelTokenUsage,<br/>StructuredModelResult"| lm
-  decide -->|"briefPassageIds"| index
 
   style coLearner fill:none,stroke:#8b949e,stroke-dasharray:5 4
 ```
@@ -97,17 +96,17 @@ flowchart LR
 | `RecurringMistake`, `RecurringMistakeStanding` | types | One kind of Mistake record seen at least twice in a module, and its verified, provisional or resolved standing. |
 | `analyseEvidence`, `analyseMessage` | functions | The same two analysis operations, unbound, for callers that hold the dependencies themselves. |
 | `AnalysisModel` | type | `(context, signal) => Promise<StructuredModelResult>`. A real model is wired to it by `analysisRequest`; tests script it. |
-| `analysisRequest(context)` | function | The instructions, prompt and schema for one context: the mistake schema, or the chat schema for a student message. |
-| `CoLearnerContext` | type | What the model reads: the evidence reference, the module's weak-spot count, and the Submission, Run, Quiz answer or chat message. |
+| `analysisRequest(context)` | function | The instructions, prompt and schema for one context: the mistake schema, or the chat schema for a student message or an Editor snapshot. |
+| `CoLearnerContext` | type | What the model reads: the evidence reference, the module's weak-spot count, and the Submission, Run, Quiz answer, student message or Editor snapshot. |
 | `CoLearnerScope` | type | `{ studentId, courseId, moduleId, exercise }`, bound by the server once a turn. No model chooses it. |
-| `EvidenceAnalysis` | type | A failed Submission (by id), or the failed Run or wrong Quiz answer the turn stored as diagnostic activity. |
+| `EvidenceAnalysis` | type | A failed Submission (by id), or the failed Run, wrong Quiz answer or accepted Editor snapshot the turn stored as diagnostic activity. |
+| `SnapshotAnalysis` | type | An accepted Editor snapshot's activity event and the draft code, which is used for this call only and never stored. |
 | `ChatAnalysis` | type | The student's own message, its evidence and the time it was written. |
 | `AnalysisDependencies`, `AnalysisRequest`, `ActivityAnalysis` | types | Wiring and the per-call turn id, weak-spot count and decision recorder. |
-| `planningBrief(scope, input)` | function | The brief for the turn's open module. Pure. |
+| `planningBrief(input)` | function | The brief for the unlocked modules, built from the student's verified records. Pure. |
 | `buildPlanningBrief(input)` | function | The same builder for any set of unlocked modules. Pure. |
 | `PlanningBrief`, `BriefFinding`, `BriefModule`, `PlanningBriefInput` | types | The brief and what it is built from. |
 | `planningBriefMove` | constant | The move name the decision log records for a brief. |
-| `passageRecord`, `briefPassageIds` | functions | The record a passage finding names, and the passage ids a brief's findings name. |
 
 ## Operations
 
@@ -163,12 +162,15 @@ field keeps version 1; removing, renaming or changing a field's meaning bumps th
 | `recurringMistakes` | Optional | Empty when the student has none, and empty when the read is unavailable. When the marker below is false, the propose prompt lists each one with its standing, or `none` when the list is empty. A provisional one uses the same possibility wording. A resolved one is worded "not a current difficulty". |
 | `recurringMistakesUnavailable` | Optional | True when the Mistake-record read fails or passes one second. The propose prompt then says nothing about Recurring mistakes, and the propose instructions tell the Teacher not to state any. The turn continues. A failed learning-pattern read still fails the turn. |
 
-**Analyse evidence** runs on a failed Submission, a failed Run or a wrong first or practice Quiz answer. The turn
-calls it only when the Co-learner's own daily allowance still allows a model call: before the Teacher proposes, or
-in the background after the notice when the Teacher's allowance is used up. A used-up Co-learner allowance makes no
-call; the turn sets the same unavailable marker as a timeout. Preparation refuses evidence that does not belong to
-the scope: a Submission read from another student's row, or activity whose student, course, module or exercise
-differs, returns null without calling the model. Otherwise the model gets five seconds; the VerifyShield's
+**Analyse evidence** runs on a failed Submission, a failed Run, a wrong first or practice Quiz answer, or an accepted
+Editor snapshot. The turn calls it only when the Co-learner's own daily allowance still allows a model call: before the
+Teacher proposes, or in the background after the notice when the Teacher's allowance is used up. A used-up Co-learner
+allowance makes no call; the turn sets the same unavailable marker as a timeout. Preparation refuses evidence that does
+not belong to the scope: a Submission read from another student's row, or activity whose student, course, module or
+exercise differs, returns null without calling the model. An Editor snapshot carries its draft code only for this call:
+the workspace sends it with the accepted snapshot, the turn hands it over in memory, and no store or run row keeps it
+(ADR 0022). Its evidence reference is the event id the turn wrote into the snapshot's activity payload, so the run's
+records stay provisional like a Run's. Otherwise the model gets five seconds; the VerifyShield's
 `checkMistakeAnalysis` then runs whether or not the move check is switched off, and turns the output into allow,
 trim or block against the same evidence. The run row is written first (one second). A duplicate on the unique key
 `(student, course, source, evidence)` stores nothing more and writes no decision; the accepted analysis is still
@@ -195,7 +197,7 @@ reason may quote, and what a materials step's reading may name.
 ## The run log
 
 Each analysis run records the turn id, the student, course, module and target (exercise, or Quiz question, or
-student message and its time), the evidence id, the model and verification times, the tokens the model reported
+Editor snapshot event, or student message and its time), the evidence id, the model and verification times, the tokens the model reported
 (`null` when it did not answer), the outcome and verdict, the accepted analysis, and the model's raw output capped at
 20,000 characters for staff review. The model's tokens are the Co-learner's own; they are not the Teacher's usage.
 A run that starts after the Teacher's notice is stored the same way, and the Agents page lists it with the others.
@@ -213,8 +215,10 @@ one.
 Research is the Teacher's in model, voice and attribution: `agents/research.ts` decides, searches and rewrites
 on the Teacher's language model, and every new retrieval is a `teacher` decision with the move
 `retrieve_passages`, the rule `reading_suggestion_retrieved` and its `retrieval` record. Rows written before
-this change keep `co_learner` and still verify on the decision hash chain. The Co-learner receives this turn's
-retrieved passages as Planning brief input; it does not search and may not import passage search. The research
+this change keep `co_learner` and still verify on the decision hash chain. The Planning brief holds the
+student's verified records only: it receives no passages, and the turn builds the research findings the
+Teacher and VerifyShield use for a plan apart from it. The Co-learner does not search and may not import
+passage search. The research
 operation stays in `agents` under [ADR 0020](../../../adr/0020-co-learner-student-intelligence-and-teacher-research.md)
 until the Standard RAG migration moves it.
 
@@ -234,9 +238,8 @@ Type-only dependencies are permitted, matching the dashed arrows in this view.
   (`DiagnosticActivity`, `DiagnosticMessage`, `MistakeAnalysisVerdict`), `shared` (`MistakeAnalysis`, the analysis
   schemas, `ReadingSuggestion`, `MistakeTarget`, `ErrorKind`).
 - Runtime importers: `turn/handle-turn.ts` (`learningContext`, `planningBrief`, `planningBriefMove`, `readMastery`),
-  `agents/configured-agents.ts` (`createCoLearner`, `analysisRequest`), `verify-shield/decide.ts`
-  (`briefPassageIds`). Type-only: `agents/contexts.ts`, `storage/decision-log.ts`, `storage/supabase-decision-log.ts`,
-  `turn/handle-turn.ts`.
+  `agents/configured-agents.ts` (`createCoLearner`, `analysisRequest`). Type-only: `agents/contexts.ts`,
+  `storage/decision-log.ts`, `storage/supabase-decision-log.ts`, `turn/handle-turn.ts`.
 - Tests: `co-learner-component.test.ts` drives the interface with in-memory stores and a scripted model: the three
   evidence kinds each give a checked analysis, a run row and a decision; a timeout and a block; evidence from another
   student, course, module or exercise refused; a chat message with no mistakes; one brief finding per record; the
@@ -247,7 +250,10 @@ Type-only dependencies are permitted, matching the dashed arrows in this view.
   module and kind, with verified, provisional and resolved standings; an unavailable marker when that read fails
   or passes one second, while a failed learning-pattern read still rejects; and weak spots left unchanged.
   `submission-analysis-turn.test.ts`, `run-quiz-analysis-turn.test.ts` and `chat-analysis-turn.test.ts` drive the same
-  operations through the turn handler; `planning-brief.test.ts` covers the builder alone.
+  operations through the turn handler; `planning-brief.test.ts` covers the builder alone. `editor-snapshot-analysis-turn.test.ts`
+  drives an accepted snapshot through the turn: the activity row holds its event id and hash and never its code, the run and
+  provisional records name that event, the next Learning context carries them, weak spots and mastery stay unchanged, and a
+  blocked, timed-out, used-up allowance or observation-off turn analyses nothing.
 
 ## Notes
 

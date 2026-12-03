@@ -4,7 +4,7 @@ import type { LearningContext, PlanningBrief, RecurringMistake } from '../server
 import type { LearningPattern, WeakSpotFailure } from '../server/learning-pattern'
 import type { PlanStepKind, PlanTrigger } from '../server/learning-plan'
 import type { MistakeAnalysis } from '../shared/mistake-analysis'
-import type { ExerciseCheck, ModuleMaterials, ModuleState, ReadingSuggestion, RunOutput } from '../shared/turn'
+import type { ExerciseCheck, ModuleMaterials, ModuleState, ReadingSuggestion, ResearchFindings, RunOutput } from '../shared/turn'
 
 // The Teacher's inputs are current-turn evidence and course content, plus exactly one nested Learning
 // context. Reintroducing a flat cross-event field (the learning pattern, this turn's analysis, earlier
@@ -14,6 +14,8 @@ describe('Teacher context contract', () => {
   it('gives the Teacher current-turn evidence, course content and one nested Learning context', () => {
     expectTypeOf<TeacherContext>().toEqualTypeOf<{
       learning: LearningContext
+      researchFindings: ResearchFindings
+      research?: import('../shared/research').ResearchSupport
       quizAnswer: (AnsweredQuizResult & { questionId: string }) | null
       materials: ModuleMaterials
       hintLadder: readonly string[]
@@ -72,7 +74,7 @@ describe('Teacher context contract', () => {
   // a new raw record field there would otherwise slip past the pin above, which names the type only.
   it('gives the Learning context only the fields the Co-learner shapes', () => {
     expectTypeOf<LearningContext>().toEqualTypeOf<{
-      contractVersion: 1
+      contractVersion: 2
       stateVersion?: string
       learningPattern: LearningPattern
       weakSpotFailures?: readonly WeakSpotFailure[]
@@ -83,6 +85,15 @@ describe('Teacher context contract', () => {
       planningBrief: PlanningBrief | null
       recurringMistakes?: readonly RecurringMistake[]
       recurringMistakesUnavailable?: boolean
+    }>()
+  })
+
+  // The brief is the student's verified records only; a passage finding belongs to the Teacher's
+  // research findings instead, so the checker refuses one smuggled back in.
+  it('keeps passages out of the Planning brief', () => {
+    expectTypeOf<PlanningBrief>().toEqualTypeOf<{
+      findings: readonly { id: string, record: string, moduleId: string, text: string }[]
+      records: readonly string[]
     }>()
   })
 })

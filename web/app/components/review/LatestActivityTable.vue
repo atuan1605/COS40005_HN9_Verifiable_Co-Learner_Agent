@@ -50,6 +50,7 @@ const eventLabels: Record<string, string> = {
   note_deleted: 'Deleted a note',
   mindmap_moved: 'Moved on the progress map',
   profile_changed: 'Changed their profile',
+  editor_snapshot: 'Editor snapshot',
   approach_written: 'Wrote their approach',
   plan_agreed: 'Agreed to a plan',
   idle_check_in: 'The Teacher checked in',

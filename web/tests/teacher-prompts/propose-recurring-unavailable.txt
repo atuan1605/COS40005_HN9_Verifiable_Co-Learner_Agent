@@ -23,6 +23,8 @@ Weak-spot failures (module, target, time, provenance): getting_started, exercise
 
 Planning brief
 mistake:getting_started:exercise:say_hello: Mistakes on Say hello are still unresolved in Getting started. (module getting_started)
+
+Research findings
 passage:getting_started:passage:p1: A concept question in Getting started was answered from Printing text of The Python Handbook, p. 14. (module getting_started, passage p1)
 
 Plan, revision 2, agreed by the student

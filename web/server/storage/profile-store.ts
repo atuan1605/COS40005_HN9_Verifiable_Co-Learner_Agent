@@ -8,11 +8,14 @@ export interface StoredProfile {
   studentNumber: string
   campus: Campus | null
   picturePath: string | null
+  // The student's consent for the Co-learner to receive draft code (ADR 0022).
+  editorObservation: boolean
 }
 
 export interface ProfileChange {
   displayName?: string
   picturePath?: string | null
+  editorObservation?: boolean
 }
 
 export type CampusChoiceResult = 'chosen' | 'already-chosen'
@@ -24,7 +27,10 @@ export interface ProfileStore {
 }
 
 export function createMemoryProfileStore(profiles: Readonly<Record<string, StoredProfile>>): ProfileStore {
-  const stored = new Map(Object.entries(profiles).map(([id, profile]) => [id, { ...profile }]))
+  const stored = new Map(Object.entries(profiles).map(([id, profile]) => [
+    id,
+    { ...profile, editorObservation: profile.editorObservation ?? false },
+  ]))
   return {
     async read(studentId) {
       const profile = stored.get(studentId)
@@ -43,6 +49,7 @@ export function createMemoryProfileStore(profiles: Readonly<Record<string, Store
       if (!profile) throw new Error('That student has no profile.')
       if (change.displayName !== undefined) profile.displayName = change.displayName
       if (change.picturePath !== undefined) profile.picturePath = change.picturePath
+      if (change.editorObservation !== undefined) profile.editorObservation = change.editorObservation
       return { ...profile }
     },
   }

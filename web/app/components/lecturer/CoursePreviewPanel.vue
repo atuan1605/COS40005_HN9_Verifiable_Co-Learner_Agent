@@ -68,6 +68,7 @@ onMounted(async () => {
       :selecting="false"
       select-error=""
       :submitting="false"
+      :editor-observation="false"
       @select-exercise="exerciseId = $event"
       @submit="() => {}"
     />
