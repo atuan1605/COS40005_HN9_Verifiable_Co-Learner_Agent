@@ -22,7 +22,9 @@ const unavailable = computed(() => Boolean(error.value) && !refused.value)
 
 const dateTime = new Intl.DateTimeFormat('en', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'UTC' })
 function openedText(entry: StaffAccessEntry): string {
-  return entry.opened === 'student_conversation' ? `Opened conversation: ${entry.moduleName}` : "A student's work"
+  if (entry.opened === 'student_conversation') return `Opened conversation: ${entry.moduleName}`
+  if (entry.opened === 'knowledge_tracing') return `Opened Knowledge Tracing: ${entry.moduleName}`
+  return "A student's work"
 }
 const roleLabels: Record<string, string> = { administrator: 'Administrator', lecturer: 'Lecturer' }
 
@@ -92,6 +94,9 @@ const { page, pageSize, total, pageCount, pageRows: pageEntries } = usePager(ent
                 </option>
                 <option value="student_conversation">
                   A conversation
+                </option>
+                <option value="knowledge_tracing">
+                  Knowledge Tracing
                 </option>
               </select>
             </label>

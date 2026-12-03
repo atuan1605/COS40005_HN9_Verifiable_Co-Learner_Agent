@@ -338,10 +338,10 @@ function hintRungs(
   const rungs = new Map<string, Set<number>>()
   for (const decision of decisions) {
     if (!decision.moduleId) continue
-    const rung = /^hint_level_(\d)$/.exec(decision.ruledMove ?? '')?.[1]
-    if (!rung) continue
+    const rung = hintRung(decision.ruledMove)
+    if (rung === null) continue
     const set = rungs.get(decision.moduleId) ?? new Set<number>()
-    set.add(Number(rung))
+    set.add(rung)
     rungs.set(decision.moduleId, set)
   }
   return [...rungs]
@@ -349,20 +349,40 @@ function hintRungs(
     .sort((left, right) => compare(left.moduleId, right.moduleId))
 }
 
+// The hint rung a ruled move is, or null when it is not a hint.
+export function hintRung(ruledMove: string | null): number | null {
+  const rung = /^hint_level_(\d)$/.exec(ruledMove ?? '')?.[1]
+  return rung ? Number(rung) : null
+}
+
 // Time on materials per module: each module_opened starts a stretch on that
 // module's materials, a mode_switched away from materials or another
 // module_opened ends it. A stretch back to materials belongs to the module that
 // is open. The last stretch ends at the last event, so no clock is needed.
 function materialsSeconds(
-  activity: readonly { time: string, type: string, moduleId: string | null, payload: Record<string, unknown> }[],
+  activity: readonly MaterialsActivity[],
 ): ModuleMaterialsSeconds[] {
+  const seconds = new Map<string, number>()
+  for (const stretch of materialsStretches(activity)) {
+    const span = Math.max(0, Math.round((Date.parse(stretch.to) - Date.parse(stretch.from)) / 1000))
+    seconds.set(stretch.moduleId, (seconds.get(stretch.moduleId) ?? 0) + span)
+  }
+  return [...seconds]
+    .map(([moduleId, total]) => ({ moduleId, seconds: total }))
+    .filter(item => item.seconds > 0)
+    .sort((left, right) => compare(left.moduleId, right.moduleId))
+}
+
+export interface MaterialsActivity { time: string, type: string, moduleId: string | null, payload: Record<string, unknown> }
+
+// The stretches on a module's materials, by the rule above, in time order.
+export function materialsStretches(activity: readonly MaterialsActivity[]): { moduleId: string, from: string, to: string }[] {
   const ordered = [...activity]
     .map((event, index) => ({ event, index }))
     .sort((left, right) => Date.parse(left.event.time) - Date.parse(right.event.time) || left.index - right.index)
-  const seconds = new Map<string, number>()
+  const stretches: { moduleId: string, from: string, to: string }[] = []
   const add = (moduleId: string, from: string, to: string) => {
-    const span = Math.max(0, Math.round((Date.parse(to) - Date.parse(from)) / 1000))
-    seconds.set(moduleId, (seconds.get(moduleId) ?? 0) + span)
+    stretches.push({ moduleId, from, to })
   }
 
   let openModule: string | null = null
@@ -387,11 +407,7 @@ function materialsSeconds(
   }
   const last = ordered.at(-1)?.event.time
   if (onMaterialsSince && openModule && last) add(openModule, onMaterialsSince, last)
-
-  return [...seconds]
-    .map(([moduleId, total]) => ({ moduleId, seconds: total }))
-    .filter(item => item.seconds > 0)
-    .sort((left, right) => compare(left.moduleId, right.moduleId))
+  return stretches
 }
 
 function compare(left: string, right: string): number {
