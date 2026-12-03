@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import BusySpinner from '~/components/BusySpinner.vue'
 import PageLoading from '~/components/PageLoading.vue'
 import AdminHeader from '~/components/admin/AdminHeader.vue'
 import TablePager from '~/components/admin/TablePager.vue'
@@ -21,8 +22,9 @@ const { data, error, refresh } = useAsyncData(
 
 const drafts = reactive<Record<string, string>>({})
 const saving = ref<string | null>(null)
-// The student whose delete button was pressed once; a second press confirms it.
-const confirming = ref<string | null>(null)
+// The student the delete dialog is asking about; null while it is closed.
+const pendingDelete = ref<{ id: string, displayName: string } | null>(null)
+const deleteDialog = ref<HTMLDialogElement | null>(null)
 const changeError = ref('')
 const notice = ref('')
 const inputClass = 'min-h-11 rounded-sm px-[13px] py-[9px] text-base/6 md:min-h-0 md:text-sm/5'
@@ -63,26 +65,52 @@ async function changeCampus(studentId: string, campus: string) {
   }
 }
 
-async function deleteStudent(studentId: string, displayName: string) {
+async function askDelete(student: { id: string, displayName: string }) {
   if (saving.value) return
   changeError.value = ''
   notice.value = ''
-  if (confirming.value !== studentId) {
-    confirming.value = studentId
-    return
-  }
-  saving.value = studentId
+  pendingDelete.value = { id: student.id, displayName: student.displayName }
+  await nextTick()
+  if (deleteDialog.value && !deleteDialog.value.open) deleteDialog.value.showModal()
+}
+
+function closeDeleteDialog() {
+  // A delete in flight finishes either way, so the dialog stays until it does.
+  if (saving.value) return
+  void animateDeleteDialogClosed()
+}
+
+// Plays the closing animation, then closes the dialog. With reduced motion there is
+// no animation to wait for, so the dialog closes at once.
+async function animateDeleteDialogClosed() {
+  const dialog = deleteDialog.value
+  if (!dialog?.open || dialog.classList.contains('is-closing')) return
+  dialog.classList.add('is-closing')
+  await Promise.allSettled(dialog.getAnimations().map(animation => animation.finished))
+  dialog.classList.remove('is-closing')
+  dialog.close()
+}
+
+function onDeleteDialogClick(event: MouseEvent) {
+  if (event.target === deleteDialog.value) closeDeleteDialog()
+}
+
+async function confirmDelete() {
+  const target = pendingDelete.value
+  if (!target || saving.value) return
+  changeError.value = ''
+  saving.value = target.id
   try {
-    await $fetch('/api/admin', { method: 'POST', body: { event: 'deleteStudent', studentId } })
+    await $fetch('/api/admin', { method: 'POST', body: { event: 'deleteStudent', studentId: target.id } })
     await refresh()
-    notice.value = `${displayName} and every record of theirs were deleted.`
+    notice.value = `${target.displayName} and every record of theirs were deleted.`
   }
   catch (caught) {
     changeError.value = messageFrom(caught, 'The student could not be deleted.')
   }
   finally {
-    confirming.value = null
     saving.value = null
+    void animateDeleteDialogClosed()
   }
 }
 
@@ -295,32 +323,32 @@ async function changeNumber(studentId: string) {
                     </form>
                   </td>
                   <td class="lead end max-md:order-[-1] max-md:-mt-2 max-md:-mr-2" data-label="Delete">
-                    <div class="flex flex-wrap items-center gap-2">
-                      <UButton
-                        type="button"
-                        size="lg"
-                        variant="outline"
-                        color="error"
-                        :disabled="saving !== null"
-                        :loading="saving === student.id"
-                        :aria-label="confirming === student.id ? `Confirm deleting ${student.displayName} and every record of theirs` : `Delete ${student.displayName}`"
-                        class="min-h-11 rounded-sm px-4 py-2.5 text-sm font-medium md:min-h-0"
-                        @click="deleteStudent(student.id, student.displayName)"
+                    <button
+                      type="button"
+                      :disabled="saving !== null"
+                      :aria-label="`Delete ${student.displayName}`"
+                      :title="`Delete ${student.displayName}`"
+                      class="inline-flex size-11 items-center justify-center rounded-sm text-ink-500 transition-colors hover:bg-rose-50 hover:text-rose-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rose-600 disabled:opacity-50 disabled:hover:bg-transparent disabled:hover:text-ink-500 md:size-9"
+                      @click="askDelete(student)"
+                    >
+                      <BusySpinner v-if="saving === student.id" class="text-rose-700" />
+                      <svg
+                        v-else
+                        aria-hidden="true"
+                        viewBox="0 0 24 24"
+                        class="size-[18px]"
+                        fill="none"
+                        stroke="currentColor"
+                        stroke-width="1.75"
+                        stroke-linecap="round"
+                        stroke-linejoin="round"
                       >
-                        {{ confirming === student.id ? 'Delete everything' : 'Delete' }}
-                      </UButton>
-                      <UButton
-                        v-if="confirming === student.id && saving === null"
-                        type="button"
-                        size="lg"
-                        variant="ghost"
-                        color="neutral"
-                        class="min-h-11 rounded-sm px-4 py-2.5 text-sm md:min-h-0"
-                        @click="confirming = null"
-                      >
-                        Keep
-                      </UButton>
-                    </div>
+                        <path d="M3 6h18" />
+                        <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6" />
+                        <path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" />
+                        <path d="M10 11v6M14 11v6" />
+                      </svg>
+                    </button>
                   </td>
                 </tr>
               </tbody>
@@ -336,7 +364,104 @@ async function changeNumber(studentId: string) {
       </template>
       <PageLoading v-else label="Opening students" />
 
+      <dialog
+        ref="deleteDialog"
+        aria-labelledby="delete-student-title"
+        aria-describedby="delete-student-body"
+        class="delete-student-dialog m-auto w-[min(28rem,calc(100%-2rem))] rounded-[8px] border border-default bg-default p-0 text-default shadow-xl"
+        @close="pendingDelete = null"
+        @cancel.prevent="closeDeleteDialog"
+        @click="onDeleteDialogClick"
+      >
+        <div v-if="pendingDelete" class="flex flex-col gap-3 px-4 py-4 md:px-5">
+          <h2 id="delete-student-title" class="text-lg font-semibold tracking-tight text-highlighted [overflow-wrap:anywhere]">
+            Delete {{ pendingDelete.displayName }}?
+          </h2>
+          <p id="delete-student-body" class="text-sm leading-5 text-default">
+            Their account, submissions, learning plans, activity, conversations and the record of who opened their
+            work will be removed. This cannot be undone.
+          </p>
+          <div class="flex justify-end gap-2">
+            <button
+              type="button"
+              autofocus
+              class="min-h-11 rounded-sm border border-default px-3 text-sm font-medium text-default hover:bg-elevated disabled:opacity-60 md:min-h-9"
+              :disabled="saving !== null"
+              @click="closeDeleteDialog"
+            >
+              Keep student
+            </button>
+            <button
+              type="button"
+              class="inline-flex min-h-11 items-center gap-2 rounded-sm bg-rose-700 px-3 text-sm font-medium text-on-accent hover:bg-rose-800 disabled:opacity-60 md:min-h-9"
+              :disabled="saving !== null"
+              @click="confirmDelete"
+            >
+              <BusySpinner v-if="saving !== null" class="text-on-accent" />
+              Delete student
+            </button>
+          </div>
+        </div>
+      </dialog>
     </main>
   </div>
 </template>
 
+<style scoped>
+.delete-student-dialog::backdrop {
+  background: rgb(31 42 68 / 0.4);
+}
+
+/* Opening: the card rises slightly and settles while the backdrop fades in. */
+.delete-student-dialog[open] {
+  animation: delete-dialog-in 180ms cubic-bezier(0.2, 0.9, 0.3, 1.2);
+}
+
+.delete-student-dialog[open]::backdrop {
+  animation: delete-backdrop-in 180ms ease-out;
+}
+
+/* Closing: the reverse, a little quicker, so the dialog gets out of the way. */
+.delete-student-dialog.is-closing {
+  animation: delete-dialog-out 140ms ease-in forwards;
+}
+
+.delete-student-dialog.is-closing::backdrop {
+  animation: delete-backdrop-out 140ms ease-in forwards;
+}
+
+@keyframes delete-dialog-out {
+  to {
+    opacity: 0;
+    transform: translateY(8px) scale(0.96);
+  }
+}
+
+@keyframes delete-backdrop-out {
+  to {
+    opacity: 0;
+  }
+}
+
+@keyframes delete-dialog-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.96);
+  }
+}
+
+@keyframes delete-backdrop-in {
+  from {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .delete-student-dialog[open],
+  .delete-student-dialog[open]::backdrop,
+  .delete-student-dialog.is-closing,
+  .delete-student-dialog.is-closing::backdrop {
+    animation: none;
+  }
+}
+</style>

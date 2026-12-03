@@ -347,8 +347,15 @@ async function askDelete(record: CyberTestRecordListItem) {
   if (deleteDialog.value && !deleteDialog.value.open) deleteDialog.value.showModal()
 }
 
-function closeDeleteDialog() {
-  deleteDialog.value?.close()
+// Plays the closing animation, then closes the dialog. With reduced motion there is
+// no animation to wait for, so the dialog closes at once.
+async function closeDeleteDialog() {
+  const dialog = deleteDialog.value
+  if (!dialog?.open || dialog.classList.contains('is-closing')) return
+  dialog.classList.add('is-closing')
+  await Promise.allSettled(dialog.getAnimations().map(animation => animation.finished))
+  dialog.classList.remove('is-closing')
+  dialog.close()
 }
 
 function onDeleteDialogClose() {
@@ -366,7 +373,7 @@ async function confirmDelete() {
     records.value = records.value.filter(entry => entry.id !== target.id)
     // Replace, not push: the deleted record must not be one Back press away.
     if (recordId.value === target.id) void router.replace({ query: { ...route.query, tab: 'past', record: undefined } })
-    closeDeleteDialog()
+    void closeDeleteDialog()
   }
   catch (caught) {
     deleteError.value = messageFrom(caught, 'The record could not be deleted.')
@@ -377,7 +384,7 @@ async function confirmDelete() {
 }
 
 function onDeleteDialogClick(event: MouseEvent) {
-  if (event.target === deleteDialog.value) closeDeleteDialog()
+  if (event.target === deleteDialog.value) void closeDeleteDialog()
 }
 </script>
 
@@ -845,5 +852,58 @@ function onDeleteDialogClick(event: MouseEvent) {
 <style scoped>
 .delete-record-dialog::backdrop {
   background: rgb(31 42 68 / 0.4);
+}
+
+/* Opening: the card rises slightly and settles while the backdrop fades in. */
+.delete-record-dialog[open] {
+  animation: delete-dialog-in 180ms cubic-bezier(0.2, 0.9, 0.3, 1.2);
+}
+
+.delete-record-dialog[open]::backdrop {
+  animation: delete-backdrop-in 180ms ease-out;
+}
+
+/* Closing: the reverse, a little quicker, so the dialog gets out of the way. */
+.delete-record-dialog.is-closing {
+  animation: delete-dialog-out 140ms ease-in forwards;
+}
+
+.delete-record-dialog.is-closing::backdrop {
+  animation: delete-backdrop-out 140ms ease-in forwards;
+}
+
+@keyframes delete-dialog-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.96);
+  }
+}
+
+@keyframes delete-backdrop-in {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes delete-dialog-out {
+  to {
+    opacity: 0;
+    transform: translateY(8px) scale(0.96);
+  }
+}
+
+@keyframes delete-backdrop-out {
+  to {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .delete-record-dialog[open],
+  .delete-record-dialog[open]::backdrop,
+  .delete-record-dialog.is-closing,
+  .delete-record-dialog.is-closing::backdrop {
+    animation: none;
+  }
 }
 </style>
