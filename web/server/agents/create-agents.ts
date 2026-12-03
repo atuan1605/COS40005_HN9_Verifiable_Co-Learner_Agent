@@ -1,5 +1,7 @@
-import type { LanguageModel } from '../language-model'
+import type { LanguageModel, ModelTokenUsage } from '../language-model'
 import type { Agents } from './agents'
+import { researchAssessmentSchema, type ResearchAssessmentInput } from './adaptive-research'
+import { researchAssessmentInstructions, researchAssessmentPrompt } from './research-prompts'
 import { proposalSchema, queryRewriteSchema, readingSuggestionSchema } from './moves'
 import {
   queryRewriteInstructions,
@@ -16,7 +18,17 @@ import {
 // The Teacher proposes, renders and rewrites. The Co-learner's model needs no
 // Teacher, so it is built by its own component.
 export function createAgents(languageModel: LanguageModel): Agents {
+  const analyse = languageModel.analyse?.bind(languageModel)
+  let researchUsage: ModelTokenUsage = { input: null, output: null }
+  const sum = (left: number | null, right: number | null) => left === null ? right : right === null ? left : left + right
   return {
+    ...(analyse ? {
+      async assessResearch(input: ResearchAssessmentInput, signal: AbortSignal) {
+        const result = await analyse(researchAssessmentInstructions, researchAssessmentPrompt(input), researchAssessmentSchema, signal, { maxOutputTokens: 512 })
+        researchUsage = { input: sum(researchUsage.input, result.tokens.input), output: sum(researchUsage.output, result.tokens.output) }
+        return result.output
+      },
+    } : {}),
     // The Teacher's model rewrites, as research is the Teacher's work. Its tokens
     // land in the Teacher run, through the same takeUsage as propose and render.
     async rewriteQuery(message, moduleName, conversation) {
@@ -42,7 +54,14 @@ export function createAgents(languageModel: LanguageModel): Agents {
       suggestReading(context, reply) {
         return languageModel.proposeMove(teacherReadingInstructions, teacherReadingPrompt(context, reply), readingSuggestionSchema)
       },
-      ...(languageModel.takeUsage ? { takeUsage: languageModel.takeUsage } : {}),
+      ...(languageModel.takeUsage || analyse ? {
+        takeUsage() {
+          const teaching = languageModel.takeUsage?.() ?? { input: null, output: null }
+          const total = { input: sum(teaching.input, researchUsage.input), output: sum(teaching.output, researchUsage.output) }
+          researchUsage = { input: null, output: null }
+          return total
+        },
+      } : {}),
     },
   }
 }
