@@ -10,10 +10,10 @@ const components = ['agents', 'co-learner', 'verify-shield'] as const
 type Component = typeof components[number]
 
 // ADR 0020 records spec #420's ownership decision (originally named ADR 0019,
-// already used for Quiz retries). Retrieval stays in agents until Standard RAG.
+// already used for Quiz retries). Research stays in agents until Standard RAG.
 // This is the only exception, restricted to the named source and destination.
-const retrievalException = {
-  source: 'agents/retrieval.ts',
+const researchException = {
+  source: 'agents/research.ts',
   destination: 'passage-search',
   reason: 'ADR 0020 ownership decision (originally ADR 0019 in #420), removed by the Standard RAG migration',
 }
@@ -84,8 +84,8 @@ function ruleFor(component: Component, source: string, target: string): string |
       return 'Teacher must reach the Co-learner only through its interface'
     }
     if (target.startsWith('passage-search/')
-      && !(source === retrievalException.source && target === retrievalException.destination + '/index.ts')) {
-      return 'Only agents/retrieval.ts may import passage search during the ADR 0019 exception'
+      && !(source === researchException.source && target === researchException.destination + '/index.ts')) {
+      return 'Only agents/research.ts may import passage search during the ADR 0019 exception'
     }
   }
   if (component === 'co-learner') {
@@ -159,11 +159,11 @@ describe('component import boundaries (spec #420)', () => {
     }
   })
 
-  it('limits the named retrieval exception to its exact source and public interface', () => {
+  it('limits the named research exception to its exact source and public interface', () => {
     const text = "import * as search from '../passage-search'"
-    expect(violations('agents', resolve(serverRoot, retrievalException.source), text)).toEqual([])
+    expect(violations('agents', resolve(serverRoot, researchException.source), text)).toEqual([])
     expect(violations('agents', resolve(serverRoot, 'agents/prompts.ts'), text)).toHaveLength(1)
-    expect(violations('agents', resolve(serverRoot, retrievalException.source),
+    expect(violations('agents', resolve(serverRoot, researchException.source),
       "import * as search from '../passage-search/local'")).toHaveLength(1)
   })
 })

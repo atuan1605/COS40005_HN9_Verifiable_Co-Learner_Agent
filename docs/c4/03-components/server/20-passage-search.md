@@ -15,4 +15,4 @@ The in-memory implementation of `PassageSearch` supports downstream tests withou
 
 ## Used by the Co-learner
 
-The turn route passes `createLocalPassageSearch()` as `TurnOptions.passageSearch`; the Co-learner's retrieval (`agents/retrieval.ts`) calls `search` for concept questions about the current module. With no corpus ingested every search returns nothing and the Teacher answers as before. The injection run plants a case's `passages` in an in-memory search so an injection can arrive through a retrieved passage.
+The turn route passes `createLocalPassageSearch()` as `TurnOptions.passageSearch`; the Teacher's research (`agents/research.ts`) calls `search` for concept questions about the current module. With no corpus ingested every search returns nothing and the Teacher answers as before. The injection run plants a case's `passages` in an in-memory search so an injection can arrive through a retrieved passage.

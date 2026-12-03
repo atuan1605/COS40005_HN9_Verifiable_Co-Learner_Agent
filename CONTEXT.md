@@ -70,7 +70,7 @@ A textbook or paper the lecturer adds to a course, outside its modules' material
 _Avoid_: materials, reference, reading, attachment
 
 **Passage**:
-One short piece of a supplementary document, with the document's title and the section and page it comes from. It is the only thing retrieval returns.
+One short piece of a supplementary document, with the document's title and the section and page it comes from. It is the only thing research returns.
 _Avoid_: chunk, snippet, excerpt
 
 **Research**:
