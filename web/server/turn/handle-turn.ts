@@ -1267,7 +1267,7 @@ async function* answerMessage(
   // is still spoken by the Teacher, as the ruled move.
   else if ((teacherVerdict?.decision === 'allow' || teacherVerdict?.decision === 'downgrade')
     && teacherVerdict.move && teacherVerdict.move.type !== 'request_plan') {
-    const retrieval = await retrieveForTurn(placement, teacherVerdict.move, studentMessage, options)
+    const retrieval = await retrieveForTurn(agents, context, placement, teacherVerdict.move, studentMessage, options)
     if (retrieval) {
       retrieved = retrieval.passages.length > 0
       context.passages = retrieval.passages.map(({ id, documentTitle, section, page, text }) => ({ id, documentTitle, section, page, text }))
@@ -1613,14 +1613,16 @@ async function recordTeacherRun(options: TurnOptions | undefined, run: TeacherRu
 // module the student is on, which is unlocked. A locked-module or out-of-course
 // question has been redirected before this, and a greeting, a progress question
 // or an idle check-in is classified as needing no reading.
-async function retrieveForTurn(placement: Placement, move: Move, studentMessage: string, options?: TurnOptions): Promise<Retrieval | null> {
+async function retrieveForTurn(agents: Agents, context: TeacherContext, placement: Placement, move: Move, studentMessage: string, options?: TurnOptions): Promise<Retrieval | null> {
   const search = options?.passageSearch
   if (!search || !studentMessage.trim()) return null
   if ((move.type !== 'explain_concept' && move.type !== 'answer_question') || move.scope !== placement.module.id) return null
   if (classifyTurn(studentMessage) !== 'needs_reading') return null
   const config = { ...defaultRetrievalConfig, ...options?.retrieval }
   try {
-    return await retrievePassages(search, placement.course.id, studentMessage, nameOfModule(placement.course, placement.module.id), config)
+    const rewriteQuery = agents.rewriteQuery
+    const rewrite = rewriteQuery && ((message: string, moduleName: string) => rewriteQuery(message, moduleName, context.conversation))
+    return await retrievePassages(search, placement.course.id, studentMessage, nameOfModule(placement.course, placement.module.id), config, rewrite)
   }
   catch (cause) {
     // A search that fails leaves the Teacher answering as before, from no passages.
