@@ -431,8 +431,18 @@ function studyFrame(panel: 'working' | 'conversation') {
     ? 'md:col-start-1 md:row-start-2 lg:col-start-2 lg:row-start-1'
     : 'md:col-start-2 md:row-start-2 lg:col-start-3 lg:row-start-1'
   const display = phonePanel.value === panel ? 'flex' : 'max-md:hidden md:flex'
-  return ['h-full min-h-0 min-w-0 flex-col overflow-hidden', place, display]
+  // Only after the first switch, so the page's first panel doesn't slide in.
+  const slide = phonePanelSwitched.value ? (panel === 'working' ? 'panel-from-left' : 'panel-from-right') : ''
+  return ['h-full min-h-0 min-w-0 flex-col overflow-hidden', place, display, slide]
 }
+
+const phonePanelSwitched = ref(false)
+watch(phonePanel, () => {
+  phonePanelSwitched.value = true
+})
+
+// The phone tabs' underline is one bar that slides to the selected tab.
+const phoneTabIndex = computed(() => phoneTabs.value.findIndex(tab => tab.selected))
 
 watch(streamingTeacher, (teacher) => {
   if (teacher) noteReply()
@@ -1506,7 +1516,7 @@ function initialsOf(name: string): string {
     </header>
     <div
       v-show="layout === 'study'"
-      class="flex shrink-0 border-b border-ink-200 bg-paper px-1 md:hidden [&>*]:flex-1 [&>*]:justify-center"
+      class="relative flex shrink-0 border-b border-ink-200 bg-paper px-1 md:hidden [&>button]:flex-1 [&>button]:justify-center"
       role="tablist"
       aria-label="Panels"
     >
@@ -1516,8 +1526,8 @@ function initialsOf(name: string): string {
         type="button"
         role="tab"
         :aria-label="tab.name"
-        class="relative flex min-h-11 items-center gap-1.5 px-3 text-sm after:absolute after:inset-x-2 after:bottom-0 after:h-0.5 after:rounded-full"
-        :class="tab.selected ? 'font-medium text-ink-900 after:bg-brand-600' : 'text-ink-500 after:bg-transparent'"
+        class="relative flex min-h-11 items-center gap-1.5 px-3 text-sm transition-colors duration-200"
+        :class="tab.selected ? 'font-medium text-ink-900' : 'text-ink-500'"
         :aria-selected="tab.selected"
         @click="tab.choose()"
       >
@@ -1534,6 +1544,14 @@ function initialsOf(name: string): string {
           aria-label="New reply"
         />
       </button>
+      <span
+        v-show="phoneTabIndex >= 0"
+        aria-hidden="true"
+        class="pointer-events-none absolute bottom-0 left-1 h-0.5 transition-transform duration-250 ease-out"
+        :style="{ width: `calc((100% - 0.5rem) / ${phoneTabs.length})`, transform: `translateX(${Math.max(phoneTabIndex, 0) * 100}%)` }"
+      >
+        <span class="absolute inset-x-2 inset-y-0 rounded-full bg-brand-600" />
+      </span>
     </div>
     <WeakSpotsBoard
       v-if="layout === 'weak-spots'"
@@ -1625,6 +1643,7 @@ function initialsOf(name: string): string {
           :plan="workspace.learningPlan"
           :plan-pending="planPending"
           :mode="workingMode"
+          :shown="!isPhone || phonePanel === 'working'"
           :student-id="studentId"
           :selecting="selecting"
           :select-error="selectError"

@@ -175,6 +175,20 @@ main[data-layout] > header { view-transition-name: app-header; }
 }
 .page-enter { animation: page-enter 320ms cubic-bezier(0.16, 1, 0.3, 1) both; }
 
+/* On phones Study's panels slide in from the side their tab sits on: the work
+   panel (Learn, Practice) from the left, Chat from the right. The animation runs
+   each time a hidden panel is shown again. */
+@keyframes panel-from-left {
+  from { opacity: 0; transform: translateX(-40px); }
+}
+@keyframes panel-from-right {
+  from { opacity: 0; transform: translateX(40px); }
+}
+@media (width < 48rem) {
+  .panel-from-left { animation: panel-from-left 250ms ease-out; }
+  .panel-from-right { animation: panel-from-right 250ms ease-out; }
+}
+
 /* The study-suggestion toast slides in from its edge (down from the top on phones, up from the
    bottom-right on desktop), and leaves faster than it came. */
 .toast-enter-active { transition: transform 380ms cubic-bezier(0.16, 1, 0.3, 1), opacity 240ms ease-out; }
