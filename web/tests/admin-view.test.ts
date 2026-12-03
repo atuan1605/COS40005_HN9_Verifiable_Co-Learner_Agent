@@ -3,6 +3,7 @@ import { clockText, dayText } from '../app/admin/time'
 import { rateText } from '../app/admin/rate'
 import { chainBreakDetail, chainBreakTitle, filterDecisions } from '../app/admin/decisions'
 import { explainChainBreak } from '../server/storage/decision-log'
+import { shieldBanner } from '../app/admin/verify-shield'
 
 // Every administrator page shows times in UTC, whatever the browser's zone.
 describe('admin times', () => {
@@ -95,5 +96,29 @@ describe('chain break detail', () => {
       .toBe('#1167 no longer links back to #1165. Decisions from #1167 on are unverified.')
     expect(chainBreakDetail({ firstBrokenId: 5, reason: 'unlinked', previousId: null }))
       .toBe('#5 is now the first decision but does not start the chain. Decisions from #5 on are unverified.')
+  })
+})
+
+// The banner in the administrator frame speaks only when the VerifyShield is off or unread.
+describe('the VerifyShield banner', () => {
+  it('says nothing while the VerifyShield is on', () => {
+    expect(shieldBanner({ on: true, failed: false, refused: false })).toBeNull()
+  })
+
+  it('warns while the VerifyShield is off', () => {
+    expect(shieldBanner({ on: false, failed: false, refused: false })).toBe('off')
+  })
+
+  it('says the state is unknown when the setting could not be read, rather than guess', () => {
+    expect(shieldBanner({ on: undefined, failed: true, refused: false })).toBe('unknown')
+    expect(shieldBanner({ on: false, failed: true, refused: false })).toBe('unknown')
+  })
+
+  it('says nothing before the first read arrives', () => {
+    expect(shieldBanner({ on: undefined, failed: false, refused: false })).toBeNull()
+  })
+
+  it('leaves a refused reader to the page, which already says so', () => {
+    expect(shieldBanner({ on: undefined, failed: true, refused: true })).toBeNull()
   })
 })

@@ -14,7 +14,6 @@ import TablePager from '~/components/admin/TablePager.vue'
 import { usePager } from '~/admin/pager'
 import { messageFrom } from '~/admin/message'
 import { clockText, dayText } from '~/admin/time'
-import type { AdminPayload } from '~/admin/decisions'
 import { injectionCategoryLabels, securitySummary } from '#shared/injection-suite'
 import type {
   CyberTestRecordDetail,
@@ -33,13 +32,10 @@ const { data, error, refresh } = useAsyncData(
   { lazy: true },
 )
 
-// The switch reads and writes the same setting as the Settings page, through the same admin event.
-// The page stays on its loading screen until this is read too, so the switch never shows a guess.
-const { data: shieldState, error: shieldError, status: shieldStatus, refresh: refreshShield } = useAsyncData(
-  'product-owner-shield-state',
-  () => requestFetch<AdminPayload>('/api/admin', { method: 'POST', body: { event: 'read' } }),
-  { lazy: true },
-)
+// The switch reads and writes the same setting as the Settings page and the frame's banner, through
+// the same shared admin read. The page stays on its loading screen until this is read too, so the
+// switch never shows a guess.
+const { data: shieldState, error: shieldError, status: shieldStatus, refresh: refreshShield } = useAdminSettings()
 
 const refused = computed(() => error.value?.statusCode === 403)
 const problems = computed(() => {
