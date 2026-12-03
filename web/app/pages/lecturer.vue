@@ -76,6 +76,9 @@ onBeforeRouteLeave(() => {
   const href = router.resolve({ query: lecturerPlaceQuery(shownPlace()) })
   window.history.replaceState({ ...window.history.state, current: href.fullPath }, '', href.href)
 })
+// While the header's phone menu is open, the page under it is inert, so only the menu takes focus.
+const menuOpen = ref(false)
+
 const studentViews = computed(() => courses.value.map(course => ({
   course,
   students: filterStudents(course.modules, course.students, filters.value),
@@ -152,9 +155,9 @@ const timeZone = useViewerTimeZone()
 
 <template>
   <div class="lecturer-page flex min-h-dvh flex-col bg-muted">
-    <LecturerHeader :tab="pane" :filters="filters" />
+    <LecturerHeader :tab="pane" :filters="filters" @menu="menuOpen = $event" />
 
-    <main class="phone-safe-bottom mx-auto flex w-full max-w-[90rem] flex-1 flex-col gap-6 p-4 md:p-8">
+    <main :inert="menuOpen" class="phone-safe-bottom mx-auto flex w-full max-w-[90rem] flex-1 flex-col gap-6 p-4 md:p-8">
       <h1 class="sr-only">{{ paneLabel }}</h1>
 
       <CourseEditor v-if="pane === 'editor'" course-id="intro_python" />

@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import SignOutButton from '~/components/SignOutButton.vue'
 import { isLecturer } from '~/staff/landing'
-import { closeMenuPastPhone, phoneMenuQuery, trappedFocus } from '~/admin/menu-focus'
 
 // The header both administrator pages share: the nav between Decisions and
 // Settings, and the switch to the lecturer page for an administrator who also
@@ -27,69 +26,10 @@ onMounted(async () => {
 
 const linkClass = 'inline-flex min-h-11 items-center rounded-md px-3 text-sm text-feature-muted transition-colors hover:bg-feature-line hover:text-on-feature focus-visible:outline-2 focus-visible:outline-feature-accent md:min-h-9'
 
-// Below lg the tabs fold into a full-screen menu behind a burger button. The open menu behaves
-// like a dialog: focus moves to its first link, Tab and Shift+Tab stay among its controls and the
-// burger button, the page behind is inert, and Escape or the button returns focus to the button.
-// The header says when the menu opens and closes; the layout that holds the page makes it inert.
+// Below lg the tabs fold into a full-screen menu behind a burger button (`usePhoneMenu`). The
+// header says when the menu opens and closes; the layout that holds the page makes it inert.
 const emit = defineEmits<{ menu: [open: boolean] }>()
-const menuOpen = ref(false)
-const menu = ref<HTMLElement | null>(null)
-const menuButton = ref<HTMLButtonElement | null>(null)
-watch(() => route.path, () => { menuOpen.value = false })
-
-function closeMenu() {
-  menuOpen.value = false
-  menuButton.value?.focus()
-}
-
-function trapControls(): HTMLElement[] {
-  const inside = menu.value ? [...menu.value.querySelectorAll<HTMLElement>('a[href], button:not([disabled])')] : []
-  return menuButton.value ? [...inside, menuButton.value] : inside
-}
-
-function onKey(event: KeyboardEvent) {
-  if (event.key === 'Escape') {
-    closeMenu()
-    return
-  }
-  if (event.key !== 'Tab') return
-  const controls = trapControls()
-  const next = trappedFocus({
-    count: controls.length,
-    current: controls.indexOf(document.activeElement as HTMLElement),
-    backwards: event.shiftKey,
-  })
-  if (next === null) return
-  event.preventDefault()
-  controls[next]?.focus()
-}
-
-watch(menuOpen, async (open) => {
-  emit('menu', open)
-  if (!import.meta.client) return
-  document.documentElement.style.overflow = open ? 'hidden' : ''
-  if (open) {
-    window.addEventListener('keydown', onKey)
-    await nextTick()
-    menu.value?.querySelector<HTMLElement>('a[href]')?.focus()
-  }
-  else {
-    window.removeEventListener('keydown', onKey)
-  }
-})
-
-// The menu is hidden from lg up, so widening the window past lg closes it rather than leave the
-// page inert behind a menu nobody can see.
-let stopWidthWatch: (() => void) | null = null
-onMounted(() => {
-  stopWidthWatch = closeMenuPastPhone(window.matchMedia(phoneMenuQuery), () => { menuOpen.value = false })
-})
-onBeforeUnmount(() => {
-  stopWidthWatch?.()
-  window.removeEventListener('keydown', onKey)
-  document.documentElement.style.overflow = ''
-  if (menuOpen.value) emit('menu', false)
-})
+const { menuOpen, menu, menuButton, toggleMenu } = usePhoneMenu(open => emit('menu', open))
 
 // The phone menu's own Sign out button uses the same sign-out as the header's icon.
 const signOut = useSignOut()
@@ -154,7 +94,7 @@ const signOut = useSignOut()
         :aria-expanded="menuOpen"
         aria-controls="admin-menu"
         :aria-label="menuOpen ? 'Close menu' : 'Open menu'"
-        @click="menuOpen ? closeMenu() : (menuOpen = true)"
+        @click="toggleMenu"
       >
         <svg
           viewBox="0 0 24 24"

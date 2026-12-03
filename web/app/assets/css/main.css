@@ -447,33 +447,26 @@ input:-webkit-autofill:focus {
   .review-page { --pinned-header-height: calc(max(1rem, env(safe-area-inset-top)) + 3.5rem + 1px); }
 }
 
-/* The lecturer header. Below lg it is two rows, the 3.5rem brand row and the 3rem
-   tab row (its top border included); phones add the safe-area top (at least 1rem).
-   From lg it is one 3.5rem row. */
-.lecturer-page { --pinned-header-height: 6.5rem; }
+/* The lecturer header. Below lg it is one 3.75rem row, the brand and the burger button that
+   opens its menu; phones add the safe-area top (at least 1rem). From lg it is one 3.5rem row. */
+.lecturer-page { --pinned-header-height: 3.75rem; }
 @media (width < 48rem) {
-  .lecturer-page { --pinned-header-height: calc(max(1rem, env(safe-area-inset-top)) + 6.5rem); }
+  .lecturer-page { --pinned-header-height: calc(max(1rem, env(safe-area-inset-top)) + 3.75rem); }
 }
 @media (width >= 64rem) {
   .lecturer-page { --pinned-header-height: 3.5rem; }
 }
 .lecturer-header { height: var(--pinned-header-height); }
 
-/* Rows that scroll sideways with no scrollbar: the lecturer's tab row below lg, and the Course
-   progress chips. The right edge fades, so an item cut by the edge reads as "more this way", and
-   the row ends in padding as wide as the fade, so the last item is clear once scrolled to the end. */
-.lecturer-tabs, .chip-scroll { scrollbar-width: none; }
-.lecturer-tabs::-webkit-scrollbar, .chip-scroll::-webkit-scrollbar { display: none; }
+/* The Course progress chips: one row that scrolls sideways with no scrollbar. The right edge
+   fades, so a chip cut by the edge reads as "more this way", and the row ends in padding as wide
+   as the fade, so the last chip is clear once scrolled to the end. */
 .chip-scroll {
+  scrollbar-width: none;
   padding-right: 2rem;
   mask-image: linear-gradient(to right, currentColor calc(100% - 2rem), transparent);
 }
-@media (width < 64rem) {
-  .lecturer-tabs {
-    padding-right: 2rem;
-    mask-image: linear-gradient(to right, currentColor calc(100% - 2rem), transparent);
-  }
-}
+.chip-scroll::-webkit-scrollbar { display: none; }
 
 /* The course editor's save bar, pinned under the lecturer header. Its height is fixed so the
    edit panel can scroll clear of header and bar: two rows below 48rem (title and status, then

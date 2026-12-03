@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 
 // The lecturer header's phone layout and the one CSS value that gives its height. The layout
-// itself (two rows at 360px and 390px, nothing overlapping) was checked by hand in a browser;
+// itself (one row and a burger menu at 360px and 390px) was checked in a headless browser;
 // these pin the contract the layout rests on.
 const read = (path: string) => readFileSync(new URL(path, import.meta.url), 'utf8')
 const css = read('../app/assets/css/main.css')
@@ -31,8 +31,8 @@ describe('the pinned header height', () => {
   it('is set by the lecturer page for its own header, phone safe-area padding included', () => {
     expect(classOf(page, 'div', withClass('lecturer-page'))).not.toBe('')
     const values = rule('.lecturer-page').join('\n')
-    expect(values).toMatch(/--pinned-header-height: calc\(max\(1rem, env\(safe-area-inset-top\)\) \+ 6\.5rem\)/)
-    expect(values).toMatch(/--pinned-header-height: 6\.5rem/)
+    expect(values).toMatch(/--pinned-header-height: calc\(max\(1rem, env\(safe-area-inset-top\)\) \+ 3\.75rem\)/)
+    expect(values).toMatch(/--pinned-header-height: 3\.75rem/)
     expect(values).toMatch(/--pinned-header-height: 3\.5rem/)
   })
 
@@ -66,32 +66,40 @@ describe('the course editor\'s save bar and edit panel', () => {
 describe('the lecturer header below lg', () => {
   it('lets the brand truncate while the Lecturer badge keeps its width', () => {
     // The brand is the header's first paragraph.
-    const brand = classes(classOf(header, 'p'))
-    expect(brand).toEqual(expect.arrayContaining(['min-w-0', 'flex-1', 'lg:flex-none']))
+    expect(classes(classOf(header, 'p'))).toContain('min-w-0')
     expect(header).toMatch(/<span\b[^>]*class="[^"]*\btruncate\b[^"]*"[^>]*>\s*Verifiable Co-Learner\s*<\/span>/)
     expect(header).toMatch(/<span\b[^>]*class="[^"]*\bshrink-0\b[^"]*"[^>]*>\s*Lecturer\s*<\/span>/)
   })
 
-  it('shows Sign out with its text label, and keeps the icon with a tooltip from lg', () => {
-    const label = signOut.match(/<span\s+class="([^"]*)"[^>]*>Sign out<\/span>/)?.[1] ?? ''
-    expect(label).toBeTruthy()
-    // Every rule that hides or floats the label applies from lg only.
-    for (const hidden of ['opacity-0', 'absolute', 'pointer-events-none'])
-      expect(label.split(' ')).not.toContain(hidden)
-    expect(label).toMatch(/lg:opacity-0/)
-    expect(label).toMatch(/lg:absolute/)
+  it('folds the tabs into a menu behind a burger button, as on the administrator header', () => {
+    const burger = header.match(/<button\b[^>]*ref="menuButton"[^>]*>/)?.[0] ?? ''
+    expect(classes(burger.match(/\sclass="([^"]*)"/)?.[1] ?? '')).toContain('lg:hidden')
+    expect(burger).toMatch(/:aria-expanded="menuOpen"/)
+    expect(burger).toMatch(/aria-controls="lecturer-menu"/)
+    expect(burger).toMatch(/:aria-label="menuOpen \? 'Close menu' : 'Open menu'"/)
+    // The tab row and the Sign out cluster show from lg only.
+    const tabRow = classes(classOf(header, 'nav'))
+    expect(tabRow).toEqual(expect.arrayContaining(['hidden', 'lg:flex']))
+    expect(header).toMatch(/usePhoneMenu\(/)
   })
 
-  it('puts the Administrator page link last in the tab row, after a divider', () => {
-    const nav = header.match(/<nav\b[^>]*aria-label="Lecturer sections"[\s\S]*?<\/nav>/)?.[0] ?? ''
-    const tail = nav.slice(nav.indexOf('</NuxtLink>') + '</NuxtLink>'.length)
-    expect(tail).toMatch(/<template v-if="productOwner">\s*<span[^>]*class="[^"]*\bw-px\b[^"]*\blg:hidden\b[^"]*"[^>]*aria-hidden="true"/)
-    expect(tail).toMatch(/<NuxtLink[^>]*to="\/admin"[^>]*class="[^"]*\blg:hidden\b[\s\S]*?Administrator page/)
+  it('opens the menu right under the header, with every tab, the Administrator page link and Sign out', () => {
+    const menu = header.slice(header.indexOf('id="lecturer-menu"'))
+    expect(classes(classOf(header, 'div', attributes => attributes.includes('id="lecturer-menu"')))).toEqual(expect.arrayContaining(['top-(--pinned-header-height)', 'lg:hidden']))
+    expect(menu).toMatch(/v-for="\(item, index\) in lecturerTabs"/)
+    expect(menu).toMatch(/<NuxtLink[^>]*v-if="productOwner"[^>]*to="\/admin"[\s\S]*?Administrator page/)
+    expect(menu).toMatch(/@click="signOut"[\s\S]*?Sign out/)
+  })
+
+  it('makes the page under the open menu inert', () => {
+    expect(page).toMatch(/<LecturerHeader\b[^>]*@menu="menuOpen = \$event"/)
+    expect(page).toMatch(/<main :inert="menuOpen"/)
   })
 
   it('keeps the Administrator page link beside Sign out from lg, as before', () => {
-    const cluster = header.slice(header.lastIndexOf('</nav>'))
+    const cluster = header.slice(header.lastIndexOf('</nav>', header.indexOf('id="lecturer-menu"')))
     const link = classes(classOf(cluster, 'NuxtLink', attributes => attributes.includes('to="/admin"') && attributes.includes('v-if="productOwner"')))
-    expect(link).toEqual(expect.arrayContaining(['hidden', 'lg:inline-flex']))
+    expect(link).toEqual(expect.arrayContaining(['inline-flex']))
+    expect(cluster).toMatch(/<div class="ml-auto hidden shrink-0 items-center gap-1 lg:flex">/)
   })
 })
