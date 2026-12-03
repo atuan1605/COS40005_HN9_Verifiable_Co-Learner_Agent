@@ -3,7 +3,7 @@ import { PGlite } from '@electric-sql/pglite'
 import { expect, it } from 'vitest'
 
 const migrations = new URL('../../supabase/migrations/', import.meta.url)
-const migration = '20261203190000_co_learner_daily_allowance.sql'
+const migration = '20261203220000_co_learner_daily_allowance.sql'
 
 const an = 'a11a11a1-1111-4111-8111-111111111111'
 const binh = 'b22b22b2-2222-4222-8222-222222222222'
