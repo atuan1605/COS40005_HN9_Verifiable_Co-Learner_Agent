@@ -4,11 +4,11 @@ import type { LecturerCourse } from '#shared/lecturer'
 import { progressGroupRanges } from '~/lecturer/course-overview'
 import { isFiltering, noFilters, noModuleOpen, type StudentFilterValues } from '~/lecturer/student-filters'
 
-// The filter bar of the Students and Insights tabs, which share one set of filters, each a native
-// control so phones get their own picker. On a phone only the search shows, with a Filters button
-// that unfolds the rest and counts the ones set, so the bar doesn't push the class figures and the
-// students below the fold. The counts per Course progress group are the page's to show, not the
-// filter's.
+// The filter bar of the Students and Insights tabs, which share one set of filters. The search and
+// the Course progress chips always show; on a phone campus and current module fold behind a
+// Filters button that counts the ones set, so the bar doesn't push the class figures and the
+// students below the fold. The chips are one row that scrolls sideways rather than wrapping. The
+// counts per Course progress group are the page's to show, not the filter's.
 const props = defineProps<{ courses: LecturerCourse[] }>()
 const filters = defineModel<StudentFilterValues>({ required: true })
 
@@ -16,8 +16,8 @@ const filtering = computed(() => isFiltering(filters.value))
 const activeCount = computed(() => Object.values(filters.value).filter(value => value !== '').length)
 // Every module any of the courses lists, once each.
 const modules = computed(() => [...new Map(props.courses.flatMap(course => course.modules).map(module => [module.id, module])).values()])
-// The filters behind the phone's Filters button: all but the search.
-const foldedCount = computed(() => [filters.value.campus, filters.value.moduleId, filters.value.group].filter(Boolean).length)
+// The filters behind the phone's Filters button.
+const foldedCount = computed(() => [filters.value.campus, filters.value.moduleId].filter(Boolean).length)
 const unfolded = ref(false)
 const foldedId = useId()
 
@@ -25,12 +25,18 @@ function set(key: keyof StudentFilterValues, value: string) {
   filters.value = { ...filters.value, [key]: value }
 }
 
+const progressChips = [{ key: '', name: 'All', range: '' }, ...progressGroupRanges] as const
+
+// A chip chosen through a link or a reload may sit past the row's edge; bring it into view.
+const chipRow = ref<HTMLElement>()
+onMounted(() => chipRow.value?.querySelector('[aria-pressed="true"]')?.scrollIntoView({ block: 'nearest', inline: 'nearest' }))
+
 const selectClass = 'min-h-11 w-full min-w-0 rounded-md border border-default bg-default pr-8 pl-3 text-base/6 text-default md:min-h-9 md:text-sm/5'
 </script>
 
 <template>
-  <div class="rounded-xl border border-default bg-default p-4 shadow-xs" role="search" aria-label="Filter students">
-    <div class="grid grid-cols-[minmax(0,1fr)] gap-3 sm:grid-cols-2 lg:grid-cols-[minmax(16rem,2fr)_repeat(3,minmax(0,1fr))_auto]">
+  <div class="flex flex-col gap-3 rounded-xl border border-default bg-default p-4 shadow-xs" role="search" aria-label="Filter students">
+    <div class="grid grid-cols-[minmax(0,1fr)] gap-3 sm:grid-cols-2 lg:grid-cols-[minmax(16rem,2fr)_repeat(2,minmax(0,1fr))_auto]">
       <div class="flex gap-2 sm:contents">
         <label class="relative block min-w-0 flex-1 sm:col-span-2 lg:col-span-1">
           <span class="sr-only">Search students</span>
@@ -39,7 +45,7 @@ const selectClass = 'min-h-11 w-full min-w-0 rounded-md border border-default bg
             :value="filters.search"
             type="search"
             autocomplete="off"
-            placeholder="Name or student number…"
+            placeholder="Name or number…"
             class="min-h-11 w-full min-w-0 rounded-md border border-default bg-default pr-3 pl-9 text-base/6 text-default placeholder:text-ink-500 md:min-h-9 md:text-sm/5"
             @input="set('search', ($event.target as HTMLInputElement).value)"
           >
@@ -67,10 +73,6 @@ const selectClass = 'min-h-11 w-full min-w-0 rounded-md border border-default bg
           <option v-for="module in modules" :key="module.id" :value="module.id">{{ module.name }}</option>
           <option :value="noModuleOpen">No module open</option>
         </select>
-        <select :value="filters.group" aria-label="Course progress" :class="selectClass" @change="set('group', ($event.target as HTMLSelectElement).value)">
-          <option value="">Any progress</option>
-          <option v-for="group in progressGroupRanges" :key="group.key" :value="group.key">{{ group.name }} ({{ group.range }})</option>
-        </select>
         <button
           type="button"
           class="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-md px-3 text-sm font-medium text-ink-700 hover:bg-ink-50 hover:text-highlighted disabled:invisible max-lg:disabled:hidden md:min-h-9"
@@ -81,6 +83,26 @@ const selectClass = 'min-h-11 w-full min-w-0 rounded-md border border-default bg
           Clear {{ activeCount === 1 ? 'filter' : `${activeCount} filters` }}
         </button>
       </div>
+    </div>
+
+    <!-- Each chip's tap target is the full 44px row; the pill drawn inside it is smaller. -->
+    <div ref="chipRow" class="chip-scroll -mx-4 flex items-center gap-1.5 overflow-x-auto px-4" role="group" aria-label="Course progress">
+      <button
+        v-for="chip in progressChips"
+        :key="chip.key"
+        type="button"
+        class="group flex min-h-11 shrink-0 items-center md:min-h-9"
+        :aria-pressed="filters.group === chip.key"
+        @click="set('group', chip.key)"
+      >
+        <span
+          class="inline-flex h-8 items-center gap-1.5 rounded-full border px-3 text-sm whitespace-nowrap transition-colors"
+          :class="filters.group === chip.key ? 'border-brand-500 bg-brand-50 font-medium text-brand-800' : 'border-default text-ink-700 group-hover:bg-ink-50'"
+        >
+          {{ chip.name }}
+          <span v-if="chip.range" class="text-xs tabular-nums" :class="filters.group === chip.key ? 'text-brand-700' : 'text-ink-500'">{{ chip.range }}</span>
+        </span>
+      </button>
     </div>
   </div>
 </template>

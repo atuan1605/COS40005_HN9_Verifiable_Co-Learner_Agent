@@ -459,11 +459,15 @@ input:-webkit-autofill:focus {
 }
 .lecturer-header { height: var(--pinned-header-height); }
 
-/* Below lg the lecturer's tab row scrolls sideways with no scrollbar. Its right edge fades, so a
-   tab cut by the edge reads as "more this way", and it ends in padding as wide as the fade, so
-   the last tab is clear once the row is scrolled to the end. */
-.lecturer-tabs { scrollbar-width: none; }
-.lecturer-tabs::-webkit-scrollbar { display: none; }
+/* Rows that scroll sideways with no scrollbar: the lecturer's tab row below lg, and the Course
+   progress chips. The right edge fades, so an item cut by the edge reads as "more this way", and
+   the row ends in padding as wide as the fade, so the last item is clear once scrolled to the end. */
+.lecturer-tabs, .chip-scroll { scrollbar-width: none; }
+.lecturer-tabs::-webkit-scrollbar, .chip-scroll::-webkit-scrollbar { display: none; }
+.chip-scroll {
+  padding-right: 2rem;
+  mask-image: linear-gradient(to right, currentColor calc(100% - 2rem), transparent);
+}
 @media (width < 64rem) {
   .lecturer-tabs {
     padding-right: 2rem;
