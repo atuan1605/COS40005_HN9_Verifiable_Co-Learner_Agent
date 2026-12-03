@@ -4,7 +4,7 @@ import { createAgentTools, type TurnTools } from '../agent-tools'
 import { defaultResearchConfig, researchDecision, researchFindingsFor, researchOperation, ResearchSearchFailed, type ResearchConfig, type ResearchResult } from '../agents'
 import type { PassageSearch } from '../passage-search'
 import { checkReadingSuggestion, readingSuggestionRuleId } from '../verify-shield'
-import type { ReadingSuggestion, ResearchFindings, RetrievalRecord } from '../../shared/turn'
+import { passageRecord, type ReadingSuggestion, type ResearchFindings, type RetrievalRecord } from '../../shared/turn'
 import { moveKey, roleTable, submissionCheckForResult, type Agents, type AnsweredQuizResult, type Move, type ReadingPassage, type SubmissionCheck, type TeacherContext } from '../agents'
 import { learningContext, planningBrief, planningBriefMove, readMastery, type ActivityAnalysis, type BriefModule, type ChatAnalysis, type CoLearner, type PlanningBrief } from '../co-learner'
 import { canonicalModuleId, defaultCourseId, presentedRoadmap, redirectText, roadmapForStanding, studyModule, type Course, type Exercise, type StudyModule } from '../course'
@@ -760,7 +760,6 @@ async function planningBriefFor(
   quizStore: QuizAnswerStore,
   options: TurnOptions | undefined,
   pattern: LearningPattern,
-  retrieved: readonly Pick<ReadingPassage, 'id' | 'documentTitle' | 'section' | 'page'>[] = [],
 ): Promise<PlanningBrief> {
   const unlocked = new Set(standing.unlockedModuleIds)
   const modules: BriefModule[] = []
@@ -787,15 +786,9 @@ async function planningBriefFor(
     if (!moduleId || !exerciseId || !unlocked.has(moduleId)) return []
     return [{ moduleId, exerciseId }]
   })
-  // The passages the Teacher retrieved this turn for a concept question in
-  // the open module, or the readings of the plan in force for a revision,
-  // a finding each, so a materials step can suggest one.
-  const passages = retrieved.length && unlocked.has(placement.module.id)
-    ? retrieved.map(({ id, documentTitle, section, page }) => ({ moduleId: placement.module.id, passage: { passageId: id, documentTitle, section, page } }))
-    : []
-  return planningBrief({ studentId, courseId: placement.course.id, moduleId: placement.module.id, exercise: placement.exercise }, {
+  // The brief from the student's verified records across the unlocked modules.
+  return planningBrief({
     modules,
-    passages,
     weakSpots: pattern.weakSpots.map(spot => ({ moduleId: spot.moduleId, targets: spot.targets })),
     quizAnswers,
     masteries: standing.masteries,
@@ -804,11 +797,10 @@ async function planningBriefFor(
   })
 }
 
-// The research a Teacher plan or revision decision was built beside: each
-// passage the Planning brief found, telling where it sits. Empty when the plan
-// had no passage behind it.
-function researchFindingsForBrief(placement: Placement, brief: PlanningBrief): ResearchFindings {
-  return researchFindingsFor(brief.passages.map(passage => ({
+// The research a Teacher plan or revision decision was built beside: one finding
+// per passage, telling where it sits. Empty when the plan had no passage behind it.
+function researchFindingsForPlan(placement: Placement, passages: readonly ReadingSuggestion[]): ResearchFindings {
+  return researchFindingsFor(passages.map(passage => ({
     moduleId: placement.module.id,
     moduleName: nameOfModule(placement.course, placement.module.id),
     passage,
@@ -867,8 +859,16 @@ async function ensurePlan(
   const context = work?.context ?? await teacherContext(studentId, placement, standing, store, quizStore, seen, options)
   // The Co-learner writes the brief the plan is built from, before the Teacher is asked for it.
   const turnId = crypto.randomUUID()
-  const brief = await planningBriefFor(studentId, placement, standing, quizStore, options, context.learning.learningPattern, context.passages)
+  const brief = await planningBriefFor(studentId, placement, standing, quizStore, options, context.learning.learningPattern)
   context.learning.planningBrief = brief
+  context.researchFindings = researchFindingsForPlan(placement, new Set(standing.unlockedModuleIds).has(placement.module.id)
+    ? context.passages.map(passage => ({
+      passageId: passage.id,
+      documentTitle: passage.documentTitle,
+      section: passage.section,
+      page: passage.page,
+    }))
+    : [])
   await recordPlanningBrief(studentId, turnId, placement, standing, brief, context.learning.learningPattern, options)
   const snapshot = turnSnapshot(placement, standing, '', context, seen, options)
   let proposal: Move | null = null
@@ -907,13 +907,13 @@ async function ensurePlan(
     stateVersion: context.learning.stateVersion,
     codeVersion: options?.codeVersion,
     courseHistoryId: options?.courseHistoryId,
-    research: researchFindingsForBrief(placement, brief),
+    research: context.researchFindings,
   })
   if (!verdict || verdict.decision === 'block' || verdict.move?.type !== 'propose_plan') return null
   const plan: NewLearningPlan = {
     moduleId: placement.module.id,
     revision: (existing?.revision ?? 0) + 1,
-    steps: withReadings(verdict.move.steps, brief),
+    steps: withReadings(verdict.move.steps, context.researchFindings),
     currentStep: 0,
     agreedAt: null,
     trigger: null,
@@ -931,13 +931,15 @@ async function ensurePlan(
   return plans.latest(studentId, placement.module.id)
 }
 
-// Each step's reading gains where its passage is, from the brief the
+// Each step's reading gains where its passage is, from the research findings the
 // VerifyShield checked it against.
-function withReadings(steps: readonly PlanStep[], brief: PlanningBrief | null): PlanStep[] {
+function withReadings(steps: readonly PlanStep[], research: ResearchFindings | null): PlanStep[] {
   return steps.map((step) => {
     if (!step.reading) return { ...step }
-    const passage = brief?.passages.find(item => item.passageId === step.reading!.passageId)
-    return passage ? { ...step, reading: { ...passage } } : { ...step, reading: { passageId: step.reading.passageId } }
+    const finding = research?.findings.find(item => item.record === passageRecord(step.reading!.passageId))
+    return finding
+      ? { ...step, reading: { passageId: step.reading.passageId, documentTitle: finding.documentTitle, section: finding.section, page: finding.page } }
+      : { ...step, reading: { passageId: step.reading.passageId } }
   })
 }
 
@@ -1115,6 +1117,7 @@ function turnSnapshot(
     studyStepModuleId: context.studySuggestion?.moduleId ?? null,
     briefFindings: context.learning.planningBrief?.findings.map(finding => ({ ...finding })) ?? [],
     briefRecords: [...(context.learning.planningBrief?.records ?? [])],
+    researchFindings: context.researchFindings.findings.map(finding => ({ id: finding.id, record: finding.record, moduleId: finding.moduleId })),
   }
 }
 
@@ -1222,14 +1225,13 @@ async function* answerMessage(
   let brief: PlanningBrief | null = null
   let research: ResearchFindings | undefined
   if (context.plan && context.plan.triggers.length > 0) {
-    // The plan in force's readings go into the brief, so a revision can keep
-    // the reading on a materials step it leaves unchanged.
-    const readings = context.plan.steps.flatMap(step => step.reading
-      ? [{ id: step.reading.passageId, documentTitle: step.reading.documentTitle, section: step.reading.section, page: step.reading.page }]
-      : [])
-    brief = await planningBriefFor(studentId, placement, standing, quizStore, options, context.learning.learningPattern, readings)
+    // The plan in force's readings become this turn's research findings, so a
+    // revision can keep the reading on a materials step it leaves unchanged.
+    const readings = context.plan.steps.flatMap(step => step.reading ? [{ ...step.reading }] : [])
+    brief = await planningBriefFor(studentId, placement, standing, quizStore, options, context.learning.learningPattern)
     context.learning.planningBrief = brief
-    research = researchFindingsForBrief(placement, brief)
+    context.researchFindings = researchFindingsForPlan(placement, readings)
+    research = context.researchFindings
   }
   const tools = teacherTools(studentId, placement, standing, options)
   agents.teacher.takeUsage?.()
@@ -1391,7 +1393,7 @@ async function reviseTurnPlan(
   const candidate: LearningPlan = {
     ...current,
     revision: current.revision + 1,
-    steps: withReadings(steps, context.learning.planningBrief),
+    steps: withReadings(steps, context.researchFindings),
     createdAt: (options?.now?.() ?? new Date()).toISOString(),
   }
   const records = await planRecordsFor(studentId, placement, quizStore, options, context.learning.learningPattern)
@@ -1884,6 +1886,7 @@ async function teacherContext(
     studySuggestion: await studyStepFor(studentId, placement, standing, options)
       .then(step => step ? { sentence: step.sentence, moduleId: step.moduleId } : null),
     passages: [],
+    researchFindings: { findings: [] },
   }
 }
 

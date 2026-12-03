@@ -74,7 +74,6 @@ flowchart LR
   analyse -.->|"types: SubmissionStore"| submissionStore
   analyse -.->|"types: MistakeAnalysisRun,<br/>MistakeAnalysisStore"| runStore
   analyse -.->|"types: ModelTokenUsage,<br/>StructuredModelResult"| lm
-  decide -->|"briefPassageIds"| index
 
   style coLearner fill:none,stroke:#8b949e,stroke-dasharray:5 4
 ```
@@ -99,11 +98,10 @@ flowchart LR
 | `EvidenceAnalysis` | type | A failed Submission (by id), or the failed Run or wrong Quiz answer the turn stored as diagnostic activity. |
 | `ChatAnalysis` | type | The student's own message, its evidence and the time it was written. |
 | `AnalysisDependencies`, `AnalysisRequest`, `ActivityAnalysis` | types | Wiring and the per-call turn id, weak-spot count and decision recorder. |
-| `planningBrief(scope, input)` | function | The brief for the turn's open module. Pure. |
+| `planningBrief(input)` | function | The brief for the unlocked modules, built from the student's verified records. Pure. |
 | `buildPlanningBrief(input)` | function | The same builder for any set of unlocked modules. Pure. |
 | `PlanningBrief`, `BriefFinding`, `BriefModule`, `PlanningBriefInput` | types | The brief and what it is built from. |
 | `planningBriefMove` | constant | The move name the decision log records for a brief. |
-| `passageRecord`, `briefPassageIds` | functions | The record a passage finding names, and the passage ids a brief's findings name. |
 
 ## Operations
 
@@ -183,8 +181,10 @@ one.
 Research is the Teacher's in model, voice and attribution: `agents/research.ts` decides, searches and rewrites
 on the Teacher's language model, and every new retrieval is a `teacher` decision with the move
 `retrieve_passages`, the rule `reading_suggestion_retrieved` and its `retrieval` record. Rows written before
-this change keep `co_learner` and still verify on the decision hash chain. The Co-learner receives this turn's
-retrieved passages as Planning brief input; it does not search and may not import passage search. The research
+this change keep `co_learner` and still verify on the decision hash chain. The Planning brief holds the
+student's verified records only: it receives no passages, and the turn builds the research findings the
+Teacher and VerifyShield use for a plan apart from it. The Co-learner does not search and may not import
+passage search. The research
 operation stays in `agents` under [ADR 0020](../../../adr/0020-co-learner-student-intelligence-and-teacher-research.md)
 until the Standard RAG migration moves it.
 
@@ -204,9 +204,8 @@ Type-only dependencies are permitted, matching the dashed arrows in this view.
   (`DiagnosticActivity`, `DiagnosticMessage`, `MistakeAnalysisVerdict`), `shared` (`MistakeAnalysis`, the analysis
   schemas, `ReadingSuggestion`, `MistakeTarget`, `ErrorKind`).
 - Runtime importers: `turn/handle-turn.ts` (`learningContext`, `planningBrief`, `planningBriefMove`, `readMastery`),
-  `agents/configured-agents.ts` (`createCoLearner`, `analysisRequest`), `verify-shield/decide.ts`
-  (`briefPassageIds`). Type-only: `agents/contexts.ts`, `storage/decision-log.ts`, `storage/supabase-decision-log.ts`,
-  `turn/handle-turn.ts`.
+  `agents/configured-agents.ts` (`createCoLearner`, `analysisRequest`). Type-only: `agents/contexts.ts`,
+  `storage/decision-log.ts`, `storage/supabase-decision-log.ts`, `turn/handle-turn.ts`.
 - Tests: `co-learner-component.test.ts` drives the interface with in-memory stores and a scripted model: the three
   evidence kinds each give a checked analysis, a run row and a decision; a timeout and a block; evidence from another
   student, course, module or exercise refused; a chat message with no mistakes; one brief finding per record; the

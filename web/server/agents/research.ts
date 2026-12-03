@@ -150,8 +150,8 @@ export interface ResearchPassage {
 }
 
 // The research a plan or revision decision keeps beside it: one finding per
-// passage, worded exactly as the Planning brief's passage findings. The server
-// chooses the passages; this builder only states them.
+// passage, worded as the Teacher's research findings. The server chooses the
+// passages; this builder only states them.
 export function researchFindingsFor(passages: readonly ResearchPassage[]): ResearchFindings {
   const seen = new Set<string>()
   const findings = passages.flatMap(({ moduleId, moduleName, passage }) => {

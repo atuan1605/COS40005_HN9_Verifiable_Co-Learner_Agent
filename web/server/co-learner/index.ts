@@ -19,7 +19,6 @@ export type {
 export { analysisRequest } from './analysis-request'
 export type { AnalysisModel, CoLearnerContext } from './analysis-request'
 export {
-  briefPassageIds,
   buildPlanningBrief,
   planningBrief,
   planningBriefMove,

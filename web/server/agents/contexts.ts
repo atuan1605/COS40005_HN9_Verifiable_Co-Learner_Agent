@@ -1,4 +1,4 @@
-import type { ExerciseCheck, ModuleMaterials, ModuleState, PracticeTestResult, ReadingSuggestion, RunOutput } from '../../shared/turn'
+import type { ExerciseCheck, ModuleMaterials, ModuleState, PracticeTestResult, ReadingSuggestion, ResearchFindings, RunOutput } from '../../shared/turn'
 import type { PlanStepKind, PlanTrigger } from '../learning-plan'
 import type { LearningContext } from '../co-learner'
 
@@ -29,6 +29,9 @@ export interface TeacherContext {
   // analyses and Quiz answers, this turn's analysis and the Planning brief. One nested input, so the
   // Teacher's own fields stay current-turn evidence and course content.
   learning: LearningContext
+  // The Teacher's own research findings for this plan or revision, kept apart from the
+  // Co-learner's Planning brief so a materials step can suggest reading one.
+  researchFindings: ResearchFindings
   // The Quiz answer given this turn, when this is the answer turn; merged with the earlier answers for
   // the prompt by the one adapter in prompts.ts. The student's chosen text is set here only.
   quizAnswer: (AnsweredQuizResult & { questionId: string }) | null

@@ -5,7 +5,7 @@ import { pythonCourse, studyModule } from '../server/course'
 import { planProgress, planView } from '../server/learning-plan'
 import { createMemoryConversationStore } from '../server/storage/conversation-store'
 import type { LearningPlanStore } from '../server/storage/learning-plan-store'
-import { patternFrom } from '../server/storage/supabase-decision-log'
+import { briefFrom, patternFrom } from '../server/storage/supabase-decision-log'
 import { presentPlan, type LearningPlanRow } from '../server/storage/supabase-learning-plan-store'
 import { createMemoryEvidenceStore } from '../server/student-model'
 import { handleTurn } from '../server/turn/handle-turn'
@@ -148,6 +148,17 @@ describe('history kept before the misconception library was retired', () => {
       exerciseAttempts: [],
       hintRungs: [],
       materialsSeconds: [],
+    })
+  })
+
+  it('reads a decision\'s brief that still lists passage findings', () => {
+    expect(briefFrom({
+      findings: [{ id: 'passage:loops:passage:p1', record: 'passage:p1', moduleId: 'loops', text: 'A passage was found.' }],
+      records: ['passage:p1'],
+      passages: [{ passageId: 'p1', documentTitle: 'The Python Handbook', section: 'Lists', page: 14 }],
+    })).toEqual({
+      findings: [{ id: 'passage:loops:passage:p1', record: 'passage:p1', moduleId: 'loops', text: 'A passage was found.' }],
+      records: ['passage:p1'],
     })
   })
 })

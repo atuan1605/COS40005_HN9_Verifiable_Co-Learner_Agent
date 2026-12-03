@@ -106,13 +106,13 @@ const reasons: Record<string, string> = {
   PASSAGE_NOT_RETRIEVED: 'The Teacher\'s reading suggestion named a passage not retrieved this turn, so it was refused and the reply went out without it.',
   NO_SUGGESTION: 'The Teacher retrieved passages and suggested no reading.',
   NO_PASSAGE_ABOVE_THRESHOLD: 'No passage passed the threshold, so the Teacher answered without passages or a suggestion.',
-  PASSAGE_IN_BRIEF: 'Every reading on a plan step is on a materials step and names a passage of this turn\'s Planning brief.',
-  PASSAGE_NOT_IN_BRIEF: 'A plan step\'s reading was not on a materials step or named a passage outside this turn\'s Planning brief, so the reading was dropped and the step stayed.',
+  PASSAGE_IN_BRIEF: 'Every reading on a plan step is on a materials step and names a passage of the Planning brief or the research findings.',
+  PASSAGE_NOT_IN_BRIEF: 'A plan step\'s reading was not on a materials step or named a passage outside the Planning brief or the research findings, so the reading was dropped and the step stayed.',
   BRIEF_FROM_RECORDS: 'The Co-learner wrote the brief from the student\'s verified records across the unlocked modules.',
-  PLAN_REASONS_GROUNDED: 'Every plan step reason names a finding of this turn\'s Planning brief.',
-  PLAN_FINDINGS_EXIST: 'Every finding a reason names is about a record the brief read.',
-  PLAN_REASON_UNGROUNDED: 'A plan step named a reason that is not a finding of this turn\'s brief, so the reason was dropped and the step stayed.',
-  PLAN_FINDING_RECORD_MISSING: 'A brief finding named a record the records do not hold, so the reason was dropped and the step stayed.',
+  PLAN_REASONS_GROUNDED: 'Every plan step reason names a finding of this turn\'s Planning brief or research findings.',
+  PLAN_FINDINGS_EXIST: 'Every finding a reason names is one the brief read or the research found.',
+  PLAN_REASON_UNGROUNDED: 'A plan step named a reason that is not a finding of this turn\'s brief or research findings, so the reason was dropped and the step stayed.',
+  PLAN_FINDING_RECORD_MISSING: 'A finding a reason named is not on the records the brief read or the research found, so the reason was dropped and the step stayed.',
 }
 
 export function reasonText(reasonCode: string): string {

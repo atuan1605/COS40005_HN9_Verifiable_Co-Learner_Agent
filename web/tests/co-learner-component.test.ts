@@ -236,7 +236,7 @@ describe('Co-learner component', () => {
       approaches: [{ moduleId, exerciseId: exercise.id }],
     }
 
-    const brief = planningBrief(scope, input)
+    const brief = planningBrief(input)
     expect(brief.findings.map(finding => finding.id)).toEqual([
       `mistake:${moduleId}:exercise:${exercise.id}`,
       `quiz:${moduleId}:question:${question.id}`,
@@ -288,7 +288,7 @@ function mistakeRow(id: string, overrides: Partial<MistakeRecordRow> = {}): Mist
 }
 
 function briefFor(): PlanningBrief {
-  return planningBrief(scope, {
+  return planningBrief({
     modules: [{ id: moduleId, name: 'Hello Python', exercises: [{ id: exercise.id, title: exercise.title }], quiz: [{ id: question.id, prompt: question.prompt }] }],
     weakSpots: [{ moduleId, targets: [{ kind: 'exercise', id: exercise.id }] }],
     quizAnswers: [],
@@ -299,7 +299,7 @@ function briefFor(): PlanningBrief {
 }
 
 describe('Co-learner Learning context', () => {
-  it('builds the version 1 context from the student\'s records', async () => {
+  it('builds the version 2 context from the student\'s records', async () => {
     const submissions = createMemorySubmissionStore()
     await storedSubmission(submissions)
     await storedSubmission(submissions)
@@ -320,7 +320,7 @@ describe('Co-learner Learning context', () => {
       planningBrief: brief,
     })
 
-    expect(context.contractVersion).toBe(1)
+    expect(context.contractVersion).toBe(2)
     expect(context.learningPattern.weakSpots).toContainEqual(expect.objectContaining({ moduleId }))
     expect(context.earlierMessageAnalyses).toEqual([chats[1]!.analysis, chats[0]!.analysis])
     expect(context.earlierQuizAnswers).toEqual([{
@@ -439,7 +439,7 @@ describe('Co-learner Learning context', () => {
     expect(failures).toHaveLength(spot.count)
     expect(failures).toContainEqual(expect.objectContaining({ target: { kind: 'exercise', id: exercise.id }, time: '2020-01-01T10:00:00.000Z', provenance: 'provisional' }))
     expect(failures.filter(failure => failure.provenance === 'verified').map(failure => failure.target.kind).sort()).toEqual(['exercise', 'question'])
-    expect(context.contractVersion).toBe(1)
+    expect(context.contractVersion).toBe(2)
   })
 
   it('tags no failures from another student or another course', async () => {
@@ -479,7 +479,7 @@ describe('Co-learner Learning context', () => {
       },
     })
 
-    expect(context.contractVersion).toBe(1)
+    expect(context.contractVersion).toBe(2)
     expect(context.recurringMistakesUnavailable).toBe(false)
     expect(context.recurringMistakes).toEqual([
       {
@@ -605,7 +605,7 @@ describe('Co-learner Learning context', () => {
     })
     expect(failed.recurringMistakes).toEqual([])
     expect(failed.recurringMistakesUnavailable).toBe(true)
-    expect(failed.contractVersion).toBe(1)
+    expect(failed.contractVersion).toBe(2)
 
     vi.useFakeTimers()
     try {

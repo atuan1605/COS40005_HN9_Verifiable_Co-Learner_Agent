@@ -18,7 +18,7 @@ const recurringMistakesReadMs = 1_000
 
 // The contract version the Teacher's side reads. Adding an optional field keeps it; removing,
 // renaming or changing a field's meaning bumps it and needs an adapter.
-export const learningContextVersion = 1
+export const learningContextVersion = 2
 
 // What the Co-learner hands the Teacher about the student for one turn. Built from the records at
 // the start of the turn, without a cache.
@@ -32,7 +32,7 @@ export interface LearningContext {
   earlierMessageAnalyses: readonly MistakeAnalysis[]
   // The unresolved failures behind the pattern's weak spots, each tagged verified (a failed
   // Submission or wrong Quiz answer) or provisional (a failed Run or a checked student message).
-  // Optional, so the contract stays at version 1.
+  // Optional.
   weakSpotFailures?: readonly WeakSpotFailure[]
   // The module's earlier answered quiz questions, in the Teacher's answered-quiz shape, each with
   // its question id. The answer given this turn is not part of it.
@@ -43,7 +43,7 @@ export interface LearningContext {
   analysisUnavailable: boolean
   // The Planning brief, or null on a turn that writes none.
   planningBrief: PlanningBrief | null
-  // Recurring mistakes in the course, from Mistake records. Optional, so the contract stays at version 1.
+  // Recurring mistakes in the course, from Mistake records. Optional.
   // Empty when the student has none. Not rendered in the Teacher prompt yet.
   recurringMistakes?: readonly RecurringMistake[]
   // Set when the Recurring mistakes read failed or passed its one-second limit. The turn still proceeds.

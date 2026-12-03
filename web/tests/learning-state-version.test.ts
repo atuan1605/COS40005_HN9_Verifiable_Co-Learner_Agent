@@ -29,7 +29,7 @@ describe('the Learning context State version', () => {
     expect(after.stateVersion).not.toBe(before.stateVersion)
     expect((await learningContext(scope, { ...input, courseHistoryId: 13 })).stateVersion).not.toBe(after.stateVersion)
     expect((await learningContext(scope, { ...input, course: { ...pythonCourse, masteryThreshold: 0.8 } })).stateVersion).not.toBe(after.stateVersion)
-    expect(after.contractVersion).toBe(1)
+    expect(after.contractVersion).toBe(2)
   })
 
   it('binds source reads to the server student and course and canonicalizes metadata keys', async () => {

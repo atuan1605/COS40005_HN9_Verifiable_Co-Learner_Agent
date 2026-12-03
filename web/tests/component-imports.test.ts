@@ -93,6 +93,9 @@ function ruleFor(component: Component, source: string, target: string): string |
     }
     if (target.startsWith('passage-search/')) return 'Co-learner must not import passage search at runtime'
   }
+  if (component === 'verify-shield' && target.startsWith('co-learner/')) {
+    return 'VerifyShield must not import the Co-learner at runtime'
+  }
   if (component === 'verify-shield' && store) return 'VerifyShield must not import stores at runtime'
   return null
 }
@@ -139,6 +142,7 @@ describe('component import boundaries (spec #420)', () => {
     ['co-learner', "import * as search from '../passage-search'", 'passage search'],
     ['verify-shield', "import '../storage/submission-store'", 'stores'],
     ['verify-shield', "export * from '../student-model/mastery-store'", 'stores'],
+    ['verify-shield', "import { briefPassageIds } from '../co-learner'", 'Co-learner'],
   ] as const)('rejects forbidden %s dependency %s', (component, text, rule) => {
     const errors = violations(component, resolve(serverRoot, component, 'boundary-probe.ts'), text)
     expect(errors).toHaveLength(1)

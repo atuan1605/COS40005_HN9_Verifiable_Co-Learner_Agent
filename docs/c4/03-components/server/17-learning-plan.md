@@ -39,8 +39,8 @@ flowchart LR
 |---|---|---|
 | Step kind | `materials`, `quiz`, `exercise`, `approach`, `try` or `review_mistakes` | A `materials` step points at all of the module's materials and a `review_mistakes` step at the module's own mistakes; both carry an empty ref |
 | Step ref | A question or exercise id | Only ids of the module the student opened |
-| Step reading | `{ passageId, documentTitle, section, page }`, optional, materials steps only | A passage of the Planning brief to read, shown under the step in the plan panel. The VerifyShield drops a reading naming any other passage; the server fills in where the passage is from the brief |
-| Step reason | `{ findingId, text }`, optional | The [Planning brief](06-agents.md) finding the step was kept for, and the sentence the student reads. The VerifyShield drops a reason it cannot ground and the step stays |
+| Step reading | `{ passageId, documentTitle, section, page }`, optional, materials steps only | A passage from this plan or revision's research findings to read, shown under the step in the plan panel. The VerifyShield drops a reading naming any other passage; the server fills in where the passage is from the findings |
+| Step reason | `{ findingId, text }`, optional | A [Planning brief](06-agents.md) or research finding the step was kept for, and the sentence the student reads. The VerifyShield drops a reason it cannot ground and the step stays |
 | Plan | Module id, revision, steps, current step, agreed time, created time, trigger, decision turn | The highest revision for a student and module is the plan in force |
 | Agreement | `agreedAt` | Null while the plan is only proposed; pressing Start appends a new revision with the time instead of updating the row |
 
