@@ -37,19 +37,17 @@ function evidenceText(step: KnowledgeTraceStep): string {
     : `Quiz answer · ${step.evidence.questionId} · ${step.evidence.passed ? 'right' : 'wrong'}`
 }
 
-const tagText: Record<KnowledgeTraceStep['tag'], string> = { raised: 'Raised', held: 'Held', did_not_count: 'Did not count' }
-const tagClass: Record<KnowledgeTraceStep['tag'], string> = {
-  raised: 'bg-emerald-50 text-emerald-700',
-  held: 'bg-amber-50 text-amber-800',
-  did_not_count: 'bg-ink-100 text-ink-700',
+// How a step is drawn, keyed by its reason when it did not count, else by its tag.
+// Neutral ink for `held`: amber is the Co-learner's and warnings' (docs/agents/palette.md).
+type StepKey = KnowledgeTraceStep['tag'] | NonNullable<KnowledgeTraceStep['reason']>
+const stepLook: Record<StepKey, { label: string, badge: string, note: string }> = {
+  raised: { label: 'Raised', badge: 'bg-emerald-50 text-emerald-700', note: '' },
+  held: { label: 'Held', badge: 'border border-ink-300 bg-default text-ink-800', note: 'Mastery never goes down, so it held where it was.' },
+  did_not_count: { label: 'Did not count', badge: 'bg-ink-100 text-ink-700', note: '' },
+  exercise_already_passed: { label: 'Did not count', badge: 'bg-ink-100 text-ink-700', note: 'The exercise was already passed, so later submissions on it are not evidence.' },
+  question_already_answered_right: { label: 'Did not count', badge: 'bg-ink-100 text-ink-700', note: 'The question was already answered right, so later answers to it are not evidence.' },
 }
-
-function reasonText(step: KnowledgeTraceStep): string {
-  if (step.reason === 'exercise_already_passed') return 'The exercise was already passed, so later submissions on it are not evidence.'
-  if (step.reason === 'question_already_answered_right') return 'The question was already answered right, so later answers to it are not evidence.'
-  if (step.tag === 'held') return 'A mistake. Mastery never goes down for one, so it held where it was.'
-  return ''
-}
+const lookOf = (step: KnowledgeTraceStep) => stepLook[step.reason ?? step.tag]
 </script>
 
 <template>
@@ -112,12 +110,12 @@ function reasonText(step: KnowledgeTraceStep): string {
                 </p>
                 <p class="flex flex-wrap items-center gap-x-3 gap-y-1">
                   <span class="font-mono text-xs text-ink-700">{{ percent(step.before) }} → {{ percent(step.after) }}</span>
-                  <span class="rounded-full px-2 py-0.5 text-xs font-medium" :class="tagClass[step.tag]">{{ tagText[step.tag] }}</span>
+                  <span class="rounded-full px-2 py-0.5 text-xs font-medium" :class="lookOf(step).badge">{{ lookOf(step).label }}</span>
                   <span v-if="step.firstMastered" class="rounded-full bg-emerald-50 px-2 py-0.5 text-xs font-medium text-emerald-700">First mastered here</span>
                   <span v-if="step.thresholdChanged" class="rounded-full bg-amber-50 px-2 py-0.5 text-xs font-medium text-amber-800">Threshold has changed since</span>
                 </p>
-                <p v-if="reasonText(step)" class="text-xs text-muted">
-                  {{ reasonText(step) }}
+                <p v-if="lookOf(step).note" class="text-xs text-muted">
+                  {{ lookOf(step).note }}
                 </p>
               </div>
             </li>
@@ -128,6 +126,11 @@ function reasonText(step: KnowledgeTraceStep): string {
           :label="data.steps.length ? 'After the last step' : 'Activity in this module'"
           :conversation-link="conversationLink"
         />
+        <p v-if="data.untimedMessageCount" class="text-xs text-muted" data-testid="untimed-messages">
+          <NuxtLink :to="conversationLink" class="text-brand-700 underline underline-offset-2">
+            {{ data.untimedMessageCount }} {{ data.untimedMessageCount === 1 ? 'message' : 'messages' }} without a time
+          </NuxtLink>, so placed between no two steps.
+        </p>
       </template>
       <PageLoading v-else label="Opening Knowledge Tracing" />
     </main>

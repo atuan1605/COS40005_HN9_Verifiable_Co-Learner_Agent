@@ -34,6 +34,17 @@ describe('BKT estimate trace', () => {
     expect(last.after).toBe(last.before)
   })
 
+  it('tags a wrong answer that the learning step lifts as raised, by the change in mastery', () => {
+    // A large learning step outweighs what one wrong answer takes off the posterior.
+    const learnsFast = { ...parameters, byKind: { ...parameters.byKind, quiz_answer: { ...parameters.byKind.quiz_answer, learning: 0.5 } } }
+    const [step] = traceMastery([quiz('print-text', false, 't1')], moduleIds, learnsFast)
+      .find(item => item.moduleId === 'getting_started')!.steps
+
+    expect(step!.observation.allPassed).toBe(false)
+    expect(step!.after).toBeGreaterThan(step!.before)
+    expect(step!.tag).toBe('raised')
+  })
+
   it('tags retries after a pass as did not count, with the reason', () => {
     const trace = gettingStarted([
       sub('say_hello', true, 't1'),

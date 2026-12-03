@@ -30,8 +30,9 @@ export interface ModuleMastery {
   everMastered: boolean
 }
 
-// One item of evidence replayed through the estimate. `raised` moved mastery up;
-// `held` left it where it was (a mistake never lowers it, ADR 0018);
+// One item of evidence replayed through the estimate, tagged by the change in mastery alone:
+// `raised` moved it up (a wrong answer can, through the learning step); `held` left it where it
+// was (mastery never falls, ADR 0018);
 // `did_not_count` was not an observation at all, for the reason given (ADR 0019).
 export type TraceTag = 'raised' | 'held' | 'did_not_count'
 export type UncountedReason = 'exercise_already_passed' | 'question_already_answered_right'

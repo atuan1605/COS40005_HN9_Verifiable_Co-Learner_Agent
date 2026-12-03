@@ -268,7 +268,7 @@ The system's estimate, between 0 and 1, of how well a student knows a module, co
 _Avoid_: progress, score, level, SM
 
 **Knowledge Tracing**:
-What the lecturer sees of how a student's **Mastery** of one module got where it is: each item of **Evidence** in order, with the mastery before and after it and whether it raised mastery, held it (a mistake, which never lowers it) or did not count, the step where the module first counted as mastered, and the student's activity between two steps shown beside them as context that moved nothing. Worked out by replaying the evidence through the mastery estimate, never stored. Only the course's lecturer sees it, on the **Staff review**; never the administrator or the student. It changes nothing. The mastery calculation itself is called the BKT estimate, never Knowledge Tracing.
+What the lecturer sees of how a student's **Mastery** of one module got where it is: each item of **Evidence** in order, with the mastery before and after it and whether it raised mastery, held it (mastery never falls, ADR 0018) or did not count, the step where the module first counted as mastered, and the student's activity between two steps shown beside them as context that moved nothing. Worked out by replaying the evidence through the mastery estimate, never stored. Only the course's lecturer sees it, on the **Staff review**; never the administrator or the student. It changes nothing. The mastery calculation itself is called the BKT estimate, never Knowledge Tracing.
 _Avoid_: mastery trail, learning trace, mastery history, audit
 
 **Progress panel**:

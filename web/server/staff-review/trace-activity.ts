@@ -12,20 +12,32 @@ export interface TraceActivityRecords {
   conversations: readonly ReviewConversation[]
 }
 
-// One module's activity split by the step times: entry i holds what happened after step i-1's time
-// up to and including step i's; the last entry, one past the steps, holds what came after the last.
+export interface TracedActivity {
+  // Entry i holds what happened after step i-1's time up to and including step i's.
+  between: KnowledgeTraceActivity[]
+  // What came after the last step (everything, when there is no step).
+  after: KnowledgeTraceActivity
+  // The module's messages that kept no time, so belong to no window.
+  untimedMessageCount: number
+}
+
+export function noActivity(): KnowledgeTraceActivity {
+  return { runs: [], hintRungs: [], materialsSeconds: 0, largePastes: [], mistakes: [], messageCount: 0 }
+}
+
+// One module's activity split by the step times.
 export function traceActivity(
   records: TraceActivityRecords,
   module: { id: string, exerciseIds: readonly string[] },
   stepTimes: readonly string[],
-): KnowledgeTraceActivity[] {
+): TracedActivity {
   const bounds = stepTimes.map(time => Date.parse(time))
-  const windows = Array.from({ length: bounds.length + 1 }, (): KnowledgeTraceActivity =>
-    ({ runs: [], hintRungs: [], materialsSeconds: 0, largePastes: [], mistakes: [], messageCount: 0 }))
+  const between = bounds.map(noActivity)
+  const after = noActivity()
+  let untimedMessageCount = 0
   const windowOf = (time: string) => {
     const at = Date.parse(time)
-    const index = bounds.findIndex(bound => at <= bound)
-    return windows[index === -1 ? bounds.length : index]!
+    return between[bounds.findIndex(bound => at <= bound)] ?? after
   }
   const byTime = <T>(items: readonly T[], time: (item: T) => string) =>
     [...items].sort((left, right) => Date.parse(time(left)) - Date.parse(time(right)))
@@ -59,7 +71,8 @@ export function traceActivity(
   for (const conversation of records.conversations) {
     if (conversation.moduleId !== module.id) continue
     for (const message of conversation.messages) {
-      if (message.time !== null) windowOf(message.time).messageCount += 1
+      if (message.time === null) untimedMessageCount += 1
+      else windowOf(message.time).messageCount += 1
     }
   }
 
@@ -67,12 +80,15 @@ export function traceActivity(
   const stretches = materialsStretches(records.events.map(event => ({ ...event, moduleId: text(event.payload.moduleId) })))
     .filter(stretch => stretch.moduleId === module.id)
   const edges = [-Infinity, ...bounds, Infinity]
+  const windows = [...between, after]
   windows.forEach((window, index) => {
+    const from = edges[index] ?? -Infinity
+    const to = edges[index + 1] ?? Infinity
     const milliseconds = stretches.reduce((total, stretch) =>
-      total + Math.max(0, Math.min(Date.parse(stretch.to), edges[index + 1]!) - Math.max(Date.parse(stretch.from), edges[index]!)), 0)
+      total + Math.max(0, Math.min(Date.parse(stretch.to), to) - Math.max(Date.parse(stretch.from), from)), 0)
     window.materialsSeconds = Math.round(milliseconds / 1000)
   })
-  return windows
+  return { between, after, untimedMessageCount }
 }
 
 function text(value: unknown): string | null {

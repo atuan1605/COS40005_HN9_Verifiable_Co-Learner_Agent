@@ -6,7 +6,7 @@ import type { ThresholdChange } from '../storage/staff-review-store'
 import type { DecisionLogStore } from '../storage/decision-log'
 import { moduleName } from '../course'
 import { reviewAccess, StaffReviewError, type ReviewAccessRequest } from './review-access'
-import { traceActivity } from './trace-activity'
+import { noActivity, traceActivity } from './trace-activity'
 
 export interface KnowledgeTracingRequest extends ReviewAccessRequest {
   moduleId: string
@@ -37,7 +37,8 @@ export async function handleKnowledgeTracing(request: KnowledgeTracingRequest): 
     request.evidence(courseId).forStudent(student.id),
     request.store.thresholdChanges(courseId),
     request.store.activity(student.id, courseId),
-    request.decisions(courseId).list({ studentId: student.id }),
+    // Every decision, not the newest hundred: a rung reached long ago is still between two steps.
+    request.decisions(courseId).list({ studentId: student.id, all: true }),
     request.store.mistakeRecords(student.id, courseId),
     request.store.conversations(student.id, courseId, moduleId),
   ])
@@ -48,20 +49,22 @@ export async function handleKnowledgeTracing(request: KnowledgeTracingRequest): 
   }
 
   const parameters = masteryParametersFor(course.masteryThreshold)
-  const [trace] = traceMastery<TimedObservation>(moduleEvidence, [moduleId], parameters)
+  const trace = traceMastery<TimedObservation>(moduleEvidence, [moduleId], parameters)
+    .find(item => item.moduleId === moduleId)
+  if (!trace) throw new Error(`The estimate traced no module ${moduleId}`)
   const exerciseIds = course.modules.find(module => module.id === moduleId)?.exerciseIds ?? []
-  const activity = traceActivity(
-    { events, decisions: decisions.filter(decision => decision.studentId === student.id), mistakes, conversations },
+  const { between, after, untimedMessageCount } = traceActivity(
+    { events, decisions, mistakes, conversations },
     { id: moduleId, exerciseIds },
-    trace!.steps.map(step => step.observation.time),
+    trace.steps.map(step => step.observation.time),
   )
   return {
     student: { displayName: student.displayName, studentNumber: student.studentNumber, campus: student.campus, email: student.email },
     moduleId,
     moduleName: moduleName(course, moduleId),
     threshold: course.masteryThreshold,
-    prior: trace!.prior,
-    steps: trace!.steps.map((step, index): KnowledgeTraceStep => ({
+    prior: trace.prior,
+    steps: trace.steps.map((step, index): KnowledgeTraceStep => ({
       evidence: step.observation.kind === 'submission'
         ? { kind: 'submission', exerciseId: step.observation.exerciseId, passed: step.observation.allPassed }
         : { kind: 'quiz_answer', questionId: step.observation.questionId, passed: step.observation.allPassed },
@@ -72,9 +75,10 @@ export async function handleKnowledgeTracing(request: KnowledgeTracingRequest): 
       reason: step.reason,
       firstMastered: step.firstMastered,
       thresholdChanged: thresholdAt(step.observation.time, thresholdChanges, course.masteryThreshold) !== course.masteryThreshold,
-      activity: activity[index]!,
+      activity: between[index] ?? noActivity(),
     })),
-    trailingActivity: activity.at(-1)!,
+    trailingActivity: after,
+    untimedMessageCount,
   }
 }
 

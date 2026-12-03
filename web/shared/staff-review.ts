@@ -204,7 +204,8 @@ export interface StaffReview {
 }
 
 // One item of Evidence replayed through the BKT estimate, as the owning lecturer reads it.
-// `raised` moved mastery up; `held` is a mistake, which never lowers it (ADR 0018);
+// `raised` moved mastery up, a wrong answer included when the learning step lifts it; `held` left
+// it where it was, since mastery never falls (ADR 0018);
 // `did_not_count` was not an observation, for the reason given (ADR 0019).
 export interface KnowledgeTraceStep {
   evidence:
@@ -254,6 +255,8 @@ export interface KnowledgeTrace {
   steps: KnowledgeTraceStep[]
   // What the student did in the module after the last step (everything, when there is no step).
   trailingActivity: KnowledgeTraceActivity
+  // The module's messages that kept no time, so sit between no two steps. Counted, never copied.
+  untimedMessageCount: number
 }
 
 export interface StaffAccessEntry {

@@ -67,23 +67,30 @@ export interface StaffReviewStore {
   coLearnerRuns: (studentId: string, courseId: string) => Promise<StoredCoLearnerRun[]>
 }
 
+// A record of the memory store may name its course; one that does not belongs to every course.
+type InCourse<T> = T & { courseId?: string }
+
 export interface MemoryStaffReviewData {
   students: readonly StaffReviewStudent[]
   // Lecturer email -> course -> enrolled student ids.
   courses: readonly { id: string, ownerEmail: string, enrolled: readonly string[] }[]
-  activity?: Readonly<Record<string, readonly ReviewEvent[]>>
+  activity?: Readonly<Record<string, readonly InCourse<ReviewEvent>[]>>
   submissions?: Readonly<Record<string, readonly ReviewSubmission[]>>
   learningPlans?: Readonly<Record<string, readonly LearningPlan[]>>
-  conversations?: Readonly<Record<string, readonly ReviewConversation[]>>
+  conversations?: Readonly<Record<string, readonly InCourse<ReviewConversation>[]>>
   masteries?: Readonly<Record<string, readonly StoredMastery[]>>
   unlocks?: Readonly<Record<string, readonly string[]>>
-  mistakeRecords?: Readonly<Record<string, readonly StoredMistakeRecord[]>>
+  mistakeRecords?: Readonly<Record<string, readonly InCourse<StoredMistakeRecord>[]>>
   coLearnerRuns?: Readonly<Record<string, readonly StoredCoLearnerRun[]>>
   // Course id -> its Course history, newest first, as the lecturer's page keeps it.
   courseHistory?: Readonly<Record<string, readonly CourseHistoryEntry[]>>
 }
 
 export function createMemoryStaffReviewStore(data: MemoryStaffReviewData): StaffReviewStore {
+  // The student's records in one course, without the course they name.
+  const inCourse = <T>(records: readonly InCourse<T>[] | undefined, courseId: string): T[] =>
+    (records ?? []).flatMap(({ courseId: recordCourse, ...record }) =>
+      recordCourse === undefined || recordCourse === courseId ? [record as T] : [])
   return {
     async studentByNumber(studentNumber) {
       const student = data.students.find(candidate => candidate.studentNumber === studentNumber)
@@ -93,8 +100,8 @@ export function createMemoryStaffReviewStore(data: MemoryStaffReviewData): Staff
       const course = data.courses.find(candidate => candidate.ownerEmail === lecturerEmail && candidate.enrolled.includes(studentId))
       return course?.id ?? null
     },
-    async activity(studentId) {
-      return (data.activity?.[studentId] ?? []).map(event => ({ ...event, payload: { ...event.payload } }))
+    async activity(studentId, courseId) {
+      return inCourse(data.activity?.[studentId], courseId).map(event => ({ ...event, payload: { ...event.payload } }))
     },
     async submissions(studentId) {
       return (data.submissions?.[studentId] ?? []).map(submission => ({ ...submission }))
@@ -115,8 +122,8 @@ export function createMemoryStaffReviewStore(data: MemoryStaffReviewData): Staff
     async unlocks(studentId) {
       return [...(data.unlocks?.[studentId] ?? [])]
     },
-    async mistakeRecords(studentId) {
-      return (data.mistakeRecords?.[studentId] ?? [])
+    async mistakeRecords(studentId, courseId) {
+      return inCourse(data.mistakeRecords?.[studentId], courseId)
         .map(record => ({ ...record }))
         .sort((left, right) => right.recordedAt.localeCompare(left.recordedAt) || right.id.localeCompare(left.id))
     },
@@ -125,11 +132,11 @@ export function createMemoryStaffReviewStore(data: MemoryStaffReviewData): Staff
         .map(run => ({ ...run, tokens: { ...run.tokens } }))
         .sort((left, right) => right.startedAt.localeCompare(left.startedAt) || right.turnId.localeCompare(left.turnId))
     },
-    async hasConversation(studentId, _courseId, moduleId) {
-      return (data.conversations?.[studentId] ?? []).some(conversation => conversation.moduleId === moduleId)
+    async hasConversation(studentId, courseId, moduleId) {
+      return inCourse(data.conversations?.[studentId], courseId).some(conversation => conversation.moduleId === moduleId)
     },
-    async conversations(studentId, _courseId, moduleId) {
-      return (data.conversations?.[studentId] ?? []).filter(conversation => moduleId === undefined || conversation.moduleId === moduleId).map(conversation => ({
+    async conversations(studentId, courseId, moduleId) {
+      return inCourse(data.conversations?.[studentId], courseId).filter(conversation => moduleId === undefined || conversation.moduleId === moduleId).map(conversation => ({
         moduleId: conversation.moduleId,
         messages: conversation.messages.map(message => ({ ...message })),
       }))
