@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { clockText, dayText } from '~/admin/time'
-import { agentText, codeVersionText, courseHistoryText, drawerChecks, searchFailedText, toolCallsView, type DecisionView } from '~/admin/decisions'
+import { agentText, codeVersionText, courseHistoryText, drawerChecks, researchFindingsView, searchFailedText, toolCallsView, type DecisionView } from '~/admin/decisions'
 
 // How the VerifyShield reached one verdict. It reads only the decision already
 // loaded in the table, so opening it makes no request. A native modal dialog
@@ -19,6 +19,7 @@ const closeButton = ref<HTMLButtonElement | null>(null)
 
 const view = computed(() => props.decision ? drawerChecks(props.decision) : null)
 const tools = computed(() => props.decision ? toolCallsView(props.decision) : null)
+const research = computed(() => props.decision ? researchFindingsView(props.decision) : null)
 
 watch(() => props.decision, async (decision) => {
   await nextTick()
@@ -186,6 +187,30 @@ function moveText(move: string | null, scope: string | null): string {
         <p v-if="decision.retrieval.suggestion" class="text-default">
           Suggestion {{ decision.retrieval.suggestion.passageId }}: {{ decision.retrieval.suggestion.verdict === 'allow' ? 'allowed' : 'refused' }}
         </p>
+      </section>
+
+      <section
+        v-if="research"
+        class="flex flex-col gap-2 border-t border-default px-4 py-4 text-xs leading-5 md:px-6"
+        data-research-findings
+      >
+        <h3 class="text-sm font-semibold text-highlighted">
+          Research findings
+        </h3>
+        <p class="text-muted">
+          What the Teacher read before it planned. The student never sees it.
+        </p>
+        <ol class="flex flex-col gap-2">
+          <li
+            v-for="finding in research"
+            :key="finding.id"
+            class="flex flex-col rounded-sm border border-default px-3 py-2"
+          >
+            <span class="font-mono text-[11px] text-muted [overflow-wrap:anywhere]">{{ finding.id }}</span>
+            <span class="text-default">{{ finding.text }}</span>
+            <span class="text-muted">{{ finding.place }}</span>
+          </li>
+        </ol>
       </section>
 
       <section

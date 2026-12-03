@@ -1,10 +1,10 @@
 import type { ActivityEvent, ActivityRecorder } from '../activity-recorder'
 import type { StudySuggestionView, ConversationMessage, CurrentExercise, FinishedRun, LearningPlanView, PracticeTestResult, ProgressView, QuizQuestionView, Quote, RedrawState, RunOutput, TurnEvent, TurnTrace, WeakSpotCard } from '../../shared/turn'
 import { createAgentTools, type TurnTools } from '../agent-tools'
-import { defaultResearchConfig, researchDecision, researchOperation, ResearchSearchFailed, type ResearchConfig, type ResearchResult } from '../agents'
+import { defaultResearchConfig, researchDecision, researchFindingsFor, researchOperation, ResearchSearchFailed, type ResearchConfig, type ResearchResult } from '../agents'
 import type { PassageSearch } from '../passage-search'
 import { checkReadingSuggestion, readingSuggestionRuleId } from '../verify-shield'
-import type { ReadingSuggestion, RetrievalRecord } from '../../shared/turn'
+import type { ReadingSuggestion, ResearchFindings, RetrievalRecord } from '../../shared/turn'
 import { moveKey, roleTable, submissionCheckForResult, type Agents, type AnsweredQuizResult, type Move, type ReadingPassage, type SubmissionCheck, type TeacherContext } from '../agents'
 import { learningContext, planningBrief, planningBriefMove, readMastery, type ActivityAnalysis, type BriefModule, type ChatAnalysis, type CoLearner, type PlanningBrief } from '../co-learner'
 import { canonicalModuleId, defaultCourseId, presentedRoadmap, redirectText, roadmapForStanding, studyModule, type Course, type Exercise, type StudyModule } from '../course'
@@ -804,6 +804,17 @@ async function planningBriefFor(
   })
 }
 
+// The research a Teacher plan or revision decision was built beside: each
+// passage the Planning brief found, telling where it sits. Empty when the plan
+// had no passage behind it.
+function researchFindingsForBrief(placement: Placement, brief: PlanningBrief): ResearchFindings {
+  return researchFindingsFor(brief.passages.map(passage => ({
+    moduleId: placement.module.id,
+    moduleName: nameOfModule(placement.course, placement.module.id),
+    passage,
+  })))
+}
+
 // The brief as a Co-learner decision of its own, written before the Teacher is
 // asked for a plan or a revision. Only staff read it.
 async function recordPlanningBrief(
@@ -896,6 +907,7 @@ async function ensurePlan(
     stateVersion: context.learning.stateVersion,
     codeVersion: options?.codeVersion,
     courseHistoryId: options?.courseHistoryId,
+    research: researchFindingsForBrief(placement, brief),
   })
   if (!verdict || verdict.decision === 'block' || verdict.move?.type !== 'propose_plan') return null
   const plan: NewLearningPlan = {
@@ -1208,6 +1220,7 @@ async function* answerMessage(
   // so the revision can quote it. It is stored only when the Teacher actually
   // revises the plan, so a turn that answers a question writes none.
   let brief: PlanningBrief | null = null
+  let research: ResearchFindings | undefined
   if (context.plan && context.plan.triggers.length > 0) {
     // The plan in force's readings go into the brief, so a revision can keep
     // the reading on a materials step it leaves unchanged.
@@ -1216,6 +1229,7 @@ async function* answerMessage(
       : [])
     brief = await planningBriefFor(studentId, placement, standing, quizStore, options, context.learning.learningPattern, readings)
     context.learning.planningBrief = brief
+    research = researchFindingsForBrief(placement, brief)
   }
   const tools = teacherTools(studentId, placement, standing, options)
   agents.teacher.takeUsage?.()
@@ -1239,6 +1253,7 @@ async function* answerMessage(
     courseHistoryId: options?.courseHistoryId,
     moduleId: placement.module.id,
     learningPattern: context.learning.learningPattern,
+    research,
     stateVersion: context.learning.stateVersion,
   })
   const teacherVerdict = teacherVerdicts.find(verdict => verdict.agent === 'teacher')
@@ -1509,6 +1524,8 @@ interface DecisionsToRecord {
   // The turn's module, and the pattern snapshot kept on each decision for audit.
   moduleId: string
   learningPattern: LearningPattern
+  // The findings behind a plan the Teacher proposed or revised this turn.
+  research?: ResearchFindings
 }
 
 async function recordDecisions({
@@ -1524,11 +1541,12 @@ async function recordDecisions({
   courseHistoryId,
   moduleId,
   learningPattern,
+  research,
 }: DecisionsToRecord): Promise<void> {
   if (!decisions) return
   const time = new Date().toISOString()
   // What every decision of the turn shares; each outcome adds only how it ended.
-  const decision = (agent: TurnAgent, ending: DecisionEnding): DecisionRecord => ({
+  const decision = (agent: TurnAgent, ending: DecisionEnding, research?: ResearchFindings): DecisionRecord => ({
     time,
     studentId,
     turnId,
@@ -1539,6 +1557,7 @@ async function recordDecisions({
     verifyShieldOn: snapshot.verifyShieldOn,
     masteryThreshold,
     ...(agent === 'teacher' && teacherTools ? { toolTrace: teacherTools.trace.map(call => ({ ...call })) } : {}),
+    ...(research && research.findings.length > 0 ? { research } : {}),
     ...(codeVersion === undefined && courseHistoryId === undefined
       ? {}
       : { codeVersion: codeVersion ?? null, courseHistoryId: courseHistoryId ?? null }),
@@ -1560,6 +1579,8 @@ async function recordDecisions({
     }))
   }
   for (const { proposal, verdict } of ruled) {
+    // A plan or revision carries the findings it was built beside; no other decision does.
+    const planMove = proposal.move.type === 'propose_plan' || proposal.move.type === 'revise_plan'
     await decisions.append(decision(verdict.agent, {
       outcome: 'ruled',
       proposedMove: moveKey(proposal.move),
@@ -1570,7 +1591,7 @@ async function recordDecisions({
       ruleId: verdict.ruleId,
       reasonCode: verdict.reasonCode,
       ruleChecks: verdict.ruleChecks.map(check => ({ ...check })),
-    }))
+    }, planMove ? research : undefined))
   }
 }
 

@@ -6,7 +6,7 @@ import type { ModelSettingsView } from '#shared/model-settings'
 import type { StaffAccessEntry } from '#shared/staff-review'
 import type { CoLearnerRunOverview } from '#shared/co-learner-run-log'
 import type { TeacherRunOverview } from '#shared/teacher-run-log'
-import { maxToolSteps, type DecisionAgent, type DecisionVerdict, type RetrievalRecord, type RuleCheck, type ToolCallRecord } from '#shared/turn'
+import { maxToolSteps, type DecisionAgent, type DecisionVerdict, type ResearchFindings, type RetrievalRecord, type RuleCheck, type ToolCallRecord } from '#shared/turn'
 
 export type RuleCheckView = RuleCheck
 
@@ -46,6 +46,9 @@ export interface DecisionView {
   }
   // What a Teacher retrieval read and handed on. Absent on every other decision.
   retrieval?: RetrievalRecord
+  // The findings a Teacher plan or revision was built beside. Absent when the plan had no
+  // passage behind it and on every other decision.
+  research?: ResearchFindings
 }
 
 export interface AdminStudentView {
@@ -188,6 +191,23 @@ export function toolCallsView(decision: Pick<DecisionView, 'toolTrace'>): { note
     note: null,
     calls: decision.toolTrace.map(call => ({ name: call.name, input: JSON.stringify(call.input), summary: call.summary })),
   }
+}
+
+export interface ResearchFindingView {
+  id: string
+  text: string
+  // Where the passage sits: section, document, page and the record it names.
+  place: string
+}
+
+// The findings a Teacher plan or revision was built beside, or null when it had none.
+export function researchFindingsView(decision: Pick<DecisionView, 'research'>): ResearchFindingView[] | null {
+  if (!decision.research || decision.research.findings.length === 0) return null
+  return decision.research.findings.map(finding => ({
+    id: finding.id,
+    text: finding.text,
+    place: `§${finding.section} · ${finding.documentTitle}${finding.page === null ? '' : `, p. ${finding.page}`} · module ${finding.moduleId} · record ${finding.record}`,
+  }))
 }
 
 // The agent behind a decision, named as the student sees it.

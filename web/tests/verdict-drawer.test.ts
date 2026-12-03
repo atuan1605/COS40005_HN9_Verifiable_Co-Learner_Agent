@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { agentText, codeVersionText, courseHistoryText, drawerChecks, outcomeText, reasonText, toolCallsView } from '../app/admin/decisions'
+import { agentText, codeVersionText, courseHistoryText, drawerChecks, outcomeText, reasonText, researchFindingsView, toolCallsView } from '../app/admin/decisions'
 
 const base = {
   outcome: 'ruled' as const,
@@ -57,6 +57,38 @@ describe('verdict drawer checks', () => {
 
   it('falls back to the reason code for a code it does not know', () => {
     expect(reasonText('SOMETHING_NEW')).toBe('SOMETHING_NEW')
+  })
+})
+
+describe('verdict drawer research findings', () => {
+  const finding = {
+    id: 'passage:loops:passage:p1',
+    record: 'passage:p1',
+    moduleId: 'loops',
+    text: 'A concept question in Loops was answered from §Lists of The Python Handbook, p. 14.',
+    documentTitle: 'The Python Handbook',
+    section: 'Lists',
+    page: 14,
+  }
+
+  it('words the findings a plan was built beside, with where each passage sits', () => {
+    expect(researchFindingsView({ research: { findings: [finding] } })).toEqual([
+      {
+        id: 'passage:loops:passage:p1',
+        text: 'A concept question in Loops was answered from §Lists of The Python Handbook, p. 14.',
+        place: '§Lists · The Python Handbook, p. 14 · module loops · record passage:p1',
+      },
+    ])
+  })
+
+  it('leaves out the page when the passage names none', () => {
+    expect(researchFindingsView({ research: { findings: [{ ...finding, page: null }] } })?.[0]?.place)
+      .toBe('§Lists · The Python Handbook · module loops · record passage:p1')
+  })
+
+  it('shows no section for a decision that carries no research, or an empty one', () => {
+    expect(researchFindingsView({})).toBeNull()
+    expect(researchFindingsView({ research: { findings: [] } })).toBeNull()
   })
 })
 

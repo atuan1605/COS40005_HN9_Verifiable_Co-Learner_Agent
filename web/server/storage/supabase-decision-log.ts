@@ -2,12 +2,12 @@ import { createClient } from '@supabase/supabase-js'
 import { explainChainBreak, type DecisionChain, type DecisionLogStore, type DecisionMastery, type DecisionQuery, type DecisionRecord } from './decision-log'
 import type { PlanningBrief } from '../co-learner'
 import type { LearningPattern } from '../learning-pattern'
-import type { ReadingSuggestion, RetrievalRecord, RuleCheck, ToolCallRecord } from '../../shared/turn'
+import type { ReadingSuggestion, ResearchFindings, RetrievalRecord, RuleCheck, ToolCallRecord } from '../../shared/turn'
 
 const studentIdPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
 // Every column the administrator's view of a decision reads, for the list and for a broken row alike.
-const decisionColumns = 'recorded_at, student_id, turn_id, agent, proposed_move, proposed_scope, outcome, verdict, ruled_move, ruled_scope, rule_id, reason_code, masteries, unlocked_module_ids, verify_shield_on, mastery_threshold, rule_checks, tool_trace, code_version, course_history_id, module_id, learning_pattern, brief, retrieval, state_version'
+const decisionColumns = 'recorded_at, student_id, turn_id, agent, proposed_move, proposed_scope, outcome, verdict, ruled_move, ruled_scope, rule_id, reason_code, masteries, unlocked_module_ids, verify_shield_on, mastery_threshold, rule_checks, tool_trace, code_version, course_history_id, module_id, learning_pattern, brief, retrieval, research, state_version'
 
 // Scoped to one course: it reads and writes only that course's rows, except that the hash
 // chain runs across every course, so the broken row it names may belong to another.
@@ -51,6 +51,7 @@ export function createSupabaseDecisionLogStore(options: {
         ...(record.learningPattern ? { learning_pattern: record.learningPattern } : {}),
         ...(record.brief ? { brief: record.brief } : {}),
         ...(record.retrieval ? { retrieval: record.retrieval } : {}),
+        ...(record.research ? { research: record.research } : {}),
         ...(record.stateVersion ? { state_version: record.stateVersion } : {}),
       })
       if (result.error) throw new Error(result.error.message)
@@ -139,6 +140,7 @@ interface DecisionRow {
   learning_pattern: unknown
   brief: unknown
   retrieval?: unknown
+  research?: unknown
   state_version?: string | null
 }
 
@@ -180,7 +182,43 @@ function presentDecision(row: DecisionRow): DecisionRecord {
     ...(row.learning_pattern == null ? {} : { learningPattern: patternFrom(row.learning_pattern) }),
     ...(row.brief == null ? {} : { brief: briefFrom(row.brief) }),
     ...(row.retrieval == null ? {} : { retrieval: row.retrieval as RetrievalRecord }),
+    ...(row.research == null ? {} : { research: researchFrom(row.research) }),
     ...(row.state_version == null ? {} : { stateVersion: row.state_version }),
+  }
+}
+
+// The fields a brief finding and a research finding share. One of each row
+// holds them the same way, so both readers check them the same way.
+function findingFields(finding: unknown): { id: string, record: string, moduleId: string, text: string } {
+  if (
+    typeof finding !== 'object' || finding === null
+    || !('id' in finding) || typeof finding.id !== 'string'
+    || !('record' in finding) || typeof finding.record !== 'string'
+    || !('moduleId' in finding) || typeof finding.moduleId !== 'string'
+    || !('text' in finding) || typeof finding.text !== 'string'
+  ) {
+    throw new Error('A decision row has a finding with an unexpected shape.')
+  }
+  return { id: finding.id, record: finding.record, moduleId: finding.moduleId, text: finding.text }
+}
+
+function researchFrom(value: unknown): ResearchFindings {
+  if (typeof value !== 'object' || value === null || !('findings' in value) || !Array.isArray(value.findings)) {
+    throw new Error('A decision row has research without its findings.')
+  }
+  return {
+    findings: value.findings.map((finding) => {
+      const fields = findingFields(finding)
+      const { documentTitle, section, page } = finding as { documentTitle: unknown, section: unknown, page: unknown }
+      if (
+        typeof documentTitle !== 'string'
+        || typeof section !== 'string'
+        || (page !== null && typeof page !== 'number')
+      ) {
+        throw new Error('A decision row has a research finding with an unexpected shape.')
+      }
+      return { ...fields, documentTitle, section, page: page as number | null }
+    }),
   }
 }
 
@@ -192,18 +230,7 @@ function briefFrom(value: unknown): PlanningBrief {
     throw new Error('A decision row has a brief that is not a list of findings.')
   }
   return {
-    findings: value.findings.map((finding) => {
-      if (
-        typeof finding !== 'object' || finding === null
-        || !('id' in finding) || typeof finding.id !== 'string'
-        || !('record' in finding) || typeof finding.record !== 'string'
-        || !('moduleId' in finding) || typeof finding.moduleId !== 'string'
-        || !('text' in finding) || typeof finding.text !== 'string'
-      ) {
-        throw new Error('A decision row has a brief finding with an unexpected shape.')
-      }
-      return { id: finding.id, record: finding.record, moduleId: finding.moduleId, text: finding.text }
-    }),
+    findings: value.findings.map(finding => findingFields(finding)),
     records: value.records.map((record) => {
       if (typeof record !== 'string') throw new Error('A decision row has a brief record that is not a string.')
       return record
