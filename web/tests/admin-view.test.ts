@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { clockText, dayText } from '../app/admin/time'
 import { rateText } from '../app/admin/rate'
-import { chainBreakDetail, chainBreakTitle, filterDecisions } from '../app/admin/decisions'
+import { chainBreakDetail, chainBreakTitle, filterDecisions, studentNumberText } from '../app/admin/decisions'
 import { explainChainBreak } from '../server/storage/decision-log'
 
 // Every administrator page shows times in UTC, whatever the browser's zone.
@@ -23,6 +23,17 @@ describe('admin rates', () => {
     expect(rateText(0, 12)).toBe('0%')
     expect(rateText(5, 5)).toBe('100%')
     expect(rateText(0, 0)).toBe('—')
+  })
+})
+
+describe('decision student', () => {
+  it('names the student by Student number, or as deleted once they are gone', () => {
+    expect(studentNumberText({ studentNumber: 'SWB0001' })).toBe('SWB0001')
+    expect(studentNumberText({ studentNumber: null })).toBe('Deleted student')
+  })
+
+  it('names nothing for a decision read without its Student number', () => {
+    expect(studentNumberText({})).toBeNull()
   })
 })
 

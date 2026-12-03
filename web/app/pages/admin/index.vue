@@ -6,7 +6,7 @@ import AdminLoadFailed from '~/components/admin/AdminLoadFailed.vue'
 import AdminPageTitle from '~/components/admin/AdminPageTitle.vue'
 import TablePager from '~/components/admin/TablePager.vue'
 import VerdictDrawer from '~/components/admin/VerdictDrawer.vue'
-import { agentText, searchFailedText, chainBreakDetail, chainBreakTitle, filterDecisions, type AdminPayload, type DecisionFilters, type DecisionView } from '~/admin/decisions'
+import { agentText, searchFailedText, chainBreakDetail, chainBreakTitle, filterDecisions, studentNumberText, type AdminPayload, type DecisionFilters, type DecisionView } from '~/admin/decisions'
 import { clockText, dayText } from '~/admin/time'
 import { usePager } from '~/admin/pager'
 import type { DecisionAgent } from '#shared/turn'
@@ -16,9 +16,10 @@ definePageMeta({
   middleware: 'signed-in',
 })
 
-// Verdict and student ID ask the server again; agent, move and VerifyShield narrow the
-// decisions already read. Every filter but the student ID applies as it changes, and the
-// student ID applies on Find, since a half-pasted ID matches nothing.
+// Verdict and student ask the server again; agent, move and VerifyShield narrow the
+// decisions already read. Every filter but the student applies as it changes, and the
+// student applies on Find, since a half-typed number or ID matches nothing. The student
+// is a Student number or an account ID; the server turns a number into its ID.
 const verdict = ref<'' | 'allow' | 'block' | 'downgrade' | 'trim'>('')
 const studentId = ref('')
 const appliedStudentId = ref('')
@@ -417,13 +418,15 @@ const tileBars = { allow: 'bg-emerald-500', downgrade: 'bg-amber-500', block: 'b
               @submit.prevent="findStudent"
             >
               <label class="admin-filter flex-1">
-                <span>Student ID</span>
+                <span>Student number or ID</span>
                 <input
                   v-model="studentId"
                   type="text"
                   name="studentId"
                   autocomplete="off"
-                  placeholder="Paste a student ID"
+                  autocapitalize="characters"
+                  spellcheck="false"
+                  placeholder="SWB0001 or a student ID"
                 >
               </label>
               <button
@@ -449,7 +452,7 @@ const tileBars = { allow: 'bg-emerald-500', downgrade: 'bg-amber-500', block: 'b
           v-if="decisions.length === 0"
           class="px-4 py-12 text-center text-sm text-muted md:hidden"
         >
-          No decisions match these filters.
+          {{ data.decisionFilterMessage ?? 'No decisions match these filters.' }}
         </p>
         <ul
           v-else
@@ -523,7 +526,10 @@ const tileBars = { allow: 'bg-emerald-500', downgrade: 'bg-amber-500', block: 'b
               </span>
               <span class="flex w-full items-center justify-between gap-3 border-t border-dashed border-default pt-2.5 text-xs text-muted">
                 <span class="flex min-w-0 gap-3 font-mono">
-                  <span class="truncate"><span class="sr-only">Student </span>{{ decision.studentId.slice(0, 8) }}</span>
+                  <span
+                    class="shrink-0 font-sans font-medium text-highlighted"
+                  ><span class="sr-only">Student </span>{{ studentNumberText(decision) }}</span>
+                  <span class="truncate"><span class="sr-only">Student ID </span>{{ decision.studentId.slice(0, 8) }}</span>
                   <span class="truncate"><span class="sr-only">Turn </span>{{ decision.turnId.slice(0, 8) }}</span>
                   <span class="shrink-0">{{ clockText(decision.time) }}</span>
                 </span>
@@ -571,7 +577,7 @@ const tileBars = { allow: 'bg-emerald-500', downgrade: 'bg-amber-500', block: 'b
                   colspan="8"
                   class="py-12 text-center text-muted"
                 >
-                  No decisions match these filters.
+                  {{ data.decisionFilterMessage ?? 'No decisions match these filters.' }}
                 </td>
               </tr>
               <tr
@@ -590,6 +596,10 @@ const tileBars = { allow: 'bg-emerald-500', downgrade: 'bg-amber-500', block: 'b
                   </time>
                 </td>
                 <td>
+                  <span
+                    class="block font-medium"
+                    :class="decision.studentNumber ? 'text-highlighted' : 'text-muted'"
+                  ><span class="sr-only">Student </span>{{ studentNumberText(decision) }}</span>
                   <span class="flex items-center gap-1">
                   <button
                     type="button"
@@ -702,7 +712,7 @@ const tileBars = { allow: 'bg-emerald-500', downgrade: 'bg-amber-500', block: 'b
           </table>
         </div>
         <p class="border-t border-default px-4 py-3 text-xs text-muted">
-          Only the newest 100 decisions are read. To see older ones, filter by verdict or student ID.
+          Only the newest 100 decisions are read. To see older ones, filter by verdict or student.
         </p>
       </div>
     </section>

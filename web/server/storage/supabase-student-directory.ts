@@ -23,6 +23,23 @@ export function createSupabaseStudentDirectoryStore({ url, secretKey }: {
         campus: row.campus,
       }))
     },
+    async numbersOf(studentIds) {
+      const numbers = new Map<string, string>()
+      const ids = [...new Set(studentIds)]
+      if (ids.length === 0) return numbers
+      const result = await supabase.from('student_directory').select('id, student_number').in('id', ids)
+      if (result.error) throw new Error(result.error.message)
+      for (const row of result.data) numbers.set(row.id, row.student_number)
+      return numbers
+    },
+    async idOfNumber(studentNumber) {
+      const result = await supabase.from('student_directory')
+        .select('id')
+        .eq('student_number', studentNumber)
+        .maybeSingle()
+      if (result.error) throw new Error(result.error.message)
+      return result.data?.id ?? null
+    },
     async deleteStudent(studentId) {
       // The files go first: the records name nothing that could find them afterwards.
       const files = supabase.storage.from('student-files')

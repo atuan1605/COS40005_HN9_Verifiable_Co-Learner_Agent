@@ -42,6 +42,10 @@ export type DeleteStudentResult = 'deleted' | 'not-found'
 
 export interface StudentDirectoryStore {
   list: () => Promise<AdminStudent[]>
+  // The Student number of each student still in the directory; a deleted student is left out.
+  numbersOf: (studentIds: readonly string[]) => Promise<Map<string, string>>
+  // The account ID of the student with this Student number, or null when nobody has it.
+  idOfNumber: (studentNumber: string) => Promise<string | null>
   changeNumber: (change: StudentNumberChange) => Promise<StudentNumberChangeResult>
   changeCampus: (change: CampusChange) => Promise<CampusChangeResult>
   // Removes the student and every record of theirs. No other student's record is touched.
@@ -64,6 +68,14 @@ export function createMemoryStudentDirectoryStore(
       return stored
         .map(student => ({ ...student }))
         .sort((left, right) => left.studentNumber.localeCompare(right.studentNumber))
+    },
+    async numbersOf(studentIds) {
+      return new Map(stored
+        .filter(student => studentIds.includes(student.id))
+        .map(student => [student.id, student.studentNumber]))
+    },
+    async idOfNumber(studentNumber) {
+      return stored.find(student => student.studentNumber === studentNumber)?.id ?? null
     },
     async deleteStudent(studentId) {
       const index = stored.findIndex(candidate => candidate.id === studentId)
