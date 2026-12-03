@@ -73,7 +73,7 @@ function detail(payload: Record<string, unknown>): string {
     </p>
     <template v-else>
       <div class="overflow-x-auto rounded-lg border border-default bg-default shadow-xs">
-        <table class="w-full text-left text-sm" aria-labelledby="activity-heading">
+        <table class="review-table w-full text-left text-sm" aria-labelledby="activity-heading">
           <thead class="border-b border-default bg-muted text-xs font-semibold tracking-wide text-muted uppercase">
             <tr>
               <th scope="col" class="px-3 py-2">#</th>
@@ -92,10 +92,10 @@ function detail(payload: Record<string, unknown>): string {
               :class="{ 'bg-brand-50': item.id === highlighted }"
               :aria-current="item.id === highlighted ? 'true' : undefined"
             >
-              <td class="px-3 py-2 font-mono text-xs text-muted">{{ item.id }}</td>
-              <td class="px-3 py-2 font-medium whitespace-nowrap text-highlighted">{{ eventText(item.type) }}</td>
-              <td class="min-w-48 px-3 py-2 text-xs text-muted [overflow-wrap:anywhere]">{{ detail(item.payload) }}</td>
-              <td class="px-3 py-2 text-xs whitespace-nowrap text-muted">
+              <td class="px-3 py-2 font-mono text-xs text-muted" data-label="Event">{{ item.id }}</td>
+              <td class="lead px-3 py-2 font-medium whitespace-nowrap text-highlighted">{{ eventText(item.type) }}</td>
+              <td class="lead min-w-48 px-3 py-2 text-xs text-muted [overflow-wrap:anywhere]">{{ detail(item.payload) }}</td>
+              <td class="px-3 py-2 text-xs whitespace-nowrap text-muted" data-label="Time">
                 <time :datetime="item.time">{{ timeText(item.time) }}</time>
               </td>
             </tr>

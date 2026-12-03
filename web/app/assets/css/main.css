@@ -410,3 +410,20 @@ input:-webkit-autofill:focus {
   .admin-table.stack tbody td.end { justify-self: end; text-align: right; }
   .admin-table.stack tbody td.mobile-hidden { display: none; }
 }
+
+/* On phones a Staff review table (class review-table) lays each row out as a card, like the
+   lecturer's student list: the `.lead` cells (the summary or observation) first,
+   then the `.evidence` cell, then the other cells as a wrapping line of meta, each
+   named from its data-label. `.wide` cells (a run's folded raw output) close the
+   card on a line of their own. The header row stays for screen readers only. From
+   48rem up the table is unchanged. */
+@media (width < 48rem) {
+  .review-table, .review-table tbody { display: block; }
+  .review-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .review-table tbody tr { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.25rem 1rem; padding: 0.75rem 1rem; }
+  .review-table tbody td { display: block; order: 3; min-width: 0; max-width: 100%; padding: 0; white-space: normal; overflow-wrap: anywhere; }
+  .review-table tbody td.lead { order: 1; flex-basis: 100%; }
+  .review-table tbody td.evidence { order: 2; flex-basis: 100%; }
+  .review-table tbody td.wide { order: 4; flex-basis: 100%; }
+  .review-table tbody td[data-label]::before { content: attr(data-label) " "; font-family: var(--font-sans); font-weight: 500; color: var(--color-ink-500); }
+}
