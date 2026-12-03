@@ -299,28 +299,29 @@ describe('admin handler', () => {
     expect(state.conversation.find(message => message.author === 'teacher')?.text).toBe('From the environment.')
   })
 
-  it('shows the decision chain as verified or broken', async () => {
+  it('shows the decision chain as verified, or broken with the first decision that no longer matches', async () => {
     const decisions = createMemoryDecisionLogStore()
     await decisions.append(loggedDecision())
 
     const verified = await handleAdmin(ownerRequest({ decisions }))
-    expect(verified.chain).toBe('verified')
-    expect(verified).not.toHaveProperty('brokenAt')
+    expect(verified.chain).toEqual({ status: 'verified' })
     expect(JSON.stringify(verified)).not.toContain('content_hash')
     expect(JSON.stringify(verified)).not.toContain('previous_hash')
 
+    const [stored] = await decisions.list()
     const broken = await handleAdmin(ownerRequest({
       decisions: {
         ...decisions,
         async chain() {
-          return 'broken' as const
+          return { status: 'broken' as const, firstBrokenId: 42, decision: stored!, reason: 'unlinked' as const, previousId: 40 }
         },
       },
       body: { verdict: 'allow' },
     }))
-    expect(broken.chain).toBe('broken')
+    expect(broken.chain).toEqual({ status: 'broken', firstBrokenId: 42, decision: stored, reason: 'unlinked', previousId: 40 })
     expect(broken.decisions.map(decision => decision.turnId)).toEqual(['turn-0'])
     expect(JSON.stringify(broken)).not.toContain('content_hash')
+    expect(JSON.stringify(broken)).not.toContain('previous_hash')
   })
 
   it('shows the administrator a decision for the Teacher proposal', async () => {
