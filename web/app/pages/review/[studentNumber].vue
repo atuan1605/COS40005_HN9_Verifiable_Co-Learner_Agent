@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import PageLoading from '~/components/PageLoading.vue'
+import UnavailableNotice from '~/components/UnavailableNotice.vue'
 import type { ReviewMistakeRecord, ReviewNamedTarget, StaffReview } from '#shared/staff-review'
 import CoLearnerRunsTable from '~/components/review/CoLearnerRunsTable.vue'
 import ConversationList from '~/components/review/ConversationList.vue'
@@ -19,8 +20,8 @@ const studentNumber = String(route.params.studentNumber)
 useHead({ title: `Review ${studentNumber}` })
 
 // Opening the page is what writes the staff access log, so it is read once on
-// the server and not again from the browser.
-const { data, error } = useFetch<StaffReview>('/api/staff/review', {
+// the server, and again from the browser only when the reader asks to try again.
+const { data, error, status, refresh } = useFetch<StaffReview>('/api/staff/review', {
   key: `staff-review-${studentNumber}`,
   query: { studentNumber },
   getCachedData: () => undefined,
@@ -205,9 +206,9 @@ function backToRecord() {
       <p v-else-if="missing" role="alert" class="max-w-sm text-sm text-default">
         There is no student with that number.
       </p>
-      <p v-else-if="unavailable" role="alert" class="max-w-sm text-sm text-default">
+      <UnavailableNotice v-else-if="unavailable" :pending="status === 'pending'" @retry="refresh()">
         This page is unavailable right now.
-      </p>
+      </UnavailableNotice>
       <template v-else-if="data">
         <section class="page-enter flex flex-col gap-1">
           <h1 class="text-xl font-semibold tracking-tight text-highlighted [overflow-wrap:anywhere]">
