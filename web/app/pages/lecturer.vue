@@ -186,7 +186,7 @@ const timeZone = useViewerTimeZone()
             class="flex flex-col gap-4"
             :aria-label="course.title"
           >
-            <h2 class="text-lg font-semibold tracking-tight text-highlighted">{{ course.title }}</h2>
+            <h2 class="text-xl font-semibold tracking-tight text-highlighted">{{ course.title }}</h2>
             <ClassOverview :course="course" :students="students" />
             <StudentFilters v-if="studentViews.length === 1" v-model="filters" :courses="courses" />
             <p role="status" class="-mb-2 text-sm text-muted tabular-nums">

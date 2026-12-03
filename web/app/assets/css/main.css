@@ -468,6 +468,21 @@ input:-webkit-autofill:focus {
 }
 .chip-scroll::-webkit-scrollbar { display: none; }
 
+/* "Where each student is now" on a phone: its module stops are one row that scrolls sideways,
+   to the card's edges, with the chips' faded right edge, instead of a grid four rows tall. */
+@media (width < 40rem) {
+  .stop-strip {
+    display: flex;
+    overflow-x: auto;
+    margin-inline: -1rem;
+    padding-inline: 1rem 2rem;
+    scrollbar-width: none;
+    mask-image: linear-gradient(to right, currentColor calc(100% - 2rem), transparent);
+  }
+  .stop-strip::-webkit-scrollbar { display: none; }
+  .stop-strip > * { flex: 0 0 5.5rem; }
+}
+
 /* The course editor's save bar, pinned under the lecturer header. Its height is fixed so the
    edit panel can scroll clear of header and bar: two rows below 48rem (title and status, then
    the 2.75rem buttons), one row of 2.25rem buttons from 48rem, each with 0.75rem padding and
