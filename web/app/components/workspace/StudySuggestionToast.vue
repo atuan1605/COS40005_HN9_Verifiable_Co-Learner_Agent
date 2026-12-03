@@ -108,7 +108,7 @@ function onFocusOut(event: FocusEvent) {
   >
     <div class="flex items-start gap-2">
       <div class="flex min-w-0 flex-1 flex-col gap-1">
-        <h2 id="study-suggestion-title" class="font-mono text-[10px] leading-4 tracking-[0.5px] text-ink-500 uppercase">
+        <h2 id="study-suggestion-title" class="font-mono text-[10px] max-md:text-xs leading-4 tracking-[0.5px] text-ink-500 uppercase">
           Your next step
         </h2>
         <p class="text-sm/5 text-ink-900">
@@ -130,7 +130,7 @@ function onFocusOut(event: FocusEvent) {
     <p
       v-if="error"
       role="alert"
-      class="rounded-sm border border-rose-200/80 bg-rose-50 px-[13px] py-[11px] text-xs leading-[19.5px] text-rose-700"
+      class="rounded-sm border border-rose-200/80 bg-rose-50 px-[13px] py-[11px] text-xs max-md:text-sm leading-[19.5px] text-rose-700"
     >
       {{ error }}
     </p>

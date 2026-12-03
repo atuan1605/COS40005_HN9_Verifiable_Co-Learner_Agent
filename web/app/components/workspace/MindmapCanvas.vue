@@ -1158,7 +1158,7 @@ onUnmounted(() => {
     <!-- Bottom centre, with 44 px hit areas on every screen size. -->
     <div
       ref="footerEl"
-      class="absolute bottom-5 left-1/2 z-[2] flex max-w-[calc(100%-2rem)] -translate-x-1/2 items-center gap-2"
+      class="absolute bottom-[max(1.25rem,calc(env(safe-area-inset-bottom)+0.5rem))] left-1/2 z-[2] flex max-w-[calc(100%-2rem)] -translate-x-1/2 items-center gap-2"
       role="toolbar"
       aria-label="Canvas controls"
     >
