@@ -258,52 +258,58 @@ const tileBars = { allow: 'bg-emerald-500', downgrade: 'bg-amber-500', block: 'b
         </p>
       </AdminNotice>
 
-      <dl class="grid grid-cols-2 gap-3 md:grid-cols-4 lg:grid-cols-[minmax(0,1.6fr)_repeat(4,minmax(0,1fr))]">
-        <div class="col-span-2 flex flex-col gap-2 rounded-lg border border-default bg-default p-4 shadow-xs md:col-span-4 lg:col-span-1">
-          <dt class="text-xs font-medium tracking-wide text-muted uppercase">
+      <section
+        aria-label="Decisions by verdict"
+        class="flex flex-col gap-5 rounded-xl border border-default bg-default p-4 shadow-xs md:flex-row md:items-center md:gap-10 md:p-6"
+      >
+        <div class="flex shrink-0 flex-col gap-1">
+          <p class="text-xs font-medium tracking-wide text-muted uppercase">
             Decisions shown
-          </dt>
-          <dd class="flex flex-col gap-3">
-            <span class="flex items-baseline gap-2">
-              <span class="text-3xl font-semibold text-highlighted tabular-nums">{{ decisions.length }}</span>
-              <span
-                v-if="tally.stepCap"
-                class="text-sm text-muted tabular-nums"
-              >{{ tally.stepCap }} at the step cap</span>
-            </span>
+          </p>
+          <p class="flex items-baseline gap-2">
+            <span class="text-4xl font-semibold tracking-tight text-highlighted tabular-nums">{{ decisions.length }}</span>
             <span
-              class="flex h-2 gap-px overflow-hidden rounded-full bg-ink-100"
-              aria-hidden="true"
-            >
-              <span
-                v-for="tile in tiles"
-                :key="tile.key"
-                class="block h-full"
-                :class="tileBars[tile.key]"
-                :style="{ width: `${tile.share}%` }"
-              />
-            </span>
-          </dd>
+              v-if="tally.stepCap"
+              class="text-sm text-muted tabular-nums"
+            >{{ tally.stepCap }} at the step cap</span>
+          </p>
         </div>
-        <div
-          v-for="tile in tiles"
-          :key="tile.key"
-          class="flex flex-col gap-1 rounded-lg border border-default bg-default p-4 shadow-xs"
-        >
-          <dt class="flex items-center gap-2 text-xs font-medium tracking-wide text-muted uppercase">
+        <div class="flex min-w-0 flex-1 flex-col gap-4">
+          <div
+            class="flex h-2.5 gap-0.5 overflow-hidden rounded-full bg-ink-100"
+            aria-hidden="true"
+          >
             <span
-              class="size-2 rounded-full"
+              v-for="tile in tiles"
+              v-show="tile.count"
+              :key="tile.key"
+              class="block h-full"
               :class="tileBars[tile.key]"
-              aria-hidden="true"
+              :style="{ width: `${tile.share}%` }"
             />
-            {{ tile.label }}
-          </dt>
-          <dd class="flex items-baseline gap-2">
-            <span class="text-xl font-semibold text-highlighted tabular-nums">{{ tile.count }}</span>
-            <span class="text-sm text-muted tabular-nums">{{ tile.share }}%</span>
-          </dd>
+          </div>
+          <dl class="grid grid-cols-2 gap-x-6 gap-y-3 sm:grid-cols-4">
+            <div
+              v-for="tile in tiles"
+              :key="tile.key"
+              class="flex flex-col gap-0.5"
+            >
+              <dt class="flex items-center gap-2 text-sm text-muted">
+                <span
+                  class="size-2 shrink-0 rounded-full"
+                  :class="tileBars[tile.key]"
+                  aria-hidden="true"
+                />
+                {{ tile.label }}
+              </dt>
+              <dd class="flex items-baseline gap-1.5 pl-4">
+                <span class="text-lg font-semibold text-highlighted tabular-nums">{{ tile.count }}</span>
+                <span class="text-sm text-muted tabular-nums">{{ tile.share }}%</span>
+              </dd>
+            </div>
+          </dl>
         </div>
-      </dl>
+      </section>
 
       <div class="overflow-hidden rounded-xl border border-default bg-default shadow-xs">
         <div class="flex flex-col gap-3 border-b border-default p-4">
