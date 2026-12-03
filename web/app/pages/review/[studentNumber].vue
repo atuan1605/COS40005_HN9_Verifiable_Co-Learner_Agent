@@ -1,13 +1,12 @@
 <script setup lang="ts">
 import PageLoading from '~/components/PageLoading.vue'
-import type { MistakeTarget } from '#shared/learning-pattern'
-import { targetLabel } from '#shared/learning-pattern'
-import type { ReviewMistakeRecord, StaffReview } from '#shared/staff-review'
+import type { ReviewMistakeRecord, ReviewNamedTarget, StaffReview } from '#shared/staff-review'
 import CoLearnerRunsTable from '~/components/review/CoLearnerRunsTable.vue'
 import ConversationList from '~/components/review/ConversationList.vue'
 import CourseProgressSection from '~/components/review/CourseProgressSection.vue'
 import LatestActivityTable from '~/components/review/LatestActivityTable.vue'
 import LearningPlanCard from '~/components/review/LearningPlanCard.vue'
+import { hintUseText } from '~/review/pattern-text'
 import { isProductOwner } from '~/staff/landing'
 import { timeText } from '~/staff/time-text'
 
@@ -66,8 +65,8 @@ function duration(seconds: number): string {
   return minutes === 0 ? `${seconds}s` : `${minutes}m ${seconds % 60}s`
 }
 
-function targetText(targets: readonly MistakeTarget[]): string {
-  return targets.map(targetLabel).join(', ')
+function targetText(targets: readonly ReviewNamedTarget[]): string {
+  return targets.map(target => target.title).join(', ')
 }
 
 // Each source's name, and the words of the link to its evidence.
@@ -210,7 +209,7 @@ const activityTable = useTemplateRef<InstanceType<typeof LatestActivityTable>>('
               <p v-if="!data.learningPattern.weakSpots.length" class="text-muted">None seen.</p>
               <ul v-else class="mt-1">
                 <li v-for="spot in data.learningPattern.weakSpots" :key="spot.moduleId">
-                  {{ spot.moduleId }} · {{ spot.count }} open · on {{ targetText(spot.targets) }} · last {{ timeText(spot.lastSeen) }}
+                  {{ spot.moduleName }} · {{ spot.count }} open · on {{ targetText(spot.targets) }} · last {{ timeText(spot.lastSeen) }}
                 </li>
               </ul>
             </div>
@@ -228,7 +227,7 @@ const activityTable = useTemplateRef<InstanceType<typeof LatestActivityTable>>('
               <p v-if="!data.learningPattern.exerciseAttempts.length" class="text-muted">No attempts yet.</p>
               <ul v-else class="mt-1">
                 <li v-for="item in data.learningPattern.exerciseAttempts" :key="item.exerciseId">
-                  {{ item.exerciseId }} · {{ item.attempts }} {{ item.attempts === 1 ? 'attempt' : 'attempts' }} · {{ item.passed ? 'passed' : 'not passed yet' }}
+                  {{ item.title }} · {{ item.attempts }} {{ item.attempts === 1 ? 'attempt' : 'attempts' }} · {{ item.passed ? 'passed' : 'not passed yet' }}
                 </li>
               </ul>
             </div>
@@ -237,10 +236,10 @@ const activityTable = useTemplateRef<InstanceType<typeof LatestActivityTable>>('
               <p v-if="!data.learningPattern.hintRungs.length && !data.learningPattern.materialsSeconds.length" class="text-muted">Nothing yet.</p>
               <ul class="mt-1">
                 <li v-for="item in data.learningPattern.hintRungs" :key="`hint-${item.moduleId}`">
-                  {{ item.moduleId }} · hint rungs {{ item.rungs.join(', ') }}
+                  {{ item.moduleName }} · {{ hintUseText(item.rungs) }}
                 </li>
                 <li v-for="item in data.learningPattern.materialsSeconds" :key="`time-${item.moduleId}`">
-                  {{ item.moduleId }} · {{ duration(item.seconds) }} on materials
+                  {{ item.moduleName }} · {{ duration(item.seconds) }} on materials
                 </li>
               </ul>
             </div>
@@ -340,7 +339,7 @@ const activityTable = useTemplateRef<InstanceType<typeof LatestActivityTable>>('
           >
             <p class="flex flex-wrap items-baseline gap-x-3 text-sm">
               <strong class="text-highlighted">{{ outcomes[submission.outcome] }}</strong>
-              <span class="text-muted">{{ submission.moduleId }} · {{ submission.exerciseId }}</span>
+              <span class="text-muted">{{ submission.moduleName }} · {{ submission.exerciseTitle }}</span>
               <time :datetime="submission.time" class="text-xs text-muted">{{ timeText(submission.time) }}</time>
             </p>
             <p v-if="submission.message" class="mt-1 text-sm text-default">

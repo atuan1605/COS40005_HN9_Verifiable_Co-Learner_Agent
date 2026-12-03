@@ -1,11 +1,11 @@
-import type { ReviewEvent, ReviewMistakeEvidence, ReviewMistakeRecord, ReviewSubmission } from '../../shared/staff-review'
+import type { ReviewEvent, ReviewMistakeEvidence, ReviewMistakeRecord } from '../../shared/staff-review'
 import { moduleName, type Course } from '../course'
-import type { ReviewConversation, StoredMistakeRecord } from '../storage/staff-review-store'
+import type { ReviewConversation, StoredMistakeRecord, StoredSubmission } from '../storage/staff-review-store'
 
 // The reviewed student's own work in the reviewed course, already read for the review.
 // A record's reference becomes a link only when it leads into this.
 export interface ReviewedWork {
-  submissions: readonly ReviewSubmission[]
+  submissions: readonly StoredSubmission[]
   events: readonly ReviewEvent[]
   conversations: readonly ReviewConversation[]
 }
