@@ -104,6 +104,7 @@ const plan: NonNullable<TeacherContext['plan']> = {
 }
 
 const answeredPrintQuestion: TeacherContext['learning']['earlierQuizAnswers'][number] = {
+  questionId: 'print-text',
   prompt: 'Which call prints text?',
   choice: 1,
   correctIndex: 1,

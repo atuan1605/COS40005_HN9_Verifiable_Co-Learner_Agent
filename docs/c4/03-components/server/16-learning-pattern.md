@@ -23,11 +23,11 @@ flowchart LR
   analysisStore["<b>storage/mistake-analysis-store.ts</b>"]:::near
   coLearner["<b>co-learner/learning-context.ts</b>"]:::near
 
-  gather["<b>learning-pattern/gather.ts</b><br/>gatherLearningPattern"]:::comp
+  gather["<b>learning-pattern/gather.ts</b><br/>gatherLearningPattern,<br/>gatherLearningRecords"]:::comp
   pattern["<b>learning-pattern/index.ts</b><br/>learningPattern,<br/>LearningPattern"]:::comp
 
   turn -->|"gatherLearningPattern"| gather
-  coLearner -->|"gatherLearningPattern"| gather
+  coLearner -->|"gatherLearningRecords"| gather
   gather -->|"learningPattern"| pattern
   gather -->|"readCheckedChat"| analysisStore
   coLearner -.->|"type: LearningPattern"| pattern
@@ -67,8 +67,15 @@ Every list is sorted (count descending then id, or id ascending), so the output 
 however the input rows were ordered. Equal timestamps use the source and target order, then activity
 sequence where present. A remaining tie puts a mistake before its resolution.
 
+`weakSpotFailures(records)` reads the same tally and lists each unresolved failure behind a weak spot, oldest
+first, tagged with its provenance: `verified` for a failed Submission or wrong Quiz answer, `provisional` for a
+failed Run or a checked student message. A spot's failures always number its count. The tag is information for
+the Co-learner's Learning context only; it changes no count and never moves mastery.
+
 `gather.ts` (`gatherLearningPattern`) reads the stores and the course's exercises, and calls
 `learningPattern`; the turn and the staff review both use it, so both show the same pattern.
+`gatherLearningRecords` returns the same records unreduced, so the Co-learner derives the pattern and the
+weak-spot failures from one read.
 
 ## How the turn uses it
 

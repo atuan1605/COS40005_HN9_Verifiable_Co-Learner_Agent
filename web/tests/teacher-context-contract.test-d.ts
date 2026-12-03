@@ -1,7 +1,7 @@
 import { describe, expectTypeOf, it } from 'vitest'
 import type { AnsweredQuizResult, SubmissionCheck, TeacherContext } from '../server/agents'
 import type { LearningContext, PlanningBrief } from '../server/co-learner'
-import type { LearningPattern } from '../server/learning-pattern'
+import type { LearningPattern, WeakSpotFailure } from '../server/learning-pattern'
 import type { PlanStepKind, PlanTrigger } from '../server/learning-plan'
 import type { MistakeAnalysis } from '../shared/mistake-analysis'
 import type { ExerciseCheck, ModuleMaterials, ModuleState, ReadingSuggestion, RunOutput } from '../shared/turn'
@@ -74,8 +74,9 @@ describe('Teacher context contract', () => {
     expectTypeOf<LearningContext>().toEqualTypeOf<{
       contractVersion: 1
       learningPattern: LearningPattern
+      weakSpotFailures?: readonly WeakSpotFailure[]
       earlierMessageAnalyses: readonly MistakeAnalysis[]
-      earlierQuizAnswers: readonly AnsweredQuizResult[]
+      earlierQuizAnswers: readonly (AnsweredQuizResult & { questionId: string })[]
       mistakeAnalysis: MistakeAnalysis | null
       analysisUnavailable: boolean
       planningBrief: PlanningBrief | null

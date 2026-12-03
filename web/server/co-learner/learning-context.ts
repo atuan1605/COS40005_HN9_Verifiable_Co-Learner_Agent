@@ -1,8 +1,8 @@
 import type { MistakeAnalysis } from '../../shared/mistake-analysis'
 import type { AnsweredQuizResult } from '../agents'
 import type { Course, StudyModule } from '../course'
-import type { LearningPattern } from '../learning-pattern'
-import { gatherLearningPattern, type LearningPatternSources } from '../learning-pattern/gather'
+import { learningPattern as patternOf, weakSpotFailures as failuresOf, type LearningPattern, type WeakSpotFailure } from '../learning-pattern'
+import { gatherLearningRecords, type LearningPatternSources } from '../learning-pattern/gather'
 import { readCheckedChat } from '../storage/mistake-analysis-store'
 import type { QuizAnswerRow } from '../storage/quiz-answer-store'
 import type { PlanningBrief } from './planning-brief'
@@ -20,9 +20,13 @@ export interface LearningContext {
   learningPattern: LearningPattern
   // Up to three recent checked analyses of the student's messages on this exercise, newest first.
   earlierMessageAnalyses: readonly MistakeAnalysis[]
-  // The module's earlier answered quiz questions, in the Teacher's answered-quiz shape. The answer
-  // given this turn is not part of it.
-  earlierQuizAnswers: readonly AnsweredQuizResult[]
+  // The unresolved failures behind the pattern's weak spots, each tagged verified (a failed
+  // Submission or wrong Quiz answer) or provisional (a failed Run or a checked student message).
+  // Optional, so the contract stays at version 1.
+  weakSpotFailures?: readonly WeakSpotFailure[]
+  // The module's earlier answered quiz questions, in the Teacher's answered-quiz shape, each with
+  // its question id. The answer given this turn is not part of it.
+  earlierQuizAnswers: readonly EarlierQuizAnswer[]
   // This turn's checked analysis, when an operation produced one.
   mistakeAnalysis: MistakeAnalysis | null
   // Set when this turn's analysis timed out, failed or was blocked; the Teacher answers without it.
@@ -30,6 +34,8 @@ export interface LearningContext {
   // The Planning brief, or null on a turn that writes none.
   planningBrief: PlanningBrief | null
 }
+
+export type EarlierQuizAnswer = AnsweredQuizResult & { questionId: string }
 
 export interface LearningContextInput {
   course: Pick<Course, 'id' | 'modules' | 'studyModules'>
@@ -51,15 +57,16 @@ export interface LearningContextInput {
 // after their one-second read limit.
 export async function learningContext(scope: CoLearnerScope, input: LearningContextInput): Promise<LearningContext> {
   const checkedChat = readCheckedChat(input.sources.analysisRuns, scope.studentId, scope.courseId)
-  const [learningPattern, chats, quizRows] = await Promise.all([
-    gatherLearningPattern(input.sources, scope.studentId, input.course, checkedChat),
+  const [records, chats, quizRows] = await Promise.all([
+    gatherLearningRecords(input.sources, scope.studentId, input.course, checkedChat),
     checkedChat,
     quizRowsFor(scope, input.sources),
   ])
   const module = input.course.studyModules.find(item => item.id === scope.moduleId)
   return {
     contractVersion: learningContextVersion,
-    learningPattern,
+    learningPattern: patternOf(records),
+    weakSpotFailures: failuresOf(records),
     earlierMessageAnalyses: earlierAnalyses(scope, chats, input.excludeMessageId),
     earlierQuizAnswers: earlierQuizAnswers(module, quizRows, input.excludeQuizQuestionId),
     mistakeAnalysis: input.mistakeAnalysis ?? null,
@@ -89,7 +96,7 @@ function earlierQuizAnswers(
   module: StudyModule | undefined,
   rows: readonly QuizAnswerRow[],
   excludeQuestionId: string | undefined,
-): AnsweredQuizResult[] {
+): EarlierQuizAnswer[] {
   if (!module) return []
   return module.quiz.flatMap((question) => {
     if (question.id === excludeQuestionId) return []
@@ -103,8 +110,9 @@ function earlierQuizAnswers(
 function quizResult(
   row: QuizAnswerRow,
   question: StudyModule['quiz'][number],
-): AnsweredQuizResult {
+): EarlierQuizAnswer {
   return {
+    questionId: question.id,
     prompt: question.prompt,
     choice: row.choice,
     correctIndex: question.correctIndex,

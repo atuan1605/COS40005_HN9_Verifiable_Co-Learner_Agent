@@ -217,8 +217,10 @@ function answeredQuiz(context: TeacherContext): AnsweredQuizResult[] {
       const { questionId: _questionId, ...current } = context.quizAnswer
       return [current]
     }
-    const earlier = context.learning.earlierQuizAnswers.find(result => result.prompt === question.prompt)
-    return earlier ? [earlier] : []
+    const earlier = context.learning.earlierQuizAnswers.find(result => result.questionId === question.id)
+    if (!earlier) return []
+    const { questionId: _questionId, ...result } = earlier
+    return [result]
   })
 }
 

@@ -19,6 +19,19 @@ export interface WeakSpot {
   lastSeen: string
 }
 
+// Where a failure behind a weak spot came from. A failed Submission or a wrong
+// Quiz answer is verified; a failed Run or a student message with a checked
+// Mistake analysis is provisional. Neither tag moves mastery.
+export type FailureProvenance = 'verified' | 'provisional'
+
+// One unresolved failure counted in a weak spot, with its provenance.
+export interface WeakSpotFailure {
+  moduleId: string
+  target: MistakeTarget
+  time: string
+  provenance: FailureProvenance
+}
+
 export interface RecurringError {
   kind: string
   count: number
@@ -102,7 +115,7 @@ export function weakSpotFor(pattern: LearningPattern, moduleId: string): boolean
 
 export function learningPattern(records: LearningPatternRecords): LearningPattern {
   return {
-    weakSpots: unresolvedMistakes(records),
+    weakSpots: unresolvedMistakes(records).weakSpots,
     recurringErrors: recurringErrors(records),
     exerciseAttempts: exerciseAttempts(records.evidence),
     hintRungs: hintRungs(records.decisions),
@@ -141,10 +154,21 @@ interface TargetEvent {
 
 const sourceRank: Record<MistakeSource, number> = { chat: 0, run: 1, submission: 2, quiz: 3 }
 
+const sourceProvenance: Record<MistakeSource, FailureProvenance> = {
+  chat: 'provisional', run: 'provisional', submission: 'verified', quiz: 'verified',
+}
+
+// The unresolved failures behind each weak spot, oldest first, each tagged with
+// its provenance. Read from the same tally as the weak spots, so the failures of
+// a spot always number its count.
+export function weakSpotFailures(records: LearningPatternRecords): WeakSpotFailure[] {
+  return unresolvedMistakes(records).failures
+}
+
 // Each failed Run, failed Submission, wrong Quiz answer and diagnosed message
 // counts once on its target. A pass on that exercise or a right answer to that
 // question clears earlier mistakes there. Two unresolved mistakes make a weak spot.
-function unresolvedMistakes(records: LearningPatternRecords): WeakSpot[] {
+function unresolvedMistakes(records: LearningPatternRecords): { weakSpots: WeakSpot[], failures: WeakSpotFailure[] } {
   const modules = exerciseModules(records)
   const events: TargetEvent[] = []
 
@@ -209,7 +233,7 @@ function unresolvedMistakes(records: LearningPatternRecords): WeakSpot[] {
     || (left.activityOrder ?? 0) - (right.activityOrder ?? 0)
     || Number(left.resolves) - Number(right.resolves))
 
-  const tally = new Map<string, { moduleId: string, target: MistakeTarget, count: number, lastSeen: string }>()
+  const tally = new Map<string, { moduleId: string, target: MistakeTarget, count: number, lastSeen: string, failures: WeakSpotFailure[] }>()
   const seen = new Set<string>()
   for (const event of ordered) {
     if (event.identity !== undefined) {
@@ -217,10 +241,14 @@ function unresolvedMistakes(records: LearningPatternRecords): WeakSpot[] {
       seen.add(event.identity)
     }
     const key = `${event.moduleId}|${targetKey(event.target)}`
-    const entry = tally.get(key) ?? { moduleId: event.moduleId, target: event.target, count: 0, lastSeen: event.time }
-    if (event.resolves) entry.count = 0
+    const entry = tally.get(key) ?? { moduleId: event.moduleId, target: event.target, count: 0, lastSeen: event.time, failures: [] }
+    if (event.resolves) {
+      entry.count = 0
+      entry.failures = []
+    }
     else {
       entry.count += 1
+      entry.failures.push({ moduleId: event.moduleId, target: event.target, time: event.time, provenance: sourceProvenance[event.source] })
       if (!entry.lastSeen || Date.parse(event.time) >= Date.parse(entry.lastSeen)) entry.lastSeen = event.time
     }
     tally.set(key, entry)
@@ -236,7 +264,7 @@ function unresolvedMistakes(records: LearningPatternRecords): WeakSpot[] {
     byModule.set(entry.moduleId, module)
   }
 
-  return [...byModule]
+  const weakSpots = [...byModule]
     .filter(([, module]) => module.count >= 2)
     .map(([moduleId, module]) => ({
       moduleId,
@@ -245,6 +273,12 @@ function unresolvedMistakes(records: LearningPatternRecords): WeakSpot[] {
       lastSeen: module.lastSeen,
     }))
     .sort((left, right) => right.count - left.count || compare(left.moduleId, right.moduleId))
+  const weakModules = new Set(weakSpots.map(spot => spot.moduleId))
+  const failures = [...tally.values()]
+    .filter(entry => weakModules.has(entry.moduleId))
+    .flatMap(entry => entry.failures)
+    .sort((left, right) => Date.parse(left.time) - Date.parse(right.time) || fractionalSecond(left.time) - fractionalSecond(right.time))
+  return { weakSpots, failures }
 }
 
 function targetKey(target: MistakeTarget): string {
