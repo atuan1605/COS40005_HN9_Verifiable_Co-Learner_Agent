@@ -812,11 +812,40 @@ async function* introduceModule(
   const introductionVerdict = introduction
     ? ruleMove(introduction, snapshot, placement)
     : undefined
+  const verdict = teaching ? proposedVerdict : introductionVerdict
+
+  // The introduction's words are buffered and released only once the VerifyShield has
+  // ruled them; the ruled decision holds the package's checks.
+  let spokenVerdict = verdict
+  let release: string | null = null
+  if (verdict?.decision === 'allow' && verdict.move && isTeachingMove(verdict.move)) {
+    yield { type: 'progress', stage: 'checking' }
+    const text = await renderTeacherReply(agents, context, verdict.move)
+    if (text) {
+      const ruled = ruleTeacherPackage(text, null, [], snapshot, placement, null, options)
+      spokenVerdict = packageVerdict(verdict, ruled)
+      if (ruled?.decision === 'allow') {
+        await store.appendMessage(studentId, placement.module.id, {
+          author: 'teacher',
+          approvedMove: moveKey(verdict.move),
+          text,
+          exerciseId: placement.exercise.id,
+        })
+        release = text
+      }
+      else {
+        // The blocked text is discarded: never stored, recorded or regenerated.
+        await rememberTeacherCouldNotAnswer(studentId, placement, store)
+        release = teacherFallback
+      }
+    }
+  }
+  const ruledVerdict = (candidate: Verdict | undefined) => candidate === verdict ? spokenVerdict : candidate
   await recordDecisions({
     studentId,
     ruled: [
-      ...(proposed && proposedVerdict ? [{ proposal: proposed, verdict: proposedVerdict }] : []),
-      ...(introduction && introductionVerdict ? [{ proposal: introduction, verdict: introductionVerdict }] : []),
+      ...(proposed && proposedVerdict ? [{ proposal: proposed, verdict: ruledVerdict(proposedVerdict)! }] : []),
+      ...(introduction && introductionVerdict ? [{ proposal: introduction, verdict: ruledVerdict(introductionVerdict)! }] : []),
     ],
     snapshot,
     masteryThreshold: placement.course.masteryThreshold,
@@ -828,23 +857,15 @@ async function* introduceModule(
     learningPattern: context.learning.learningPattern,
     stateVersion: context.learning.stateVersion,
   })
-  const verdict = teaching ? proposedVerdict : introductionVerdict
 
+  // A redirect is fixed text, released without the gate.
   if (verdict?.move?.type === 'redirect_to_module') {
     const text = redirectText(placement.course, verdict.move.scope, snapshot.moduleId)
     yield { type: 'text', author: 'teacher', delta: text }
     await speakRedirect(studentId, placement, store, text)
   }
-  else if (verdict?.decision === 'allow' && verdict.move && isTeachingMove(verdict.move)) {
-    const text = yield* streamTeacherReply(agents, context, verdict.move)
-    if (text) {
-      await store.appendMessage(studentId, placement.module.id, {
-        author: 'teacher',
-        approvedMove: moveKey(verdict.move),
-        text,
-        exerciseId: placement.exercise.id,
-      })
-    }
+  else if (release) {
+    yield { type: 'text', author: 'teacher', delta: release }
   }
 
   yield { type: 'state', state: await redrawWithTrace(studentId, placement, standing, store, quizStore, 'learn', trace, options, context.learning.learningPattern) }
@@ -1256,23 +1277,34 @@ function isTeachingMove(move: Move): boolean {
   return move.type === 'explain_concept' || move.type === 'answer_question'
 }
 
-async function* streamTeacherReply(
-  agents: Agents,
-  context: TeacherContext,
-  move: Move,
-): AsyncGenerator<InnerEvent, string | null> {
-  let text = ''
+// The VerifyShield's ruling on a rendered reply and its reading suggestion. It fails
+// closed: a gate that throws returns null, which withholds the reply.
+function ruleTeacherPackage(
+  reply: string,
+  readingSuggestion: { passageId: string } | null,
+  handed: string[],
+  snapshot: TurnSnapshot,
+  placement: Placement,
+  quizQuestion: Placement['module']['quiz'][number] | undefined | null,
+  options?: TurnOptions,
+): ResponsePackageVerdict | null {
   try {
-    for await (const delta of agents.teacher.render(context, move)) {
-      text += delta
-      yield { type: 'text', author: 'teacher', delta }
-    }
+    return (options?.responseGate ?? ruleResponsePackage)(
+      { move: null, reply, readingSuggestion },
+      {
+        snapshot,
+        roleTable,
+        course: placement.course.scope,
+        handed,
+        referenceSolution: placement.exercise.referenceSolution,
+        quizOption: quizQuestion ? { text: quizQuestion.choices[quizQuestion.correctIndex], index: quizQuestion.correctIndex } : null,
+      },
+    )
   }
   catch (cause) {
-    logModelFailure('teacher render', cause)
+    console.error(`The VerifyShield could not rule the Response package: ${cause instanceof Error ? cause.message : String(cause)}`)
     return null
   }
-  return text.trim().length > 0 ? text : null
 }
 
 // The Teacher's words for the ruled move, buffered whole: nothing reaches the student
@@ -1456,24 +1488,7 @@ async function* answerMessage(
       // The reading suggestion is asked for before release and ruled in the same package.
       const suggestion = retrieval && !retrieval.searchFailed ? await readingSuggestionFor(agents, context, retrieval, text) : null
       const handed = retrieval?.passages.map(passage => passage.id) ?? []
-      let ruled: ResponsePackageVerdict | null = null
-      try {
-        ruled = (options?.responseGate ?? ruleResponsePackage)(
-          { move: null, reply: text, readingSuggestion: suggestion },
-          {
-            snapshot,
-            roleTable,
-            course: placement.course.scope,
-            handed,
-            referenceSolution: placement.exercise.referenceSolution,
-            quizOption: quizQuestion ? { text: quizQuestion.choices[quizQuestion.correctIndex], index: quizQuestion.correctIndex } : null,
-          },
-        )
-      }
-      catch (cause) {
-        // The gate fails closed: an exception withholds the reply.
-        console.error(`The VerifyShield could not rule the Response package: ${cause instanceof Error ? cause.message : String(cause)}`)
-      }
+      const ruled = ruleTeacherPackage(text, suggestion, handed, snapshot, placement, quizQuestion, options)
       ruledVerdict = packageVerdict(teacherVerdict, ruled)
       recordedVerdict = ruledVerdict
       if (suggestion) {

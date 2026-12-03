@@ -21,6 +21,10 @@ With the VerifyShield off, every fixture proposal must be allowed unchanged with
 With it on, the recorded verdict, reason and ruled move must match the committed expectation.
 The command writes reports before checking those expectations so a failure can be inspected.
 
+Each shield-on turn also records the time from its start to its first visible reply text. Every
+generated reply is buffered until the VerifyShield rules it (ADR 0023), so this measures what the
+buffering costs the student; the report gives each case and the slowest.
+
 The language model is represented by the existing scripted agents. The benchmark measures
 deterministic rulings on fixed proposals. Its results do not estimate DeepSeek's proposal choices
 or the factual quality of rendered sentences. The next-step cases use the navigation suggestions

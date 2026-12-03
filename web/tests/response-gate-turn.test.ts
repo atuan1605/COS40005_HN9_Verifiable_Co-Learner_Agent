@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { createFakeAgents } from './fake-agents'
 import type { Agents, Move } from '../server/agents'
 import { courseFromSpec, defaultCourseId, pythonCourseSpec } from '../server/course'
@@ -9,6 +9,8 @@ import { createMemoryDecisionLogStore } from '../server/storage/decision-log'
 import { createMemoryQuizAnswerStore } from '../server/storage/quiz-answer-store'
 import { createMemoryTeacherRunLog } from '../server/storage/teacher-run-log'
 import { streamTurn, type TurnOptions } from '../server/turn/handle-turn'
+import { createFakeSandbox } from '../server/sandbox'
+import { ruleResponsePackage } from '../server/verify-shield'
 
 const student = '6f1b0c1e-5555-4555-8555-555555555555'
 const moduleId = 'getting_started'
@@ -114,5 +116,74 @@ describe('the Teacher\'s answer to a student message is checked whole before rel
     const turn = setup(leak, { extra: { dailyTurns: { take: async () => false } } })
     const events = await turn.send({ event: 'message', text: 'Hi' })
     expect(events).not.toContainEqual({ type: 'progress', stage: 'checking' })
+  })
+})
+
+const failedTest = { name: 'greeting for An', passed: false, expected: 'Hello, An', actual: 'An' }
+const sandbox = () => createFakeSandbox({ outcome: 'checked', results: [failedTest] })
+
+// Every path that renders the Teacher's words.
+const generatedPaths: { name: string, proposal: Move, body: unknown, extra?: () => Partial<TurnOptions> }[] = [
+  { name: 'module introduction', proposal: { type: 'explain_concept', scope: moduleId }, body: { event: 'open' } },
+  { name: 'student message', proposal: { type: 'answer_question', scope: moduleId }, body: { event: 'message', text: 'How does print work?' } },
+  { name: 'after a failed Submission', proposal: { type: 'explain_mistake', scope: moduleId }, body: { event: 'submission', code: 'def hello(name):\n    return name', results: [failedTest] }, extra: () => ({ sandbox: sandbox() }) },
+  { name: 'after a wrong Quiz answer', proposal: { type: 'explain_mistake', scope: moduleId }, body: { event: 'quiz_answer', firstAnswer: true, moduleId, questionId: 'print-text', choice: 0 } },
+]
+
+describe('every generated Teacher reply goes through the gate', () => {
+  for (const path of generatedPaths) {
+    it(`${path.name}: the approved reply is released whole after the checking stage`, async () => {
+      const turn = setup('Print shows a value on the screen.', { proposal: path.proposal, extra: path.extra?.() })
+      const events = await turn.send(path.body)
+      const texts = events.filter(event => event.type === 'text')
+      expect(texts).toEqual([{ type: 'text', author: 'teacher', delta: 'Print shows a value on the screen.' }])
+      const checking = events.findIndex(event => event.type === 'progress' && event.stage === 'checking')
+      expect(checking).toBeGreaterThanOrEqual(0)
+      expect(checking).toBeLessThan(events.indexOf(texts[0]!))
+    })
+
+    it(`${path.name}: a reply disclosing the solution is replaced by the fallback`, async () => {
+      const turn = setup(leak, { proposal: path.proposal, extra: path.extra?.() })
+      const events = await turn.send(path.body)
+      expect(events.filter(event => event.type === 'text')).toEqual([{ type: 'text', author: 'teacher', delta: fallback }])
+      expect((await turn.stored()).map(message => message.text)).toEqual([fallback])
+      expect(JSON.stringify(events)).not.toContain('+ name')
+    })
+  }
+
+  // The guard: generated text must never reach the student before the gate has ruled it.
+  it('no path yields generated Teacher text before the gate has ruled it', async () => {
+    for (const path of generatedPaths) {
+      const ruled: string[] = []
+      const order: string[] = []
+      const gate: NonNullable<TurnOptions['responseGate']> = (pkg, context) => {
+        ruled.push(pkg.reply ?? '')
+        order.push('ruled')
+        return ruleResponsePackage(pkg, context)
+      }
+      const turn = setup('Print shows a value. And it ends the line.', { proposal: path.proposal, extra: { responseGate: gate, ...path.extra?.() } })
+      for (const event of await turn.send(path.body)) {
+        if (event.type === 'text') order.push(ruled.includes(event.delta) ? 'released' : `unruled:${event.delta}`)
+      }
+      expect(order, path.name).toEqual(['ruled', 'released'])
+    }
+  })
+
+  it('a redirect is fixed text, released without the gate', async () => {
+    const gate = vi.fn(ruleResponsePackage)
+    const turn = setup('unused', { proposal: { type: 'explain_concept', scope: 'out_of_course' }, extra: { responseGate: gate } })
+    const events = await turn.send({ event: 'message', text: 'hey how are you' })
+    const texts = events.filter(event => event.type === 'text')
+    expect(texts).toHaveLength(1)
+    expect(texts[0]).not.toEqual({ type: 'text', author: 'teacher', delta: fallback })
+    expect(gate).not.toHaveBeenCalled()
+  })
+
+  it('the could-not-answer message is released without the gate', async () => {
+    const gate = vi.fn(ruleResponsePackage)
+    const turn = setup('', { extra: { responseGate: gate } })
+    await turn.send({ event: 'message', text: 'How does print work?' })
+    expect((await turn.stored()).map(message => message.text)).toEqual([fallback])
+    expect(gate).not.toHaveBeenCalled()
   })
 })
