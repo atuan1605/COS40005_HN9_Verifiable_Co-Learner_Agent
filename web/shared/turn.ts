@@ -151,7 +151,7 @@ export interface ReadingSuggestion {
   page: number | null
 }
 
-// What a Co-learner retrieval decision keeps: the classification, the query and
+// What a Teacher retrieval decision keeps: the classification, the query and
 // the passages of each round, the passages handed to the Teacher, and the
 // VerifyShield's verdict on the Teacher's reading suggestion, if it made one.
 export interface RetrievalRecord {

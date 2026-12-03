@@ -140,8 +140,8 @@ export interface TurnOptions {
   // The study suggestions the student has dismissed. Without it none is remembered, so a
   // dismissed suggestion would show again; the suggestion itself is read from `activity`.
   studySuggestions?: StudySuggestionStore
-  // The supplementary passages the Co-learner retrieves from for a concept
-  // question. Without it no turn retrieves. `retrieval` overrides k, the
+  // The supplementary passages the Teacher retrieves for a concept question.
+  // Without it no turn retrieves. `retrieval` overrides k, the
   // threshold and the number of rewrites.
   passageSearch?: PassageSearch
   retrieval?: Partial<ResearchConfig>
@@ -784,7 +784,7 @@ async function planningBriefFor(
     if (!moduleId || !exerciseId || !unlocked.has(moduleId)) return []
     return [{ moduleId, exerciseId }]
   })
-  // The passages the Co-learner retrieved this turn for a concept question in
+  // The passages the Teacher retrieved this turn for a concept question in
   // the open module, or the readings of the plan in force for a revision,
   // a finding each, so a materials step can suggest one.
   const passages = retrieved.length && unlocked.has(placement.module.id)
@@ -815,7 +815,7 @@ async function recordPlanningBrief(
   const decisions = options?.decisions
   if (!decisions) return
   await decisions.append({
-    ...coLearnerTurnFields(studentId, turnId, placement, standing, pattern, options),
+    ...turnFields('co_learner', studentId, turnId, placement, standing, pattern, options),
     outcome: 'ruled',
     proposedMove: planningBriefMove,
     verdict: 'allow',
@@ -1248,8 +1248,8 @@ async function* answerMessage(
   const quizQuestion = quizAnswer && placement.module.quiz.find(item => item.id === quizAnswer.questionId)
   let teacherReplied = false
   let renderFailed = false
-  // Set when the Co-learner handed at least one passage to the Teacher this
-  // turn: a concept question with reading behind it, a first sign for a plan.
+  // Set when the Teacher retrieved at least one passage this turn: a concept
+  // question with reading behind it, a first sign for a plan.
   let retrieved = false
   if (analysisUnavailable && (!teacherVerdict?.move || teacherVerdict.decision === 'block')) {
     if (teacherSettled.status === 'rejected') logModelFailure('teacher propose', teacherSettled.reason)
@@ -1588,7 +1588,7 @@ function coLearnerDecisionRecorder(
   return async (verdict) => {
     const deciding = verdict.checks.at(-1)
     await decisions.append({
-      ...coLearnerTurnFields(studentId, turnId, placement, standing, learningPattern, options),
+      ...turnFields('co_learner', studentId, turnId, placement, standing, learningPattern, options),
       outcome: 'ruled',
       proposedMove: coLearnerProposal,
       verdict: verdict.decision,
@@ -1601,9 +1601,10 @@ function coLearnerDecisionRecorder(
   }
 }
 
-// The part of a Co-learner decision that is the same whether it ruled on an
-// analysis or wrote the Planning brief.
-function coLearnerTurnFields(
+// The part of a decision that is the same whether it ruled on an analysis, wrote
+// the Planning brief, or recorded the Teacher's research.
+function turnFields(
+  agent: 'teacher' | 'co_learner',
   studentId: string,
   turnId: string,
   placement: Placement,
@@ -1615,7 +1616,7 @@ function coLearnerTurnFields(
     time: new Date().toISOString(),
     studentId,
     turnId,
-    agent: 'co_learner' as const,
+    agent,
     proposedScope: placement.module.id,
     toolTrace: [],
     masteries: standing.masteries.map(item => ({ ...item })),
@@ -1690,7 +1691,7 @@ async function readingSuggestionFor(agents: Agents, context: TeacherContext, ret
   }
 }
 
-// Every retrieval is a Co-learner decision. It writes no evidence and changes no mastery.
+// Every retrieval is the Teacher's decision. It writes no evidence and changes no mastery.
 async function recordRetrieval(
   studentId: string,
   turnId: string,
@@ -1706,7 +1707,7 @@ async function recordRetrieval(
   const blocked = suggestion?.verdict === 'block'
   const reasonCode = suggestion?.reasonCode ?? (retrieval.passages.length ? 'NO_SUGGESTION' : 'NO_PASSAGE_ABOVE_THRESHOLD')
   await decisions.append({
-    ...coLearnerTurnFields(studentId, turnId, placement, standing, learningPattern, options),
+    ...turnFields('teacher', studentId, turnId, placement, standing, learningPattern, options),
     outcome: 'ruled',
     proposedMove: retrievalProposal,
     verdict: blocked ? 'block' : 'allow',

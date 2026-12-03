@@ -180,10 +180,13 @@ one.
 
 ## Research
 
-Research stays in `agents` (`research.ts`, with `researchDecision` and `researchOperation`) as the temporary
-exception in [ADR 0020](../../../adr/0020-co-learner-student-intelligence-and-teacher-research.md),
-because the standard RAG migration moves it. The Co-learner receives this turn's retrieved passages as Planning brief
-input; it does not search.
+Research is the Teacher's in model, voice and attribution: `agents/research.ts` decides, searches and rewrites
+on the Teacher's language model, and every new retrieval is a `teacher` decision with the move
+`retrieve_passages`, the rule `reading_suggestion_retrieved` and its `retrieval` record. Rows written before
+this change keep `co_learner` and still verify on the decision hash chain. The Co-learner receives this turn's
+retrieved passages as Planning brief input; it does not search and may not import passage search. The research
+operation stays in `agents` under [ADR 0020](../../../adr/0020-co-learner-student-intelligence-and-teacher-research.md)
+until the Standard RAG migration moves it.
 
 ## Verified imports
 

@@ -21,15 +21,28 @@ export interface FakeAgentScript<Context = TeacherContext> {
   fail?: 'propose' | 'render'
   // The passage the Teacher suggests reading after a reply from passages.
   reading?: { passageId: string } | null
+  // The queries the Teacher's rewriter returns when a question finds no passage.
+  // Absent, the research falls back to the rule-based rewrites.
+  rewrite?: string[]
 }
 
 export function createFakeAgents(
   script: FakeAgentScript<TeacherContext>,
-): Agents & { exchanges: AgentExchange[] } {
+): Agents & { exchanges: AgentExchange[], rewrites: { message: string, moduleName: string }[] } {
   const exchanges: AgentExchange[] = []
+  const rewrites: { message: string, moduleName: string }[] = []
 
   return {
     exchanges,
+    rewrites,
+    ...(script.rewrite
+      ? {
+          async rewriteQuery(message: string, moduleName: string) {
+            rewrites.push({ message, moduleName })
+            return script.rewrite!
+          },
+        }
+      : {}),
     teacher: {
       async propose(context) {
         const move = proposalFor(script, context)

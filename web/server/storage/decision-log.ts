@@ -48,7 +48,7 @@ export interface DecisionRecord {
   // The Planning brief a Co-learner decision wrote before a plan or a revision.
   // Absent on every other decision.
   brief?: PlanningBrief
-  // What a Co-learner retrieval read and handed on. Absent on every other decision.
+  // What a Teacher retrieval read and handed on. Absent on every other decision.
   retrieval?: RetrievalRecord
 }
 

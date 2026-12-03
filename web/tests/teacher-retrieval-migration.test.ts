@@ -29,17 +29,18 @@ it('stores a retrieval beside a decision, refuses one without its rounds, and ad
     }
     await db.exec(`insert into auth.users (id) values ('00000000-0000-4000-8000-000000000003');`)
 
-    const insert = (retrieval: string) => db.exec(`
+    const insert = (retrieval: string, agent = 'co_learner') => db.exec(`
       insert into public.decisions
         (recorded_at, student_id, course_id, turn_id, agent, proposed_move, verdict, ruled_move,
          rule_id, reason_code, masteries, unlocked_module_ids, verify_shield_on, retrieval)
-      select now(), id, 'intro_python', gen_random_uuid(), 'co_learner', 'retrieve_passages', 'allow', 'retrieve_passages',
+      select now(), id, 'intro_python', gen_random_uuid(), '${agent}', 'retrieve_passages', 'allow', 'retrieve_passages',
              'reading_suggestion_retrieved', 'PASSAGE_RETRIEVED', '[]', '[]', true, '${retrieval}'
       from public.students;
     `)
     await insert('{"classification":"needs_reading","rounds":[{"query":"print","passages":[{"id":"p:0","score":0.9}]}],"handed":["p:0"],"suggestion":null}')
-    const stored = await db.query<{ retrieval: { handed: string[] } }>('select retrieval from public.decisions')
-    expect(stored.rows[0]!.retrieval.handed).toEqual(['p:0'])
+    await insert('{"classification":"needs_reading","rounds":[{"query":"print","passages":[{"id":"p:1","score":0.9}]}],"handed":["p:1"],"suggestion":null}', 'teacher')
+    const stored = await db.query<{ agent: string, retrieval: { handed: string[] } }>('select agent, retrieval from public.decisions order by id')
+    expect(stored.rows.map(row => [row.agent, row.retrieval.handed])).toEqual([['co_learner', ['p:0']], ['teacher', ['p:1']]])
     await expect(insert('{"classification":"needs_reading"}')).rejects.toThrow()
 
     const columns = await db.query(`select 1 from information_schema.columns where table_name = 'messages' and column_name = 'reading_suggestion'`)
