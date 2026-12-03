@@ -1705,15 +1705,17 @@ function initialsOf(name: string): string {
         Notes
       </UButton>
     </div>
-    <StudySuggestionToast
-      v-if="workspace.studySuggestion && campus !== null"
-      :key="workspace.studySuggestion.key"
-      :suggestion="workspace.studySuggestion"
-      :busy="suggestionBusy"
-      :error="suggestionError"
-      @close="closeSuggestion(false)"
-      @follow="closeSuggestion(true)"
-    />
+    <Transition name="toast" mode="out-in">
+      <StudySuggestionToast
+        v-if="workspace.studySuggestion && campus !== null"
+        :key="workspace.studySuggestion.key"
+        :suggestion="workspace.studySuggestion"
+        :busy="suggestionBusy"
+        :error="suggestionError"
+        @close="closeSuggestion(false)"
+        @follow="closeSuggestion(true)"
+      />
+    </Transition>
     <button
       v-if="askButton"
       type="button"
