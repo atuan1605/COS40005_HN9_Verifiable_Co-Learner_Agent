@@ -15,38 +15,34 @@ function attemptsLabel(attempts: number): string {
 
 <template>
   <section
-    class="flex flex-col gap-3 border-t border-ink-200 pt-4 md:max-lg:w-64 md:max-lg:shrink-0 md:max-lg:border-t-0 md:max-lg:border-l md:max-lg:pt-0 md:max-lg:pl-4"
-    aria-label="Your progress"
+    class="flex flex-col gap-3 border-t border-ink-200 px-2.5 pt-4 md:max-lg:w-64 md:max-lg:shrink-0 md:max-lg:border-t-0 md:max-lg:border-l md:max-lg:pt-0 md:max-lg:pl-6"
+    aria-labelledby="progress-heading"
   >
-    <h3 class="text-[10px] font-semibold tracking-[0.4px] text-ink-400 uppercase lg:px-1">
-      Your progress
+    <h3 id="progress-heading" class="flex items-baseline justify-between gap-2 text-xs font-medium text-ink-500">
+      Exercises passed
+      <span class="tabular-nums">{{ progress.completedExercises.length }}</span>
     </h3>
-    <div class="flex flex-col gap-1.5 lg:px-1">
-      <h4 class="text-xs leading-4 font-semibold text-ink-800">
-        Exercises completed
-      </h4>
-      <p
-        v-if="progress.completedExercises.length === 0"
-        class="text-[11px] leading-4 text-ink-500"
+    <p
+      v-if="progress.completedExercises.length === 0"
+      class="text-xs/5 text-ink-500"
+    >
+      None yet. Pass an exercise and it appears here.
+    </p>
+    <ul
+      v-else
+      class="flex flex-col gap-2.5 md:max-lg:max-h-16 md:max-lg:overflow-y-auto"
+    >
+      <li
+        v-for="item in progress.completedExercises"
+        :key="`${item.moduleId}/${item.exerciseId}`"
+        class="flex items-start justify-between gap-3"
       >
-        None yet. Pass an exercise and it appears here.
-      </p>
-      <ul
-        v-else
-        class="flex flex-col gap-1"
-      >
-        <li
-          v-for="item in progress.completedExercises"
-          :key="`${item.moduleId}/${item.exerciseId}`"
-          class="flex items-start justify-between gap-2 text-[11px] leading-4"
-        >
-          <span class="min-w-0 text-ink-700">
-            {{ item.title }}
-            <span class="block text-ink-400">{{ item.moduleName }}</span>
-          </span>
-          <span class="shrink-0 font-mono text-[10px] text-ink-500 tabular-nums">{{ attemptsLabel(item.attempts) }}</span>
-        </li>
-      </ul>
-    </div>
+        <span class="min-w-0">
+          <span class="block text-sm text-ink-800">{{ item.title }}</span>
+          <span class="block truncate text-xs text-ink-500">{{ item.moduleName }}</span>
+        </span>
+        <span class="mt-0.5 shrink-0 text-xs text-ink-500 tabular-nums">{{ attemptsLabel(item.attempts) }}</span>
+      </li>
+    </ul>
   </section>
 </template>

@@ -24,7 +24,8 @@ export interface Box {
 
 export type SizeClass = 'wide' | 'compact'
 
-export type ConnectorKind = 'mastered' | 'current' | 'closed'
+// A line is named by the module it leads to: mastered lines are the path walked.
+export type ConnectorKind = 'mastered' | 'current' | 'open' | 'closed'
 
 export interface Connector {
   from: string
@@ -238,7 +239,7 @@ export function connectors(modules: readonly RoadmapModule[], boxes: Readonly<Re
     lines.push({
       from: from.id,
       to: to.id,
-      kind: to.current ? 'current' : to.state === 'closed' ? 'closed' : 'mastered',
+      kind: to.current ? 'current' : to.state,
       path: curve(centre(start), centre(end)),
     })
   }

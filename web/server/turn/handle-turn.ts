@@ -289,7 +289,7 @@ async function* turnBody(
     // Only the step the rules choose now can be dismissed, and only for the session student.
     const step = await studyStepFor(studentId, placement, standing, options)
     if (step && studySuggestionKey(step) === body.key) {
-      await options?.studySuggestions?.dismiss(studentId, step.identity, step.anchor)
+      await options?.studySuggestions?.dismiss(studentId, step.identity, step.anchor, options.now?.() ?? new Date())
     }
     yield { type: 'state', state: await redraw(studentId, placement, standing, store, quizStore, null, options) }
     return
@@ -1961,7 +1961,8 @@ async function studySuggestionFor(
 ): Promise<StudySuggestionView | null> {
   const step = await studyStepFor(studentId, placement, standing, options)
   if (!step) return null
-  return visibleStudySuggestion(step, await options?.studySuggestions?.dismissed(studentId) ?? new Map())
+  const dismissed = await options?.studySuggestions?.dismissed(studentId) ?? { anchors: new Map(), lastAt: null }
+  return visibleStudySuggestion(step, dismissed, options?.now?.() ?? new Date())
 }
 
 // The pattern's weak spots in plain words: for each module, how many mistakes

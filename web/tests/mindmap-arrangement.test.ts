@@ -205,6 +205,20 @@ describe('mindmap arrangement', () => {
     ])
   })
 
+  it('names a line by the module it leads to, so the walked path differs from the path ahead', () => {
+    const modules: RoadmapModule[] = [
+      { id: 'a', name: 'A', part: 'P', summary: '', state: 'mastered', current: false, mastery: 1 },
+      { id: 'b', name: 'B', part: 'P', summary: '', state: 'mastered', current: false, mastery: 0.9 },
+      { id: 'c', name: 'C', part: 'P', summary: '', state: 'open', current: true, mastery: 0.2 },
+      { id: 'd', name: 'D', part: 'P', summary: '', state: 'open', current: false, mastery: 0 },
+      { id: 'e', name: 'E', part: 'P', summary: '', state: 'closed', current: false, closedReason: 'Needs D.' },
+    ]
+    const box = { x: 0, y: 0, width: 10, height: 10 }
+    const boxes = Object.fromEntries(modules.map(module => [module.id, box]))
+
+    expect(connectors(modules, boxes).map(line => line.kind)).toEqual(['mastered', 'current', 'open', 'closed'])
+  })
+
   it('moves a card out from under a panel by the shortest route', () => {
     const canvas = { width: 800, height: 600 }
     const card = { x: 300, y: 140, width: 100, height: 80 }

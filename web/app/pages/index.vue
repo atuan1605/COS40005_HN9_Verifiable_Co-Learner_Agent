@@ -29,14 +29,6 @@ definePageMeta({
 
 const menuOpen = ref(false)
 
-async function signOut() {
-  menuOpen.value = false
-  await useNuxtApp().$supabase.auth.signOut()
-  portraitUrl.value = null
-  studyPanelWidths.value = initialStudyPanelWidths()
-  await navigateTo('/sign-in')
-}
-
 const route = useRoute()
 const rememberedLayout = useCookie<string | null>(workspaceLayoutCookie, workspaceLayoutCookieOptions)
 const layout = computed(() => resolveWorkspaceLayout(route.query.layout, rememberedLayout.value))
@@ -211,8 +203,8 @@ const selectedNoteId = ref('')
 const addingNote = ref(false)
 const noteError = ref('')
 const noteSaved = ref('')
-// The X on the mindmap panel folds it to a reopen button, so more canvas shows.
-const mindmapPanelOpen = ref(true)
+// The Notes panel floats over the map and starts folded to its button, so the map shows whole.
+const mindmapPanelOpen = ref(false)
 const reopenPanelButton = ref<{ $el: HTMLElement } | null>(null)
 const closePanelButton = ref<{ $el: HTMLElement } | null>(null)
 async function setMindmapPanelOpen(open: boolean) {
@@ -317,7 +309,7 @@ const panelHandles = computed(() => [
   { panel: 'roadmap' as const, label: 'Resize course roadmap', left: 'var(--roadmap-width)' },
   { panel: 'conversation' as const, label: 'Resize conversation', left: 'calc(100% - var(--conversation-width))' },
 ])
-const mindmapPanelChrome = 'lg:overflow-hidden lg:rounded-2xl lg:bg-paper lg:shadow-[0_0_0_1px_var(--color-ink-200),0px_12px_36px_-6px_rgba(15,23,42,0.12),0px_4px_12px_-2px_rgba(15,23,42,0.04)]'
+const mindmapPanelChrome = 'md:overflow-hidden md:rounded-2xl md:bg-paper md:shadow-[0_0_0_1px_var(--color-ink-200),0px_12px_36px_-6px_rgba(15,23,42,0.12),0px_4px_12px_-2px_rgba(15,23,42,0.04)]'
 const phonePanels = computed(() => layout.value === 'mindmap'
   ? [
       { id: 'roadmap' as const, name: 'Progress map', short: 'Map' },
@@ -355,7 +347,8 @@ function choosePanel(panel: (typeof phonePanels.value)[number]['id']) {
 // The Progress map has no tabs: its notes open as a sheet from the map.
 type PhoneTab = { key: string, name: string, short: string, icon: 'learn' | 'practice' | 'conversation', selected: boolean, choose: () => void }
 const phoneTabs = computed<PhoneTab[]>(() => {
-  const onWork = phonePanel.value === 'working'
+  // While the Syllabus fills the work panel, neither Learn nor Practice is the one shown.
+  const onWork = phonePanel.value === 'working' && !syllabusOpen.value
   const mode = (next: 'learn' | 'practice') => () => {
     syllabusOpen.value = false
     choosePanel('working')
@@ -382,6 +375,14 @@ async function openInLearn() {
 }
 
 const currentModuleName = computed(() => workspace.value?.workingArea.moduleName)
+
+// The phone top bar names what the work panel shows: the Syllabus, the module, or the layout.
+const phoneTitle = computed(() => {
+  const layoutName = workspaceLayouts.find(option => option.id === layout.value)?.name
+  if (layout.value !== 'study') return layoutName
+  if (syllabusOpen.value && phonePanel.value === 'working') return 'Syllabus'
+  return pendingModuleName.value || currentModuleName.value || layoutName
+})
 
 // On phones the course modules live in the menu drawer, and the top bar steps
 // to the previous or next module the student can open.
@@ -414,6 +415,8 @@ async function selectMindmapModule(moduleId: string) {
   if (moduleChangeBlocked.value) return
   selectError.value = ''
   selectedMindmapModuleId.value = moduleId
+  // The panel floats over the map, so opening it on a module costs no layout.
+  mindmapPanelOpen.value = true
   choosePanel('notes')
   await selectModule(moduleId)
 }
@@ -1339,10 +1342,8 @@ function initialsOf(name: string): string {
         class="flex min-h-11 min-w-0 flex-1 flex-col justify-center rounded-lg px-1 text-left hover:bg-ink-100"
         @click="menuOpen = true"
       >
-        <span class="block truncate text-[15px] leading-5 font-semibold text-highlighted">
-          {{ layout === 'study' && (pendingModuleName || currentModuleName) ? (pendingModuleName || currentModuleName) : workspaceLayouts.find(option => option.id === layout)?.name }}
-        </span>
-        <span class="block truncate text-xs leading-4 text-muted">{{ workspace.course }}</span>
+        <span class="block truncate text-base/5 font-semibold text-ink-900">{{ phoneTitle }}</span>
+        <span class="block truncate text-xs text-ink-500">{{ workspace.course }}</span>
       </button>
       <div v-if="layout === 'study'" class="-mr-2 flex shrink-0 items-center">
         <button
@@ -1383,8 +1384,8 @@ function initialsOf(name: string): string {
               v-for="option in workspaceLayouts"
               :key="option.id"
               :to="layoutTarget(option.id)"
-              class="flex min-h-10 flex-1 items-center justify-center rounded-md px-1 text-center text-[13px] leading-4"
-              :class="layout === option.id ? 'bg-paper font-medium text-ink-900 shadow-[0_0_0_1px_var(--color-ink-200)]' : 'text-ink-600 hover:bg-ink-100'"
+              class="flex min-h-10 flex-1 items-center justify-center rounded-md px-1 text-center text-sm"
+              :class="layout === option.id ? 'bg-paper font-medium text-ink-900 shadow-[0_1px_2px_rgba(15,23,42,0.08),0_0_0_1px_rgba(15,23,42,0.04)]' : 'text-ink-600 hover:bg-ink-100'"
               :aria-current="layout === option.id ? 'page' : undefined"
               @click="menuOpen = false"
             >{{ option.name }}</NuxtLink>
@@ -1411,7 +1412,7 @@ function initialsOf(name: string): string {
                 <li>
                   <button
                     type="button"
-                    class="flex min-h-12 w-full items-center gap-3 border-l-[3px] py-2 pr-4 pl-[13px] text-left"
+                    class="flex min-h-12 w-full items-center gap-3 border-l-4 py-2 pr-4 pl-3 text-left"
                     :class="[
                       module.current && !syllabusOpen ? 'border-brand-500 bg-brand-50' : 'border-transparent',
                       module.state === 'closed' ? 'cursor-not-allowed text-ink-400' : 'text-ink-800 hover:bg-ink-100',
@@ -1443,7 +1444,7 @@ function initialsOf(name: string): string {
             </ul>
           </div>
           <div class="flex items-center gap-3 border-t border-ink-200 px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
-            <NuxtLink to="/profile" class="flex min-h-11 min-w-0 flex-1 items-center gap-3 rounded-lg" @click="menuOpen = false">
+            <NuxtLink to="/profile" class="-mx-2 flex min-h-11 min-w-0 flex-1 items-center gap-3 rounded-lg px-2 hover:bg-ink-100" @click="menuOpen = false">
               <img
                 v-if="portraitUrl"
                 :src="portraitUrl"
@@ -1459,18 +1460,14 @@ function initialsOf(name: string): string {
                 <span class="block truncate text-sm font-medium text-ink-900">{{ workspace.displayName }}</span>
                 <span class="block text-xs text-muted">Your profile</span>
               </span>
+              <UIcon name="i-lucide-chevron-right" class="ml-auto size-4 shrink-0 text-ink-400" aria-hidden="true" />
             </NuxtLink>
-            <button
-              type="button"
-              class="min-h-11 shrink-0 rounded-lg px-3 text-sm font-medium text-ink-600 hover:bg-ink-100 hover:text-ink-900"
-              @click="signOut"
-            >Sign out</button>
           </div>
         </div>
       </template>
     </USlideover>
-    <header class="phone-safe-top hidden min-h-12 shrink-0 items-center justify-between gap-x-2 gap-y-1 border-b border-default bg-default px-6 md:grid md:h-12 md:grid-cols-[1fr_auto_1fr] md:gap-4">
-      <p class="flex shrink-0 items-center gap-3 text-sm font-semibold tracking-tight text-highlighted">
+    <header class="hidden h-14 shrink-0 grid-cols-[1fr_auto_1fr] items-center gap-4 border-b border-ink-200 bg-paper px-6 md:grid">
+      <p class="flex items-center gap-3 text-sm font-semibold text-ink-900">
         <img
           src="/swinburne-fpt-logo.webp"
           alt=""
@@ -1478,10 +1475,10 @@ function initialsOf(name: string): string {
           height="705"
           class="block h-8 w-auto shrink-0"
         >
-        <span class="max-md:sr-only">Verifiable Co-Learner</span>
+        Verifiable Co-Learner
       </p>
       <nav
-        class="flex items-center rounded-[6px] border border-ink-200/80 bg-ink-100 p-0.5"
+        class="flex items-center gap-1 rounded-lg bg-ink-100 p-1"
         aria-label="Workspace layout"
       >
         <NuxtLink
@@ -1493,41 +1490,34 @@ function initialsOf(name: string): string {
         >
           <a
             :href="href ?? undefined"
-            class="inline-flex min-h-11 min-w-11 items-center justify-center rounded-[4px] px-2.5 py-1 text-xs leading-4 md:inline md:min-h-0 md:min-w-0"
-            :class="layout === option.id ? 'bg-paper font-medium text-ink-900 shadow-[0px_1px_1px_rgba(0,0,0,0.05)]' : 'text-ink-500 hover:bg-paper/60 hover:text-ink-800'"
+            class="rounded-md px-3 py-1 text-sm"
+            :class="layout === option.id ? 'bg-paper font-medium text-ink-900 shadow-[0_1px_2px_rgba(15,23,42,0.08),0_0_0_1px_rgba(15,23,42,0.04)]' : 'text-ink-600 hover:bg-paper/60 hover:text-ink-900'"
             :aria-current="layout === option.id ? 'page' : undefined"
             @click="navigate"
           >{{ option.name }}</a>
         </NuxtLink>
       </nav>
-      <div class="flex shrink-0 items-center gap-2 md:gap-4 md:justify-self-end">
-        <div class="flex items-center gap-2 border-r border-ink-200 pr-2 md:pr-[13px]">
+      <div class="flex items-center justify-self-end">
+        <NuxtLink
+          to="/profile"
+          class="flex items-center gap-2 rounded-md py-1 pr-3 pl-1 text-sm font-medium text-ink-700 hover:bg-ink-100 hover:text-ink-900"
+        >
           <img
             v-if="portraitUrl"
             :src="portraitUrl"
             alt=""
-            class="size-6 shrink-0 rounded-full object-cover"
+            class="size-7 shrink-0 rounded-full object-cover"
             data-navbar-picture
           >
           <span
             v-else
-            class="flex size-6 shrink-0 items-center justify-center rounded-full bg-ink-200 text-[11px] font-medium leading-4 text-ink-700"
+            class="flex size-7 shrink-0 items-center justify-center rounded-full bg-ink-200 text-xs font-medium text-ink-700"
             aria-hidden="true"
             data-navbar-initials
           >{{ initialsOf(workspace.displayName) }}</span>
-          <NuxtLink to="/profile" class="text-xs font-medium leading-4 text-ink-700 underline-offset-2 hover:underline max-md:sr-only">{{ workspace.displayName }}</NuxtLink>
-          <span class="font-mono text-[10px] leading-4 tracking-[0.5px] text-ink-400 uppercase max-md:hidden">Student</span>
-        </div>
-        <UButton
-          type="button"
-          color="neutral"
-          variant="ghost"
-          size="xs"
-          class="min-h-11 min-w-11 px-2 text-xs font-medium text-ink-500 hover:bg-transparent hover:text-ink-900 md:min-h-0 md:min-w-0 md:px-0"
-          @click="signOut"
-        >
-          Sign out
-        </UButton>
+          {{ workspace.displayName }}
+          <UIcon name="i-lucide-chevron-right" class="size-4 text-ink-400" aria-hidden="true" />
+        </NuxtLink>
       </div>
     </header>
     <div
@@ -1581,8 +1571,7 @@ function initialsOf(name: string): string {
       class="min-h-0 min-w-0 flex-1"
       :class="layout === 'study'
         ? 'relative grid grid-cols-1 grid-rows-[minmax(0,1fr)] md:grid-cols-2 md:grid-rows-[auto_minmax(0,1fr)] lg:grid-cols-[var(--roadmap-width)_minmax(0,1fr)_var(--conversation-width)] lg:grid-rows-[minmax(0,1fr)]'
-        : ['relative grid grid-cols-1 grid-rows-[minmax(0,1fr)] overflow-hidden bg-ink-50 md:grid-cols-2 lg:block',
-           mindmapPanelOpen ? 'md:grid-rows-[minmax(17rem,45%)_minmax(0,1fr)]' : 'md:grid-rows-[minmax(0,1fr)]']"
+        : 'relative grid grid-cols-1 grid-rows-[minmax(0,1fr)] overflow-hidden bg-ink-50 md:block'"
       :style="{ '--roadmap-width': `${studyPanelWidths.roadmap}px`, '--conversation-width': `${studyPanelWidths.conversation}px` }"
     >
       <template v-if="layout === 'study'">
@@ -1621,6 +1610,7 @@ function initialsOf(name: string): string {
         :notes="canvasNotes"
         :note-links="noteToNoteLinks"
         :selected-note-id="selectedNoteId"
+        :panel-open="mindmapPanelOpen"
         @select-module="selectMindmapModule"
         @clear-selection="selectedMindmapModuleId = ''"
         @prefetch-module="prefetchModule"
@@ -1652,6 +1642,7 @@ function initialsOf(name: string): string {
           :description="workspace.courseDescription"
           :modules="workspace.courseRoadmap"
           :mastery-threshold="workspace.masteryThreshold"
+          @close="syllabusOpen = false"
         />
         <WorkingArea
           v-show="!syllabusOpen"
@@ -1691,7 +1682,7 @@ function initialsOf(name: string): string {
           mindmapPanelChrome,
           'z-10 min-h-0 min-w-0 flex-col gap-3 overflow-hidden bg-paper p-4',
           'max-md:absolute max-md:inset-x-0 max-md:bottom-0 max-md:h-[min(75%,36rem)] max-md:rounded-t-2xl max-md:border max-md:border-ink-200',
-          'md:col-span-2 md:row-start-2 lg:absolute lg:top-4 lg:right-4 lg:h-[40rem] lg:max-h-[calc(100%-2rem)] lg:w-[360px]',
+          'md:absolute md:top-4 md:right-4 md:max-h-[min(40rem,calc(100%-2rem))] md:w-[360px]',
           !mindmapPanelOpen ? 'hidden' : phonePanel === 'notes' ? 'flex' : 'max-md:hidden md:flex',
         ]"
       >

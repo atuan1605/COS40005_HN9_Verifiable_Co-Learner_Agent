@@ -6,6 +6,7 @@ import type { ActivityRow } from '../activity-recorder'
 import type { Course } from '../course'
 import { canonicalModuleId } from '../course'
 import type { StudySuggestionAction, StudySuggestionView } from '../../shared/turn'
+import type { StudySuggestionDismissals } from '../storage/study-suggestion-store'
 
 // A student's paste of at least this many characters is a pasted solution.
 const pastedSolutionCharacters = 40
@@ -34,10 +35,15 @@ export interface StudyStepInput {
   unlockedModuleIds: readonly string[]
 }
 
-// What the student is shown: the step, unless this episode of it was dismissed.
-// A dismissed step is not replaced by the next situation.
-export function visibleStudySuggestion(step: StudyStep | null, dismissed: ReadonlyMap<string, number>): StudySuggestionView | null {
-  if (!step || dismissed.get(step.identity) === step.anchor) return null
+// After the student closes any step, however it closed, no step is shown for this long:
+// the rules re-arm on ordinary actions, and a toast after each of them is too many.
+export const quietAfterDismissalMs = 15 * 60_000
+
+// What the student is shown: the step, unless this episode of it was dismissed or a
+// dismissal is still recent. A dismissed step is not replaced by the next situation.
+export function visibleStudySuggestion(step: StudyStep | null, dismissed: StudySuggestionDismissals, now: Date): StudySuggestionView | null {
+  if (!step || dismissed.anchors.get(step.identity) === step.anchor) return null
+  if (dismissed.lastAt && now.getTime() - dismissed.lastAt.getTime() < quietAfterDismissalMs) return null
   return { key: studySuggestionKey(step), sentence: step.sentence, button: step.button, action: step.action }
 }
 
