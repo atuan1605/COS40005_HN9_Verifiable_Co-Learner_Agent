@@ -305,3 +305,80 @@ input:-webkit-autofill:focus {
   box-shadow: inset 0 0 0 2px var(--color-brand-500), inset 0 0 0 1000px var(--color-paper);
   -webkit-text-fill-color: var(--color-ink-900);
 }
+
+/* ---- Administrator pages ----
+   One table look for every admin list: small caps headers on a tinted band that
+   stays put while the rows scroll, roomy cells, a soft row hover. */
+.admin-table { width: 100%; border-collapse: separate; border-spacing: 0; text-align: left; font-size: 0.8125rem; line-height: 1.25rem; color: var(--color-ink-800); }
+.admin-table thead th {
+  position: sticky; top: 0; z-index: 1;
+  padding: 0.625rem 0.875rem;
+  background: var(--color-ink-50);
+  border-bottom: 1px solid var(--color-ink-200);
+  font-size: 0.6875rem; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase;
+  color: var(--color-ink-500); white-space: nowrap;
+}
+.admin-table tbody td { padding: 0.875rem; border-bottom: 1px solid var(--color-ink-100); vertical-align: top; }
+.admin-table tbody tr:last-child td { border-bottom: 0; }
+.admin-table tbody tr { transition: background-color 120ms ease-out; }
+.admin-table tbody tr:hover { background: color-mix(in oklab, var(--color-brand-50) 55%, transparent); }
+.admin-table .num { font-family: var(--font-mono); font-size: 0.75rem; font-variant-numeric: tabular-nums; }
+
+/* A small status pill; its colour comes from the class beside it. */
+.admin-badge {
+  display: inline-flex; align-items: center; gap: 0.375rem;
+  padding: 0.125rem 0.5rem; border-radius: 9999px;
+  font-size: 0.75rem; font-weight: 500; line-height: 1.125rem; white-space: nowrap;
+}
+.admin-badge::before { content: ''; width: 0.375rem; height: 0.375rem; border-radius: 9999px; background: currentColor; }
+.admin-badge.plain::before { display: none; }
+
+/* A filter above an admin table: a small label over a select or search box. Phone sizes
+   keep a 44px target and 16px text so iOS does not zoom. */
+.admin-filter { display: flex; min-width: 0; flex-direction: column; gap: 0.375rem; font-size: 0.75rem; font-weight: 500; line-height: 1rem; color: var(--ui-text-muted); }
+.admin-filter :is(select, input) {
+  min-height: 2.75rem; width: 100%;
+  padding: 0.5625rem 0.8125rem; border: 1px solid var(--ui-border); border-radius: 0.375rem;
+  background: var(--color-paper); color: var(--color-ink-800);
+  font-size: 1rem; font-weight: 400; line-height: 1.5rem;
+}
+.admin-filter :is(select, input):focus-visible { outline: 2px solid var(--color-brand-500); outline-offset: -1px; }
+@media (min-width: 768px) {
+  .admin-filter :is(select, input) { min-height: 0; font-size: 0.875rem; line-height: 1.25rem; }
+}
+
+/* A module's mastery as one short bar in a row of bars. */
+.mastery-strip { display: flex; align-items: flex-end; gap: 2px; height: 1.75rem; }
+.mastery-strip > span { position: relative; width: 0.5rem; height: 100%; border-radius: 2px; background: var(--color-ink-100); overflow: hidden; }
+.mastery-strip > span > i { position: absolute; inset: auto 0 0 0; border-radius: 2px; background: var(--color-brand-300); }
+.mastery-strip > span[data-unlocked] > i { background: var(--color-brand-500); }
+.mastery-strip > span[data-mastered] > i { background: var(--color-emerald-500, #10b981); }
+
+/* The admin phone menu drops in under the bar; its links follow one by one. */
+.admin-menu-enter-active { transition: opacity 220ms cubic-bezier(0.16, 1, 0.3, 1), transform 220ms cubic-bezier(0.16, 1, 0.3, 1); }
+.admin-menu-leave-active { transition: opacity 140ms ease-in, transform 140ms ease-in; }
+.admin-menu-enter-from, .admin-menu-leave-to { opacity: 0; transform: translateY(-8px); }
+@keyframes admin-menu-item { from { opacity: 0; transform: translateY(-4px); } }
+.admin-menu-enter-active .admin-menu-item { animation: admin-menu-item 260ms cubic-bezier(0.16, 1, 0.3, 1) calc(var(--i, 0) * 30ms) both; }
+
+/* On phones a `.stack` admin table lays each row out as a card: a two-column grid
+   whose cells carry their column name from data-label. `.lead` cells skip the label,
+   `.wide` cells take the full row and `.end` cells sit at the right edge. The header
+   row stays for screen readers only. */
+@media (width < 48rem) {
+  .admin-table.stack, .admin-table.stack tbody { display: block; }
+  .admin-table.stack thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .admin-table.stack tbody tr {
+    display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 0.75rem 1rem;
+    padding: 1rem; border-bottom: 1px solid var(--color-ink-100);
+  }
+  .admin-table.stack tbody tr:last-child { border-bottom: 0; }
+  .admin-table.stack tbody td { display: block; padding: 0; border: 0; min-width: 0; }
+  .admin-table.stack tbody td[data-label]:not(.lead)::before {
+    content: attr(data-label); display: block; margin-bottom: 0.25rem;
+    font-size: 0.6875rem; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--color-ink-500);
+  }
+  .admin-table.stack tbody td.wide { grid-column: 1 / -1; }
+  .admin-table.stack tbody td.end { justify-self: end; text-align: right; }
+  .admin-table.stack tbody td.mobile-hidden { display: none; }
+}

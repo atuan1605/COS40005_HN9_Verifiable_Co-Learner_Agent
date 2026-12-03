@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import PageLoading from '~/components/PageLoading.vue'
 import AdminHeader from '~/components/admin/AdminHeader.vue'
+import TablePager from '~/components/admin/TablePager.vue'
+import { matchesSearch, usePager } from '~/admin/pager'
 import type { AdminPayload } from '~/admin/decisions'
 import type { StaffAccessEntry } from '#shared/staff-review'
 
@@ -22,6 +24,16 @@ function openedText(entry: StaffAccessEntry): string {
   return entry.opened === 'student_conversation' ? `Opened conversation: ${entry.moduleName}` : "A student's work"
 }
 const roleLabels: Record<string, string> = { administrator: 'Administrator', lecturer: 'Lecturer' }
+
+// The filters narrow the entries already read, as they change.
+const search = ref('')
+const role = ref<'' | StaffAccessEntry['actorRole']>('')
+const opened = ref<'' | StaffAccessEntry['opened']>('')
+const entries = computed(() => (data.value?.staffAccess ?? []).filter(entry =>
+  (!role.value || entry.actorRole === role.value)
+  && (!opened.value || entry.opened === opened.value)
+  && matchesSearch(search.value, [entry.actorEmail, entry.studentNumber, entry.moduleName])))
+const { page, pageSize, total, pageCount, pageRows: pageEntries } = usePager(entries, { pageSize: 20, resetOn: [search, role, opened] })
 </script>
 
 <template>
@@ -36,7 +48,7 @@ const roleLabels: Record<string, string> = { administrator: 'Administrator', lec
       </p>
       <section v-else-if="data" class="page-enter flex min-w-0 flex-col gap-4">
         <div class="flex flex-wrap items-baseline justify-between gap-3">
-          <h1 class="text-xl font-semibold tracking-tight text-highlighted">
+          <h1 class="text-2xl font-semibold tracking-tight text-highlighted">
             Staff access log
           </h1>
           <p class="text-sm text-muted">
@@ -46,45 +58,99 @@ const roleLabels: Record<string, string> = { administrator: 'Administrator', lec
         <p v-if="!data.staffAccess.length" class="text-sm text-muted">
           Nobody has opened a student's records yet.
         </p>
-        <div v-else class="overflow-x-auto rounded-lg border border-default bg-default shadow-xs">
-          <table class="w-full border-collapse text-left text-sm text-default">
-            <caption class="sr-only">
-              Openings of student records by staff
-            </caption>
-            <thead class="border-y border-default bg-muted text-xs text-muted">
-              <tr>
-                <th scope="col" class="px-3 py-2 font-medium">
-                  When (UTC)
-                </th>
-                <th scope="col" class="px-3 py-2 font-medium">
-                  Who
-                </th>
-                <th scope="col" class="px-3 py-2 font-medium">
-                  Student
-                </th>
-                <th scope="col" class="px-3 py-2 font-medium">
-                  Opened
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr v-for="entry in data.staffAccess" :key="entry.id" class="border-t border-default align-top">
-                <td class="px-3 py-3 whitespace-nowrap">
-                  <time :datetime="entry.time">{{ dateTime.format(new Date(entry.time)) }}</time>
-                </td>
-                <td class="px-3 py-3 [overflow-wrap:anywhere]">
-                  {{ entry.actorEmail }}
-                  <span class="text-xs text-muted">({{ roleLabels[entry.actorRole] }})</span>
-                </td>
-                <td class="px-3 py-3 font-mono whitespace-nowrap">
-                  {{ entry.studentNumber ?? 'Deleted student' }}
-                </td>
-                <td class="px-3 py-3">
-                  {{ openedText(entry) }}
-                </td>
-              </tr>
-            </tbody>
-          </table>
+        <div v-else class="overflow-hidden rounded-lg border border-default bg-default shadow-xs">
+          <div class="grid grid-cols-2 gap-3 border-b border-default p-4 md:flex md:items-end">
+            <label class="admin-filter col-span-2 md:w-80">
+              <span>Search</span>
+              <input
+                v-model="search"
+                type="search"
+                name="search"
+                autocomplete="off"
+                placeholder="Email, student number or module"
+              >
+            </label>
+            <label class="admin-filter md:w-44">
+              <span>Role</span>
+              <select v-model="role" name="role">
+                <option value="">
+                  All roles
+                </option>
+                <option value="lecturer">
+                  Lecturer
+                </option>
+                <option value="administrator">
+                  Administrator
+                </option>
+              </select>
+            </label>
+            <label class="admin-filter md:w-48">
+              <span>Opened</span>
+              <select v-model="opened" name="opened">
+                <option value="">
+                  Anything
+                </option>
+                <option value="student_review">
+                  A student's work
+                </option>
+                <option value="student_conversation">
+                  A conversation
+                </option>
+              </select>
+            </label>
+          </div>
+          <TablePager
+            v-model:page="page"
+            :page-size="pageSize"
+            :total="total"
+            :page-count="pageCount"
+            label="Access log pages"
+            :noun="['opening', 'openings']"
+            class="border-b border-default px-4 py-2"
+          />
+          <p v-if="!entries.length" class="px-4 py-12 text-center text-sm text-muted">
+            No openings match these filters.
+          </p>
+          <div v-else class="overflow-x-auto">
+            <table class="admin-table stack">
+              <caption class="sr-only">
+                Openings of student records by staff
+              </caption>
+              <thead>
+                <tr>
+                  <th scope="col">
+                    When (UTC)
+                  </th>
+                  <th scope="col">
+                    Who
+                  </th>
+                  <th scope="col">
+                    Student
+                  </th>
+                  <th scope="col">
+                    Opened
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr v-for="entry in pageEntries" :key="entry.id">
+                  <td class="lead whitespace-nowrap max-md:self-center max-md:text-xs max-md:text-muted" data-label="When (UTC)">
+                    <time :datetime="entry.time">{{ dateTime.format(new Date(entry.time)) }}</time>
+                  </td>
+                  <td class="wide [overflow-wrap:anywhere] max-md:order-1" data-label="Who">
+                    {{ entry.actorEmail }}
+                    <span class="admin-badge plain ml-1 bg-ink-100 text-ink-600">{{ roleLabels[entry.actorRole] }}</span>
+                  </td>
+                  <td class="lead end num whitespace-nowrap text-highlighted" data-label="Student">
+                    {{ entry.studentNumber ?? 'Deleted student' }}
+                  </td>
+                  <td class="wide max-md:order-2" data-label="Opened">
+                    {{ openedText(entry) }}
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
         </div>
       </section>
       <PageLoading v-else label="Opening the access log" />

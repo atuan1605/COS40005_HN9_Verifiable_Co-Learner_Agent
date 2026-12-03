@@ -152,7 +152,7 @@ function checkText(label: string, check: ConnectionCheck): string {
       <template v-else-if="data">
         <div class="page-enter grid divide-y divide-default overflow-hidden rounded-lg border border-default bg-default shadow-xs lg:grid-cols-2 lg:divide-x lg:divide-y-0">
         <section class="flex flex-col gap-2 p-4 md:p-8">
-          <h1 class="text-xl font-semibold tracking-tight text-highlighted">
+          <h1 class="text-2xl font-semibold tracking-tight text-highlighted">
             VerifyShield
           </h1>
           <label class="flex min-h-11 items-center gap-3 text-sm text-default">

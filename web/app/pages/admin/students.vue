@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import PageLoading from '~/components/PageLoading.vue'
 import AdminHeader from '~/components/admin/AdminHeader.vue'
+import TablePager from '~/components/admin/TablePager.vue'
+import { matchesSearch, usePager } from '~/admin/pager'
 import { messageFrom } from '~/admin/message'
 import { campuses, isCampus } from '#shared/campus'
 import { isStudentNumber, studentNumberRule } from '#shared/student-number'
@@ -26,6 +28,15 @@ const notice = ref('')
 const inputClass = 'min-h-11 rounded-sm px-[13px] py-[9px] text-base/6 md:min-h-0 md:text-sm/5'
 
 useHead({ title: 'Students' })
+
+// Search and campus narrow the list as they change; they read nothing new.
+const search = ref('')
+const campusFilter = ref<'' | 'none' | (typeof campuses)[number]>('')
+const students = computed(() => (data.value?.students ?? []).filter(student =>
+  (!campusFilter.value
+    || (campusFilter.value === 'none' ? student.campus === null : student.campus === campusFilter.value))
+  && matchesSearch(search.value, [student.displayName, student.studentNumber, student.email])))
+const { page, pageSize, total, pageCount, pageRows: pageStudents } = usePager(students, { resetOn: [search, campusFilter] })
 
 const refused = computed(() => error.value?.statusCode === 403)
 const unavailable = computed(() => Boolean(error.value) && !refused.value)
@@ -124,7 +135,7 @@ async function changeNumber(studentId: string) {
       <template v-else-if="data">
         <section class="page-enter flex min-w-0 flex-col gap-4">
           <div class="flex flex-wrap items-baseline justify-between gap-3">
-            <h1 class="text-xl font-semibold tracking-tight text-highlighted">
+            <h1 class="text-2xl font-semibold tracking-tight text-highlighted">
               Students
             </h1>
             <p class="text-sm text-muted">
@@ -145,41 +156,81 @@ async function changeNumber(studentId: string) {
           <p v-if="!data.students.length" class="text-sm text-muted">
             No students yet.
           </p>
-          <div v-else class="overflow-hidden rounded-lg border border-default bg-default shadow-xs">
-            <table class="w-full border-collapse text-left text-sm text-default">
+          <div v-else class="overflow-hidden rounded-xl border border-default bg-default shadow-xs">
+            <div class="flex flex-col gap-3 border-b border-default p-4 md:flex-row md:items-end">
+              <label class="admin-filter md:w-80">
+                <span>Search</span>
+                <input
+                  v-model="search"
+                  type="search"
+                  name="search"
+                  autocomplete="off"
+                  placeholder="Name, student number or email"
+                >
+              </label>
+              <label class="admin-filter md:w-48">
+                <span>Campus</span>
+                <select
+                  v-model="campusFilter"
+                  name="campus"
+                >
+                  <option value="">
+                    All campuses
+                  </option>
+                  <option v-for="campus in campuses" :key="campus" :value="campus">
+                    {{ campus }}
+                  </option>
+                  <option value="none">
+                    No campus yet
+                  </option>
+                </select>
+              </label>
+            </div>
+            <TablePager
+              v-model:page="page"
+              :page-size="pageSize"
+              :total="total"
+              :page-count="pageCount"
+              label="Students pages"
+              :noun="['student', 'students']"
+              class="border-b border-default px-4 py-2"
+            />
+            <p v-if="!students.length" class="px-4 py-12 text-center text-sm text-muted">
+              No students match these filters.
+            </p>
+            <table v-else class="admin-table stack">
               <caption class="sr-only">
                 Every student
               </caption>
-              <thead class="border-y border-default bg-muted text-xs text-muted">
+              <thead>
                 <tr>
-                  <th scope="col" class="px-3 py-2 font-medium">
+                  <th scope="col">
                     Name
                   </th>
-                  <th scope="col" class="px-3 py-2 font-medium">
+                  <th scope="col">
                     Student number
                   </th>
-                  <th scope="col" class="px-3 py-2 font-medium">
+                  <th scope="col">
                     Campus
                   </th>
-                  <th scope="col" class="hidden px-3 py-2 font-medium md:table-cell">
+                  <th scope="col" class="hidden md:table-cell">
                     Email
                   </th>
-                  <th scope="col" class="px-3 py-2 font-medium">
+                  <th scope="col">
                     New number
                   </th>
-                  <th scope="col" class="px-3 py-2 font-medium">
+                  <th scope="col">
                     Delete
                   </th>
                 </tr>
               </thead>
               <tbody>
                 <tr
-                  v-for="student in data.students"
+                  v-for="student in pageStudents"
                   :key="student.id"
-                  class="border-t border-default align-top"
                 >
-                  <td class="px-3 py-3">
-                    <p class="font-medium text-highlighted [overflow-wrap:anywhere]">
+                  <td class="lead max-md:order-[-2]" data-label="Name">
+                    <p class="font-medium text-highlighted [overflow-wrap:anywhere] max-md:text-base">
                       {{ student.displayName }}
                     </p>
                     <NuxtLink
@@ -193,15 +244,15 @@ async function changeNumber(studentId: string) {
                       {{ student.email }}
                     </p>
                   </td>
-                  <td class="px-3 py-3 font-mono whitespace-nowrap">
+                  <td class="num whitespace-nowrap text-highlighted" data-label="Student number">
                     {{ student.studentNumber }}
                   </td>
-                  <td class="px-3 py-3">
+                  <td data-label="Campus">
                     <select
                       :value="student.campus ?? ''"
                       :aria-label="`Campus for ${student.displayName}`"
                       :disabled="saving !== null"
-                      class="min-h-11 rounded-sm border border-default bg-default px-2 text-base/6 text-default md:min-h-0 md:py-[9px] md:text-sm/5"
+                      class="min-h-11 w-full rounded-sm border border-default bg-default px-2 text-base/6 md:w-auto text-default md:min-h-0 md:py-[9px] md:text-sm/5"
                       @change="changeCampus(student.id, ($event.target as HTMLSelectElement).value)"
                     >
                       <option v-if="student.campus === null" value="" disabled>
@@ -212,12 +263,12 @@ async function changeNumber(studentId: string) {
                       </option>
                     </select>
                   </td>
-                  <td class="hidden px-3 py-3 [overflow-wrap:anywhere] md:table-cell">
+                  <td class="hidden [overflow-wrap:anywhere] md:table-cell">
                     {{ student.email }}
                   </td>
-                  <td class="px-3 py-3">
+                  <td class="wide" data-label="New number">
                     <form
-                      class="flex flex-wrap items-center gap-2"
+                      class="flex items-center gap-2"
                       @submit.prevent="changeNumber(student.id)"
                     >
                       <UInput
@@ -243,7 +294,7 @@ async function changeNumber(studentId: string) {
                       </UButton>
                     </form>
                   </td>
-                  <td class="px-3 py-3">
+                  <td class="lead end max-md:order-[-1] max-md:-mt-2 max-md:-mr-2" data-label="Delete">
                     <div class="flex flex-wrap items-center gap-2">
                       <UButton
                         type="button"
@@ -284,6 +335,8 @@ async function changeNumber(studentId: string) {
         </section>
       </template>
       <PageLoading v-else label="Opening students" />
+
     </main>
   </div>
 </template>
+
