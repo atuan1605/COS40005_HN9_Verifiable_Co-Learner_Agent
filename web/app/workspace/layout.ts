@@ -1,5 +1,3 @@
-import type { PhoneStudyPanel } from './phone-panel'
-
 export const workspaceLayouts = [
   { id: 'study', name: 'Study' },
   { id: 'mindmap', name: 'Progress map' },
@@ -25,22 +23,6 @@ export function workspaceLayoutFrom(value: unknown): WorkspaceLayoutId | null {
 
 export function resolveWorkspaceLayout(requested: unknown, remembered: unknown): WorkspaceLayoutId {
   return workspaceLayoutFrom(requested) ?? workspaceLayoutFrom(remembered) ?? 'study'
-}
-
-// The phone top bar's first line names what the work panel shows (the Syllabus or the
-// module, else the course); its second line names the Workspace layout and opens the switcher.
-export function phoneTopBar(view: {
-  layout: WorkspaceLayoutId
-  syllabusOpen: boolean
-  phonePanel: PhoneStudyPanel
-  moduleName?: string
-  course: string
-}): { title: string, layoutName: string } {
-  const layoutName = workspaceLayouts.find(option => option.id === view.layout)?.name ?? 'Study'
-  const title = view.layout === 'study' && view.syllabusOpen && view.phonePanel === 'working'
-    ? 'Syllabus'
-    : view.moduleName || view.course
-  return { title, layoutName }
 }
 
 // In the study layout the course roadmap and conversation columns can be dragged
