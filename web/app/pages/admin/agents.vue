@@ -165,8 +165,8 @@ const agents = computed(() => {
                 <dd class="flex flex-col gap-1">
                   <span class="flex flex-wrap items-baseline gap-x-2">
                     <span
-                      class="text-2xl font-semibold tabular-nums"
-                      :class="tile.bad ? 'text-rose-700' : 'text-highlighted'"
+                      class="font-semibold tabular-nums"
+                      :class="[tile.label === 'Runs' ? 'text-3xl' : 'text-xl', tile.bad ? 'text-rose-700' : 'text-highlighted']"
                     >{{ tile.value }}</span>
                     <span
                       v-if="tile.rate"

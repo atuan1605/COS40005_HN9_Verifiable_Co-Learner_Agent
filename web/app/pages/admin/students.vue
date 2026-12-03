@@ -84,17 +84,20 @@ async function saveEdit() {
       await $fetch('/api/admin', { method: 'POST', body: { event: 'studentNumber', studentId: student.id, studentNumber } })
       changed.push('student number')
     }
-    await refresh()
-    notice.value = `${student.displayName}'s ${changed.join(' and ')} changed.`
-    savingEdit.value = false
-    await editDialog.value?.close()
   }
   catch (caught) {
-    // A campus saved before the number failed stays saved, so the list is read again.
-    if (changed.length) await refresh()
-    editError.value = messageFrom(caught, 'The change could not be saved.')
+    const reason = messageFrom(caught, 'The change could not be saved.')
+    // A campus saved before the number failed stays saved, so the dialog says so.
+    editError.value = changed.length ? `The campus was saved, but the student number was not: ${reason}` : reason
     savingEdit.value = false
+    if (changed.length) await refresh().catch(() => {})
+    return
   }
+  notice.value = `${student.displayName}'s ${changed.join(' and ')} changed.`
+  savingEdit.value = false
+  await editDialog.value?.close()
+  // Every change is saved by now; a failed read only leaves the list a step behind.
+  await refresh().catch(() => {})
 }
 
 const deleteDialog = ref<InstanceType<typeof AdminDialog> | null>(null)

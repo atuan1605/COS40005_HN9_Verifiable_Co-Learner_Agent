@@ -5,8 +5,6 @@
 const props = defineProps<{ tabs: readonly { id: T, label: string }[], label: string }>()
 const current = defineModel<T>({ required: true })
 
-const buttons = ref<HTMLButtonElement[]>([])
-
 function onKeydown(event: KeyboardEvent, index: number) {
   const count = props.tabs.length
   const next = {
@@ -17,8 +15,9 @@ function onKeydown(event: KeyboardEvent, index: number) {
   }[event.key]
   if (next === undefined) return
   event.preventDefault()
-  current.value = props.tabs[next]!.id
-  void nextTick(() => buttons.value[next]?.focus())
+  const id = props.tabs[next]!.id
+  current.value = id
+  void nextTick(() => document.getElementById(`${id}-tab`)?.focus())
 }
 </script>
 
@@ -32,7 +31,6 @@ function onKeydown(event: KeyboardEvent, index: number) {
       v-for="(item, index) in tabs"
       :id="`${item.id}-tab`"
       :key="item.id"
-      ref="buttons"
       type="button"
       role="tab"
       :aria-selected="current === item.id"

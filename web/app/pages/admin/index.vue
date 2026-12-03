@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import PageLoading from '~/components/PageLoading.vue'
 import BusySpinner from '~/components/BusySpinner.vue'
+import CopyIdButton from '~/components/admin/CopyIdButton.vue'
 import AdminLoadFailed from '~/components/admin/AdminLoadFailed.vue'
 import AdminPageTitle from '~/components/admin/AdminPageTitle.vue'
 import TablePager from '~/components/admin/TablePager.vue'
@@ -405,7 +406,7 @@ const tileBars = { allow: 'bg-emerald-500', downgrade: 'bg-amber-500', block: 'b
                 <span class="[overflow-wrap:anywhere]">{{ decision.ruleId }}</span>
                 <span
                   v-if="decision.reasonCode"
-                  class="rounded bg-ink-100 px-1.5 py-0.5 font-mono text-xs text-ink-700 [overflow-wrap:anywhere]"
+                  class="rounded-md bg-ink-100 px-1.5 py-0.5 font-mono text-xs text-ink-700 [overflow-wrap:anywhere]"
                 >{{ decision.reasonCode }}</span>
               </span>
               <span class="flex items-end justify-between gap-3">
@@ -494,17 +495,29 @@ const tileBars = { allow: 'bg-emerald-500', downgrade: 'bg-amber-500', block: 'b
                   </time>
                 </td>
                 <td>
+                  <span class="flex items-center gap-1">
                   <button
                     type="button"
-                    class="num block max-w-[12ch] truncate rounded-sm text-brand-700 underline decoration-brand-200 underline-offset-4 hover:decoration-current"
+                    class="num block max-w-[12ch] truncate rounded-md text-brand-700 underline decoration-brand-200 underline-offset-4 hover:decoration-current"
                     :title="`Show only ${decision.studentId}`"
                     :aria-label="`Show only the decisions of student ${decision.studentId}`"
                     @click="onlyStudent(decision.studentId)"
                   >{{ decision.studentId }}</button>
-                  <span
-                    class="num block max-w-[12ch] truncate text-muted"
-                    :title="decision.turnId"
-                  ><span class="sr-only">Turn </span>{{ decision.turnId }}</span>
+                    <CopyIdButton
+                      :value="decision.studentId"
+                      label="student ID"
+                    />
+                  </span>
+                  <span class="flex items-center gap-1">
+                    <span
+                      class="num block max-w-[12ch] truncate text-muted"
+                      :title="decision.turnId"
+                    ><span class="sr-only">Turn </span>{{ decision.turnId }}</span>
+                    <CopyIdButton
+                      :value="decision.turnId"
+                      label="turn ID"
+                    />
+                  </span>
                 </td>
                 <td>
                   <span
@@ -547,7 +560,7 @@ const tileBars = { allow: 'bg-emerald-500', downgrade: 'bg-amber-500', block: 'b
                     <span class="block text-highlighted [overflow-wrap:anywhere]">{{ decision.ruleId ?? '—' }}</span>
                     <span
                       v-if="decision.reasonCode"
-                      class="num mt-1 inline-block rounded bg-ink-100 px-1.5 py-0.5 text-xs text-ink-700 [overflow-wrap:anywhere]"
+                      class="num mt-1 inline-block rounded-md bg-ink-100 px-1.5 py-0.5 text-xs text-ink-700 [overflow-wrap:anywhere]"
                     >{{ decision.reasonCode }}</span>
                   </template>
                   <span
@@ -593,7 +606,6 @@ const tileBars = { allow: 'bg-emerald-500', downgrade: 'bg-amber-500', block: 'b
             </tbody>
           </table>
         </div>
-      </div>
         <p class="border-t border-default px-4 py-3 text-xs text-muted">
           Only the newest 100 decisions are read. To see older ones, filter by verdict or student ID.
         </p>

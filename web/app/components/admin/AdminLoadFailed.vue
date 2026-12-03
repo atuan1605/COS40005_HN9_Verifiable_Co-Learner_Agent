@@ -22,21 +22,21 @@ defineEmits<{ retry: [] }>()
       <NuxtLink
         v-if="refused"
         to="/sign-in"
-        class="inline-flex min-h-11 items-center rounded-md bg-accent px-4 text-sm font-medium text-on-accent hover:bg-accent-hover md:min-h-9"
+        class="admin-button primary"
       >
         Sign in
       </NuxtLink>
       <template v-else>
         <button
           type="button"
-          class="inline-flex min-h-11 items-center rounded-md bg-accent px-4 text-sm font-medium text-on-accent hover:bg-accent-hover md:min-h-9"
+          class="admin-button primary"
           @click="$emit('retry')"
         >
           Try again
         </button>
         <NuxtLink
           to="/admin"
-          class="inline-flex min-h-11 items-center rounded-md border border-default px-4 text-sm font-medium text-default hover:bg-elevated md:min-h-9"
+          class="admin-button secondary"
         >
           Go to Decisions
         </NuxtLink>

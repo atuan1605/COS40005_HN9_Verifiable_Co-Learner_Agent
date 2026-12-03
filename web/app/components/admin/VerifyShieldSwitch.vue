@@ -33,6 +33,9 @@ async function save(enabled: boolean) {
     await $fetch('/api/admin', { method: 'POST', body: { event: 'verifyShield', enabled } })
   }
   catch (caught) {
+    // The parent reads the setting again, but an unchanged prop fires no watch, so the
+    // switch goes back to what it showed before by itself.
+    shown.value = props.on
     switchError.value = messageFrom(caught, 'The setting could not be saved.')
   }
   finally {
@@ -41,9 +44,10 @@ async function save(enabled: boolean) {
   }
 }
 
+// A failed save keeps the dialog open with the reason, so it is not lost behind it.
 async function confirmOff() {
   await save(false)
-  await confirm.value?.close()
+  if (!switchError.value) await confirm.value?.close()
 }
 </script>
 
@@ -90,10 +94,18 @@ async function confirmOff() {
       ref="confirm"
       title="Turn the VerifyShield off?"
       :busy="switching"
+      @closed="switchError = ''"
     >
       <p class="text-sm text-default">
         From every student's next turn, every move an agent proposes is allowed, including closed modules
         and anything out of course. The decision log still records each one.
+      </p>
+      <p
+        v-if="switchError"
+        role="alert"
+        class="text-sm text-rose-700"
+      >
+        {{ switchError }}
       </p>
       <template #actions>
         <button
