@@ -1,6 +1,7 @@
 import { mistakeAnalysisSchema, type MistakeAnalysis } from '../../shared/mistake-analysis'
 import type { RuleCheck } from '../../shared/turn'
 import type { StoredSubmission } from '../storage/submission-store'
+import { namesQuizOption, solutionScreen } from './check-solution-disclosure'
 
 // The rules of the analysis check, in the order they apply. The last check made decides.
 export const analysisRuleIds = {
@@ -58,22 +59,9 @@ export function checkMistakeAnalysis(output: unknown, scope: {
   if (!parsed.success) return block(analysisRuleIds.schema, 'schema_invalid')
   checks.push({ ruleId: analysisRuleIds.schema, passed: true, reasonCode: 'schema_valid' })
 
-  const solutionLines = scope.referenceSolution.split(/\r?\n/)
-    .filter(line => !line.trim().startsWith('#'))
-  const solutionStatements = solutionLines.map(compactCode).filter(line => line.length >= 6)
-  const solutionFragments = solutionLines.flatMap((line) => {
-    const tokens = codeTokens(line)
-    return tokens.slice(0, -2).flatMap((_, index) => {
-      const fragment = tokens.slice(index, index + 3)
-      // Ignore windows of ordinary words. Operators, literals and Python
-      // brackets make a three-token sequence specific enough to check.
-      return fragment.some(token => /^["()[\]+*/%=<>-]/.test(token)) ? [fragment.join('\0')] : []
-    })
-  })
+  const disclosesSolution = solutionScreen(scope.referenceSolution)
   const mistakes = parsed.data.mistakes.filter((mistake) => {
     const text = mistake.observation.normalize('NFKC').replace(/\p{Cf}/gu, '')
-    const compact = compactCode(text)
-    const tokens = codeTokens(text)
     // Only one line of prose passes. Compare with known reference statements
     // as well as rejecting source fragments and markup in a diagnosis.
     return mistake.evidenceRef === evidence.id
@@ -81,8 +69,7 @@ export function checkMistakeAnalysis(output: unknown, scope: {
       && !/\b\w+\s*\(|^(?:def|import|from|return|raise)\s+\S/i.test(text)
       && !/\breturn\s+['"]/i.test(text)
       && (scope.quizAnswer === undefined || !revealsQuizAnswer(text, scope.quizAnswer))
-      && !solutionStatements.some(line => compact.includes(line))
-      && !tokens.slice(0, -2).some((_, index) => solutionFragments.includes(tokens.slice(index, index + 3).join('\0')))
+      && !disclosesSolution(text)
   })
   if (mistakes.length === 0) return block(analysisRuleIds.observations, 'no_observation_passed')
   if (mistakes.length < parsed.data.mistakes.length) {
@@ -109,18 +96,5 @@ function evidenceMatches(evidence: AnalysisScope['evidence'], scope: AnalysisSco
 }
 
 function revealsQuizAnswer(text: string, answer: { text: string, index: number }): boolean {
-  const normalized = text.toLowerCase()
-  const correct = answer.text.trim().toLowerCase()
-  const choice = 'abcd'[answer.index]
-  return (correct.length > 4 ? normalized.includes(correct) : normalized.split(/[^\p{L}\p{N}_]+/u).includes(correct))
-    || new RegExp(`\\b(?:answer|choice|option)\\s+${choice}\\b`, 'i').test(text)
-    || /\b(?:correct|right) (?:answer|choice|option)\b/i.test(text)
-}
-
-function compactCode(text: string): string {
-  return text.normalize('NFKC').replace(/[\s\p{Cf}]/gu, '').replaceAll("'", '"').toLowerCase()
-}
-
-function codeTokens(text: string): string[] {
-  return text.match(/"[^"\r\n]*"|'[^'\r\n]*'|\w+|\S/g)?.map(compactCode) ?? []
+  return namesQuizOption(text, answer) || /\b(?:correct|right) (?:answer|choice|option)\b/i.test(text)
 }

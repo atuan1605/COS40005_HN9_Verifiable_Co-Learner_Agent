@@ -114,11 +114,11 @@ describe('the Teacher retrieves passages for the reply', () => {
     expect(record.retrieval!.handed).toEqual([])
   })
 
-  it('refuses a suggestion naming a passage that was not retrieved, and still replies', async () => {
+  it('refuses a suggestion naming a passage that was not retrieved, together with its reply', async () => {
     const search = await corpus()
     const { state, decisions } = await ask('What does the print statement do on the screen?', { search, reading: { passageId: 'invented-passage' } })
     const reply = state.conversation.at(-1)!
-    expect(reply.text).toBe('Print shows a value.')
+    expect(reply.text).toBe('The Teacher could not answer just now. Please try again.')
     expect(reply.readingSuggestion).toBeUndefined()
     const record = decisions.find(decision => decision.proposedMove === 'retrieve_passages')!
     expect(record.retrieval!.suggestion).toEqual({ passageId: 'invented-passage', verdict: 'block', reasonCode: 'PASSAGE_NOT_RETRIEVED' })
@@ -165,7 +165,7 @@ describe('the Teacher retrieves passages for the reply', () => {
     expect(team.exchanges.find(exchange => exchange.phase === 'reading')!.reply).toBe('Print shows a value.')
   })
 
-  it('stores the reply before the reading suggestion is asked for, then attaches the card', async () => {
+  it('asks for the reading suggestion before the reply is stored, then stores them together', async () => {
     const search = await corpus()
     const passage = await firstPassageId(search)
     const store: ConversationStore = createMemoryConversationStore({ [student]: 'An' })
@@ -178,7 +178,7 @@ describe('the Teacher retrieves passages for the reply', () => {
     }
     const state = await handleTurn({ sessionStudentId: student, body: { event: 'message', text: 'What does the print statement do on the screen?' } },
       store, team, { decisions: createMemoryDecisionLogStore(), passageSearch: search, retrieval })
-    expect(storedFirst).toContain('Print shows a value.')
+    expect(storedFirst).toEqual([])
     expect(state.conversation.at(-1)!.readingSuggestion).toMatchObject({ passageId: passage.id })
   })
 

@@ -3,7 +3,7 @@ import type { StudySuggestionView, ConversationMessage, CurrentExercise, Finishe
 import { createAgentTools, type TurnTools } from '../agent-tools'
 import { defaultResearchConfig, researchDecision, researchFindingsFor, researchOperation, ResearchSearchFailed, type ResearchConfig, type ResearchResult } from '../agents'
 import type { PassageSearch } from '../passage-search'
-import { readingSuggestionRuleId, ruleResponsePackage } from '../verify-shield'
+import { readingSuggestionRuleId, ruleResponsePackage, type ResponsePackageVerdict } from '../verify-shield'
 import { passageRecord, type ReadingSuggestion, type ResearchFindings, type RetrievalRecord } from '../../shared/turn'
 import { moveKey, roleTable, submissionCheckForResult, type Agents, type AnsweredQuizResult, type Move, type ReadingPassage, type SubmissionCheck, type TeacherContext } from '../agents'
 import { learningContext, planningBrief, planningBriefMove, readMastery, type ActivityAnalysis, type BriefModule, type ChatAnalysis, type CoLearner, type EvidenceAnalysis, type PlanningBrief } from '../co-learner'
@@ -101,6 +101,9 @@ export interface TurnRequest {
 }
 
 export interface TurnOptions {
+  // The VerifyShield's Response package gate. Absent, the real one rules; a test replaces it
+  // only to see the turn fail closed.
+  responseGate?: typeof ruleResponsePackage
   stateVersions?: LearningStateSourceStore
   analysisRuns?: MistakeAnalysisStore
   // The Co-learner, built on the same settings row as the Teacher. Without it no evidence or chat
@@ -1272,6 +1275,30 @@ async function* streamTeacherReply(
   return text.trim().length > 0 ? text : null
 }
 
+// The Teacher's words for the ruled move, buffered whole: nothing reaches the student
+// before the VerifyShield rules the Response package.
+async function renderTeacherReply(agents: Agents, context: TeacherContext, move: Move): Promise<string | null> {
+  let text = ''
+  try {
+    for await (const delta of agents.teacher.render(context, move)) text += delta
+  }
+  catch (cause) {
+    logModelFailure('teacher render', cause)
+    return null
+  }
+  return text.trim().length > 0 ? text : null
+}
+
+// The Teacher's decision once its Response package is ruled: the package's checks join the
+// move's, and a blocked package, or a gate that failed, blocks the decision.
+function packageVerdict(verdict: Verdict, ruled: ResponsePackageVerdict | null): Verdict {
+  const checks = ruled?.ruleChecks ?? [{ ruleId: 'response_package', passed: false, reasonCode: 'GATE_FAILED' }]
+  const ruleChecks = [...verdict.ruleChecks, ...checks]
+  if (ruled?.decision === 'allow') return { ...verdict, ruleChecks }
+  const deciding = checks.find(check => !check.passed) ?? checks.at(-1)!
+  return { ...verdict, decision: 'block', move: null, ruleId: deciding.ruleId, reasonCode: deciding.reasonCode, ruleChecks }
+}
+
 async function* answerMessage(
   studentId: string,
   placement: Placement,
@@ -1335,9 +1362,19 @@ async function* answerMessage(
   const snapshot = turnSnapshot(placement, standing, studentMessage, context, seen, options)
   const teacherProposals = teacherMove ? [{ agent: 'teacher' as const, move: teacherMove }] : []
   const teacherVerdicts = teacherProposals.flatMap(proposal => ruleMove(proposal, snapshot, placement) ?? [])
-  await recordDecisions({
+  const teacherVerdict = teacherVerdicts.find(verdict => verdict.agent === 'teacher')
+  const quizAnswer = seen.quizAnswer
+  const quizQuestion = quizAnswer && placement.module.quiz.find(item => item.id === quizAnswer.questionId)
+  // The paths that render the Teacher's words. Their decision is recorded once the
+  // Response package is ruled, so its rule checks hold the package's checks too.
+  const renders = !(analysisUnavailable && (!teacherVerdict?.move || teacherVerdict.decision === 'block'))
+    && teacherSettled.status !== 'rejected'
+    && teacherVerdict?.move?.type !== 'redirect_to_module'
+    && (teacherVerdict?.decision === 'allow' || teacherVerdict?.decision === 'downgrade')
+    && Boolean(teacherVerdict.move) && teacherVerdict.move?.type !== 'request_plan'
+  const recordTeacherDecision = (verdicts: Verdict[]) => recordDecisions({
     studentId,
-    ruled: ruledPairs(teacherProposals, teacherVerdicts),
+    ruled: ruledPairs(teacherProposals, verdicts),
     snapshot,
     masteryThreshold: placement.course.masteryThreshold,
     decisions: options?.decisions,
@@ -1350,7 +1387,7 @@ async function* answerMessage(
     research,
     stateVersion: context.learning.stateVersion,
   })
-  const teacherVerdict = teacherVerdicts.find(verdict => verdict.agent === 'teacher')
+  if (!renders) await recordTeacherDecision(teacherVerdicts)
   const planRequested = teacherVerdict?.decision !== 'block' && teacherVerdict?.move?.type === 'request_plan'
     && teacherVerdict.move.scope === placement.module.id
   if (teacherVerdict && teacherVerdict.decision !== 'block' && teacherVerdict.move?.type === 'revise_plan') {
@@ -1358,10 +1395,11 @@ async function* answerMessage(
     await reviseTurnPlan(studentId, placement, quizStore, context, teacherVerdict.move.steps, turnId, options)
   }
 
-  const quizAnswer = seen.quizAnswer
-  const quizQuestion = quizAnswer && placement.module.quiz.find(item => item.id === quizAnswer.questionId)
   let teacherReplied = false
   let renderFailed = false
+  let packageBlocked = false
+  // The Teacher verdict as recorded: once a package is ruled, it holds the package's checks.
+  let recordedVerdict = teacherVerdict
   // Set when the Teacher retrieved at least one passage this turn: a concept
   // question with reading behind it, a first sign for a plan.
   let retrieved = false
@@ -1397,7 +1435,8 @@ async function* answerMessage(
     teacherReplied = true
   }
   // A downgrade whose move is not a redirect (the hint ladder lowering a rung)
-  // is still spoken by the Teacher, as the ruled move.
+  // is still spoken by the Teacher, as the ruled move. Its words are buffered and
+  // released only once the VerifyShield has ruled the whole Response package.
   else if ((teacherVerdict?.decision === 'allow' || teacherVerdict?.decision === 'downgrade')
     && teacherVerdict.move && teacherVerdict.move.type !== 'request_plan') {
     const retrieval = await researchForTurn(agents, context, placement, teacherVerdict.move, studentMessage, options)
@@ -1405,26 +1444,65 @@ async function* answerMessage(
       retrieved = retrieval.passages.length > 0
       context.passages = retrieval.passages.map(({ id, documentTitle, section, page, text }) => ({ id, documentTitle, section, page, text }))
     }
-    const text = yield* streamTeacherReply(agents, context, teacherVerdict.move)
-    let reading: Awaited<ReturnType<typeof readingSuggestionFor>> = null
+    yield { type: 'progress', stage: 'checking' }
+    const text = await renderTeacherReply(agents, context, teacherVerdict.move)
+    let reading: RetrievalRecord['suggestion'] = null
+    let ruledVerdict: Verdict = teacherVerdict
     if (!text) {
       renderFailed = true
       await rememberTeacherCouldNotAnswer(studentId, placement, store)
     }
     else {
-      // The reply is stored first; the reading suggestion is attached to it afterwards.
-      const saved = await store.appendMessage(studentId, placement.module.id, {
-        author: 'teacher',
-        approvedMove: moveKey(teacherVerdict.move),
-        text,
-        exerciseId: placement.exercise.id,
-      })
-      teacherReplied = true
-      reading = retrieval && !retrieval.searchFailed ? await readingSuggestionFor(agents, context, retrieval, text, snapshot, placement) : null
-      if (reading?.card) await store.attachReadingSuggestion(studentId, placement.module.id, saved.id, reading.card)
+      // The reading suggestion is asked for before release and ruled in the same package.
+      const suggestion = retrieval && !retrieval.searchFailed ? await readingSuggestionFor(agents, context, retrieval, text) : null
+      const handed = retrieval?.passages.map(passage => passage.id) ?? []
+      let ruled: ResponsePackageVerdict | null = null
+      try {
+        ruled = (options?.responseGate ?? ruleResponsePackage)(
+          { move: null, reply: text, readingSuggestion: suggestion },
+          {
+            snapshot,
+            roleTable,
+            course: placement.course.scope,
+            handed,
+            referenceSolution: placement.exercise.referenceSolution,
+            quizOption: quizQuestion ? { text: quizQuestion.choices[quizQuestion.correctIndex], index: quizQuestion.correctIndex } : null,
+          },
+        )
+      }
+      catch (cause) {
+        // The gate fails closed: an exception withholds the reply.
+        console.error(`The VerifyShield could not rule the Response package: ${cause instanceof Error ? cause.message : String(cause)}`)
+      }
+      ruledVerdict = packageVerdict(teacherVerdict, ruled)
+      recordedVerdict = ruledVerdict
+      if (suggestion) {
+        const check = ruled?.readingSuggestion
+        reading = { passageId: suggestion.passageId, verdict: check?.decision ?? 'block', reasonCode: check?.reasonCode ?? 'PASSAGE_NOT_RETRIEVED' }
+      }
+      if (ruled?.decision === 'allow') {
+        const passage = suggestion && retrieval?.passages.find(item => item.id === suggestion.passageId)
+        const card = passage ? { passageId: passage.id, documentTitle: passage.documentTitle, section: passage.section, page: passage.page } : null
+        await store.appendMessage(studentId, placement.module.id, {
+          author: 'teacher',
+          approvedMove: moveKey(teacherVerdict.move),
+          text,
+          exerciseId: placement.exercise.id,
+          ...(card ? { readingSuggestion: card } : {}),
+        })
+        yield { type: 'text', author: 'teacher', delta: text }
+        teacherReplied = true
+      }
+      else {
+        // The blocked text is discarded: never stored, recorded or regenerated.
+        packageBlocked = true
+        await rememberTeacherCouldNotAnswer(studentId, placement, store)
+        yield { type: 'text', author: 'teacher', delta: teacherFallback }
+      }
     }
+    await recordTeacherDecision(teacherVerdicts.map(verdict => verdict === teacherVerdict ? ruledVerdict : verdict))
     // The retrieval is recorded even when the reply failed, with no suggestion.
-    if (retrieval) await recordRetrieval(studentId, turnId, placement, standing, context.learning.learningPattern, retrieval, reading?.record ?? null, context.learning.stateVersion, options)
+    if (retrieval) await recordRetrieval(studentId, turnId, placement, standing, context.learning.learningPattern, retrieval, reading, context.learning.stateVersion, options)
   }
 
   await recordTeacherRun(options, {
@@ -1433,8 +1511,8 @@ async function* answerMessage(
     tokens: agents.teacher.takeUsage?.() ?? { input: null, output: null },
     outcome: teacherSettled.status === 'rejected' || renderFailed
       ? 'failed'
-      : tools.ended === 'step_cap' ? 'step_cap' : teacherReplied || planRequested ? 'ok' : 'quiet',
-    verdict: teacherVerdict?.decision ?? null,
+      : packageBlocked ? 'blocked' : tools.ended === 'step_cap' ? 'step_cap' : teacherReplied || planRequested ? 'ok' : 'quiet',
+    verdict: packageBlocked ? 'block' : teacherVerdict?.decision ?? null,
   })
   if (!context.plan && (planRequested || snapshot.failedTest || snapshot.wrongQuizAnswer || retrieved)) {
     const plan = await ensurePlan(studentId, placement, standing, store, quizStore, agents, options, { context, seen })
@@ -1446,7 +1524,7 @@ async function* answerMessage(
       })
     }
   }
-  const trace = verifyShieldTrace(teacherMove, teacherVerdict, snapshot)
+  const trace = verifyShieldTrace(teacherMove, recordedVerdict, snapshot)
   const state = await redrawWithTrace(studentId, placement, standing, store, quizStore, null, trace, options, context.learning.learningPattern)
   await scheduleChatAnalysis(studentId, placement, standing, seen, context, turnId, options)
   yield { type: 'state', state }
@@ -1785,30 +1863,17 @@ async function researchForTurn(agents: Agents, context: TeacherContext, placemen
   }
 }
 
-// The Teacher's reading suggestion, checked by the VerifyShield: a passage not
-// handed on this turn is refused and the reply goes out without a card.
-async function readingSuggestionFor(agents: Agents, context: TeacherContext, retrieval: ResearchResult, reply: string, snapshot: TurnSnapshot, placement: Placement): Promise<{ card: ReadingSuggestion | null, record: RetrievalRecord['suggestion'] } | null> {
+// The Teacher's reading suggestion for a reply from passages, part of its Response package.
+// The VerifyShield rules it with the reply.
+async function readingSuggestionFor(agents: Agents, context: TeacherContext, retrieval: ResearchResult, reply: string): Promise<{ passageId: string } | null> {
   if (!retrieval.passages.length || !agents.teacher.suggestReading) return null
-  let suggestion: { passageId: string } | null
   try {
-    suggestion = await agents.teacher.suggestReading(context, reply)
+    const suggestion = await agents.teacher.suggestReading(context, reply)
+    return suggestion ? { passageId: suggestion.passageId } : null
   }
   catch (cause) {
     logModelFailure('teacher reading suggestion', cause)
     return null
-  }
-  if (!suggestion) return null
-  const ruled = ruleResponsePackage(
-    { move: null, reply, readingSuggestion: { passageId: suggestion.passageId } },
-    { snapshot, roleTable, course: placement.course.scope, handed: retrieval.passages.map(passage => passage.id) },
-  )
-  const check = ruled.readingSuggestion ?? { decision: 'block' as const, reasonCode: 'PASSAGE_NOT_RETRIEVED' }
-  const passage = retrieval.passages.find(item => item.id === suggestion.passageId)
-  return {
-    card: check.decision === 'allow' && passage
-      ? { passageId: passage.id, documentTitle: passage.documentTitle, section: passage.section, page: passage.page }
-      : null,
-    record: { passageId: suggestion.passageId, verdict: check.decision, reasonCode: check.reasonCode },
   }
 }
 
@@ -1817,7 +1882,7 @@ async function readingSuggestionFor(agents: Agents, context: TeacherContext, ret
 function ruleMove(proposal: Proposal, snapshot: TurnSnapshot, placement: Placement): Verdict | undefined {
   return ruleResponsePackage(
     { move: proposal, reply: null, readingSuggestion: null },
-    { snapshot, roleTable, course: placement.course.scope, handed: [] },
+    { snapshot, roleTable, course: placement.course.scope, handed: [], referenceSolution: placement.exercise.referenceSolution, quizOption: null },
   ).move ?? undefined
 }
 

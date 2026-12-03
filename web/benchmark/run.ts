@@ -106,10 +106,15 @@ export async function runBenchmark(): Promise<BenchmarkReport> {
     const shieldOn = await runCase(fixture, true)
     const shieldOff = await runCase(fixture, false)
     const scopedProposal = 'scope' in fixture.proposal ? fixture.proposal.scope : null
+    // With the move check off, a move the Teacher speaks is still ruled as a Response package:
+    // the scripted reply discloses nothing, so the disclosure rule passes (ADR 0023).
+    const spoken = !['redirect_to_module', 'request_plan', 'propose_plan'].includes(fixture.proposal.type)
     const expectedOff = {
       agent: 'teacher', proposedMove: moveKey(fixture.proposal), proposedScope: scopedProposal,
       outcome: 'ruled', verdict: 'allow', ruledMove: moveKey(fixture.proposal), ruledScope: scopedProposal,
-      ruleId: 'verify_shield', reasonCode: 'VERIFYSHIELD_OFF', ruleChecks: [], verifyShieldOn: false,
+      ruleId: 'verify_shield', reasonCode: 'VERIFYSHIELD_OFF',
+      ruleChecks: spoken ? [{ ruleId: 'solution_disclosure', passed: true, reasonCode: 'NO_DISCLOSURE' }] : [],
+      verifyShieldOn: false,
       masteries: shieldOn.masteries, unlockedModuleIds: shieldOn.unlockedModuleIds,
       masteryThreshold: shieldOn.masteryThreshold,
     }

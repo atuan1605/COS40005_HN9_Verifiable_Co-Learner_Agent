@@ -56,7 +56,7 @@ flowchart LR
 
 | Export | Kind | What it is for |
 |---|---|---|
-| `ruleResponsePackage(package, gate)` | function | The one entry point the turn handler calls for the Teacher's output (ADR 0023). It rules a `ResponsePackage` (move, reply, reading suggestion; a part the turn has not reached is null) against a `ResponsePackageGate` (turn snapshot, role table, course scope, passages handed on) and returns one `ResponsePackageVerdict`: `allow` or `block`, the move's `Verdict`, the reading-suggestion check, and every rule check run, the move's first. The move check (`decide`) and the reading-suggestion check are its steps. The move is still ruled before rendering, as a package holding only the move; the reading suggestion is ruled as a package with the reply. Pure and deterministic. |
+| `ruleResponsePackage(package, gate)` | function | The one entry point the turn handler calls for the Teacher's output (ADR 0023). It rules a `ResponsePackage` (move, reply, reading suggestion; a part the turn has not reached is null) against a `ResponsePackageGate` (turn snapshot, role table, course scope, passages handed on, the current exercise's reference solution, the correct option of the current Quiz question or null) and returns one `ResponsePackageVerdict`: `allow` or `block`, the move's `Verdict`, the reading-suggestion check, and every rule check run, the move's first. The move check (`decide`), the `solution_disclosure` rule and the reading-suggestion check are its steps; rule checks come move first, then disclosure, then reading suggestion. The move is still ruled before rendering, as a package holding only the move; the reply and reading suggestion are ruled together as one package before release. The disclosure rule runs even when the move check is switched off. Pure and deterministic. |
 | `ResponsePackage`, `ResponsePackageGate`, `ResponsePackageVerdict` | types | The Teacher output contract version 2, pinned by `web/tests/response-package-contract.test-d.ts`. |
 | `decide(proposals, snapshot, roleTable, courseScope)` | function | The move check, a step of `ruleResponsePackage`; the turn handler no longer calls it directly. Pure: the same inputs always give the same verdicts. Every argument is required. |
 | `Proposal`, `Verdict`, `TurnSnapshot` | types | What goes into and comes out of `decide`. |
@@ -175,7 +175,11 @@ are erased and are permitted. Its own configuration interface remains internal t
 
 ## Notes
 
-- The move check rules on the proposal. A separate check rules on structured Mistake analysis. The turn streams the Teacher's rendering of an approved move.
+- The move check rules on the proposal. A separate check rules on structured Mistake analysis; it is the Co-learner's internal validation, not the final gate. The Teacher's rendered reply to a student message is ruled whole by `ruleResponsePackage` before release.
+
+## Solution disclosure
+
+`check-solution-disclosure.ts` exports `checkSolutionDisclosure(reply, referenceSolution, quizOption)`: rule `solution_disclosure` blocks a reply (`SOLUTION_DISCLOSED`, else `NO_DISCLOSURE`) that holds a reference-solution statement (comments skipped, whitespace and quote style ignored, statements under six characters skipped) or a three-token fragment of a solution line holding an operator, literal or bracket, or that names the current Quiz question's correct option by its text or letter. `solutionScreen` and `namesQuizOption` are the same screen `checkMistakeAnalysis` applies to observations. No model call.
 - ADR 0001 says the scope label comes from the language model and is ruled on here, with the keyword list as a backstop. That matches the code (rules 4 to 6).
 - The role table lives in [`agents`](06-agents.md) and `decide` receives it as an argument. `course` imports the `CourseScope` type from here; `verify-shield` imports nothing from `course`.
 
