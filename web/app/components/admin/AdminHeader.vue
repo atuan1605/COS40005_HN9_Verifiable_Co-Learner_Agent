@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import SignOutButton from '~/components/SignOutButton.vue'
 import { isLecturer } from '~/staff/landing'
 
 // The header both administrator pages share: the nav between Decisions and
@@ -23,7 +24,7 @@ onMounted(async () => {
   alsoLectures.value = await isLecturer(role)
 })
 
-const linkClass = 'inline-flex min-h-11 items-center rounded-md px-3 text-sm text-feature-muted transition-colors hover:bg-feature-line hover:text-on-feature md:min-h-9'
+const linkClass = 'inline-flex min-h-11 items-center rounded-md px-3 text-sm text-feature-muted transition-colors hover:bg-feature-line hover:text-on-feature focus-visible:outline-2 focus-visible:outline-feature-accent md:min-h-9'
 
 // Below lg the tabs fold into a full-screen menu behind a burger button.
 const menuOpen = ref(false)
@@ -42,10 +43,8 @@ onBeforeUnmount(() => {
   document.documentElement.style.overflow = ''
 })
 
-async function signOut() {
-  await useNuxtApp().$supabase.auth.signOut()
-  await navigateTo('/sign-in')
-}
+// The phone menu's own Sign out button uses the same sign-out as the header's icon.
+const signOut = useSignOut()
 </script>
 
 <template>
@@ -62,7 +61,7 @@ async function signOut() {
           >
         </span>
         <span class="truncate">Verifiable Co-Learner</span>
-        <span class="shrink-0 rounded-full bg-feature-line px-2 py-0.5 text-[0.625rem] font-semibold tracking-wider text-feature-accent uppercase">
+        <span class="shrink-0 rounded-full bg-feature-line px-2 py-0.5 text-xs font-semibold tracking-wide text-feature-accent uppercase">
           Admin
         </span>
       </p>
@@ -80,7 +79,7 @@ async function signOut() {
           v-for="item in pages"
           :key="item.to"
           :to="item.to"
-          class="relative inline-flex shrink-0 items-center px-3 text-sm font-medium whitespace-nowrap transition-colors after:absolute after:inset-x-3 after:bottom-0 after:h-0.5 after:rounded-t-full after:transition-colors"
+          class="relative inline-flex shrink-0 items-center px-3 text-sm font-medium whitespace-nowrap transition-colors after:absolute after:inset-x-3 after:bottom-0 after:h-0.5 after:rounded-t-full after:transition-colors focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-feature-accent"
           :class="route.path === item.to ? 'text-on-feature after:bg-feature-accent' : 'text-feature-muted after:bg-transparent hover:text-on-feature hover:after:bg-feature-line'"
           :aria-current="route.path === item.to ? 'page' : undefined"
         >
@@ -96,31 +95,7 @@ async function signOut() {
         >
           Lecturer page
         </NuxtLink>
-        <button
-          type="button"
-          class="group relative inline-flex size-9 items-center justify-center rounded-md text-feature-muted transition-colors hover:bg-feature-line hover:text-on-feature"
-          aria-label="Sign out"
-          @click="signOut"
-        >
-          <svg
-            viewBox="0 0 24 24"
-            class="size-[18px] transition-transform group-hover:translate-x-0.5"
-            fill="none"
-            stroke="currentColor"
-            stroke-width="2"
-            stroke-linecap="round"
-            stroke-linejoin="round"
-            aria-hidden="true"
-          >
-            <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
-            <path d="m16 17 5-5-5-5" />
-            <path d="M21 12H9" />
-          </svg>
-          <span
-            class="pointer-events-none absolute top-full right-0 mt-2 rounded-md bg-ink-950 px-2 py-1 text-xs whitespace-nowrap text-on-feature opacity-0 shadow-md transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100"
-            aria-hidden="true"
-          >Sign out</span>
-        </button>
+        <SignOutButton />
       </div>
 
       <button
@@ -199,20 +174,11 @@ async function signOut() {
             class="inline-flex min-h-12 items-center justify-center rounded-md bg-paper text-sm font-medium text-ink-900 transition-colors hover:bg-ink-100"
             @click="signOut"
           >
-            <svg
-              viewBox="0 0 24 24"
+            <UIcon
+              name="i-lucide-log-out"
               class="mr-2 size-[18px]"
-              fill="none"
-              stroke="currentColor"
-              stroke-width="2"
-              stroke-linecap="round"
-              stroke-linejoin="round"
               aria-hidden="true"
-            >
-              <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
-              <path d="m16 17 5-5-5-5" />
-              <path d="M21 12H9" />
-            </svg>
+            />
             Sign out
           </button>
         </div>

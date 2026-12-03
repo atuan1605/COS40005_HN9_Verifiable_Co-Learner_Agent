@@ -84,6 +84,9 @@ it('versions every scoped source, persists the version seen by the Teacher and p
           entries.map(([, value]) => value !== null && typeof value === 'object' ? JSON.stringify(value) : value))
         return new Response(null, { status: 201 })
       }
+      const idFilter = url.searchParams.get('id')
+      if (idFilter?.startsWith('eq.')) return json((await db.query('select * from public.decisions where id = $1', [idFilter.slice(3)])).rows)
+      if (idFilter?.startsWith('lt.')) return json((await db.query('select * from public.decisions where id < $1 order by id desc limit 1', [idFilter.slice(3)])).rows)
       const rows = await db.query('select * from public.decisions where student_id = $1 and course_id = $2 order by recorded_at desc, id desc',
         [url.searchParams.get('student_id')?.slice(3) ?? student, url.searchParams.get('course_id')!.slice(3)])
       return json(rows.rows)
@@ -133,9 +136,9 @@ it('versions every scoped source, persists the version seen by the Teacher and p
     expect(logged.filter(row => row.stateVersion).every(row => row.stateVersion === seen)).toBe(true)
     expect(logged.filter(row => !row.stateVersion)).toHaveLength(1)
     expect(await version()).not.toBe(seen)
-    expect(await decisions.chain!()).toBe('verified')
+    expect(await decisions.chain()).toEqual({ status: 'verified' })
     await db.exec(`update public.decisions set state_version = repeat('f', 64) where state_version is not null`)
-    expect(await decisions.chain!()).toBe('broken')
+    expect(await decisions.chain()).toMatchObject({ status: 'broken', reason: 'edited', decision: { stateVersion: 'f'.repeat(64) } })
   }
   finally {
     await db.close()

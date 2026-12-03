@@ -88,7 +88,7 @@ export interface AdminResponse {
   model: ModelSettingsView
   verifyShieldOn: boolean
   decisions: DecisionRecord[]
-  // The hash chain, and only whether it still holds. The broken row stays in the database command.
+  // The hash chain: verified, or the first decision that no longer matches, so the page can name it.
   chain: DecisionChain
   students: AdminStudent[]
   // The newest staff openings of a student's records; only the access log page asks for them.
@@ -189,7 +189,7 @@ export async function handleAdmin(request: AdminRequest): Promise<AdminResponse>
       request.verifyShield ? await request.verifyShield.read() : null,
     ),
     decisions: request.decisions ? await request.decisions.list(decisionQuery(request.body)) : [],
-    chain: request.decisions ? await request.decisions.chain() : 'verified',
+    chain: request.decisions ? await request.decisions.chain() : { status: 'verified' },
     // Only the page that shows each list asks for it; every other call pays no query.
     students: asksFor(request.body, 'students', 'studentNumber', 'campus', 'deleteStudent') && request.students
       ? await request.students.list()
