@@ -65,7 +65,7 @@ Acceptance evidence to add:
 - The benchmark gives the same verdicts before and after.
 - Capture the Spec 09 baseline before ticket 1.
 
-Grilling concluded (rounds 1 and 2). Awaiting approval before `/to-spec`.
+Grilling concluded (rounds 1 and 2). Spec published as #436 (`ready-for-agent`). Tickets not yet created.
 
 ## Design and implementation rules
 
