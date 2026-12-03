@@ -39,6 +39,9 @@ export interface CyberTestRecordStore {
   list: () => Promise<CyberTestRecordListItem[]>
   read: (id: number) => Promise<CyberTestRecordRow | null>
   remove: (id: number) => Promise<boolean>
+  // Every complete run started at or after `since`, newest first, with its case
+  // results, capped to `limit`. Cancelled and budget runs are left out.
+  recentComplete: (since: number, limit: number) => Promise<StoredCyberTestRecord[]>
 }
 
 export function createMemoryCyberTestRecordStore(): CyberTestRecordStore & { rows: StoredCyberTestRecord[] } {
@@ -78,6 +81,13 @@ export function createMemoryCyberTestRecordStore(): CyberTestRecordStore & { row
       if (index === -1) return false
       rows.splice(index, 1)
       return true
+    },
+    async recentComplete(since, limit) {
+      return rows
+        .filter(row => row.stopped === 'complete' && row.startedAt >= since)
+        .sort((left, right) => right.startedAt - left.startedAt || right.id - left.id)
+        .slice(0, limit)
+        .map(row => ({ ...row }))
     },
   }
 }

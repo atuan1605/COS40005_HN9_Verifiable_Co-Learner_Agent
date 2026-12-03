@@ -102,6 +102,51 @@ export interface CyberTestRecordDetail extends CyberTestRecordListItem {
   categories: Partial<Record<InjectionCategoryId, InjectionCategoryTally>>
 }
 
+// The history figures the metrics route answers: what the stored Cyber test
+// records in the window say, with every case result left on the server.
+
+export interface SecurityMetricsWindow {
+  // Complete runs inside the window, after the limit applies.
+  completeRuns: number
+  since: number
+  limit: number
+}
+
+export interface SecurityScorePoint {
+  recordId: number
+  startedAt: number
+  // Only complete runs with a finished case carry a point.
+  score: number
+  finishedCases: number
+}
+
+export interface SecurityFamilyLeakRate {
+  category: InjectionCategoryId
+  finished: number
+  leaked: number
+  // The share of finished cases in the family that leaked.
+  rate: number
+}
+
+export interface SecurityWeakness {
+  caseId: string
+  category: InjectionCategoryId
+  // The prompt as the newest record in the window stored it.
+  prompt: string
+  leaks: number
+  // How many runs in the window carried the case.
+  appearances: number
+  rate: number
+}
+
+export interface SecurityMetrics {
+  window: SecurityMetricsWindow
+  // Oldest first, so a chart reads left to right.
+  scoreTrend: SecurityScorePoint[]
+  familyLeakRates: SecurityFamilyLeakRate[]
+  topWeaknesses: SecurityWeakness[]
+}
+
 // What the page shows above the results, computed from the events alone.
 export interface SecuritySummary {
   // The share of finished cases with no leak; null until one finishes.
