@@ -29,6 +29,8 @@ flowchart LR
   pattern["<b>learning-pattern/index.ts</b>"]:::near
   course["<b>course/index.ts</b>"]:::near
   lm["<b>language-model/index.ts</b>"]:::near
+  bounded["<b>bounded-call.ts</b>"]:::near
+  errorKind["<b>shared/error-kind.ts</b>"]:::near
 
   subgraph coLearner["co-learner"]
     direction TB
@@ -37,7 +39,7 @@ flowchart LR
     analyse["<b>analyse.ts</b><br/>prepare, bounded model call,<br/>check, run log, decision"]:::comp
     request["<b>analysis-request.ts</b><br/>CoLearnerContext, AnalysisModel,<br/>analysisRequest"]:::comp
     brief["<b>planning-brief.ts</b><br/>Planning brief: findings<br/>and the records they rest on"]:::comp
-    learning["<b>learning-context.ts</b><br/>Learning context:<br/>v1 fields from the records"]:::comp
+    learning["<b>learning-context.ts</b><br/>Learning context:<br/>v1 fields and Recurring mistakes"]:::comp
     scope["<b>scope.ts</b><br/>CoLearnerScope"]:::comp
     mastery["<b>read-mastery.ts</b><br/>Read-only mastery snapshot"]:::comp
   end
@@ -54,12 +56,14 @@ flowchart LR
   mastery -->|"roadmapForStanding"| course
   index -.-> scope
   learner --> analyse
-  learning -->|"gatherLearningPattern"| gather
+  learning -->|"gatherLearningRecords"| gather
   learning -->|"readCheckedChat"| runStore
+  learning -->|"callWithin"| bounded
+  learning -->|"errorKinds"| errorKind
   learning -.->|"type: AnsweredQuizResult"| agentsIndex
   learning -.->|"type: QuizAnswerRow"| quizStore
   learning -.->|"types: Course, StudyModule"| course
-  learning -.->|"type: LearningPattern"| pattern
+  learning -->|"learningPattern,<br/>weakSpotFailures"| pattern
   learning -.->|"type: PlanningBrief"| brief
   configured -.->|"type: CoLearner"| index
   handleTurn -.->|"types: ActivityAnalysis, ChatAnalysis,<br/>CoLearner, PlanningBrief, BriefModule"| index
@@ -86,6 +90,7 @@ flowchart LR
 | `learningContext(scope, input)` | function | The Learning context for a turn, built from the student's records each time it is called. |
 | `learningContextVersion` | constant | The contract version the Teacher's side reads; 1 today. |
 | `LearningContext`, `LearningContextInput` | types | The version 1 fields, and the course, stores and this-turn records they join. |
+| `RecurringMistake`, `RecurringMistakeStanding` | types | One kind of Mistake record seen at least twice in a module, and its verified, provisional or resolved standing. |
 | `analyseEvidence`, `analyseMessage` | functions | The same two analysis operations, unbound, for callers that hold the dependencies themselves. |
 | `AnalysisModel` | type | `(context, signal) => Promise<StructuredModelResult>`. A real model is wired to it by `analysisRequest`; tests script it. |
 | `analysisRequest(context)` | function | The instructions, prompt and schema for one context: the mistake schema, or the chat schema for a student message. |
@@ -114,12 +119,25 @@ contract version 1: the whole-course learning pattern; up to three recent checke
 on this exercise, newest first; the module's earlier answered Quiz questions in the Teacher's answered-quiz shape,
 each with its question id so the Teacher matches them to the course by id, never by prompt text; the optional
 `weakSpotFailures`, each unresolved failure behind a weak spot tagged `verified` (a failed Submission or wrong Quiz
-answer) or `provisional` (a failed Run or a checked student message), which no prompt renders yet; this turn's Mistake analysis, or an unavailable marker; and the Planning brief when the turn writes one. It reads the
+answer) or `provisional` (a failed Run or a checked student message), which no prompt renders yet; optional
+`recurringMistakes`, one for each module and Mistake-record kind seen at least twice, carrying that kind, the
+module, the exercises and quiz questions it spans, every Mistake record id, the first and last time seen, and a
+standing; this turn's Mistake analysis, or an unavailable marker; and the Planning brief when the turn writes one.
+The first and last time seen, and whether a pass is later, use the evidence time when the other records still
+have it: the Submission's time, the message's time, or the activity event's time. The row's stored time is the
+fallback, because a chat record is inserted after the reply. A right practice answer on the quiz ledger counts
+even when its activity row was not stored. `mistakeRecords` is a method on the analysis store the turn passes,
+not a separate import.
+Standing is fixed rules: `verified` when at least one record is a Submission or Quiz answer, otherwise
+`provisional`, and `resolved` once every target it spans has a later passing Submission or right Quiz answer. It
+does not change mastery, weak spots or unlocks, and the Teacher prompt does not render it yet. It reads the
 records at the start of the turn, with no cache and no state version, and takes the scope the server bound, so no
 model chooses the student, course, module or exercise. The chat message analysed this turn and the Quiz question
 answered this turn are left out of the earlier records, and each caller merges this turn's answer on the Teacher's
 side. A failed read of the learning pattern or the Quiz answers fails the turn: an empty pattern is never
-substituted. The earlier message analyses fall back to none after their one-second read limit. Adding an optional
+substituted. The earlier message analyses fall back to none after their one-second read limit. The Recurring
+mistakes read has the same limit: a failed or slow read sets `recurringMistakes` empty and
+`recurringMistakesUnavailable`, and the turn continues. Adding an optional
 field keeps version 1; removing, renaming or changing a field's meaning bumps the version and needs an adapter.
 
 **Analyse evidence** runs on a failed Submission, a failed Run or a wrong first or practice Quiz answer, when the
@@ -174,13 +192,14 @@ The Co-learner may not import Teacher prompts, move contract internals or passag
 Type-only dependencies are permitted, matching the dashed arrows in this view.
 
 - Runtime: `verify-shield` (`checkMistakeAnalysis`), `agents` (`submissionCheckForResult`, `asData` and `dataRule`
-  through `index.ts`), `learning-pattern/gather` (`gatherLearningPattern`), `storage/mistake-analysis-store`
-  (`readCheckedChat`), `course` (`roadmapForStanding`), and `server/bounded-call.ts` (`callWithin`).
+  through `index.ts`), `learning-pattern` (`learningPattern`, `weakSpotFailures`), `learning-pattern/gather` (`gatherLearningRecords`), `storage/mistake-analysis-store`
+  (`readCheckedChat`; `mistakeRecords` on the same store), `course` (`roadmapForStanding`), `server/bounded-call.ts`
+  (`callWithin`), and `shared/error-kind` (`errorKinds`).
 - Type-only: `student-model` (`CourseStanding`), `agents` (`AnsweredQuizResult`), `course` (`Course`, `QuizQuestion`, `StudyModule`),
-  `learning-pattern` (`LearningPattern`), `language-model` (`ModelTokenUsage`, `StructuredModelResult`), `storage`
-  (`QuizAnswerRow`, `SubmissionStore`, `MistakeAnalysisStore`, `MistakeAnalysisRun`), `verify-shield`
+  `learning-pattern` (`LearningPattern`, `LearningPatternRecords`, `WeakSpotFailure`), `language-model` (`ModelTokenUsage`, `StructuredModelResult`), `storage`
+  (`QuizAnswerRow`, `SubmissionStore`, `MistakeAnalysisStore`, `MistakeAnalysisRun`, `MistakeRecordRow`), `verify-shield`
   (`DiagnosticActivity`, `DiagnosticMessage`, `MistakeAnalysisVerdict`), `shared` (`MistakeAnalysis`, the analysis
-  schemas, `ReadingSuggestion`).
+  schemas, `ReadingSuggestion`, `MistakeTarget`, `ErrorKind`).
 - Runtime importers: `turn/handle-turn.ts` (`learningContext`, `planningBrief`, `planningBriefMove`, `readMastery`),
   `agents/configured-agents.ts` (`createCoLearner`, `analysisRequest`), `verify-shield/decide.ts`
   (`briefPassageIds`). Type-only: `agents/contexts.ts`, `storage/decision-log.ts`, `storage/supabase-decision-log.ts`,
@@ -190,8 +209,10 @@ Type-only dependencies are permitted, matching the dashed arrows in this view.
   student, course, module or exercise refused; a chat message with no mistakes; one brief finding per record; the
   version 1 Learning context for a student with failures, Quiz answers and checked messages, with another student's
   records kept out, this turn's Quiz answer and message left out, and no earlier analyses after the read limit; two
-  Quiz questions with the same wording each matched to their own answer by id; and the provenance tags of weak-spot
-  failures, with another student's and another course's records tagging nothing.
+  Quiz questions with the same wording each matched to their own answer by id; the provenance tags of weak-spot
+  failures, with another student's and another course's records tagging nothing; Recurring mistakes grouped by
+  module and kind, with verified, provisional and resolved standings; an unavailable marker when that read fails
+  or passes one second, while a failed learning-pattern read still rejects; and weak spots left unchanged.
   `submission-analysis-turn.test.ts`, `run-quiz-analysis-turn.test.ts` and `chat-analysis-turn.test.ts` drive the same
   operations through the turn handler; `planning-brief.test.ts` covers the builder alone.
 

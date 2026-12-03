@@ -93,6 +93,9 @@ export interface LearningPatternRecords {
     moduleId: string
     questionId: string
     correct: boolean
+    // The latest practice answer, when the ledger has one. The pattern still counts the first
+    // answer; Recurring mistakes also treat a right retry as a later right answer.
+    retry?: { time: string, correct: boolean }
   }[]
   activity: readonly {
     id?: number
