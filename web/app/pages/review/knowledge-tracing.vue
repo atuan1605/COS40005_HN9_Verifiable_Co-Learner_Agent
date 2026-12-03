@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import PageLoading from '~/components/PageLoading.vue'
+import TraceActivity from '~/components/review/TraceActivity.vue'
 import type { KnowledgeTrace, KnowledgeTraceStep } from '#shared/staff-review'
 
 // The path is set here, not by the file name: a `[studentNumber]/` folder beside
@@ -23,6 +24,8 @@ const { data, error } = useFetch<KnowledgeTrace>('/api/staff/knowledge-tracing',
 const refused = computed(() => error.value?.statusCode === 403 || error.value?.statusCode === 401)
 const missing = computed(() => error.value?.statusCode === 404)
 const unavailable = computed(() => Boolean(error.value) && !refused.value && !missing.value)
+
+const conversationLink = `/review/${studentNumber}/conversations/${moduleId}`
 
 const percent = (value: number) => `${Math.round(value * 100)}%`
 // Times are in UTC, as on the review page, so the server and the browser draw the same text.
@@ -90,29 +93,41 @@ function reasonText(step: KnowledgeTraceStep): string {
         <p v-if="!data.steps.length" class="text-sm text-muted">
           No evidence in this module yet.
         </p>
-        <ol v-else class="flex flex-col divide-y divide-default rounded-lg border border-default bg-default text-sm shadow-xs" data-testid="tracing-steps">
-          <li
-            v-for="(step, index) in data.steps"
-            :key="index"
-            class="flex flex-col gap-1 p-3"
-            :class="step.firstMastered ? 'border-l-4 border-l-emerald-500' : ''"
-            :data-tag="step.tag"
-          >
-            <p class="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-              <span class="min-w-0 flex-1 text-default [overflow-wrap:anywhere]">{{ evidenceText(step) }}</span>
-              <time :datetime="step.time" class="font-mono text-xs text-ink-500">{{ when(step.time) }}</time>
-            </p>
-            <p class="flex flex-wrap items-center gap-x-3 gap-y-1">
-              <span class="font-mono text-xs text-ink-700">{{ percent(step.before) }} → {{ percent(step.after) }}</span>
-              <span class="rounded-full px-2 py-0.5 text-xs font-medium" :class="tagClass[step.tag]">{{ tagText[step.tag] }}</span>
-              <span v-if="step.firstMastered" class="rounded-full bg-emerald-50 px-2 py-0.5 text-xs font-medium text-emerald-700">First mastered here</span>
-              <span v-if="step.thresholdChanged" class="rounded-full bg-amber-50 px-2 py-0.5 text-xs font-medium text-amber-800">Threshold has changed since</span>
-            </p>
-            <p v-if="reasonText(step)" class="text-xs text-muted">
-              {{ reasonText(step) }}
-            </p>
-          </li>
-        </ol>
+        <template v-else>
+          <ol class="flex flex-col gap-2 text-sm" data-testid="tracing-steps">
+            <li v-for="(step, index) in data.steps" :key="index" class="flex flex-col gap-2">
+              <TraceActivity
+                :activity="step.activity"
+                :label="index === 0 ? 'Before this step' : 'Since the previous step'"
+                :conversation-link="conversationLink"
+              />
+              <div
+                class="flex flex-col gap-1 rounded-lg border border-default bg-default p-3 shadow-xs"
+                :class="step.firstMastered ? 'border-l-4 border-l-emerald-500' : ''"
+                :data-tag="step.tag"
+              >
+                <p class="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+                  <span class="min-w-0 flex-1 text-default [overflow-wrap:anywhere]">{{ evidenceText(step) }}</span>
+                  <time :datetime="step.time" class="font-mono text-xs text-ink-500">{{ when(step.time) }}</time>
+                </p>
+                <p class="flex flex-wrap items-center gap-x-3 gap-y-1">
+                  <span class="font-mono text-xs text-ink-700">{{ percent(step.before) }} → {{ percent(step.after) }}</span>
+                  <span class="rounded-full px-2 py-0.5 text-xs font-medium" :class="tagClass[step.tag]">{{ tagText[step.tag] }}</span>
+                  <span v-if="step.firstMastered" class="rounded-full bg-emerald-50 px-2 py-0.5 text-xs font-medium text-emerald-700">First mastered here</span>
+                  <span v-if="step.thresholdChanged" class="rounded-full bg-amber-50 px-2 py-0.5 text-xs font-medium text-amber-800">Threshold has changed since</span>
+                </p>
+                <p v-if="reasonText(step)" class="text-xs text-muted">
+                  {{ reasonText(step) }}
+                </p>
+              </div>
+            </li>
+          </ol>
+        </template>
+        <TraceActivity
+          :activity="data.trailingActivity"
+          :label="data.steps.length ? 'After the last step' : 'Activity in this module'"
+          :conversation-link="conversationLink"
+        />
       </template>
       <PageLoading v-else label="Opening Knowledge Tracing" />
     </main>

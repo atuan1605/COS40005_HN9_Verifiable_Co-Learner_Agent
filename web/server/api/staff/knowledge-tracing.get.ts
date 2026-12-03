@@ -1,5 +1,6 @@
 import { staffSessionEmail } from '../../auth/staff-session-email'
 import { handleKnowledgeTracing, StaffReviewError } from '../../staff-review'
+import { createSupabaseDecisionLogStore } from '../../storage/supabase-decision-log'
 import { createSupabaseCourseStore } from '../../storage/supabase-course-store'
 import { createSupabaseEvidenceStore } from '../../storage/supabase-evidence-store'
 import { createSupabaseStaffAccessLog } from '../../storage/supabase-staff-access-log'
@@ -20,6 +21,7 @@ export default defineEventHandler(async (event) => {
       accessLog: createSupabaseStaffAccessLog(connection),
       courses: createSupabaseCourseStore(connection),
       evidence: courseId => createSupabaseEvidenceStore({ ...connection, courseId }),
+      decisions: courseId => createSupabaseDecisionLogStore({ ...connection, courseId }),
     })
   }
   catch (error) {

@@ -219,6 +219,24 @@ export interface KnowledgeTraceStep {
   firstMastered: boolean
   // The course's mastery threshold in force at this step's time differs from today's (Course history).
   thresholdChanged: boolean
+  // What the student did in the module since the previous step (since the start for the first).
+  activity: KnowledgeTraceActivity
+}
+
+// The student's activity in one module over a stretch of time, from records already kept. It is
+// never evidence and never moves mastery. Messages are only counted: no text is copied.
+export interface KnowledgeTraceActivity {
+  // Finished Runs, oldest first.
+  runs: { exerciseId: string | null, outcome: string | null }[]
+  // The hint rungs the VerifyShield approved, from the Decision log, in the order reached.
+  hintRungs: number[]
+  materialsSeconds: number
+  // Pastes the Review signal counts as large.
+  largePastes: { exerciseId: string | null, characters: number }[]
+  // Checked Mistake analyses, oldest first.
+  mistakes: { errorKind: string, exerciseId: string | null, questionId: string | null }[]
+  // Messages in the module's conversation that kept a time.
+  messageCount: number
 }
 
 // Knowledge Tracing: how one module's mastery got where it is, worked out on opening from the
@@ -234,6 +252,8 @@ export interface KnowledgeTrace {
   prior: number
   // Oldest first; the last step's `after` is the module's mastery from evidence.
   steps: KnowledgeTraceStep[]
+  // What the student did in the module after the last step (everything, when there is no step).
+  trailingActivity: KnowledgeTraceActivity
 }
 
 export interface StaffAccessEntry {

@@ -9,6 +9,7 @@ import { pythonCourse } from '../server/course'
 import { createMemoryEvidenceStore, learningParameters, type EvidenceStore, type TimedObservation } from '../server/student-model'
 import { handleKnowledgeTracing, handleStaffConversation, handleStaffReview } from '../server/staff-review'
 import type { LearningPlan } from '../server/learning-plan'
+import { createMemoryDecisionLogStore, type DecisionRecord } from '../server/storage/decision-log'
 import type { ReviewEvent, ReviewMessage } from '../shared/staff-review'
 
 const adminEmails = 'owner@example.com'
@@ -760,6 +761,7 @@ describe('one module\'s Knowledge Tracing', () => {
     const result = handleKnowledgeTracing({
       email, adminEmails, lecturerEmails, studentNumber: 'SWB0001', moduleId,
       store: parts.store, accessLog: parts.accessLog, courses: createMemoryCourseStore([course]), evidence,
+      decisions: () => createMemoryDecisionLogStore(),
     })
     return { parts, reads, appended, result }
   }
@@ -829,6 +831,7 @@ describe('one module\'s Knowledge Tracing', () => {
       store: parts.store, courses: createMemoryCourseStore([course]),
       accessLog: { ...parts.accessLog, record: async () => { throw new Error('log down') } },
       evidence: () => { throw new Error('read before log') },
+      decisions: () => { throw new Error('read before log') },
     })
     await expect(failing).rejects.toThrow('log down')
   })
@@ -837,5 +840,87 @@ describe('one module\'s Knowledge Tracing', () => {
     const trace = await tracing('lecturer@example.com', 'getting_started').result
     expect(trace.steps.map(step => step.time)).not.toContain('2026-11-19T07:00:00Z')
     expect(trace.steps).toHaveLength(5)
+  })
+})
+
+describe('the activity between Knowledge Tracing steps', () => {
+  const exercise = pythonCourse.modules[0]!.exerciseIds[0]!
+  const course = { ...pythonCourse, masteryThreshold: 0.4 }
+  // Steps at 08:00, 08:01 and 08:03.
+  const evidence: TimedObservation[] = [
+    { moduleId: 'getting_started', kind: 'submission', exerciseId: exercise, allPassed: false, time: '2026-11-19T08:00:00Z' },
+    { moduleId: 'getting_started', kind: 'quiz_answer', questionId: 'q1', allPassed: true, time: '2026-11-19T08:01:00Z' },
+    { moduleId: 'getting_started', kind: 'submission', exerciseId: exercise, allPassed: true, time: '2026-11-19T08:03:00Z' },
+  ]
+  const activity: ReviewEvent[] = [
+    { id: 1, type: 'run_finished', time: '2026-11-19T07:59:00Z', payload: { exerciseId: exercise, outcome: 'error' } },
+    { id: 2, type: 'run_finished', time: '2026-11-19T08:00:30Z', payload: { exerciseId: 'elsewhere', moduleId: 'variables', outcome: 'ok' } },
+    { id: 3, type: 'pasted', time: '2026-11-19T08:02:00Z', payload: { exerciseId: exercise, characters: 300 } },
+    { id: 4, type: 'pasted', time: '2026-11-19T08:02:10Z', payload: { exerciseId: exercise, characters: 50 } },
+    // On the materials from 08:02:30 to 08:03:30: 30 seconds either side of the 08:03 step.
+    { id: 5, type: 'module_opened', time: '2026-11-19T08:02:30Z', payload: { moduleId: 'getting_started' } },
+    { id: 6, type: 'mode_switched', time: '2026-11-19T08:03:30Z', payload: { mode: 'practice' } },
+    { id: 7, type: 'run_finished', time: '2026-11-19T08:10:00Z', payload: { exerciseId: exercise, moduleId: 'getting_started', outcome: 'ok' } },
+  ]
+  const mistake: StoredMistakeRecord = {
+    id: 'mr1', source: 'submission', moduleId: 'getting_started', exerciseId: exercise, questionId: null,
+    errorKind: 'logic', observation: 'o', confidence: 'high', evidenceRef: 'x', recordedAt: '2026-11-19T08:00:05Z',
+  }
+  const message = (id: string, time: string | null): ReviewMessage => ({ id, sequence: 1, author: 'student', text: 'private words', exerciseId: exercise, time })
+
+  async function trace() {
+    const parts = setup({
+      activity: {
+        'an-id': activity,
+        'binh-id': [{ id: 99, type: 'run_finished', time: '2026-11-19T08:00:40Z', payload: { exerciseId: exercise, moduleId: 'getting_started', outcome: 'ok' } }],
+      },
+      mistakeRecords: { 'an-id': [mistake, { ...mistake, id: 'mr2', moduleId: 'variables' }] },
+      conversations: {
+        'an-id': [
+          { moduleId: 'getting_started', messages: [message('m1', '2026-11-19T08:00:10Z'), message('m2', '2026-11-19T08:00:20Z'), message('m3', null)] },
+          { moduleId: 'variables', messages: [message('m4', '2026-11-19T08:00:10Z')] },
+        ],
+      },
+    })
+    const decisions = createMemoryDecisionLogStore()
+    const decision = (studentId: string, moduleId: string, ruledMove: string, time: string) =>
+      decisions.append({ studentId, moduleId, ruledMove, time, turnId: time, agent: 'teacher', proposedMove: ruledMove, proposedScope: null, outcome: 'ruled', verdict: 'allow', ruledScope: null, ruleId: null, reasonCode: null, masteries: [], unlockedModuleIds: [], verifyShieldOn: true, masteryThreshold: 0.4 } as DecisionRecord)
+    await decision('an-id', 'getting_started', 'hint_level_2', '2026-11-19T08:00:40Z')
+    await decision('an-id', 'getting_started', 'explain', '2026-11-19T08:00:45Z')
+    await decision('an-id', 'variables', 'hint_level_1', '2026-11-19T08:00:50Z')
+    await decision('binh-id', 'getting_started', 'hint_level_3', '2026-11-19T08:00:50Z')
+    const reads: string[] = []
+    const result = await handleKnowledgeTracing({
+      email: 'lecturer@example.com', adminEmails, lecturerEmails, studentNumber: 'SWB0001', moduleId: 'getting_started',
+      store: parts.store, accessLog: parts.accessLog, courses: createMemoryCourseStore([course]),
+      evidence: () => ({ append: async () => {}, forStudent: async () => evidence }),
+      decisions: (courseId) => {
+        reads.push(`${courseId} after ${parts.accessLog.rows.length} log rows`)
+        return decisions
+      },
+    })
+    return { result, reads }
+  }
+
+  const empty = { runs: [], hintRungs: [], materialsSeconds: 0, largePastes: [], mistakes: [], messageCount: 0 }
+
+  it('puts each kind of activity under the first step after it, and the rest after the last step', async () => {
+    const { result } = await trace()
+    expect(result.steps.map(step => step.activity)).toEqual([
+      { ...empty, runs: [{ exerciseId: exercise, outcome: 'error' }] },
+      { ...empty, hintRungs: [2], mistakes: [{ errorKind: 'logic', exerciseId: exercise, questionId: null }], messageCount: 2 },
+      { ...empty, largePastes: [{ exerciseId: exercise, characters: 300 }], materialsSeconds: 30 },
+    ])
+    expect(result.trailingActivity).toEqual({ ...empty, runs: [{ exerciseId: exercise, outcome: 'ok' }], materialsSeconds: 30 })
+  })
+
+  it('counts messages without copying any of their text', async () => {
+    const { result } = await trace()
+    expect(JSON.stringify(result)).not.toContain('private words')
+  })
+
+  it('reads the Decision log for the course only after the opening is logged', async () => {
+    const { reads } = await trace()
+    expect(reads).toEqual(['intro_python after 1 log rows'])
   })
 })
