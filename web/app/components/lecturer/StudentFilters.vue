@@ -1,79 +1,94 @@
 <script setup lang="ts">
 import { campuses } from '#shared/campus'
 import type { LecturerCourse } from '#shared/lecturer'
-import { progressGroupRanges } from '~/lecturer/course-overview'
-import { isFiltering, noFilters, noModuleOpen, type StudentFilterValues } from '~/lecturer/student-filters'
+import { progressGroups, type ProgressGroupKey } from '~/lecturer/course-overview'
+import { isFiltering, noFilters, noModuleOpen, progressPieStudents, type StudentFilterValues } from '~/lecturer/student-filters'
 
-// The filter card at the top of the Overview and Insights tabs.
+// The filter bar of the Students and Insights tabs, which share one set of filters. The Course
+// progress groups are chips with a count each, worked out under the other filters, so a lecturer
+// sees how many students a chip leaves before choosing it.
 const props = defineProps<{ courses: LecturerCourse[] }>()
 const filters = defineModel<StudentFilterValues>({ required: true })
 
 const filtering = computed(() => isFiltering(filters.value))
+const activeCount = computed(() => Object.values(filters.value).filter(value => value !== '').length)
 // Every module any of the courses lists, once each.
 const modules = computed(() => [...new Map(props.courses.flatMap(course => course.modules).map(module => [module.id, module])).values()])
+const groups = computed(() => progressGroups(props.courses.flatMap(course =>
+  progressPieStudents(course.modules, course.students, filters.value))))
 
-function set(key: keyof StudentFilterValues, event: Event) {
-  filters.value = { ...filters.value, [key]: (event.target as HTMLInputElement | HTMLSelectElement).value }
+function set(key: keyof StudentFilterValues, value: string) {
+  filters.value = { ...filters.value, [key]: value }
 }
+
+function toggleGroup(key: ProgressGroupKey) {
+  set('group', filters.value.group === key ? '' : key)
+}
+
+const selectClass = 'min-h-11 w-full min-w-0 rounded-md border border-default bg-default pr-8 pl-3 text-base/6 text-default md:min-h-9 md:text-sm/5'
 </script>
 
 <template>
-  <div class="grid grid-cols-[minmax(0,1fr)] items-end gap-3 rounded-xl border border-default bg-default p-4 shadow-xs sm:grid-cols-[repeat(2,minmax(0,1fr))] lg:grid-cols-[repeat(4,minmax(0,1fr))_auto]" role="search" aria-label="Filter students">
-    <label class="flex flex-col gap-1.5 text-xs font-medium leading-4 text-default">
-      <span>Search students</span>
-      <input
-        :value="filters.search"
-        @input="set('search', $event)"
-        type="search"
-        autocomplete="off"
-        placeholder="Name or student number"
-        class="min-h-11 w-full min-w-0 rounded-sm border border-default bg-default px-3 text-base/6 font-normal text-default md:min-h-0 md:py-[9px] md:text-sm/5"
-      >
-    </label>
-    <label class="flex flex-col gap-1.5 text-xs font-medium leading-4 text-default">
-      <span>Campus</span>
-      <select
-        :value="filters.campus"
-        aria-label="Campus"
-        class="min-h-11 w-full min-w-0 rounded-sm border border-default bg-default px-3 text-base/6 font-normal text-default md:min-h-0 md:py-[9px] md:text-sm/5"
-        @change="set('campus', $event)"
-      >
+  <div class="flex flex-col gap-4 rounded-xl border border-default bg-default p-4 shadow-xs" role="search" aria-label="Filter students">
+    <div class="grid grid-cols-[minmax(0,1fr)] gap-3 sm:grid-cols-2 lg:grid-cols-[minmax(16rem,2fr)_minmax(0,1fr)_minmax(0,1fr)_auto]">
+      <label class="relative block sm:col-span-2 lg:col-span-1">
+        <span class="sr-only">Search students</span>
+        <UIcon name="i-lucide-search" class="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-ink-500" aria-hidden="true" />
+        <input
+          :value="filters.search"
+          type="search"
+          autocomplete="off"
+          placeholder="Search by name or student number"
+          class="min-h-11 w-full min-w-0 rounded-md border border-default bg-default pr-3 pl-9 text-base/6 text-default placeholder:text-ink-500 md:min-h-9 md:text-sm/5"
+          @input="set('search', ($event.target as HTMLInputElement).value)"
+        >
+      </label>
+      <select :value="filters.campus" aria-label="Campus" :class="selectClass" @change="set('campus', ($event.target as HTMLSelectElement).value)">
         <option value="">All campuses</option>
         <option v-for="item in campuses" :key="item" :value="item">{{ item }}</option>
       </select>
-    </label>
-    <label class="flex flex-col gap-1.5 text-xs font-medium leading-4 text-default">
-      <span>Course progress</span>
-      <select
-        :value="filters.group"
-        aria-label="Course progress"
-        class="min-h-11 w-full min-w-0 rounded-sm border border-default bg-default px-3 text-base/6 font-normal text-default md:min-h-0 md:py-[9px] md:text-sm/5"
-        @change="set('group', $event)"
-      >
-        <option value="">Any progress</option>
-        <option v-for="item in progressGroupRanges" :key="item.key" :value="item.key">{{ item.label }}</option>
-      </select>
-    </label>
-    <label class="flex flex-col gap-1.5 text-xs font-medium leading-4 text-default">
-      <span>Current module</span>
-      <select
-        :value="filters.moduleId"
-        aria-label="Current module"
-        class="min-h-11 w-full min-w-0 rounded-sm border border-default bg-default px-3 text-base/6 font-normal text-default md:min-h-0 md:py-[9px] md:text-sm/5"
-        @change="set('moduleId', $event)"
-      >
-        <option value="">Any module</option>
+      <select :value="filters.moduleId" aria-label="Current module" :class="selectClass" @change="set('moduleId', ($event.target as HTMLSelectElement).value)">
+        <option value="">Any current module</option>
         <option v-for="module in modules" :key="module.id" :value="module.id">{{ module.name }}</option>
         <option :value="noModuleOpen">No module open</option>
       </select>
-    </label>
-    <button
-      type="button"
-      class="min-h-11 rounded-sm border border-default px-4 text-sm font-medium text-highlighted hover:bg-ink-50 disabled:opacity-50 md:min-h-10"
-      :disabled="!filtering"
-      @click="filters = { ...noFilters }"
-    >
-      Clear filters
-    </button>
+      <button
+        type="button"
+        class="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-md px-3 text-sm font-medium text-ink-700 hover:bg-ink-50 hover:text-highlighted disabled:invisible max-lg:sm:col-span-2 md:min-h-9"
+        :disabled="!filtering"
+        @click="filters = { ...noFilters }"
+      >
+        <UIcon name="i-lucide-x" class="size-4" aria-hidden="true" />
+        Clear {{ activeCount === 1 ? 'filter' : `${activeCount} filters` }}
+      </button>
+    </div>
+
+    <div class="flex flex-wrap items-center gap-2" role="group" aria-label="Course progress">
+      <span class="mr-1 text-xs font-medium tracking-wide text-ink-500 uppercase">Progress</span>
+      <button
+        type="button"
+        class="inline-flex min-h-11 items-center gap-2 rounded-full border px-3 text-sm transition-colors md:min-h-8"
+        :class="filters.group === '' ? 'border-brand-500 bg-brand-50 font-medium text-brand-800' : 'border-default text-ink-700 hover:bg-ink-50'"
+        :aria-pressed="filters.group === ''"
+        @click="set('group', '')"
+      >
+        All
+      </button>
+      <button
+        v-for="group in groups"
+        :key="group.key"
+        type="button"
+        class="inline-flex min-h-11 items-center gap-2 rounded-full border px-3 text-sm transition-colors md:min-h-8"
+        :class="filters.group === group.key ? 'border-brand-500 bg-brand-50 font-medium text-brand-800' : 'border-default text-ink-700 hover:bg-ink-50'"
+        :aria-pressed="filters.group === group.key"
+        @click="toggleGroup(group.key)"
+      >
+        {{ group.label }}
+        <span
+          class="min-w-6 rounded-full px-1.5 text-center text-xs font-semibold tabular-nums"
+          :class="filters.group === group.key ? 'bg-brand-100 text-brand-800' : 'bg-ink-100 text-ink-700'"
+        >{{ group.count }}</span>
+      </button>
+    </div>
   </div>
 </template>
