@@ -220,29 +220,6 @@ main[data-layout] > header { view-transition-name: app-header; }
   animation: skeleton-sweep 1.6s ease-in-out infinite;
 }
 
-/* A short brand bar sliding along a track, beside "Opening <module>". */
-@keyframes loading-slide {
-  from { transform: translateX(-100%); }
-  to { transform: translateX(250%); }
-}
-.module-loading-bar {
-  position: relative;
-  overflow: hidden;
-  width: 2rem;
-  height: 3px;
-  border-radius: 9999px;
-  background: var(--color-brand-100);
-}
-.module-loading-bar::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  width: 40%;
-  border-radius: inherit;
-  background: var(--color-brand-500);
-  animation: loading-slide 1.1s cubic-bezier(0.65, 0, 0.35, 1) infinite;
-}
-
 @media (prefers-reduced-motion: reduce) {
   ::view-transition-group(*),
   ::view-transition-old(*),

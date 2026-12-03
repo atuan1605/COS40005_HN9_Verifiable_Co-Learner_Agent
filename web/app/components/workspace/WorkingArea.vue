@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import type { FinishedRun, LearningPlanView, PracticeTestResult, QuizSelection, RunOutput, WorkingAreaView } from '#shared/turn'
 import LearningPlanPanel from './LearningPlanPanel.vue'
+import LoadingShapes from '../LoadingShapes.vue'
 import MaterialBlocks from './MaterialBlocks.vue'
 import PracticePanel from './PracticePanel.vue'
 import QuizPanel from './QuizPanel.vue'
@@ -185,25 +186,11 @@ watch(() => props.mode, (mode) => {
         <div
           v-if="pendingName"
           key="loading"
-          class="mx-auto flex w-full max-w-[720px] flex-col gap-6 px-4 py-6 md:p-8"
+          class="mx-auto flex min-h-full w-full max-w-[720px] flex-col items-center justify-center px-4 py-6 md:p-8"
           role="status"
           aria-live="polite"
         >
-          <p class="flex items-center gap-2 text-xs leading-4 font-medium text-ink-500">
-            <span class="module-loading-bar" aria-hidden="true" />
-            Opening {{ pendingName }}
-          </p>
-          <div class="flex flex-col gap-2.5" aria-hidden="true">
-            <div class="skeleton h-5 w-2/5 rounded" />
-            <div class="skeleton h-3.5 w-full rounded" />
-            <div class="skeleton h-3.5 w-11/12 rounded" />
-            <div class="skeleton h-3.5 w-3/4 rounded" />
-          </div>
-          <div class="skeleton h-32 rounded-lg" aria-hidden="true" />
-          <div class="flex flex-col gap-2.5" aria-hidden="true">
-            <div class="skeleton h-3.5 w-full rounded" />
-            <div class="skeleton h-3.5 w-5/6 rounded" />
-          </div>
+          <LoadingShapes :label="`Opening ${pendingName}`" />
         </div>
 
         <div v-else :key="area.moduleId">

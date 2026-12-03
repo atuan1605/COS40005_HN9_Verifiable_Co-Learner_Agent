@@ -1,6 +1,11 @@
+<script setup lang="ts">
+import LoadingShapes from '../LoadingShapes.vue'
+</script>
+
 <template>
   <!-- The workspace's frame while /turn answers: its bar at once, then the course
-       menu, the working area and the conversation as skeletons in their places. -->
+       menu and the conversation as skeletons in their places, and the loaders
+       centred in the working area. -->
   <main
     class="flex h-dvh min-h-0 w-full flex-col overflow-hidden bg-elevated"
     role="status"
@@ -22,22 +27,8 @@
         <div class="skeleton h-4 w-1/2 rounded" />
         <div v-for="n in 6" :key="n" class="skeleton h-11 rounded-md" />
       </div>
-      <div class="flex min-w-0 flex-col gap-6 bg-paper px-4 py-6 md:p-8">
-        <p class="flex items-center gap-2 text-xs leading-4 font-medium text-ink-500">
-          <span class="module-loading-bar" aria-hidden="true" />
-          Opening your workspace
-        </p>
-        <div class="flex flex-col gap-2.5" aria-hidden="true">
-          <div class="skeleton h-5 w-2/5 rounded" />
-          <div class="skeleton h-3.5 w-full rounded" />
-          <div class="skeleton h-3.5 w-11/12 rounded" />
-          <div class="skeleton h-3.5 w-3/4 rounded" />
-        </div>
-        <div class="skeleton h-32 rounded-lg" aria-hidden="true" />
-        <div class="flex flex-col gap-2.5" aria-hidden="true">
-          <div class="skeleton h-3.5 w-full rounded" />
-          <div class="skeleton h-3.5 w-5/6 rounded" />
-        </div>
+      <div class="flex min-w-0 flex-col items-center justify-center bg-paper px-4 py-6 md:p-8">
+        <LoadingShapes label="Opening your workspace" />
       </div>
       <div class="hidden flex-col justify-end gap-3 border-l border-default bg-default p-4 md:flex" aria-hidden="true">
         <div class="skeleton h-14 w-4/5 rounded-lg" />
