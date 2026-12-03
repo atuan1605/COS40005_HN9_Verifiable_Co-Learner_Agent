@@ -1,5 +1,4 @@
 <script setup lang="ts">
-import BusySpinner from '../BusySpinner.vue'
 import type { RoadmapModule } from '#shared/turn'
 import { arrangementScale, avoid, connectors, readLegacyArrangement, defaultArrangement, fittedModuleWidth, fitView, mergeArrangement, placeCard, pointAt, sizeClassOf, spread, type Arrangement, type Box, type Connector, type Point, type Size } from '~/mindmap/arrangement'
 
@@ -19,7 +18,7 @@ const props = defineProps<{
   studentId: string
   masteryThreshold: number
   pendingModuleId?: string
-  // The module a select turn is opening, shown with a spinner.
+  // The module a select turn is opening, marked busy for assistive tech.
   selectingModuleId?: string
   saveError?: string
   positions?: readonly { moduleId: string, x: number, y: number }[]
@@ -973,10 +972,6 @@ onUnmounted(() => {
               v-if="module.current"
               class="rounded-full bg-brand-50 px-2 py-0.5 text-[10px] leading-[14px] font-semibold tracking-[0.3px] text-brand-700"
             >Current</span>
-            <BusySpinner
-              v-if="selectingModuleId === module.id"
-              class="text-brand-600"
-            />
           </span>
           <span
             class="mt-2.5 block text-pretty"

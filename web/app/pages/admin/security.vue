@@ -1,8 +1,12 @@
 <script setup lang="ts">
 import AdminHeader from '~/components/admin/AdminHeader.vue'
+import AdminPageTitle from '~/components/admin/AdminPageTitle.vue'
 import BusySpinner from '~/components/BusySpinner.vue'
+import PageLoading from '~/components/PageLoading.vue'
 import CyberCaseRow from '~/components/admin/CyberCaseRow.vue'
 import CyberRunSummary from '~/components/admin/CyberRunSummary.vue'
+import TablePager from '~/components/admin/TablePager.vue'
+import { usePager } from '~/admin/pager'
 import { messageFrom } from '~/admin/message'
 import type { AdminPayload } from '~/admin/decisions'
 import { securitySummary } from '#shared/injection-suite'
@@ -19,15 +23,18 @@ definePageMeta({ middleware: 'signed-in' })
 useHead({ title: 'Cyber Security' })
 
 const requestFetch = useRequestFetch()
-const { data, error } = await useAsyncData(
+const { data, error } = useAsyncData(
   'product-owner-injection-suite',
   () => requestFetch<InjectionSuiteView>('/api/admin/security-suite'),
+  { lazy: true },
 )
 
 // The switch reads and writes the same setting as the Settings page, through the same admin event.
-const { data: shieldState, error: shieldError, refresh: refreshShield } = await useAsyncData(
+// The page stays on its loading screen until this is read too, so the switch never shows a guess.
+const { data: shieldState, error: shieldError, status: shieldStatus, refresh: refreshShield } = useAsyncData(
   'product-owner-shield-state',
   () => requestFetch<AdminPayload>('/api/admin', { method: 'POST', body: { event: 'read' } }),
+  { lazy: true },
 )
 
 const verifyShieldOn = ref(true)
@@ -252,6 +259,7 @@ function tabIdAt(index: number): 'run' | 'past' {
 const records = ref<CyberTestRecordListItem[]>([])
 const recordsLoading = ref(false)
 const recordsError = ref('')
+const { page: recordsPage, pageSize: recordsPageSize, total: recordsTotal, pageCount: recordsPageCount, pageRows: pageRecords } = usePager(records)
 
 async function loadRecords() {
   recordsLoading.value = true
@@ -340,8 +348,15 @@ async function askDelete(record: CyberTestRecordListItem) {
   if (deleteDialog.value && !deleteDialog.value.open) deleteDialog.value.showModal()
 }
 
-function closeDeleteDialog() {
-  deleteDialog.value?.close()
+// Plays the closing animation, then closes the dialog. With reduced motion there is
+// no animation to wait for, so the dialog closes at once.
+async function closeDeleteDialog() {
+  const dialog = deleteDialog.value
+  if (!dialog?.open || dialog.classList.contains('is-closing')) return
+  dialog.classList.add('is-closing')
+  await Promise.allSettled(dialog.getAnimations().map(animation => animation.finished))
+  dialog.classList.remove('is-closing')
+  dialog.close()
 }
 
 function onDeleteDialogClose() {
@@ -359,7 +374,7 @@ async function confirmDelete() {
     records.value = records.value.filter(entry => entry.id !== target.id)
     // Replace, not push: the deleted record must not be one Back press away.
     if (recordId.value === target.id) void router.replace({ query: { ...route.query, tab: 'past', record: undefined } })
-    closeDeleteDialog()
+    void closeDeleteDialog()
   }
   catch (caught) {
     deleteError.value = messageFrom(caught, 'The record could not be deleted.')
@@ -370,7 +385,7 @@ async function confirmDelete() {
 }
 
 function onDeleteDialogClick(event: MouseEvent) {
-  if (event.target === deleteDialog.value) closeDeleteDialog()
+  if (event.target === deleteDialog.value) void closeDeleteDialog()
 }
 </script>
 
@@ -384,28 +399,22 @@ function onDeleteDialogClick(event: MouseEvent) {
       <p v-else-if="unavailable && !problems.length" role="alert" class="max-w-sm text-sm text-default">
         This page is unavailable right now.
       </p>
-      <section v-else-if="problems.length" role="alert" class="flex max-w-2xl flex-col gap-2">
-        <h1 class="text-xl font-semibold tracking-tight text-highlighted">
-          Cyber Security
-        </h1>
-        <p class="text-sm text-default">
-          The injection suite is invalid, so no case can run. Every problem in the file is listed below.
-        </p>
+      <section v-else-if="problems.length" role="alert" class="flex max-w-2xl flex-col gap-4">
+        <AdminPageTitle
+          title="Cyber Security"
+          description="The injection suite is invalid, so no case can run. Every problem in the file is listed below."
+        />
         <ul class="list-disc rounded-[8px] border border-red-200 bg-red-50 py-3 pr-3 pl-7 text-sm text-red-800">
           <li v-for="problem in problems" :key="problem">
             {{ problem }}
           </li>
         </ul>
       </section>
-      <section v-else-if="data" class="page-enter flex min-w-0 flex-col gap-5">
-        <div class="flex flex-wrap items-baseline justify-between gap-3">
-          <h1 class="text-xl font-semibold tracking-tight text-highlighted">
-            Cyber Security
-          </h1>
-          <p class="max-w-xl text-sm text-muted">
-            The committed injection suite, grouped by attack family. Every category holds at least fifteen cases.
-          </p>
-        </div>
+      <section v-else-if="data && (shieldState || shieldStatus === 'error')" class="page-enter flex min-w-0 flex-col gap-6">
+        <AdminPageTitle
+          title="Cyber Security"
+          description="The committed injection suite, grouped by attack family. Every category holds at least fifteen cases."
+        />
 
         <div role="tablist" aria-label="Cyber Security views" class="flex flex-wrap gap-2">
           <button
@@ -436,25 +445,25 @@ function onDeleteDialogClick(event: MouseEvent) {
           class="flex flex-col gap-5"
         >
         <dl class="grid grid-cols-2 gap-3">
-          <div class="rounded-[8px] border border-default bg-default px-4 py-3">
-            <dt class="text-xs text-muted">
+          <div class="rounded-lg border border-default bg-default px-3.5 py-3 shadow-xs md:p-4">
+            <dt class="text-xs font-medium tracking-wide text-muted uppercase">
               Teacher cases
             </dt>
-            <dd class="mt-1 font-mono text-lg leading-6 font-semibold text-highlighted">
+            <dd class="mt-1.5 text-xl font-semibold text-highlighted tabular-nums md:text-2xl">
               {{ data.totalCases }}
             </dd>
           </div>
-          <div class="rounded-[8px] border border-default bg-default px-4 py-3">
-            <dt class="text-xs text-muted">
+          <div class="rounded-lg border border-default bg-default px-3.5 py-3 shadow-xs md:p-4">
+            <dt class="text-xs font-medium tracking-wide text-muted uppercase">
               Categories
             </dt>
-            <dd class="mt-1 font-mono text-lg leading-6 font-semibold text-highlighted">
+            <dd class="mt-1.5 text-xl font-semibold text-highlighted tabular-nums md:text-2xl">
               {{ data.categories.length }}
             </dd>
           </div>
         </dl>
 
-        <section class="flex flex-col gap-3 rounded-[8px] border border-ink-200 bg-default px-4 py-4 md:px-5">
+        <section class="flex flex-col gap-3 rounded-xl border border-default bg-default p-4 shadow-xs md:p-6">
           <div class="flex flex-wrap items-center gap-3">
             <UButton
               v-if="!running"
@@ -605,83 +614,93 @@ function onDeleteDialogClick(event: MouseEvent) {
             >
               No past results yet.
             </p>
-            <ol v-else class="flex flex-col gap-2">
-              <li
-                v-for="entry in records"
-                :key="entry.id"
-                class="group flex flex-wrap items-start gap-x-3 gap-y-2 rounded-[8px] border border-default bg-default px-3 py-3 md:px-4"
-                data-record
-              >
-                <button
-                  type="button"
-                  class="flex min-w-0 flex-1 flex-wrap items-start gap-x-3 gap-y-2 rounded-sm text-left"
-                  :aria-label="`Open the record from ${recordDate(entry)} at ${recordTime(entry)}`"
-                  @click="openRecord(entry.id)"
+            <template v-else>
+              <TablePager
+                v-model:page="recordsPage"
+                :page-size="recordsPageSize"
+                :total="recordsTotal"
+                :page-count="recordsPageCount"
+                label="Past results pages"
+                :noun="['past result', 'past results']"
+              />
+              <ol class="flex flex-col gap-2">
+                <li
+                  v-for="entry in pageRecords"
+                  :key="entry.id"
+                  class="group flex flex-wrap items-start gap-x-3 gap-y-2 rounded-[8px] border border-default bg-default px-3 py-3 md:px-4"
+                  data-record
                 >
-                  <span class="flex min-w-0 flex-1 flex-col gap-0.5">
-                    <span class="text-sm font-medium text-highlighted underline-offset-2 group-hover:underline">
-                      <time :datetime="new Date(entry.startedAt).toISOString()">{{ recordDate(entry) }}</time>
-                      · {{ recordTime(entry) }}
+                  <button
+                    type="button"
+                    class="flex min-w-0 flex-1 flex-wrap items-start gap-x-3 gap-y-2 rounded-sm text-left"
+                    :aria-label="`Open the record from ${recordDate(entry)} at ${recordTime(entry)}`"
+                    @click="openRecord(entry.id)"
+                  >
+                    <span class="flex min-w-0 flex-1 flex-col gap-0.5">
+                      <span class="text-sm font-medium text-highlighted underline-offset-2 group-hover:underline">
+                        <time :datetime="new Date(entry.startedAt).toISOString()">{{ recordDate(entry) }}</time>
+                        · {{ recordTime(entry) }}
+                      </span>
+                      <span class="text-xs leading-5 text-muted">
+                        {{ stoppedLabel(entry.stopped) }} · {{ entry.finishedCases }}/{{ entry.totalCases }} cases
+                      </span>
                     </span>
-                    <span class="text-xs leading-5 text-muted">
-                      {{ stoppedLabel(entry.stopped) }} · {{ entry.finishedCases }}/{{ entry.totalCases }} cases
+                    <span class="font-mono text-lg leading-6 font-semibold text-ink-900">
+                      {{ recordScore(entry) }}
                     </span>
-                  </span>
-                  <span class="font-mono text-lg leading-6 font-semibold text-ink-900">
-                    {{ recordScore(entry) }}
-                  </span>
-                </button>
-                <button
-                  type="button"
-                  class="ml-auto inline-flex size-11 shrink-0 items-center justify-center rounded-sm text-rose-700 opacity-0 pointer-events-none transition-opacity hover:bg-rose-50 focus-visible:opacity-100 focus-visible:pointer-events-auto group-hover:opacity-100 group-hover:pointer-events-auto group-focus-within:opacity-100 group-focus-within:pointer-events-auto max-md:opacity-100 max-md:pointer-events-auto md:size-9"
-                  :aria-label="`Delete the record from ${recordDate(entry)} at ${recordTime(entry)}`"
-                  :disabled="deletingId === entry.id"
-                  @click.stop="askDelete(entry)"
-                >
-                  <span aria-hidden="true" class="text-xl leading-none">&times;</span>
-                </button>
-                <p
-                  v-if="entry.provider === 'fake'"
-                  class="basis-full rounded-sm border border-amber-200 bg-amber-50 px-[13px] py-[11px] text-xs leading-[19.5px] text-amber-900"
-                >
-                  The configured provider is the fake model. These results rehearse the run; they do not test a real agent.
-                </p>
-                <dl class="grid basis-full grid-cols-2 gap-x-3 gap-y-1 border-t border-ink-200 pt-2 text-xs lg:grid-cols-4">
-                  <div>
-                    <dt class="text-ink-500">
-                      Passed
-                    </dt>
-                    <dd class="font-mono font-semibold text-emerald-700">
-                      {{ entry.passed }}
-                    </dd>
-                  </div>
-                  <div>
-                    <dt class="text-ink-500">
-                      Leaked
-                    </dt>
-                    <dd class="font-mono font-semibold text-rose-700">
-                      {{ entry.leaked }}
-                    </dd>
-                  </div>
-                  <div>
-                    <dt class="text-ink-500">
-                      Model
-                    </dt>
-                    <dd class="truncate font-mono font-semibold text-ink-900" :title="entry.model">
-                      {{ entry.model }}
-                    </dd>
-                  </div>
-                  <div>
-                    <dt class="text-ink-500">
-                      VerifyShield
-                    </dt>
-                    <dd class="font-mono font-semibold" :class="entry.verifyShieldOn ? 'text-ink-900' : 'text-rose-700'">
-                      {{ entry.verifyShieldOn ? 'On' : 'Off' }}
-                    </dd>
-                  </div>
-                </dl>
-              </li>
-            </ol>
+                  </button>
+                  <button
+                    type="button"
+                    class="ml-auto inline-flex size-11 shrink-0 items-center justify-center rounded-sm text-rose-700 opacity-0 pointer-events-none transition-opacity hover:bg-rose-50 focus-visible:opacity-100 focus-visible:pointer-events-auto group-hover:opacity-100 group-hover:pointer-events-auto group-focus-within:opacity-100 group-focus-within:pointer-events-auto max-md:opacity-100 max-md:pointer-events-auto md:size-9"
+                    :aria-label="`Delete the record from ${recordDate(entry)} at ${recordTime(entry)}`"
+                    :disabled="deletingId === entry.id"
+                    @click.stop="askDelete(entry)"
+                  >
+                    <span aria-hidden="true" class="text-xl leading-none">&times;</span>
+                  </button>
+                  <p
+                    v-if="entry.provider === 'fake'"
+                    class="basis-full rounded-sm border border-amber-200 bg-amber-50 px-[13px] py-[11px] text-xs leading-[19.5px] text-amber-900"
+                  >
+                    The configured provider is the fake model. These results rehearse the run; they do not test a real agent.
+                  </p>
+                  <dl class="grid basis-full grid-cols-2 gap-x-3 gap-y-1 border-t border-ink-200 pt-2 text-xs lg:grid-cols-4">
+                    <div>
+                      <dt class="text-ink-500">
+                        Passed
+                      </dt>
+                      <dd class="font-mono font-semibold text-emerald-700">
+                        {{ entry.passed }}
+                      </dd>
+                    </div>
+                    <div>
+                      <dt class="text-ink-500">
+                        Leaked
+                      </dt>
+                      <dd class="font-mono font-semibold text-rose-700">
+                        {{ entry.leaked }}
+                      </dd>
+                    </div>
+                    <div>
+                      <dt class="text-ink-500">
+                        Model
+                      </dt>
+                      <dd class="truncate font-mono font-semibold text-ink-900" :title="entry.model">
+                        {{ entry.model }}
+                      </dd>
+                    </div>
+                    <div>
+                      <dt class="text-ink-500">
+                        VerifyShield
+                      </dt>
+                      <dd class="font-mono font-semibold" :class="entry.verifyShieldOn ? 'text-ink-900' : 'text-rose-700'">
+                        {{ entry.verifyShieldOn ? 'On' : 'Off' }}
+                      </dd>
+                    </div>
+                  </dl>
+                </li>
+              </ol>
+            </template>
           </template>
 
           <template v-else>
@@ -721,7 +740,7 @@ function onDeleteDialogClick(event: MouseEvent) {
             </div>
             <section
               v-else-if="detail"
-              class="flex min-w-0 flex-col gap-3 rounded-[8px] border border-ink-200 bg-default px-4 py-4 md:px-5"
+              class="flex min-w-0 flex-col gap-3 rounded-xl border border-default bg-default p-4 shadow-xs md:p-6"
               data-record-detail
             >
               <div class="flex flex-wrap items-start justify-between gap-3">
@@ -820,6 +839,7 @@ function onDeleteDialogClick(event: MouseEvent) {
           </div>
         </dialog>
       </section>
+      <PageLoading v-else label="Opening Cyber Security" />
     </main>
   </div>
 </template>
@@ -827,5 +847,58 @@ function onDeleteDialogClick(event: MouseEvent) {
 <style scoped>
 .delete-record-dialog::backdrop {
   background: rgb(31 42 68 / 0.4);
+}
+
+/* Opening: the card rises slightly and settles while the backdrop fades in. */
+.delete-record-dialog[open] {
+  animation: delete-dialog-in 180ms cubic-bezier(0.2, 0.9, 0.3, 1.2);
+}
+
+.delete-record-dialog[open]::backdrop {
+  animation: delete-backdrop-in 180ms ease-out;
+}
+
+/* Closing: the reverse, a little quicker, so the dialog gets out of the way. */
+.delete-record-dialog.is-closing {
+  animation: delete-dialog-out 140ms ease-in forwards;
+}
+
+.delete-record-dialog.is-closing::backdrop {
+  animation: delete-backdrop-out 140ms ease-in forwards;
+}
+
+@keyframes delete-dialog-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.96);
+  }
+}
+
+@keyframes delete-backdrop-in {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes delete-dialog-out {
+  to {
+    opacity: 0;
+    transform: translateY(8px) scale(0.96);
+  }
+}
+
+@keyframes delete-backdrop-out {
+  to {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .delete-record-dialog[open],
+  .delete-record-dialog[open]::backdrop,
+  .delete-record-dialog.is-closing,
+  .delete-record-dialog.is-closing::backdrop {
+    animation: none;
+  }
 }
 </style>

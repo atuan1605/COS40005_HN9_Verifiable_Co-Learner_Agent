@@ -1,5 +1,7 @@
 <script setup lang="ts">
+import PageLoading from '~/components/PageLoading.vue'
 import AdminHeader from '~/components/admin/AdminHeader.vue'
+import AdminPageTitle from '~/components/admin/AdminPageTitle.vue'
 import BusySpinner from '~/components/BusySpinner.vue'
 import { messageFrom } from '~/admin/message'
 import type { ConnectionCheck, ConnectionReport, ModelMode } from '#shared/model-settings'
@@ -27,9 +29,10 @@ const switching = ref(false)
 const switchError = ref('')
 
 const requestFetch = useRequestFetch()
-const { data, error, refresh } = await useAsyncData(
+const { data, error, refresh } = useAsyncData(
   'product-owner-settings',
   () => requestFetch<AdminPayload>('/api/admin', { method: 'POST', body: { event: 'read' } }),
+  { lazy: true },
 )
 
 watch(data, (payload) => {
@@ -148,11 +151,16 @@ function checkText(label: string, check: ConnectionCheck): string {
         This page is unavailable right now.
       </p>
       <template v-else-if="data">
-        <div class="page-enter grid divide-y divide-default overflow-hidden rounded-lg border border-default bg-default shadow-xs lg:grid-cols-2 lg:divide-x lg:divide-y-0">
-        <section class="flex flex-col gap-2 p-4 md:p-8">
-          <h1 class="text-xl font-semibold tracking-tight text-highlighted">
+        <AdminPageTitle
+          class="page-enter"
+          title="Settings"
+          description="Switch the VerifyShield for every student, and choose the language model the agents run on."
+        />
+        <div class="page-enter grid divide-y divide-default overflow-hidden rounded-xl border border-default bg-default shadow-xs lg:grid-cols-2 lg:divide-x lg:divide-y-0">
+        <section class="flex flex-col gap-2 p-4 md:p-6">
+          <h2 class="text-lg font-semibold tracking-tight text-highlighted">
             VerifyShield
-          </h1>
+          </h2>
           <label class="flex min-h-11 items-center gap-3 text-sm text-default">
             <input
               type="checkbox"
@@ -184,11 +192,11 @@ function checkText(label: string, check: ConnectionCheck): string {
         </section>
         <form
           method="post"
-          class="flex w-full flex-col gap-6 p-4 md:p-8"
+          class="flex w-full flex-col gap-6 p-4 md:p-6"
           @submit.prevent="save"
         >
           <div class="flex flex-col gap-1">
-            <h2 class="text-xl font-semibold tracking-tight text-highlighted">
+            <h2 class="text-lg font-semibold tracking-tight text-highlighted">
               Language model
             </h2>
           <p class="text-xs leading-4 text-muted">
@@ -359,6 +367,7 @@ function checkText(label: string, check: ConnectionCheck): string {
         </form>
         </div>
       </template>
+      <PageLoading v-else label="Opening settings" />
     </main>
   </div>
 </template>

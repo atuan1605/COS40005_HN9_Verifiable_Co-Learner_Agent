@@ -9,6 +9,7 @@ import WorkingArea from '~/components/workspace/WorkingArea.vue'
 import StudySuggestionToast from '~/components/workspace/StudySuggestionToast.vue'
 import SyllabusPanel from '~/components/workspace/SyllabusPanel.vue'
 import CampusStep from '~/components/workspace/CampusStep.vue'
+import WorkspaceLoading from '~/components/workspace/WorkspaceLoading.vue'
 import type { Campus } from '#shared/campus'
 import type { FinishedRun, StudySuggestionView, PracticeTestResult, QuizSelection, Quote, RedrawState, RunOutput, SubmissionStage, TurnEvent, TurnTrace } from '#shared/turn'
 import { sessionStudentId, studentIdFromAuth } from '#shared/student-id'
@@ -53,9 +54,12 @@ watch(layout, (value, previous) => {
   if (previous && value !== previous) void reportActivity({ event: 'layout_switched', layout: value })
 })
 
-const { data, error } = await useFetch<RedrawState>('/turn', {
+// Lazy, so opening the workspace from another page shows its frame at once and
+// fills it when /turn answers; the server still renders it with the state.
+const { data, error } = useFetch<RedrawState>('/turn', {
   method: 'POST',
   body: { event: 'open' },
+  lazy: true,
 })
 
 let suggestionTimer: ReturnType<typeof setTimeout> | undefined
@@ -407,7 +411,7 @@ const selectedMindmapModule = computed(() => workspace.value?.courseRoadmap
   .find(module => module.id === selectedMindmapModuleId.value))
 
 async function selectMindmapModule(moduleId: string) {
-  if (selecting.value || sending.value) return
+  if (moduleChangeBlocked.value) return
   selectError.value = ''
   selectedMindmapModuleId.value = moduleId
   choosePanel('notes')
@@ -431,8 +435,18 @@ function studyFrame(panel: 'working' | 'conversation') {
     ? 'md:col-start-1 md:row-start-2 lg:col-start-2 lg:row-start-1'
     : 'md:col-start-2 md:row-start-2 lg:col-start-3 lg:row-start-1'
   const display = phonePanel.value === panel ? 'flex' : 'max-md:hidden md:flex'
-  return ['h-full min-h-0 min-w-0 flex-col overflow-hidden', place, display]
+  // Only after the first switch, so the page's first panel doesn't slide in.
+  const slide = phonePanelSwitched.value ? (panel === 'working' ? 'panel-from-left' : 'panel-from-right') : ''
+  return ['h-full min-h-0 min-w-0 flex-col overflow-hidden', place, display, slide]
 }
+
+const phonePanelSwitched = ref(false)
+watch(phonePanel, () => {
+  phonePanelSwitched.value = true
+})
+
+// The phone tabs' underline is one bar that slides to the selected tab.
+const phoneTabIndex = computed(() => phoneTabs.value.findIndex(tab => tab.selected))
 
 watch(streamingTeacher, (teacher) => {
   if (teacher) noteReply()
@@ -754,22 +768,33 @@ function warmModules() {
   prefetchModule(next.id)?.then(() => warmModules()).catch(() => {})
 }
 
-if (data.value) {
-  showWorkspace(data.value)
+// The first state /turn answers with opens the workspace, whether it came with the
+// server's page or arrived after a link from another page.
+let opened = false
+function openWorkspace(state: RedrawState | null | undefined) {
+  if (opened || !state) return
+  opened = true
+  showWorkspace(state)
   if (import.meta.client) {
     void reportActivity({
       event: 'module_opened',
-      moduleId: data.value.workingArea.moduleId,
+      moduleId: state.workingArea.moduleId,
     })
   }
 }
+openWorkspace(data.value)
+// Arriving after mount, the state also starts the module warm-up that mount skipped.
+watch(data, (state) => {
+  openWorkspace(state)
+  warmModules()
+})
 
 if (import.meta.server) {
   const event = useRequestEvent()
   studentId.value = (event && await sessionStudentId(event)) || ''
 }
 else {
-  studentId.value = (await studentIdFromAuth(useNuxtApp().$supabase)) ?? ''
+  void studentIdFromAuth(useNuxtApp().$supabase).then((id) => { studentId.value = id ?? '' })
 }
 
 function openSyllabus() {
@@ -777,57 +802,92 @@ function openSyllabus() {
   phonePanel.value = 'working'
 }
 
+// A module change unlocks as soon as the new module is on screen; its select_module turn
+// (which saves the resume point) is confirmed in the background. Those turns go to the
+// server one at a time, in the order chosen, so the last module chosen is the one saved.
+// `selecting` stays true while any is unconfirmed, so other turns still wait for them.
+let moduleSyncQueue: Promise<void> = Promise.resolve()
+const moduleSyncing = ref(0)
+// The chosen module is not on screen yet (it was not cached), so another change must wait.
+const openingModule = ref(false)
+// The last state the server confirmed, which a failed select rolls back to, rather
+// than to a module the student only passed through on the way.
+let confirmedState: RedrawState | null = null
+const moduleChangeBlocked = computed(() => openingModule.value || sending.value
+  || (selecting.value && moduleSyncing.value === 0))
+
 async function selectModule(moduleId: string) {
   syllabusOpen.value = false
   const current = workspace.value
-  if (!current || selecting.value || sending.value) return
+  if (!current || moduleChangeBlocked.value) return
   const chosen = current.courseRoadmap.find(module => module.id === moduleId)
   if (!chosen || chosen.current || chosen.state === 'closed') return
 
   markPracticeActivity()
   const snapshot = current
+  if (moduleSyncing.value === 0) confirmedState = snapshot
   const modeBeforeSelect = workingMode.value
   const generation = ++selectGeneration
   rememberModule(snapshot)
-  selecting.value = true
-  selectingModuleId.value = moduleId
   selectError.value = ''
-  const cached = moduleViews.get(moduleId)
-  if (cached) {
+
+  function finishOpening() {
+    openingModule.value = false
+    selectingModuleId.value = ''
     pendingModuleId.value = ''
     pendingModuleName.value = ''
+  }
+
+  const cached = moduleViews.get(moduleId)
+  if (cached) {
+    finishOpening()
     showWorkspace(withCurrentModule(cached, moduleId))
   }
   else {
+    openingModule.value = true
+    selectingModuleId.value = moduleId
     pendingModuleId.value = moduleId
     pendingModuleName.value = chosen.name
     workspace.value = withCurrentModule(snapshot, moduleId)
     moduleLoads.get(moduleId)?.then((state) => {
       if (generation !== selectGeneration || pendingModuleId.value !== moduleId) return
       if (state.workingArea.moduleId !== moduleId) return
-      pendingModuleId.value = ''
-      pendingModuleName.value = ''
+      finishOpening()
       showWorkspace(withCurrentModule(state, moduleId))
     }).catch(() => {})
   }
 
+  moduleSyncing.value += 1
+  selecting.value = true
+  const turn = moduleSyncQueue.then(async () => {
+    // A later choice made before this one was sent replaces it: only the latest is saved.
+    if (generation !== selectGeneration) return
+    try {
+      const state = await $fetch<RedrawState>('/turn', {
+        method: 'POST',
+        body: { event: 'select_module', moduleId },
+      })
+      confirmedState = state
+      void reportActivity({ event: 'module_opened', moduleId })
+      if (generation === selectGeneration) showWorkspace(state)
+    }
+    catch {
+      // A failure the student has already moved on from is left to the later choice.
+      if (generation !== selectGeneration) return
+      finishOpening()
+      workingMode.value = modeBeforeSelect
+      showWorkspace(confirmedState ?? snapshot)
+      selectError.value = 'That module could not be opened.'
+    }
+  })
+  moduleSyncQueue = turn
   try {
-    showWorkspace(await $fetch<RedrawState>('/turn', {
-      method: 'POST',
-      body: { event: 'select_module', moduleId },
-    }))
-    void reportActivity({ event: 'module_opened', moduleId })
-  }
-  catch {
-    workingMode.value = modeBeforeSelect
-    showWorkspace(snapshot)
-    selectError.value = 'That module could not be opened.'
+    await turn
   }
   finally {
-    selecting.value = false
-    selectingModuleId.value = ''
-    pendingModuleId.value = ''
-    pendingModuleName.value = ''
+    moduleSyncing.value -= 1
+    if (moduleSyncing.value === 0) selecting.value = false
+    if (generation === selectGeneration) finishOpening()
   }
 }
 
@@ -1242,8 +1302,9 @@ function initialsOf(name: string): string {
 </script>
 
 <template>
+  <WorkspaceLoading v-if="!workspace && !error" />
   <main
-    v-if="error || !workspace"
+    v-else-if="!workspace"
     class="phone-safe grid min-h-dvh place-items-center bg-default px-6 text-center"
   >
     <p class="max-w-sm text-sm text-balance">
@@ -1288,7 +1349,7 @@ function initialsOf(name: string): string {
           type="button"
           class="grid size-11 place-items-center rounded-lg text-ink-700 hover:bg-ink-100 disabled:text-ink-300 disabled:hover:bg-transparent"
           :aria-label="adjacentModules.previous ? `Previous module: ${adjacentModules.previous.name}` : 'No previous module'"
-          :disabled="!adjacentModules.previous || selecting"
+          :disabled="!adjacentModules.previous || moduleChangeBlocked"
           @click="adjacentModules.previous && selectModule(adjacentModules.previous.id)"
         >
           <svg viewBox="0 0 24 24" class="size-5" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 6-6 6 6 6" /></svg>
@@ -1297,7 +1358,7 @@ function initialsOf(name: string): string {
           type="button"
           class="grid size-11 place-items-center rounded-lg text-ink-700 hover:bg-ink-100 disabled:text-ink-300 disabled:hover:bg-transparent"
           :aria-label="adjacentModules.next ? `Next module: ${adjacentModules.next.name}` : 'No next module'"
-          :disabled="!adjacentModules.next || selecting"
+          :disabled="!adjacentModules.next || moduleChangeBlocked"
           @click="adjacentModules.next && selectModule(adjacentModules.next.id)"
         >
           <svg viewBox="0 0 24 24" class="size-5" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6" /></svg>
@@ -1309,7 +1370,7 @@ function initialsOf(name: string): string {
       side="left"
       title="Course menu"
       description="Pick a module, switch view, or manage your account."
-      :ui="{ content: 'w-[85vw] max-w-sm bg-paper', header: 'sr-only', body: 'p-0 sm:p-0' }"
+      :ui="{ content: 'w-[85vw] max-w-sm bg-paper border-r border-ink-300', header: 'sr-only', body: 'p-0 sm:p-0' }"
     >
       <template #body>
         <div class="flex h-full flex-col">
@@ -1355,8 +1416,9 @@ function initialsOf(name: string): string {
                       module.current && !syllabusOpen ? 'border-brand-500 bg-brand-50' : 'border-transparent',
                       module.state === 'closed' ? 'cursor-not-allowed text-ink-400' : 'text-ink-800 hover:bg-ink-100',
                     ]"
-                    :disabled="module.state === 'closed' || selecting"
+                    :disabled="module.state === 'closed' || moduleChangeBlocked"
                     :aria-current="module.current ? 'true' : undefined"
+                    :aria-busy="selectingModuleId === module.id ? true : undefined"
                     @click="chooseModuleFromMenu(module.id)"
                   >
                     <span
@@ -1375,7 +1437,6 @@ function initialsOf(name: string): string {
                     />
                     <span class="min-w-0 flex-1 truncate text-sm" :class="module.current && !syllabusOpen ? 'font-medium' : ''">{{ module.name }}</span>
                     <span v-if="module.state === 'open'" class="shrink-0 text-xs text-ink-500 tabular-nums">{{ Math.round(module.mastery * 100) }}%</span>
-                    <BusySpinner v-if="selectingModuleId === module.id" />
                   </button>
                 </li>
               </template>
@@ -1471,7 +1532,7 @@ function initialsOf(name: string): string {
     </header>
     <div
       v-show="layout === 'study'"
-      class="flex shrink-0 border-b border-ink-200 bg-paper px-1 md:hidden [&>*]:flex-1 [&>*]:justify-center"
+      class="relative flex shrink-0 border-b border-ink-200 bg-paper px-1 md:hidden [&>button]:flex-1 [&>button]:justify-center"
       role="tablist"
       aria-label="Panels"
     >
@@ -1481,8 +1542,8 @@ function initialsOf(name: string): string {
         type="button"
         role="tab"
         :aria-label="tab.name"
-        class="relative flex min-h-11 items-center gap-1.5 px-3 text-sm after:absolute after:inset-x-2 after:bottom-0 after:h-0.5 after:rounded-full"
-        :class="tab.selected ? 'font-medium text-ink-900 after:bg-brand-600' : 'text-ink-500 after:bg-transparent'"
+        class="relative flex min-h-11 items-center gap-1.5 px-3 text-sm transition-colors duration-200"
+        :class="tab.selected ? 'font-medium text-ink-900' : 'text-ink-500'"
         :aria-selected="tab.selected"
         @click="tab.choose()"
       >
@@ -1499,6 +1560,14 @@ function initialsOf(name: string): string {
           aria-label="New reply"
         />
       </button>
+      <span
+        v-show="phoneTabIndex >= 0"
+        aria-hidden="true"
+        class="pointer-events-none absolute bottom-0 left-1 h-0.5 transition-transform duration-250 ease-out"
+        :style="{ width: `calc((100% - 0.5rem) / ${phoneTabs.length})`, transform: `translateX(${Math.max(phoneTabIndex, 0) * 100}%)` }"
+      >
+        <span class="absolute inset-x-2 inset-y-0 rounded-full bg-brand-600" />
+      </span>
     </div>
     <WeakSpotsBoard
       v-if="layout === 'weak-spots'"
@@ -1590,6 +1659,7 @@ function initialsOf(name: string): string {
           :plan="workspace.learningPlan"
           :plan-pending="planPending"
           :mode="workingMode"
+          :shown="!isPhone || phonePanel === 'working'"
           :student-id="studentId"
           :selecting="selecting"
           :select-error="selectError"
@@ -1645,7 +1715,7 @@ function initialsOf(name: string): string {
           <p v-if="selectedMindmapModule?.state === 'closed'" class="text-sm text-ink-600">
             {{ selectedMindmapModule.name }} · {{ selectedMindmapModule.closedReason }}
           </p>
-          <p v-else-if="selecting" role="status" class="text-sm text-ink-600">Opening module…</p>
+          <p v-else-if="openingModule" role="status" class="text-sm text-ink-600">Opening module…</p>
           <p v-else-if="selectError && selectedMindmapModuleId" role="alert" class="text-sm text-ink-600">{{ selectError }}</p>
           <NuxtLink
             v-else
@@ -1705,15 +1775,17 @@ function initialsOf(name: string): string {
         Notes
       </UButton>
     </div>
-    <StudySuggestionToast
-      v-if="workspace.studySuggestion && campus !== null"
-      :key="workspace.studySuggestion.key"
-      :suggestion="workspace.studySuggestion"
-      :busy="suggestionBusy"
-      :error="suggestionError"
-      @close="closeSuggestion(false)"
-      @follow="closeSuggestion(true)"
-    />
+    <Transition name="toast" mode="out-in">
+      <StudySuggestionToast
+        v-if="workspace.studySuggestion && campus !== null"
+        :key="workspace.studySuggestion.key"
+        :suggestion="workspace.studySuggestion"
+        :busy="suggestionBusy"
+        :error="suggestionError"
+        @close="closeSuggestion(false)"
+        @follow="closeSuggestion(true)"
+      />
+    </Transition>
     <button
       v-if="askButton"
       type="button"
