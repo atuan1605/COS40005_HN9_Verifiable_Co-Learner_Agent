@@ -139,7 +139,24 @@ by this assessment step. `research-assessment-model.test.ts` covers the provider
 Assessment usage is accumulated separately because `analyse` reports its own tokens. Teacher `takeUsage` combines
 it with proposing/rendering/rewriting usage and resets both exactly once, retaining usage reported with invalid
 assessment output. In shared or per-agent mode this uses the Teacher model; the Co-learner configuration is
-untouched. Production rollout/turn integration remains for the next child of Spec #506.
+untouched. The turn enables this step only when server runtime configuration `agenticResearch` (`NUXT_AGENTIC_RESEARCH`)
+is `on`, `true` or `1`; the default is `off`, and turning it off rolls back on the next configured server start
+([routes](01-routes.md), [turn](02-turn.md)).
+
+## Comparing Standard and Agentic research
+
+`web/benchmark/research/compare.ts` drives five scripted question classes (simple, multi-part, prerequisite gap,
+conflicting and insufficient evidence) through `researchOperation` twice: the legacy Standard search and Agentic
+research, on identical scripted passages and assessments. It reports relevance against the expected passages,
+coverage and stop reason, supporting and conflicting counts, handed citation ids, calls, latency and tokens, and
+trace cases for an evidence-dependent query, early stop, an unauthorized action, an exhausted budget, a failed
+search and an assessment timeout. `web/tests/research-comparison.test.ts` writes `results/latest.{json,md}`
+(ignored) and compares the retained `baseline.json`. Tokens are zero because no model is called: this measures the
+workflow, its authorization and its budgets, not the model's relevance judgment or teaching quality. A
+reduced-limit sweep (one round, query and assessment; one tool) shows the three-round, four-query, eight-tool,
+three-assessment and ten-second defaults are needed by the multi-part, prerequisite and insufficient-evidence
+classes, while the simple and conflicting classes settle in one assessment; the 512-token assessment cap stays
+pinned by `research-assessment-model.test.ts`. See [ADR 0024](../../../adr/0024-agentic-research-budgets-and-assessed-evidence.md).
 
 ## Verified imports
 
