@@ -95,7 +95,9 @@ useHead({
 })
 
 const wrap = 'mx-auto w-full max-w-6xl px-4 md:px-8'
-const section = 'scroll-mt-16 border-t border-default py-16 md:flex md:min-h-[calc(100dvh-4rem)] md:flex-col md:py-24'
+const sectionLinks = [{ href: '#how', label: 'How it works' }, { href: '#course', label: 'Course' }, { href: '#resources', label: 'Resources' }, { href: '#team', label: 'Team' }]
+// The phone header adds a 44px row of section links, so sections stop lower there.
+const section = 'max-md:scroll-mt-28 md:scroll-mt-16 border-t border-default py-16 md:flex md:min-h-[calc(100dvh-4rem)] md:flex-col md:py-24'
 const primaryButton = 'inline-flex min-h-11 items-center justify-center rounded-sm bg-accent px-4 py-2.5 text-sm font-medium text-on-accent shadow-xs hover:bg-accent-hover active:bg-accent-hover max-md:w-full md:min-h-10'
 const secondaryButton = 'inline-flex min-h-11 items-center justify-center rounded-sm border border-default bg-default px-4 py-2.5 text-sm font-medium text-highlighted shadow-xs hover:border-ink-300 hover:bg-ink-50 max-md:w-full md:min-h-10'
 </script>
@@ -113,7 +115,7 @@ const secondaryButton = 'inline-flex min-h-11 items-center justify-center rounde
           <span class="max-sm:sr-only">Verifiable Co-Learner</span>
         </NuxtLink>
         <nav aria-label="Home" class="flex items-center gap-1 text-sm">
-          <a v-for="link in [{ href: '#how', label: 'How it works' }, { href: '#course', label: 'Course' }, { href: '#resources', label: 'Resources' }, { href: '#team', label: 'Team' }]" :key="link.href" :href="link.href" class="hidden min-h-10 items-center rounded-sm px-3 text-muted hover:bg-ink-100 hover:text-highlighted md:inline-flex">
+          <a v-for="link in sectionLinks" :key="link.href" :href="link.href" class="hidden min-h-10 items-center rounded-sm px-3 text-muted hover:bg-ink-100 hover:text-highlighted md:inline-flex">
             {{ link.label }}
           </a>
             <NuxtLink :to="start.to" class="ml-2 inline-flex min-h-11 items-center rounded-sm bg-accent px-3.5 text-sm font-medium text-on-accent shadow-xs hover:bg-accent-hover md:min-h-9">
@@ -121,6 +123,12 @@ const secondaryButton = 'inline-flex min-h-11 items-center justify-center rounde
           </NuxtLink>
         </nav>
       </div>
+      <!-- Phones: the same section links as a sideways-scrolling row under the header. -->
+      <nav aria-label="Sections" class="flex gap-1 overflow-x-auto border-t border-default/80 px-2 text-sm md:hidden">
+        <a v-for="link in sectionLinks" :key="link.href" :href="link.href" class="inline-flex min-h-11 shrink-0 items-center whitespace-nowrap rounded-sm px-3 text-muted hover:bg-ink-100 hover:text-highlighted">
+          {{ link.label }}
+        </a>
+      </nav>
     </header>
 
     <main id="main">
@@ -158,7 +166,7 @@ const secondaryButton = 'inline-flex min-h-11 items-center justify-center rounde
             Why a co-learner
           </h2>
           <p class="max-w-5xl text-5xl/[1.02] font-semibold tracking-tight text-highlighted md:text-7xl/[1] lg:text-8xl/[0.98]">
-            Learn deeper, <span class="text-ink-400">not just faster.</span>
+            Learn deeper, <span class="text-ink-500">not just faster.</span>
           </p>
           <div class="grid gap-8 text-base/7 text-muted md:grid-cols-2 md:gap-12">
             <p>
