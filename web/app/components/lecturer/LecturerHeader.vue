@@ -6,9 +6,11 @@ import type { StudentFilterValues } from '~/lecturer/student-filters'
 import { lecturerTabs, type LecturerTab } from '~/lecturer/tabs'
 
 // The lecturer page's header: the tabs between its sections, the switch to the administrator
-// page for a product owner, and sign out as an icon. The open tab lives in the URL, so the back
-// button and a shared link land on it. Each tab link pushes a history entry and carries the
-// student filters to the tabs that use them.
+// page for a product owner, and sign out. The open tab lives in the URL, so the back button and
+// a shared link land on it. Each tab link pushes a history entry and carries the student
+// filters to the tabs that use them. Below lg it is two rows: the brand, which truncates, with
+// Sign out, then the tab row, which ends with the Administrator page link. Its height is the
+// page's --pinned-header-height, which whatever pins below it clears.
 const props = defineProps<{ tab: LecturerTab, filters: StudentFilterValues }>()
 const tabQuery = (tab: LecturerTab) => lecturerPlaceQuery({ ...lecturerHome, tab, filters: props.filters })
 
@@ -22,9 +24,9 @@ onMounted(async () => {
 </script>
 
 <template>
-  <header class="phone-safe-top sticky top-0 z-30 shrink-0 bg-feature text-on-feature shadow-sm">
-    <div class="mx-auto flex w-full max-w-[90rem] flex-wrap items-stretch gap-x-6 px-4 md:px-8 lg:h-14 lg:flex-nowrap">
-      <p class="flex h-14 min-w-0 shrink-0 items-center gap-2.5 text-sm font-semibold tracking-tight">
+  <header class="lecturer-header phone-safe-top sticky top-0 z-30 shrink-0 bg-feature text-on-feature shadow-sm">
+    <div class="mx-auto flex w-full max-w-[90rem] flex-wrap items-stretch gap-x-3 px-4 md:px-8 lg:h-14 lg:flex-nowrap lg:gap-x-6">
+      <p class="flex h-14 min-w-0 flex-1 items-center gap-2.5 text-sm font-semibold tracking-tight lg:flex-none lg:shrink-0">
         <span class="grid size-8 shrink-0 place-items-center rounded-md bg-paper p-0.5">
           <img src="/swinburne-fpt-logo.webp" alt="" width="871" height="705" class="block h-full w-auto">
         </span>
@@ -51,13 +53,22 @@ onMounted(async () => {
         >
           {{ item.label }}
         </NuxtLink>
+        <template v-if="productOwner">
+          <span class="mx-1 my-3 w-px shrink-0 bg-feature-line lg:hidden" aria-hidden="true" />
+          <NuxtLink
+            to="/admin"
+            class="inline-flex shrink-0 items-center px-3 text-sm font-medium whitespace-nowrap text-feature-muted transition-colors hover:text-on-feature focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-feature-accent lg:hidden"
+          >
+            Administrator page
+          </NuxtLink>
+        </template>
       </nav>
 
-      <div class="ml-auto flex h-14 shrink-0 items-center gap-1">
+      <div class="ml-auto flex h-14 shrink-0 items-center gap-1 max-lg:-mr-3">
         <NuxtLink
           v-if="productOwner"
           to="/admin"
-          class="inline-flex min-h-11 items-center rounded-md px-3 text-sm text-feature-muted transition-colors hover:bg-feature-line hover:text-on-feature md:min-h-9"
+          class="hidden min-h-11 items-center rounded-md px-3 text-sm text-feature-muted transition-colors hover:bg-feature-line hover:text-on-feature lg:inline-flex lg:min-h-9"
         >
           Administrator page
         </NuxtLink>
