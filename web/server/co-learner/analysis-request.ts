@@ -1,6 +1,6 @@
 import { chatAnalysisSchema, mistakeAnalysisSchema } from '../../shared/mistake-analysis'
-import type { LanguageModel, StructuredModelResult } from '../language-model'
-import { asData, dataRule } from './student-data'
+import type { StructuredModelResult } from '../language-model'
+import { asData, dataRule } from '../agents'
 
 export type CoLearnerContext = {
   evidenceRef: string
@@ -12,9 +12,9 @@ export type CoLearnerContext = {
   | { source: 'student_message', exercise: string, text: string }
 )
 
-export interface CoLearner {
-  analyse: (context: CoLearnerContext, signal: AbortSignal) => Promise<StructuredModelResult>
-}
+// The analysis model the component calls: one evidence context in, one structured result out.
+// A real model is wired to this shape by `analysisRequest`.
+export type AnalysisModel = (context: CoLearnerContext, signal: AbortSignal) => Promise<StructuredModelResult>
 
 const instructions = [
   'You are the Co-learner, a private diagnostic agent for a first-year Python course.',
@@ -24,20 +24,21 @@ const instructions = [
   dataRule,
 ].join(' ')
 
-export function createCoLearner(analyse: NonNullable<LanguageModel['analyse']>): CoLearner {
-  return {
-    analyse(context, signal) {
-      const prompt = [
-        `Evidence reference: ${context.evidenceRef}`,
-        context.weakSpotCount === null ? 'The module has no recorded weak spot.' : `The module is a weak spot with ${context.weakSpotCount} unresolved mistakes.`,
-        ...evidencePrompt(context),
-      ].join('\n')
-      if (context.source === 'student_message') {
-        return analyse(`${instructions} For a chat message, observe only mistakes evident in the student's own proposed work. Return no observations if the work is correct or there is too little information.`, prompt, chatAnalysisSchema, signal)
-      }
-      return analyse(instructions, prompt, mistakeAnalysisSchema, signal)
-    },
+// The instructions, prompt and schema for one analysis, built from the evidence.
+export function analysisRequest(context: CoLearnerContext) {
+  const prompt = [
+    `Evidence reference: ${context.evidenceRef}`,
+    context.weakSpotCount === null ? 'The module has no recorded weak spot.' : `The module is a weak spot with ${context.weakSpotCount} unresolved mistakes.`,
+    ...evidencePrompt(context),
+  ].join('\n')
+  if (context.source === 'student_message') {
+    return {
+      instructions: `${instructions} For a chat message, observe only mistakes evident in the student's own proposed work. Return no observations if the work is correct or there is too little information.`,
+      prompt,
+      schema: chatAnalysisSchema,
+    }
   }
+  return { instructions, prompt, schema: mistakeAnalysisSchema }
 }
 
 function evidencePrompt(context: CoLearnerContext): string[] {

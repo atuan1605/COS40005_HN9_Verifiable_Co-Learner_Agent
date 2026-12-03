@@ -1,7 +1,7 @@
 import { waitUntil } from '@vercel/functions'
 import { sessionStudentId } from '../../shared/student-id'
 import { createRequestClient } from '../../shared/supabase-server'
-import { agentsForTurn } from '../agents'
+import { agentsAndCoLearnerForTurn, type Agents } from '../agents'
 import { defaultCourseId } from '../course'
 import { createSupabaseCourseStore } from '../storage/supabase-course-store'
 import { createSupabaseConversationStore } from '../storage/supabase-conversation-store'
@@ -24,7 +24,7 @@ import { createSubmissionSandbox } from '../sandbox'
 import { currentCodeVersion } from '../code-version'
 import { afterResponse } from '../turn/after-response'
 import { createLocalPassageSearch } from '../passage-search'
-import { handleTurn, streamTurn, UnknownExerciseError } from '../turn/handle-turn'
+import { handleTurn, streamTurn, UnknownExerciseError, type TurnOptions } from '../turn/handle-turn'
 
 export default defineEventHandler(async (event) => {
   const studentId = await sessionStudentId(event)
@@ -48,22 +48,8 @@ export default defineEventHandler(async (event) => {
   const request = { sessionStudentId: studentId, body }
   // These turns do not call the model, so they can skip its settings.
   const navigation = isNavigationTurn(body)
-  const [agents, verifyShieldOn] = navigation
-    ? [undefined, true] as const
-    : await Promise.all([
-        agentsForTurn(createSupabaseModelSettingsStore(connection), {
-          provider: config.model,
-          apiKey: config.modelApiKey,
-          baseUrl: config.modelBaseUrl,
-          modelName: config.modelName,
-        }, { studentId }),
-        verifyShieldForTurn(
-          createSupabaseVerifyShieldStore(connection),
-          config.verifyShield,
-        ),
-      ])
-  const options = {
-    verifyShieldOn,
+  const options: TurnOptions = {
+    verifyShieldOn: true,
     decisions: createSupabaseDecisionLogStore(studentData),
     // The 60 proposing turns are the student's for the Hanoi day, in every course.
     dailyTurns: createSupabaseDailyTurnAllowance(connection),
@@ -94,6 +80,29 @@ export default defineEventHandler(async (event) => {
     // The local supplementary corpus. With none ingested every search returns
     // nothing, so the Teacher answers as before.
     passageSearch: createLocalPassageSearch(),
+  }
+  // The Teacher and the Co-learner are built from one read of the model settings row.
+  let agents: Agents | undefined
+  if (!navigation) {
+    const [built, verifyShieldOn] = await Promise.all([
+      agentsAndCoLearnerForTurn(createSupabaseModelSettingsStore(connection), {
+        provider: config.model,
+        apiKey: config.modelApiKey,
+        baseUrl: config.modelBaseUrl,
+        modelName: config.modelName,
+      }, {
+        studentId,
+        analysisRuns: options.analysisRuns,
+        submissions: options.submissions,
+      }),
+      verifyShieldForTurn(
+        createSupabaseVerifyShieldStore(connection),
+        config.verifyShield,
+      ),
+    ])
+    agents = built.agents
+    options.coLearner = built.coLearner
+    options.verifyShieldOn = verifyShieldOn
   }
 
   try {

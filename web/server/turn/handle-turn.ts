@@ -5,7 +5,8 @@ import { classifyTurn, defaultRetrievalConfig, retrievePassages, type Retrieval,
 import type { PassageSearch } from '../passage-search'
 import { checkReadingSuggestion, readingSuggestionRuleId } from '../verify-shield'
 import type { ReadingSuggestion, RetrievalRecord } from '../../shared/turn'
-import { moveKey, roleTable, submissionCheckForResult, buildPlanningBrief, planningBriefMove, type Agents, type AnsweredQuizResult, type BriefModule, type Move, type PlanningBrief, type ReadingPassage, type SubmissionCheck, type TeacherContext } from '../agents'
+import { moveKey, roleTable, submissionCheckForResult, type Agents, type AnsweredQuizResult, type Move, type ReadingPassage, type SubmissionCheck, type TeacherContext } from '../agents'
+import { planningBrief, planningBriefMove, type ActivityAnalysis, type BriefModule, type ChatAnalysis, type CoLearner, type PlanningBrief } from '../co-learner'
 import { canonicalModuleId, defaultCourseId, presentedRoadmap, redirectText, roadmapForStanding, studyModule, type Course, type Exercise, type StudyModule } from '../course'
 import { createMemoryCourseStore, type CourseStore } from '../storage/course-store'
 import type { ConversationStore, ResumePoint, StoredMessage } from '../storage/conversation-store'
@@ -42,7 +43,7 @@ import type { StudySuggestionStore } from '../storage/study-suggestion-store'
 import { readCheckedChat, type CheckedChatAnalysis, type MistakeAnalysisStore } from '../storage/mistake-analysis-store'
 import type { TeacherRun, TeacherRunStore } from '../storage/teacher-run-log'
 import type { TeacherRunOutcome } from '../../shared/teacher-run-log'
-import { analyseTurnEvidence, chatWork, recordDiagnosticActivity, type ActivityAnalysis, type ChatAnalysis } from './mistake-analysis'
+import { chatWork, recordDiagnosticActivity } from './mistake-analysis'
 
 const teacherFallback = 'The Teacher could not answer just now. Please try again.'
 const dailyTurnLimitNotice = `You have used your ${dailyProposingTurnLimit} turns for today. The Teacher will answer again tomorrow.`
@@ -100,6 +101,9 @@ export interface TurnRequest {
 
 export interface TurnOptions {
   analysisRuns?: MistakeAnalysisStore
+  // The Co-learner, built on the same settings row as the Teacher. Without it no evidence or chat
+  // message is analysed.
+  coLearner?: CoLearner
   // One row per Teacher call: its cost and how it ended. Absent in tests that are not about it.
   teacherRuns?: TeacherRunStore
   deferAfterReply?: (work: () => Promise<void>) => void
@@ -404,7 +408,7 @@ async function* turnBody(
   }
 
   if (isQuizAnswer(body)) {
-    const analysisEnabled = Boolean(agents?.coLearner && options?.analysisRuns)
+    const analysisEnabled = Boolean(options?.coLearner && options?.analysisRuns)
     if (body.practiceEventId) {
       const practice = await recordQuizPractice(studentId, placement, quizStore, body, options, analysisEnabled)
       // A retry is in the ledger, so mastery is taken again.
@@ -475,7 +479,7 @@ async function* turnBody(
       return
     }
     await adoptPlacement(studentId, store, placement)
-    if (agents?.coLearner && options?.analysisRuns) yield { type: 'progress', stage: 'testing' }
+    if (options?.coLearner) yield { type: 'progress', stage: 'testing' }
     const report = await checkedSubmission(body.code, placement.exercise.tests, options?.sandbox)
     if (report.outcome === 'refused') {
       await rememberSubmission(options?.submissions, {
@@ -786,7 +790,7 @@ async function planningBriefFor(
   const passages = retrieved.length && unlocked.has(placement.module.id)
     ? retrieved.map(({ id, documentTitle, section, page }) => ({ moduleId: placement.module.id, passage: { passageId: id, documentTitle, section, page } }))
     : []
-  return buildPlanningBrief({
+  return planningBrief({ studentId, courseId: placement.course.id, moduleId: placement.module.id, exercise: placement.exercise }, {
     modules,
     passages,
     weakSpots: pattern.weakSpots.map(spot => ({ moduleId: spot.moduleId, targets: spot.targets })),
@@ -1173,19 +1177,23 @@ async function* answerMessage(
   const context = await teacherContext(studentId, placement, standing, store, quizStore, seen, options)
   const turnId = crypto.randomUUID()
   let analysisUnavailable = false
-  if ((seen.submission || seen.activityAnalysis || seen.quizAnswer?.correct === false) && agents.coLearner && options?.analysisRuns) {
+  const coLearner = options?.coLearner
+  if ((seen.submission || seen.activityAnalysis || seen.quizAnswer?.correct === false) && coLearner) {
     const evidence = seen.activityAnalysis ?? (seen.submissionEvidenceRef && options.submissions
-      ? { evidenceRef: seen.submissionEvidenceRef, submissions: options.submissions }
+      ? { source: 'submission' as const, evidenceRef: seen.submissionEvidenceRef }
       : null)
     analysisUnavailable = seen.quizAnswer?.correct === false && !evidence
     if (evidence) {
       yield { type: 'progress', stage: 'analysing' }
-      const analysis = await analyseTurnEvidence({
-        turnId, studentId, courseId: placement.course.id, exercise: placement.exercise, context,
+      const analysis = await coLearner.analyseEvidence(
+        { studentId, courseId: placement.course.id, moduleId: context.moduleId, exercise: placement.exercise },
         evidence,
-        coLearner: agents.coLearner, analysisRuns: options.analysisRuns,
-        recordDecision: coLearnerDecisionRecorder(studentId, turnId, placement, standing, context.learningPattern, options),
-      })
+        {
+          turnId,
+          weakSpotCount: weakSpotCountFor(context),
+          recordDecision: coLearnerDecisionRecorder(studentId, turnId, placement, standing, context.learningPattern, options),
+        },
+      )
       if (analysis) context.mistakeAnalysis = analysis
       else analysisUnavailable = true
     }
@@ -1326,16 +1334,18 @@ async function* answerMessage(
   const trace = verifyShieldTrace(teacherMove, teacherVerdict, snapshot)
   const state = await redrawWithTrace(studentId, placement, standing, store, quizStore, null, trace, options, context.learningPattern)
   const { chatAnalysis } = seen
-  const { coLearner } = agents
-  const analysisRuns = options?.analysisRuns
-  if (teacherReplied && chatAnalysis && coLearner && analysisRuns) {
+  if (teacherReplied && chatAnalysis && coLearner) {
     const { moduleId, learningPattern } = context
     options?.deferAfterReply?.(async () => {
-      await analyseTurnEvidence({
-        turnId, studentId, courseId: placement.course.id, exercise: placement.exercise,
-        context: { moduleId, learningPattern }, evidence: chatAnalysis, coLearner, analysisRuns,
-        recordDecision: coLearnerDecisionRecorder(studentId, turnId, placement, standing, learningPattern, options),
-      })
+      await coLearner.analyseMessage(
+        { studentId, courseId: placement.course.id, moduleId, exercise: placement.exercise },
+        chatAnalysis,
+        {
+          turnId,
+          weakSpotCount: weakSpotCountFor(context),
+          recordDecision: coLearnerDecisionRecorder(studentId, turnId, placement, standing, learningPattern, options),
+        },
+      )
     })
   }
   yield { type: 'state', state }
@@ -1552,6 +1562,12 @@ async function recordDecisions({
       ruleChecks: verdict.ruleChecks.map(check => ({ ...check })),
     }))
   }
+}
+
+// The unresolved mistakes the learning pattern holds for this module, as the
+// Co-learner's prompt reads them.
+function weakSpotCountFor(context: Pick<TeacherContext, 'moduleId' | 'learningPattern'>): number | null {
+  return context.learningPattern.weakSpots.find(spot => spot.moduleId === context.moduleId)?.count ?? null
 }
 
 // The VerifyShield's check on one Co-learner analysis, as a decision of its own: the proposal is the

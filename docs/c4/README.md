@@ -42,6 +42,7 @@ Components are ordered the way a request travels through them (server) or the wa
 | [18-study-suggestion.md](03-components/server/18-study-suggestion.md) | study suggestion | The one next step chosen by fixed rules from the student's activity log, and the memory of what they dismissed |
 | [19-cyber-security.md](03-components/server/19-cyber-security.md) | cyber-security | The injection suite, its validation, the streamed run that tests the agents with it, and the record each run leaves |
 | [20-passage-search.md](03-components/server/20-passage-search.md) | passage search | Local supplementary document ingest and course-scoped vector search |
+| [21-co-learner.md](03-components/server/21-co-learner.md) | co-learner | Mistake analysis of this turn's evidence, the analysis after a chat message, and the Planning brief |
 
 ### Web app (`web/app/`)
 

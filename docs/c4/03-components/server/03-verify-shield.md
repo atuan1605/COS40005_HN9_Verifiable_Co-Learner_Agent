@@ -20,6 +20,7 @@ flowchart LR
   course["<b>course/course.ts</b>"]:::near
   supaStore["<b>storage/supabase-verify-shield-store.ts</b>"]:::near
   agents["<b>agents/index.ts</b>"]:::near
+  coLearner["<b>co-learner/index.ts</b>"]:::near
   plan["<b>learning-plan/index.ts</b>"]:::near
 
   subgraph shield["verify-shield"]
@@ -30,6 +31,8 @@ flowchart LR
   end
 
   handleTurn -->|"decide"| index
+  coLearner -->|"checkMistakeAnalysis"| index
+  decide -->|"briefPassageIds"| coLearner
   turnRoute -->|"verifyShieldForTurn"| index
   handleAdmin -->|"verifyShieldEnabled"| index
   course -.->|"type: CourseScope"| index
@@ -149,8 +152,8 @@ The shield-off reason code is `VERIFYSHIELD_OFF`. Set `NUXT_VERIFYSHELD` to conf
 
 - Imports: types only from `agents` (`Move`, `RoleTable`), and one runtime import from
   [`learning-plan`](17-learning-plan.md) (`planStepLimit`). It has no I/O and no clock.
-- `check-mistake-analysis.ts` imports the shared analysis schema and the stored Submission type. `turn/mistake-analysis.ts` calls the check through `index.ts`.
-- Runtime importers, all through `index.ts`: `turn/handle-turn.ts` (`decide`), `routes/turn.post.ts` (`verifyShieldForTurn`), `admin/handle-admin.ts` (`verifyShieldEnabled`).
+- `check-mistake-analysis.ts` imports the shared analysis schema and the stored Submission type. `co-learner/analyse.ts` calls the check through `index.ts`.
+- Runtime importers, all through `index.ts`: `turn/handle-turn.ts` (`decide`), `co-learner/analyse.ts` (`checkMistakeAnalysis`), `routes/turn.post.ts` (`verifyShieldForTurn`), `admin/handle-admin.ts` (`verifyShieldEnabled`). `decide.ts` imports `briefPassageIds` from `co-learner/index.ts`.
 - Type-only importers: `course/course.ts` (`CourseScope`), `storage/supabase-verify-shield-store.ts` (`VerifyShieldStore`).
 - Tests: `decide.test.ts` (also imports `course` and `agents` for `roleTable`), `verify-shield-contract.test-d.ts` (types only), `verify-shield.test.ts`, `admin-handler.test.ts`. All import from `server/verify-shield`. `turn-endpoint.test.ts` checks that each verdict reaches the decision log.
 - The offline benchmark in `web/benchmark/` calls the turn handler with the existing scripted agents and independent in-memory stores. `pnpm benchmark` runs 23 Teacher prompt/proposal fixtures with the VerifyShield on and off, reads each verdict from the decision log, and writes paired Markdown and JSON reports. GitHub Check uploads these as an artifact. It adds no runtime component.

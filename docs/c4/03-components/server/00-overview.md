@@ -27,7 +27,8 @@ flowchart LR
     shield["<b>verify-shield</b><br/>VerifyShield: rules and switch"]:::comp
     course["<b>course</b><br/>Modules, study content, roadmap"]:::comp
     studentModel["<b>student-model</b><br/>Evidence ledger, mastery"]:::comp
-    agents["<b>agents</b><br/>Teacher, Co-learner, moves and prompts"]:::comp
+    agents["<b>agents</b><br/>Teacher, moves and prompts"]:::comp
+    coLearner["<b>co-learner</b><br/>Mistake analysis and<br/>Planning brief"]:::comp
     agentTools["<b>agent-tools</b><br/>get_student_mastery, tool trace"]:::comp
     lm["<b>language-model</b><br/>Real model, choice"]:::comp
     storage["<b>storage</b><br/>Store interfaces and<br/>Supabase versions"]:::comp
@@ -81,7 +82,12 @@ flowchart LR
   turn -->|"defaultCourseId, course helpers,<br/>studyModule"| course
   turn -->|"createMemoryCourseStore"| storage
   storage -->|"courseFromSpec"| course
-  turn -->|"moveKey, roleTable"| agents
+  turn -->|"moveKey, roleTable,<br/>submissionCheckForResult"| agents
+  turn -->|"planningBrief, planningBriefMove"| coLearner
+  agents -->|"createConfiguredCoLearner,<br/>analysisRequest"| coLearner
+  coLearner -->|"checkMistakeAnalysis"| shield
+  coLearner -->|"submissionCheckForResult,<br/>asData, dataRule"| agents
+  shield -->|"briefPassageIds"| coLearner
   turn -->|"createAgentTools"| agentTools
   agents -->|"maxToolSteps"| agentTools
   agentTools -.->|"type: ModelTool"| lm
@@ -122,6 +128,7 @@ flowchart LR
 | course | `web/server/course/` | [server/04-course.md](04-course.md) |
 | student-model | `web/server/student-model/` | [server/05-student-model.md](05-student-model.md) |
 | agents | `web/server/agents/` | [server/06-agents.md](06-agents.md) |
+| co-learner | `web/server/co-learner/` | [server/21-co-learner.md](21-co-learner.md) |
 | language-model | `web/server/language-model/` | [server/07-language-model.md](07-language-model.md) |
 | storage | `web/server/storage/` | [server/08-storage.md](08-storage.md) |
 | admin | `web/server/admin/` | [server/09-admin.md](09-admin.md) |
@@ -142,20 +149,24 @@ flowchart LR
 
 | From | To | What |
 |---|---|---|
-| turn | shared, agents, verify-shield, student-model, storage, activity recorder, sandbox, learning-pattern, learning-plan, study-suggestion | `RedrawState` and friends; `Agents`, `Move`, contexts; `Proposal`, `TurnSnapshot`, `Verdict`; `CourseEstimate`, `CourseStanding`, `EvidenceStore`; `ConversationStore`, `DecisionLogStore`, `DailyTurnAllowance`, `SubmissionStore`, `LearningPlanStore`; `ActivityRecorder`; `Sandbox`, `SandboxReport`; `LearningPattern`; `LearningPlan`; `StudyStep` |
+| turn | shared, agents, verify-shield, co-learner, student-model, storage, activity recorder, sandbox, learning-pattern, learning-plan, study-suggestion | `RedrawState` and friends; `Agents`, `Move`, contexts; `Proposal`, `TurnSnapshot`, `Verdict`; `CoLearner`, `ActivityAnalysis`, `ChatAnalysis`, `PlanningBrief`, `BriefModule`; `CourseEstimate`, `CourseStanding`, `EvidenceStore`; `ConversationStore`, `DecisionLogStore`, `DailyTurnAllowance`, `SubmissionStore`, `LearningPlanStore`; `ActivityRecorder`; `Sandbox`, `SandboxReport`; `LearningPattern`; `LearningPlan`; `StudyStep` |
 | student | activity recorder, storage, shared | `ActivityRecorder`, `ActivityEventType`; `MindmapStore`, `MindmapRecord`, `ProfileStore`, `StudentFileStore`; `NoteColour` |
 | verify-shield | agents, learning-plan | `Move`, `RoleTable`; `PlanStep` |
 | course | shared, verify-shield, student-model | `RoadmapModule`; `CourseScope`; `CourseStanding` |
-| agents | shared, language-model, storage, learning-pattern | `PracticeTestResult`, `RunOutput`, `ModuleMaterials` (in `contexts.ts`); `LanguageModel`, `ModelSettings`; `ModelSettingsStore`; `LearningPattern` |
-| storage | verify-shield, student-model, language-model, activity recorder, learning-pattern, learning-plan | `VerifyShieldStore`; `EvidenceStore`, `EvidenceRow`, `TimedObservation`; `ModelSettings`, `ModelSettingsStore`; `ActivityRecorder`; `LearningPattern`; `LearningPlan`, `PlanStep`, `PlanStepKind` |
+| agents | shared, language-model, storage, learning-pattern, co-learner | `PracticeTestResult`, `RunOutput`, `ModuleMaterials` (in `contexts.ts`); `LanguageModel`, `ModelSettings`; `ModelSettingsStore`; `LearningPattern`; `PlanningBrief` (in `contexts.ts`) |
+| co-learner | agents, course, language-model, storage, verify-shield, shared | `submissionCheckForResult`, `asData`, `dataRule` (through `index.ts`); `QuizQuestion`; `ModelTokenUsage`, `StructuredModelResult`; `SubmissionStore`, `MistakeAnalysisStore`, `MistakeAnalysisRun`; `DiagnosticActivity`, `DiagnosticMessage`, `MistakeAnalysisVerdict`; `MistakeAnalysis`, the analysis schemas, `ReadingSuggestion` |
+| storage | verify-shield, student-model, language-model, activity recorder, learning-pattern, learning-plan, co-learner | `VerifyShieldStore`; `EvidenceStore`, `EvidenceRow`, `TimedObservation`; `ModelSettings`, `ModelSettingsStore`; `ActivityRecorder`; `LearningPattern`; `LearningPlan`, `PlanStep`, `PlanStepKind`; `PlanningBrief` (in the decision log) |
 | learning-plan | shared | `LearningPlanView`, `LearningPlanStepView` |
 | study-suggestion | activity recorder, course, shared | `ActivityRow`; `Course`; `StudySuggestionAction`, `StudySuggestionView` |
 | admin | storage, language-model, verify-shield | `DecisionLogStore`, `ModelSettingsStore`, `StaffAccessLog`, `CourseStore`; `ModelSettings`; `VerifyShieldStore` |
 | cyber-security | agents, sandbox, shared | `Agents`; `Sandbox`; `InjectionSuiteView`, `InjectionAgent`, `InjectionCategoryId`, `InjectionRunEvent`, `InjectionCaseEvent`, `InjectionRunProvider` |
 | staff-review | storage, shared | `StaffReviewStore`, `StaffAccessLog`; `StaffReview` and its parts |
 
-Neither graph has a cycle. language-model imports nothing from agents: agents passes it the proposal schema as an
-argument, so the move set is known only to agents.
+language-model imports nothing from agents: agents passes it the proposal schema as an argument, so the move set is
+known only to agents. The Co-learner and the VerifyShield name each other's interface (`checkMistakeAnalysis` one way,
+`briefPassageIds` the other), and the Co-learner reads `submissionCheckForResult` from agents while agents builds it
+with `createConfiguredCoLearner`; those pairs are function-level cycles, reached only after both modules initialise,
+so no component code runs at import time.
 
 ## Not imported by any runtime code
 

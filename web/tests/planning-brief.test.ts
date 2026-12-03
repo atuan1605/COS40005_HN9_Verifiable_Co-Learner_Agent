@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { buildPlanningBrief, type BriefModule, type PlanningBriefInput } from '../server/agents'
+import { buildPlanningBrief, type BriefModule, type PlanningBriefInput } from '../server/co-learner'
 
 const hello: BriefModule = {
   id: 'hello',

@@ -1,7 +1,7 @@
 import { expect, it, vi } from 'vitest'
 import { createFakeAgents } from './fake-agents'
 import { createMemoryActivityLog } from '../server/activity-recorder'
-import type { CoLearner } from '../server/agents'
+import { createCoLearner, type AnalysisModel } from '../server/co-learner'
 import { createMemoryConversationStore } from '../server/storage/conversation-store'
 import type { MistakeAnalysisRun, MistakeAnalysisStore } from '../server/storage/mistake-analysis-store'
 import { streamTurn } from '../server/turn/handle-turn'
@@ -17,7 +17,7 @@ function setup() {
   const runs: MistakeAnalysisRun[] = []
   const afterReply: (() => Promise<void>)[] = []
   const take = vi.fn(async () => true)
-  const analyse = vi.fn<CoLearner['analyse']>(async ({ evidenceRef }) => ({
+  const analyse = vi.fn<AnalysisModel>(async ({ evidenceRef }) => ({
     output: {
       mistakes: [{ evidenceRef, observation, errorKind: 'concept', confidence: 'medium' }],
       pattern: 'new', suggestedFocus: 'concept',
@@ -25,7 +25,6 @@ function setup() {
     tokens: { input: 20, output: 12 },
   }))
   const fake = createFakeAgents({ proposal: { type: 'answer_question', scope: moduleId }, text: 'Think about how Python reads the input.' })
-  const agents = { ...fake, coLearner: { analyse } }
   const analysisRuns: MistakeAnalysisStore = {
     async record(run) { runs.push(run) },
     async checkedChat(student, course) {
@@ -37,10 +36,11 @@ function setup() {
         : [])
     },
   }
+  const coLearner = createCoLearner({ analyse, analysisRuns })
   const activity = createMemoryActivityLog()
   const send = (text: string, clientMessageId = crypto.randomUUID(), fields?: Record<string, unknown>) => Array.fromAsync(streamTurn({
     sessionStudentId: studentId, body: { event: 'message', text, clientMessageId, ...fields },
-  }, conversation, agents, { activity, analysisRuns, deferAfterReply: work => { afterReply.push(work) }, dailyTurns: { take } }))
+  }, conversation, fake, { activity, analysisRuns, coLearner, deferAfterReply: work => { afterReply.push(work) }, dailyTurns: { take } }))
   const lastProposal = () => fake.exchanges.findLast(exchange => exchange.phase === 'propose')?.context
   return { conversation, afterReply, analyse, runs, take, send, lastProposal, activity }
 }
