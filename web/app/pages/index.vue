@@ -1219,7 +1219,17 @@ function onSelectionChange() {
     return
   }
   const rect = selection.getRangeAt(0).getBoundingClientRect()
-  askButton.value = { x: rect.left, y: rect.bottom + 8, text: selection.toString().trim(), source }
+  // On a computer the button sits beside the selection, kept inside the viewport
+  // (about 5rem by 3rem with its margin); on a phone it is a bar pinned above
+  // the bottom safe area, so these coordinates go unused.
+  const below = rect.bottom + 8
+  const y = below + 52 > window.innerHeight ? rect.top - 52 : below
+  askButton.value = {
+    x: Math.min(Math.max(8, rect.left), window.innerWidth - 88),
+    y: Math.min(Math.max(8, y), window.innerHeight - 52),
+    text: selection.toString().trim(),
+    source,
+  }
 }
 
 function askQuote() {
@@ -1802,12 +1812,31 @@ function initialsOf(name: string): string {
         @follow="closeSuggestion(true)"
       />
     </Transition>
+    <!-- Ask about a Quote. A pointer press (mouse, touch or pen) asks before the
+         tap can clear the selection; a click covers the keyboard. On a phone it
+         is a bar above the bottom safe area, clear of the native selection menu. -->
+    <div
+      v-if="askButton && isPhone"
+      class="fixed inset-x-0 bottom-0 z-30 px-3 pt-2 pb-[max(0.75rem,env(safe-area-inset-bottom))]"
+    >
+      <button
+        type="button"
+        aria-label="Ask the Teacher about the selected text"
+        class="flex min-h-12 w-full items-center justify-center rounded-full bg-accent px-4 text-base hover:bg-accent-hover font-medium text-on-accent shadow-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-600"
+        @pointerdown.prevent="askQuote"
+        @click="askQuote"
+      >
+        Ask the Teacher
+      </button>
+    </div>
     <button
-      v-if="askButton"
+      v-else-if="askButton"
       type="button"
-      class="fixed z-30 min-h-11 rounded-full bg-accent px-3 text-sm font-medium text-on-accent shadow-md"
+      aria-label="Ask the Teacher about the selected text"
+      class="fixed z-30 min-h-11 rounded-full bg-accent px-3 text-sm font-medium text-on-accent shadow-md hover:bg-accent-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-600"
       :style="{ left: `${askButton.x}px`, top: `${askButton.y}px` }"
-      @mousedown.prevent="askQuote"
+      @pointerdown.prevent="askQuote"
+      @click="askQuote"
     >
       Ask
     </button>
