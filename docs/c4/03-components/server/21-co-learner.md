@@ -175,9 +175,8 @@ input; it does not search.
 ## Notes
 
 - The turn builds the Learning context before this turn's analysis, because the analysis's weak-spot count reads the
-  pattern in it. The Mistake analysis and the Planning brief therefore join the flat Teacher context after it is
-  built; the operation takes them as input for a caller that already holds them, and the next ticket of #420 carries
-  them inside the context itself.
+  pattern in it. The Mistake analysis and the Planning brief therefore join the nested `TeacherContext.learning`
+  after it is built; the operation takes them as input for a caller that already holds them.
 - The component is the only place the analysis deadline, the analysis check, the run log and the analysis decision
   live. The turn says when to analyse; it never screens or stores the result itself.
 - The component writes no mastery and no evidence row; its work never changes the student's standing.

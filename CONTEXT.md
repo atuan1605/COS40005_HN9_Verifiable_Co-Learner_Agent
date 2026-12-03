@@ -261,7 +261,11 @@ _Avoid_: dashboard, report card
 
 **Learning context**:
 What the Co-learner hands the Teacher about one student for one turn: the learning pattern for the whole course, up to three recent checked analyses of the student's messages on the exercise, the module's earlier answered quiz questions in the Teacher's shape, and, when the turn produced them, this turn's Mistake analysis or its unavailable marker and the Planning brief. It is built from the records at the start of each turn, with no cache, and it carries a contract version. Adding an optional field keeps the version; removing or renaming a field, or changing its meaning, bumps it and needs an adapter.
-_Avoid_: student profile, teacher context
+_Avoid_: student profile
+
+**Teacher context**:
+Everything the Teacher reads to propose and render one turn: current-turn evidence and course content on the Teacher's side (the submission and its results, this turn's Quiz answer, the draft, the latest Run output, the conversation, materials, hint ladder, exercise and tests, roadmap without mastery, the plan in force, the study suggestion and the retrieved passages), plus one nested **Learning context** carrying what the Co-learner knows about the student. A flat cross-event field or raw history on the Teacher's side is a contract breach, pinned by a type-level test.
+_Avoid_: prompt context, model input
 
 **Planning brief**:
 The Co-learner's account, for the Teacher, of what the student's verified records and the supplementary documents say about their next module work: each finding names the record or passage it comes from. The Teacher builds or revises a learning plan from it, and each plan step's reason points back to one of its findings. Its findings may come from any unlocked module, each naming its module. The student never sees it.

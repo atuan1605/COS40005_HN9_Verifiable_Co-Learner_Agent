@@ -63,9 +63,13 @@ describe('Co-learner analysis in a submission turn', () => {
     ])
     expect(events.filter(event => event.type === 'text').map(event => event.author)).toContain('teacher')
     expect(JSON.stringify(events)).not.toContain(safeObservation)
-    expect(agents.exchanges.find(exchange => exchange.phase === 'propose')?.context).toMatchObject({
-      mistakeAnalysis: { mistakes: [{ observation: safeObservation }], suggestedFocus: 'concept' },
+    const context = agents.exchanges.find(exchange => exchange.phase === 'propose')?.context
+    expect(context).toMatchObject({
+      learning: { mistakeAnalysis: { mistakes: [{ observation: safeObservation }], suggestedFocus: 'concept' } },
     })
+    expect(context).not.toHaveProperty('learningPattern')
+    expect(context).not.toHaveProperty('mistakeAnalysis')
+    expect(context).not.toHaveProperty('answeredQuiz')
     expect(analyse).toHaveBeenCalledTimes(1)
     expect(analyse.mock.calls[0]?.[0]).toMatchObject({
       source: 'submission',
@@ -85,7 +89,7 @@ describe('Co-learner analysis in a submission turn', () => {
     expect(turn.runs[0]).toMatchObject({ verdict: 'trim', outcome: 'ok', analysis: {
       mistakes: [{ observation: safeObservation }], pattern: null, suggestedFocus: 'none',
     } })
-    expect(turn.agents.exchanges.find(exchange => exchange.phase === 'propose')?.context).toMatchObject({ mistakeAnalysis: turn.runs[0]?.analysis })
+    expect(turn.agents.exchanges.find(exchange => exchange.phase === 'propose')?.context).toMatchObject({ learning: { mistakeAnalysis: turn.runs[0]?.analysis } })
   })
 
   it.each([
@@ -97,7 +101,7 @@ describe('Co-learner analysis in a submission turn', () => {
     expect(events.some(event => event.type === 'text' && event.author === 'teacher')).toBe(true)
     expect(JSON.stringify(events)).not.toMatch(/different-reference|blocked evidence|invalid output/)
     const context = turn.agents.exchanges.find(exchange => exchange.phase === 'propose')?.context
-    expect(context).not.toHaveProperty('mistakeAnalysis')
+    expect(context?.learning.mistakeAnalysis).toBeNull()
     expect(context).toMatchObject({ submission: { results: [failedTest] }, exercise: { tests: expect.arrayContaining([expect.objectContaining({ feedback })]) } })
     expect(turn.runs).toEqual([expect.objectContaining({ outcome: 'blocked', verdict: 'block', analysis: null })])
     expect(turn.take).toHaveBeenCalledTimes(1)

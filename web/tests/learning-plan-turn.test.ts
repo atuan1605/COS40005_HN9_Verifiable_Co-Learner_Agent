@@ -35,7 +35,7 @@ function scripted() {
     plan: context => ({
       type: 'propose_plan',
       steps: [
-        ...(weakSpotFor(context.learningPattern, context.moduleId) ? [{ kind: 'review_mistakes' as const, ref: '' }] : []),
+        ...(weakSpotFor(context.learning.learningPattern, context.moduleId) ? [{ kind: 'review_mistakes' as const, ref: '' }] : []),
         { kind: 'materials', ref: '' },
         ...(context.exercises[0] ? [{ kind: 'exercise' as const, ref: context.exercises[0].id }] : []),
       ],

@@ -55,7 +55,7 @@ it('uses checked activity from a failed Run in the same Teacher turn without cre
   expect(events.slice(0, 2)).toEqual([{ type: 'progress', stage: 'analysing' }, { type: 'progress', stage: 'answering' }])
   expect(turn.analysis.mock.calls[0]?.[0]).toMatchObject({ evidenceRef: body.eventId, source: 'run', error: { type: 'NameError', message: body.errorMessage } })
   expect(turn.runs).toMatchObject([{ source: 'run', evidenceRef: body.eventId, outcome: 'ok' }])
-  expect(turn.agents.exchanges[0]?.context).toMatchObject({ mistakeAnalysis: { pattern: 'new' } })
+  expect(turn.agents.exchanges[0]?.context).toMatchObject({ learning: { mistakeAnalysis: { pattern: 'new' } } })
   expect(events.at(-1)).toMatchObject({ state: { trace: { agents: [{ verdict: { reasonCode: 'MISTAKE_NOT_SHOWN' } }] } } })
   expect(JSON.stringify(turn.activity.events)).not.toContain(body.errorMessage)
   expect(await turn.evidence.forStudent(studentId)).toHaveLength(0)
@@ -110,7 +110,7 @@ it('continues through the normal explanation guard when Run analysis times out',
     const events = await response
     expect(turn.analysis.mock.calls[0]?.[1].aborted).toBe(true)
     expect(turn.runs).toMatchObject([{ source: 'run', outcome: 'timeout', analysis: null }])
-    expect(turn.agents.exchanges[0]?.context).not.toHaveProperty('mistakeAnalysis')
+    expect(turn.agents.exchanges[0]?.context?.learning.mistakeAnalysis).toBeNull()
     expect(turn.agents.exchanges[0]?.context).toMatchObject({ runOutput: { error: { message: failedRun.errorMessage } } })
     expect(events.at(-1)).toMatchObject({ state: { trace: { agents: [{ verdict: { reasonCode: 'MISTAKE_NOT_SHOWN' } }] } } })
     expect(events.flatMap(event => event.type === 'text' ? [event.delta] : []).join('')).toBe('Look at the result again.')
@@ -137,7 +137,7 @@ it('uses the current Quiz choice and its feedback when a wrong practice answer f
     source: 'quiz_answer', evidenceRef: practice.practiceEventId, quiz: { choice: 2, feedback: 'Check which lines Python ignores.' },
   })
   expect(turn.runs[1]).toMatchObject({ source: 'quiz_answer', outcome: 'blocked', analysis: null })
-  expect(turn.agents.exchanges.at(-1)?.context).toMatchObject({ answeredQuiz: [{ choice: 2, chosenAnswer: '# print("Hello")', correct: false }] })
+  expect(turn.agents.exchanges.at(-1)?.context).toMatchObject({ quizAnswer: { choice: 2, chosenAnswer: '# print("Hello")', correct: false } })
   expect(events.filter(event => event.type === 'text')).toEqual([
     { type: 'text', author: 'teacher', delta: expect.stringContaining('Check which lines Python ignores.') },
   ])
@@ -166,7 +166,7 @@ it('continues to the Teacher with the stored Quiz grade and chosen answer if act
     vi.spyOn(turn.activity, 'record').mockRejectedValueOnce(new Error('Activity unavailable'))
     const events = await turn.send({ ...firstQuiz, choice: 0 })
     expect(events).not.toContainEqual({ type: 'progress', stage: 'analysing' })
-    expect(turn.agents.exchanges[0]?.context).toMatchObject({ answeredQuiz: [{ chosenAnswer: 'print(Hello)', feedback: quizFeedback }] })
+    expect(turn.agents.exchanges[0]?.context).toMatchObject({ quizAnswer: { chosenAnswer: 'print(Hello)', feedback: quizFeedback } })
     expect(turn.analysis).not.toHaveBeenCalled()
     expect(turn.take).toHaveBeenCalledTimes(1)
     expect(await turn.evidence.forStudent(studentId)).toMatchObject([{ allPassed: false }])
