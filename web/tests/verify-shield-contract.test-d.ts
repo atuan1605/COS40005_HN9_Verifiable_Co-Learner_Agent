@@ -23,6 +23,7 @@ describe('VerifyShield snapshot contract', () => {
         questionIds: readonly string[]
       }
       planInForce: boolean
+      supportSign: boolean
       planTriggers: readonly PlanTrigger[]
       moduleWeakSpot: boolean
       approachAwaitingTry: boolean

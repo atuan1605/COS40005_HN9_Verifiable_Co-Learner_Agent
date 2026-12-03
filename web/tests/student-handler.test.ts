@@ -242,6 +242,27 @@ describe('student handler', () => {
     ])
   })
 
+  it('starts Teacher check-ins on and records each change', async () => {
+    const { activity, call } = setup()
+    expect((await call({ event: 'open' })).profile.teacherCheckIns).toBe(true)
+
+    expect((await call({ event: 'profile_changed', teacherCheckIns: false })).profile.teacherCheckIns).toBe(false)
+    expect((await call({ event: 'open' })).profile.teacherCheckIns).toBe(false)
+    await call({ event: 'profile_changed', teacherCheckIns: true })
+    expect((await call({ event: 'open' })).profile.teacherCheckIns).toBe(true)
+    expect(activity.events.map(event => event.payload)).toEqual([
+      { displayName: false, picture: false, teacherCheckIns: false },
+      { displayName: false, picture: false, teacherCheckIns: true },
+    ])
+  })
+
+  it('refuses a Teacher check-ins setting that is not on or off', async () => {
+    const { activity, call } = setup()
+    await expect(call({ event: 'profile_changed', teacherCheckIns: 'no' })).rejects.toMatchObject({ statusCode: 400 })
+    expect((await call({ event: 'open' })).profile.teacherCheckIns).toBe(true)
+    expect(activity.events).toEqual([])
+  })
+
   it('refuses an editor observation setting that is not on or off', async () => {
     const { activity, call } = setup()
     await expect(call({ event: 'profile_changed', editorObservation: 'yes' })).rejects.toMatchObject({

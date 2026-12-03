@@ -8,7 +8,7 @@ export function createSupabaseProfileStore(options: { url: string, secretKey: st
 
   async function readRow(studentId: string): Promise<StoredProfile> {
     const result = await supabase.from('students')
-      .select('display_name, student_number, campus, picture_path, editor_observation')
+      .select('display_name, student_number, campus, picture_path, editor_observation, teacher_check_ins')
       .eq('id', studentId)
       .maybeSingle()
     if (result.error) throw new Error(result.error.message)
@@ -19,6 +19,7 @@ export function createSupabaseProfileStore(options: { url: string, secretKey: st
       campus: result.data.campus,
       picturePath: result.data.picture_path,
       editorObservation: result.data.editor_observation,
+      teacherCheckIns: result.data.teacher_check_ins,
     }
   }
 
@@ -30,10 +31,11 @@ export function createSupabaseProfileStore(options: { url: string, secretKey: st
       return result.data === 'chosen' ? 'chosen' : 'already-chosen'
     },
     async save(studentId, change) {
-      const patch: { display_name?: string, picture_path?: string | null, editor_observation?: boolean } = {}
+      const patch: { display_name?: string, picture_path?: string | null, editor_observation?: boolean, teacher_check_ins?: boolean } = {}
       if (change.displayName !== undefined) patch.display_name = change.displayName
       if (change.picturePath !== undefined) patch.picture_path = change.picturePath
       if (change.editorObservation !== undefined) patch.editor_observation = change.editorObservation
+      if (change.teacherCheckIns !== undefined) patch.teacher_check_ins = change.teacherCheckIns
       const result = await supabase.from('students').update(patch).eq('id', studentId)
       if (result.error) throw new Error(result.error.message)
       return readRow(studentId)

@@ -7,7 +7,7 @@ import type { PassageSearch } from '../passage-search'
 import { readingSuggestionRuleId, ruleResponsePackage, type ResponsePackageGate, type ResponsePackageVerdict, type RuleCheck } from '../verify-shield'
 import { passageRecord, type ReadingSuggestion, type ResearchFindings, type RetrievalRecord } from '../../shared/turn'
 import { moveKey, roleTable, submissionCheckForResult, type Agents, type AnsweredQuizResult, type Move, type ReadingPassage, type SubmissionCheck, type TeacherContext } from '../agents'
-import { learningContext, planningBrief, planningBriefMove, readMastery, type ActivityAnalysis, type BriefModule, type ChatAnalysis, type CoLearner, type EvidenceAnalysis, type PlanningBrief } from '../co-learner'
+import { learningContext, planningBrief, planningBriefMove, readMastery, type ActivityAnalysis, type BriefModule, type ChatAnalysis, type CoLearner, type EvidenceAnalysis, type PlanningBrief, recordedSign, supportSign, type RecordedSign, type SupportSign } from '../co-learner'
 import { canonicalModuleId, defaultCourseId, presentedRoadmap, redirectText, roadmapForStanding, studyModule, type Course, type Exercise, type StudyModule } from '../course'
 import { createMemoryCourseStore, type CourseStore } from '../storage/course-store'
 import type { ConversationStore, ResumePoint, StoredMessage } from '../storage/conversation-store'
@@ -134,6 +134,9 @@ export interface TurnOptions {
   // Whether the server accepts Editor snapshots at all. Absent means on; the
   // route turns it off from configuration for a rollback without a deploy.
   editorSnapshotsOn?: boolean
+  // Whether students' Teacher check-ins switch is honoured. Absent means on; off restores
+  // the plan-only check-in for every student, for a rollback without a deploy (Spec 06).
+  teacherCheckInsOn?: boolean
   // One proposing turn per student per calendar day. Absent in tests that are not about the limit,
   // which then does not apply. The day is the Hanoi calendar day of `now`.
   dailyTurns?: DailyTurnAllowance
@@ -614,15 +617,27 @@ async function* turnBody(
 
   if (isIdle(body)) {
     // The browser reports three quiet minutes in Practice mode. The Teacher checks in
-    // once per quiet period, and only on a plan there is.
-    if (agents && await quietPeriodOpen(studentId, options) && await planStateFor(studentId, placement, quizStore, options)) {
-      await options?.activity?.record({
-        studentId,
-        courseId: options?.courseId ?? defaultCourseId,
-        type: 'idle_check_in',
-        payload: { moduleId: placement.module.id, exerciseId: placement.exercise.id },
-      })
-      yield* answerMessage(studentId, placement, standing, noSeenWork(), store, quizStore, agents, '', flags, options)
+    // once per quiet period, only on a Support sign, and only if the student allows it.
+    // With the server flag off the sign is the plan alone, as before Spec 06.
+    const sign = agents && await teacherCheckInsFor(options, studentId) && await quietPeriodOpen(studentId, options)
+      ? await supportSignFor(studentId, placement, quizStore, options)
+      : null
+    if (agents && sign) {
+      const before = (await store.messages(studentId, placement.module.id)).length
+      try {
+        yield* answerMessage(studentId, placement, standing, { ...noSeenWork(), supportSign: sign }, store, quizStore, agents, '', flags, options)
+      }
+      finally {
+        // Recorded after the Teacher's choice, even when the stream closes early, so the sign
+        // is used once whether it spoke or not. A fixed fallback message counts as delivered.
+        const spoke = (await store.messages(studentId, placement.module.id)).length > before
+        await options?.activity?.record({
+          studentId,
+          courseId: options?.courseId ?? defaultCourseId,
+          type: 'idle_check_in',
+          payload: { moduleId: placement.module.id, exerciseId: placement.exercise.id, sign: recordedSign(sign), outcome: spoke ? 'delivered' : 'silent' },
+        })
+      }
       return
     }
     yield { type: 'state', state: await redraw(studentId, placement, standing, store, quizStore, null, options) }
@@ -689,6 +704,28 @@ async function* turnBody(
   }
 
   throw new Error('The turn endpoint does not accept that event.')
+}
+
+// The Co-learner's Support sign for the current module, from its verified records and the
+// signs earlier check-ins used. With the rollback flag off only the plan counts.
+async function supportSignFor(studentId: string, placement: Placement, quizStore: QuizAnswerStore, options?: TurnOptions): Promise<SupportSign | null> {
+  const plan = await planStateFor(studentId, placement, quizStore, options)
+  if (options?.teacherCheckInsOn === false) return plan ? { kind: 'plan' } : null
+  const records = await planRecordsFor(studentId, placement, quizStore, options)
+  const used = records.activity
+    .filter(event => event.type === 'idle_check_in' && isRecordedSign(event.payload.sign))
+    .map(event => ({ sign: event.payload.sign as RecordedSign, time: event.time }))
+  return supportSign({
+    planInForce: plan !== null,
+    submissions: records.submissions,
+    quizAnswers: records.quizAnswers,
+    failureLimit: placement.course.failuresBeforeRevision,
+    used,
+  })
+}
+
+function isRecordedSign(value: unknown): value is RecordedSign {
+  return typeof value === 'object' && value !== null && 'kind' in value
 }
 
 // Whether the student has been quiet since the Teacher last checked in: the last
@@ -1288,6 +1325,7 @@ function turnSnapshot(
       questionIds: placement.module.quiz.map(question => question.id),
     },
     planInForce: context.plan !== null,
+    supportSign: seen.supportSign !== undefined,
     planTriggers: context.plan?.triggers ?? [],
     moduleWeakSpot: weakSpotFor(context.learning.learningPattern, placement.module.id),
     approachAwaitingTry: context.plan?.approachAwaitingTry ?? false,
@@ -2183,6 +2221,7 @@ async function teacherContext(
       .then(step => step ? { sentence: step.sentence, moduleId: step.moduleId } : null),
     passages: [],
     researchFindings: { findings: [] },
+    ...(seen.supportSign ? { supportSign: { ...seen.supportSign } } : {}),
   }
 }
 
@@ -2529,6 +2568,8 @@ function presentExercise(exercise: Exercise): CurrentExercise {
 }
 
 interface SeenWork {
+  // The Co-learner's Support sign, only on a check-in after a Quiet period.
+  supportSign?: SupportSign
   draft: string | null
   runOutput: RunOutput | null
   submission: SubmissionCheck | null
@@ -2781,6 +2822,19 @@ function isEditorSnapshotRequest(input: unknown): input is { event: 'editor_snap
     && input.event === 'editor_snapshot'
 }
 
+// A student who switched Teacher check-ins off is never spoken to unasked, unless the
+// server flag is off. Without a profile store the default (on) holds; an unreadable profile
+// counts as off, so a failed read never overrides a student's "off".
+async function teacherCheckInsFor(options: TurnOptions | undefined, studentId: string): Promise<boolean> {
+  if (options?.teacherCheckInsOn === false || !options?.profile) return true
+  try {
+    return (await options.profile.read(studentId)).teacherCheckIns !== false
+  }
+  catch {
+    return false
+  }
+}
+
 async function editorObservationFor(profile: ProfileStore | undefined, studentId: string): Promise<boolean> {
   if (!profile) return false
   try {
@@ -2793,7 +2847,8 @@ async function editorObservationFor(profile: ProfileStore | undefined, studentId
 
 // Editor snapshot ingestion is on unless the environment says off, so a rollback
 // is a configuration change rather than a deploy.
-export function editorSnapshotsEnabled(envValue: string | null | undefined): boolean {
+// A runtime flag that is on unless set to off, false or 0.
+export function flagOnUnlessOff(envValue: string | null | undefined): boolean {
   const value = (envValue ?? '').trim().toLowerCase()
   return value !== 'off' && value !== 'false' && value !== '0'
 }

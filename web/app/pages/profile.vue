@@ -20,6 +20,9 @@ const messageFor = ref<'picture' | 'name'>('name')
 const editorObservation = ref(false)
 const observationBusy = ref(false)
 const observationError = ref('')
+const teacherCheckIns = ref(true)
+const checkInsBusy = ref(false)
+const checkInsError = ref('')
 
 const navbarPicture = useState<string | null>('student-picture-url', () => null)
 
@@ -34,6 +37,7 @@ watch(loaded, (value) => {
   profile.value = value.profile
   displayName.value = value.profile.displayName
   editorObservation.value = value.profile.editorObservation
+  teacherCheckIns.value = value.profile.teacherCheckIns
 }, { immediate: true })
 
 useHead({ title: 'Profile' })
@@ -102,6 +106,27 @@ async function toggleObservation() {
   }
   finally {
     observationBusy.value = false
+  }
+}
+
+async function toggleCheckIns() {
+  if (checkInsBusy.value) return
+  const next = !teacherCheckIns.value
+  checkInsBusy.value = true
+  checkInsError.value = ''
+  try {
+    const updated = await $fetch<StudentResponse>('/api/student', {
+      method: 'POST',
+      body: { event: 'profile_changed', teacherCheckIns: next },
+    })
+    profile.value = updated.profile
+    teacherCheckIns.value = updated.profile.teacherCheckIns
+  }
+  catch (error) {
+    checkInsError.value = messageOf(error)
+  }
+  finally {
+    checkInsBusy.value = false
   }
 }
 
@@ -339,6 +364,46 @@ async function sendPicture(file: File) {
                 It is never kept and never changes your mastery.
               </p>
               <p v-if="observationError" role="alert" class="text-sm text-rose-700">{{ observationError }}</p>
+            </div>
+          </section>
+
+          <section aria-labelledby="profile-check-ins-heading" class="grid gap-4 p-4 md:grid-cols-[12rem_1fr] md:gap-8 md:p-6">
+            <div class="flex flex-col gap-1">
+              <h2 id="profile-check-ins-heading" class="text-base font-semibold text-ink-900">
+                Teacher check-ins
+              </h2>
+              <p class="text-xs leading-4 text-ink-500">
+                Let the Teacher offer help when you go quiet.
+              </p>
+            </div>
+            <div class="flex min-w-0 flex-col gap-2">
+              <div class="flex min-h-11 items-center gap-3">
+                <button
+                  type="button"
+                  role="switch"
+                  :aria-checked="teacherCheckIns"
+                  :aria-busy="checkInsBusy"
+                  :disabled="checkInsBusy"
+                  aria-label="Teacher check-ins"
+                  class="relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-500 disabled:cursor-not-allowed disabled:opacity-60"
+                  :class="teacherCheckIns ? 'bg-emerald-600' : 'bg-ink-300'"
+                  @click="toggleCheckIns"
+                >
+                  <span
+                    class="inline-block size-5 rounded-full bg-paper shadow-sm transition-transform"
+                    :class="teacherCheckIns ? 'translate-x-5.5' : 'translate-x-0.5'"
+                  />
+                </button>
+                <span class="flex items-center gap-2 text-sm">
+                  <span class="font-medium text-ink-900">{{ teacherCheckIns ? 'On' : 'Off' }}</span>
+                  <BusySpinner v-if="checkInsBusy" class="text-brand-600" />
+                </span>
+              </div>
+              <p class="text-xs leading-4 text-ink-500">
+                While this is on, the Teacher may check in once after three quiet minutes in Practice mode.
+                It offers help but never gives a hint unasked.
+              </p>
+              <p v-if="checkInsError" role="alert" class="text-sm text-rose-700">{{ checkInsError }}</p>
             </div>
           </section>
 
