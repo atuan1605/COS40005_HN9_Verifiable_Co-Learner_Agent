@@ -53,7 +53,7 @@ describe('Course progress opens Knowledge Tracing', () => {
     expect(row).toMatch(/<li\b[^>]*>\s*<NuxtLink\b/)
     expect(row).toMatch(/<\/NuxtLink>\s*<\/li>/)
     expect(row.match(/<NuxtLink\b/g)).toHaveLength(1)
-    expect(row).toContain(':to="`/review/${studentNumber}/tracing/${module.moduleId}`"')
+    expect(row).toContain('`/review/${studentNumber}/tracing/${module.moduleId}`')
   })
 
   it('is at least 44px tall and says "How mastery got here"', () => {

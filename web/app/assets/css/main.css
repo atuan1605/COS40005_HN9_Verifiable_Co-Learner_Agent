@@ -427,3 +427,27 @@ input:-webkit-autofill:focus {
   .review-table tbody td.wide { order: 4; flex-basis: 100%; }
   .review-table tbody td[data-label]::before { content: attr(data-label) " "; font-family: var(--font-sans); font-weight: 500; color: var(--color-ink-500); }
 }
+
+/* ---- Pinned header ----
+   --pinned-header-height is the height of a page's pinned header, the phone's
+   safe-area padding included. Anything pinned below the header, and every scroll
+   margin that must clear it, takes its offset from this one value; nothing is
+   measured in script. Phones: safe-area top (at least 1rem) + a 44px row + 0.75rem
+   + the 1px border. From 48rem: 0.75rem + a 1.25rem row + 0.75rem + the border. */
+:root {
+  --pinned-header-height: calc(2.75rem + 1px);
+  --review-section-links-height: calc(2.75rem + 1px);
+}
+@media (width < 48rem) {
+  :root { --pinned-header-height: calc(max(1rem, env(safe-area-inset-top)) + 3.5rem + 1px); }
+}
+
+/* The Staff review's header stays pinned, its row of section links under it, and
+   a jump to a heading, a submission or an event lands clear of both. */
+.review-header { position: sticky; top: 0; z-index: 20; height: var(--pinned-header-height); }
+.review-section-links { position: sticky; top: var(--pinned-header-height); z-index: 19; height: var(--review-section-links-height); }
+.review-page :is(h2[id], [id^='submission-'], [id^='event-']) {
+  scroll-margin-top: calc(var(--pinned-header-height) + var(--review-section-links-height) + 0.75rem);
+}
+/* A row that "Back to the record" or an event link lands on shows where focus went. */
+.review-page tbody tr[tabindex]:focus { outline: 2px solid var(--color-brand-500); outline-offset: -2px; }

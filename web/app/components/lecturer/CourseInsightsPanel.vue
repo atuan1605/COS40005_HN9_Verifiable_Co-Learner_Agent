@@ -7,11 +7,13 @@ import StudentFilters from '~/components/lecturer/StudentFilters.vue'
 import StudentPortrait from '~/components/lecturer/StudentPortrait.vue'
 import { furthestBehind, studentCountText } from '~/lecturer/course-insights'
 import { classSummary } from '~/lecturer/course-overview'
+import { carriedFrom } from '~/lecturer/place'
 import { filterStudents, isFiltering, progressPieStudents, type StudentFilterValues } from '~/lecturer/student-filters'
 
 // The Insights tab: Course insights for each owned course, worked out here from the lecturer
 // response. The filters are the page's, shared with the Students tab, and send no request.
-const props = defineProps<{ courses: LecturerCourse[] }>()
+// from is the lecturer's place, carried to the Staff review so its Back link returns here.
+const props = defineProps<{ courses: LecturerCourse[], from: string }>()
 const filters = defineModel<StudentFilterValues>({ required: true })
 // The module chosen in "Where each student is now" and its page, shared by every course.
 const stop = defineModel<string>('stop', { required: true })
@@ -46,7 +48,7 @@ const views = computed(() => props.courses.map((course) => {
           {{ filtering ? `${students.length} of ${studentCountText(course.students.length)} shown` : `${studentCountText(students.length)} shown` }}
         </p>
         <div class="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_24rem]">
-          <CoursePath v-model:stop="stop" v-model:page="page" :modules="course.modules" :students="students" />
+          <CoursePath v-model:stop="stop" v-model:page="page" :modules="course.modules" :students="students" :from="from" />
           <div class="flex flex-col gap-4">
             <section class="rounded-xl border border-default bg-default p-4 shadow-xs md:p-5" data-testid="progress-pie">
               <h4 class="text-sm font-semibold text-highlighted">Course progress</h4>
@@ -59,7 +61,7 @@ const views = computed(() => props.courses.map((course) => {
               <ul v-else class="divide-y divide-default">
                 <li v-for="student in behind" :key="student.studentNumber">
                   <NuxtLink
-                    :to="`/review/${student.studentNumber}`"
+                    :to="{ path: `/review/${student.studentNumber}`, query: carriedFrom(from) }"
                     class="flex min-h-11 items-center gap-3 py-2 hover:bg-ink-50 focus-visible:outline-2 focus-visible:outline-brand-600"
                     :aria-label="`Review ${student.displayName}'s work, Course progress ${student.progress.percent}%`"
                   >

@@ -1,10 +1,13 @@
 <script setup lang="ts">
+import { carriedFrom } from '~/lecturer/place'
 import type { ReviewMastery } from '#shared/staff-review'
 
 // The student's Course progress on the staff review: the x/total figure, then
 // each module with its mastery and whether the student can open it. Each
 // module's row is the link to its Knowledge Tracing.
 defineProps<{ mastery: ReviewMastery, studentNumber: string }>()
+// Links to the review's other pages keep the lecturer's place.
+const fromQuery = carriedFrom(useRoute().query.from)
 
 const percent = (share: number) => Math.round(share * 100)
 </script>
@@ -34,7 +37,7 @@ const percent = (share: number) => Math.round(share * 100)
       <ul class="flex flex-col divide-y divide-default">
         <li v-for="module in mastery.modules" :key="module.moduleId">
           <NuxtLink
-            :to="`/review/${studentNumber}/tracing/${module.moduleId}`"
+            :to="{ path: `/review/${studentNumber}/tracing/${module.moduleId}`, query: fromQuery }"
             class="flex min-h-11 flex-wrap items-center gap-x-3 gap-y-1 px-3 py-2 hover:bg-ink-50 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand-500"
             :aria-label="`${module.name}, ${percent(module.mastery)}% mastery${module.state === 'mastered' ? ', mastered' : ''}, ${module.state === 'closed' ? 'closed' : 'unlocked'}. How mastery got here`"
           >
