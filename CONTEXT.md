@@ -23,11 +23,11 @@ A student's short identifier in the form SWB followed by at least four digits (S
 _Avoid_: student id, user id
 
 **Teacher agent**:
-The agent that speaks to the student, knows the full content of the current module, and may teach, correct, or suggest another module. The student may also choose any unlocked module themselves.
+The agent that speaks to the student and owns teaching, course-material research, explanations, hints, reading suggestions and learning-plan proposals and revisions. It uses current-turn evidence and the Co-learner's Learning context to guide the student through unlocked modules (ADR 0020).
 _Avoid_: tutor, assistant, bot, instructor
 
 **Co-learner agent**:
-The second agent, beside the Teacher. It examines a verified failure (or the student's own work in a chat message) and writes a short Mistake analysis for the Teacher. It proposes no move and has no student-facing reply: the Teacher chooses the move and speaks to the student. Its output passes the VerifyShield's analysis check before it reaches the Teacher or storage, and each check is a decision in the Decision log. It may run on its own language model. When the student asks about a concept, it also decides whether the course's supplementary documents may help, searches them, judges what it finds, and hands the best passages to the Teacher; that retrieval is a decision in the Decision log too.
+The student-intelligence side that prepares the Learning context and Planning brief, analyses the student's work and reads mastery for the Teacher (ADR 0020). Its Mistake analysis passes VerifyShield before reaching the Teacher or storage. It analyses the student's work under its own daily allowance, even on a turn where the Teacher does not reply. Research remains a temporary responsibility until the Standard RAG migration.
 _Avoid_: diagnostic step, deskmate, classmate
 
 **Administrator**:
@@ -70,11 +70,15 @@ A textbook or paper the lecturer adds to a course, outside its modules' material
 _Avoid_: materials, reference, reading, attachment
 
 **Passage**:
-One short piece of a supplementary document, with the document's title and the section and page it comes from. It is the only thing retrieval returns.
+One short piece of a supplementary document, with the document's title and the section and page it comes from. It is the only thing research returns.
 _Avoid_: chunk, snippet, excerpt
 
+**Research**:
+The Teacher's finding out what the course's supplementary documents say about a student's question. For each question fixed rules choose **direct** (the Teacher answers from the module alone and nothing is searched) or **standard** (one search of the course's documents, with the question rewritten when nothing matches). Only a question about the student's current module is researched; a locked-module or out-of-course question is redirected first. Research writes no evidence and changes no mastery. Each standard research is a decision of the Teacher's in the Decision log; a search that fails is recorded as a failed search, not as a retrieval, and hands the Teacher nothing, so it answers directly. The search and its rewrites run on the Teacher's model and are logged as the Teacher's; rows written before this change keep the Co-learner's name. The search stays in the agents component under ADR 0020 until the Standard RAG migration moves it.
+_Avoid_: RAG (to students), lookup, Co-learner retrieval
+
 **Reading suggestion**:
-The Teacher's pointer to a passage it answered from, such as "read §3.2 of *Think Python*, p. 41". It names only passages the Co-learner retrieved for that turn.
+The Teacher's pointer to a passage it answered from, such as "read §3.2 of *Think Python*, p. 41". It names a passage the Teacher retrieved for that turn, with the search staying in the agents component under ADR 0020 until the Standard RAG migration.
 _Avoid_: citation, reference, source
 
 **Mastery threshold**:
@@ -118,7 +122,7 @@ The lecturer's optional note in the course spec on one Test of an exercise, or o
 _Avoid_: misconception, misconception response, hint
 
 **Weak spot**:
-A module in which two or more failures remain unresolved. A failed Run, failed Submission, wrong Quiz answer or student message with a checked Mistake analysis counts once on its exercise or question. A passing Submission or right Quiz answer clears earlier failures on the same target. The student and the Teacher both see the module, the count and the targets; the student sees them in plain words in the progress panel and on the **Weak spots layout**. The count is independent of mastery and unlocks.
+A module in which two or more failures remain unresolved. A failed Run, failed Submission, wrong Quiz answer or student message with a checked Mistake analysis counts once on its exercise or question. A passing Submission or right Quiz answer clears earlier failures on the same target. Each counted failure is marked verified (a Submission or Quiz answer) or provisional (a Run or a message), so the Teacher can tell them apart; both count the same. The student and the Teacher both see the module, the count and the targets; the student sees them in plain words in the progress panel and on the **Weak spots layout**. The count is independent of mastery and unlocks.
 _Avoid_: weakness, gap
 
 **Weak spots layout**:
@@ -130,6 +134,14 @@ Up to three brief, evidence-linked observations for the Teacher, with an optiona
 
 **Mistake record**:
 One accepted observation linked to its original Submission, activity event or student message, with a kind and confidence. Several observations can describe the same failure. The failure still counts once toward a weak spot.
+
+**Recurring mistake**:
+One kind of Mistake record (syntax, runtime, logic, concept, strategy or slip) seen two or more times in one module, with the exercises and quiz questions it spans and the records behind it. Fixed rules, not a model, decide its standing: verified when at least one record comes from a Submission or Quiz answer, otherwise provisional; resolved once every target it spans has a later pass or right answer. It never changes mastery, weak spots or unlocks.
+_Avoid_: misconception, repeated error, recurring error
+
+**State version**:
+A fingerprint of the student's records in one course that the Learning context was built from: the same records give the same version, and any new record gives a different one. It is compared only for equality, never ordered. Each Teacher decision keeps the state version it saw.
+_Avoid_: revision, snapshot id
 
 **Co-learner run log**:
 One entry per Co-learner run: its source and target, how long the model call and the VerifyShield check took, the tokens used, whether it ended `ok`, timed out or was blocked, the checked analysis, and the raw output: what the model returned before the VerifyShield screened it, which may quote code or an answer the check removed. It keeps no prompt or student message. Staff (the owning lecturer and the administrator) read one student's runs, raw output included, on the **Staff review**, which writes the **Staff access log**; the administrator also sees the latest runs of every student, with their raw output, on the **Agents page**, with no student named and no checked analysis.
@@ -255,16 +267,32 @@ _Avoid_: resume point, mastery
 The system's estimate, between 0 and 1, of how well a student knows a module, computed from evidence alone, from both submissions and quiz answers, where a passed exercise moves it more than a correct quiz answer; a module counts as mastered once its mastery reaches the threshold and the student has passed at least one of its exercises, so quiz answers alone never master a module.
 _Avoid_: progress, score, level, SM
 
+**Knowledge Tracing**:
+What the lecturer sees of how a student's **Mastery** of one module got where it is: each item of **Evidence** in order, with the mastery before and after it and whether it raised mastery, held it (a mistake, which never lowers it) or did not count, the step where the module first counted as mastered, and the student's activity between two steps shown beside them as context that moved nothing. Worked out by replaying the evidence through the mastery estimate, never stored. Only the course's lecturer sees it, on the **Staff review**; never the administrator or the student. It changes nothing. The mastery calculation itself is called the BKT estimate, never Knowledge Tracing.
+_Avoid_: mastery trail, learning trace, mastery history, audit
+
 **Progress panel**:
 What a student sees of their own progress, under the course roadmap: each module's mastery (the roadmap's bars), the exercises they have passed with how many verified attempts each took (every submission up to and including the first pass), and their weak spots in plain words, each with its count of unresolved mistakes. Its figures are the evidence ledger's and the learning pattern's. It never shows a **Review signal** or the raw **Activity log**, and it changes nothing.
 _Avoid_: dashboard, report card
 
+**Learning context**:
+What the Co-learner hands the Teacher about one student for one turn: the learning pattern for the whole course, up to three recent checked analyses of the student's messages on the exercise, the module's earlier answered quiz questions in the Teacher's shape, and, when the turn produced them, this turn's Mistake analysis or its unavailable marker and the Planning brief; it also carries the course's **Recurring mistakes** (or their unavailable marker) and its **State version**. It is built from the records at the start of each turn, with no cache, and it carries a contract version. Adding an optional field keeps the version; removing or renaming a field, or changing its meaning, bumps it and needs an adapter.
+_Avoid_: student profile
+
+**Teacher context**:
+Everything the Teacher reads to propose and render one turn: current-turn evidence and course content on the Teacher's side (the submission and its results, this turn's Quiz answer, the draft, the latest Run output, the conversation, materials, hint ladder, exercise and tests, roadmap without mastery, the plan in force, the study suggestion and the retrieved passages), plus one nested **Learning context** carrying what the Co-learner knows about the student. A flat cross-event field or raw history on the Teacher's side is a contract breach, pinned by a type-level test.
+_Avoid_: prompt context, model input
+
 **Planning brief**:
-The Co-learner's account, for the Teacher, of what the student's verified records and the supplementary documents say about their next module work: each finding names the record or passage it comes from. The Teacher builds or revises a learning plan from it, and each plan step's reason points back to one of its findings. Its findings may come from any unlocked module, each naming its module. The student never sees it.
+The Co-learner's findings from the student's verified records in unlocked modules, used by the Teacher to propose or revise a learning plan, with each finding naming its source. It also carries passage findings until the Standard RAG migration (ADR 0020).
 _Avoid_: student brief, profile, mistake analysis
 
+**Research findings**:
+The passages a learning plan may rest on, held on the Teacher's side and apart from the Planning brief: those handed to the Teacher for this turn's question, or, when the plan is revised, the readings of the plan in force. Each names its passage. A plan step's reason may name a research finding as it names a brief finding, and a materials step's reading may name only a research finding. The server, not a model, decides which passages they hold. From the Standard RAG migration they replace the passage findings the Planning brief carries today.
+_Avoid_: passage findings, citations, sources
+
 **Learning plan**:
-The Teacher's suggestion, for one module, of what the student should do there and in what order: one to five steps, each with a short reason drawn from the Planning brief. A module has no plan until its first sign: a failed verified submission, a wrong quiz answer, or a concept question the Co-learner searched the supplementary documents for; or until the student asks for one. A module the student passes cleanly never gets one. The student agrees to it with Start, and from then on it is in progress, with one step current. A plan is kept as revisions, each a new record rather than an edit, and the newest revision is the one in force. A step is done only when the student's verified records show it: a sandbox result, a quiz answer, a run, or time on the materials. The Teacher may revise a plan only after something new: the same exercise failed three times (the course spec may say otherwise), a wrong quiz answer, a finished step, or the module becoming a weak spot that the current revision does not review; a revision with nothing new behind it becomes a check-in. Each revision records what brought it about and the decision-log entry that ruled on it. It never changes mastery or opens a module.
+The Teacher's suggestion, for one module, of what the student should do there and in what order: one to five steps, each with a short reason drawn from the Planning brief. A module has no plan until its first sign: a failed verified submission, a wrong quiz answer, or a concept question the Teacher researched in the supplementary documents; or until the student asks for one. A module the student passes cleanly never gets one. The student agrees to it with Start, and from then on it is in progress, with one step current. A plan is kept as revisions, each a new record rather than an edit, and the newest revision is the one in force. A step is done only when the student's verified records show it: a sandbox result, a quiz answer, a run, or time on the materials. The Teacher may revise a plan only after something new: the same exercise failed three times (the course spec may say otherwise), a wrong quiz answer, a finished step, or the module becoming a weak spot that the current revision does not review; a revision with nothing new behind it becomes a check-in. Each revision records what brought it about and the decision-log entry that ruled on it. It never changes mastery or opens a module.
 _Avoid_: roadmap, syllabus, to-do list
 
 **Approach**:

@@ -1,9 +1,11 @@
 import type { Passage, PassageSearch } from '../passage-search'
+import type { Move } from './moves'
+import type { TeacherContext } from './contexts'
 
-// How the Co-learner retrieves: how many passages each round reads (k), the
+// How the Teacher researches: how many passages each round reads (k), the
 // score a passage must reach to be handed on, how many times the query may be
 // rewritten, and how many passages the Teacher is given at most.
-export interface RetrievalConfig {
+export interface ResearchConfig {
   k: number
   threshold: number
   maxRewrites: number
@@ -11,20 +13,32 @@ export interface RetrievalConfig {
 }
 
 // The threshold is a cosine similarity, as the local passage search scores.
-export const defaultRetrievalConfig: RetrievalConfig = { k: 5, threshold: 0.8, maxRewrites: 2, maxPassages: 3 }
+export const defaultResearchConfig: ResearchConfig = { k: 5, threshold: 0.8, maxRewrites: 2, maxPassages: 3 }
 
-export type RetrievalClassification = 'needs_reading' | 'no_retrieval'
+// The research decision: search the course documents, or answer directly.
+export type ResearchDecision = 'direct' | 'standard'
 
-export interface RetrievalRound {
+// The classification a search is stored with. These values are the ones the
+// decision log already holds; they do not change with the decision's names.
+export type ResearchClassification = 'needs_reading' | 'no_retrieval'
+
+export interface ResearchRound {
   query: string
   passages: { id: string, score: number }[]
 }
 
-export interface Retrieval {
-  classification: RetrievalClassification
-  rounds: RetrievalRound[]
+export interface ResearchResult {
+  classification: ResearchClassification
+  rounds: ResearchRound[]
   // The passages above the threshold handed to the Teacher, best first.
   passages: Passage[]
+}
+
+// The server-bound scope of one research operation: the course to search and
+// the module the student is on, which names the rewrite widening.
+export interface ResearchScope {
+  courseId: string
+  moduleName: string
 }
 
 const skipped = [
@@ -34,13 +48,15 @@ const skipped = [
   /^\s*(how am i doing|what('?s| is) my progress|what('?s| is) next|where am i|what should i do next|am i (on track|ready))[\s!.?]*$/i,
 ]
 
-// Whether a turn is worth reading for. Only a greeting, a thanks or a progress
-// question is skipped; a short concept request such as "explain slicing" is
-// read for. Locked-module and out-of-course questions never reach here: the
-// VerifyShield redirects them first.
-export function classifyTurn(message: string): RetrievalClassification {
+// The research decision. It is standard only for an answer or an explanation
+// about the module the student is on: a greeting, a thanks or a progress
+// question answers directly, as does any other move or another module. A short
+// concept request such as "explain slicing" is standard. Locked-module and
+// out-of-course questions never reach here: the VerifyShield redirects them.
+export function researchDecision(move: Move, moduleId: string, message: string): ResearchDecision {
+  if ((move.type !== 'explain_concept' && move.type !== 'answer_question') || move.scope !== moduleId) return 'direct'
   const text = message.trim()
-  return skipped.some(pattern => pattern.test(text)) ? 'no_retrieval' : 'needs_reading'
+  return skipped.some(pattern => pattern.test(text)) ? 'direct' : 'standard'
 }
 
 const stopwords = new Set(['a', 'an', 'and', 'are', 'can', 'could', 'do', 'does', 'how', 'i', 'in', 'is', 'it', 'me', 'my', 'of', 'on', 'please', 'the', 'this', 'to', 'what', 'why', 'with', 'you', 'your'])
@@ -58,15 +74,15 @@ function ruleRewrites(message: string, moduleName: string): string[] {
 
 // Rewrites the question into standalone search queries, as a language model
 // does from the conversation. Resolves to [] when it has none to offer.
-export type QueryRewriter = (message: string, moduleName: string) => Promise<string[]>
+export type QueryRewriter = (message: string, moduleName: string, conversation: TeacherContext['conversation']) => Promise<string[]>
 
 // The rewrites tried after the question itself: the rewriter's when it gives
 // any, otherwise the rule-based ones. Asked only when the question itself
 // found nothing, so a turn that reads at once makes no extra model call.
-async function rewrites(message: string, moduleName: string, rewrite?: QueryRewriter): Promise<string[]> {
+async function rewrites(message: string, moduleName: string, conversation: TeacherContext['conversation'], rewrite?: QueryRewriter): Promise<string[]> {
   if (rewrite) {
     try {
-      const written = (await rewrite(message, moduleName)).map(query => query.trim()).filter(Boolean)
+      const written = (await rewrite(message, moduleName, conversation)).map(query => query.trim()).filter(Boolean)
       if (written.length) return written
     }
     catch (cause) {
@@ -76,29 +92,29 @@ async function rewrites(message: string, moduleName: string, rewrite?: QueryRewr
   return ruleRewrites(message, moduleName)
 }
 
-export async function retrievePassages(
+export async function researchOperation(
+  scope: ResearchScope,
+  question: string,
+  conversation: TeacherContext['conversation'],
   search: PassageSearch,
-  courseId: string,
-  message: string,
-  moduleName: string,
-  config: RetrievalConfig = defaultRetrievalConfig,
+  config: ResearchConfig = defaultResearchConfig,
   rewrite?: QueryRewriter,
-): Promise<Retrieval> {
-  const rounds: RetrievalRound[] = []
+): Promise<ResearchResult> {
+  const rounds: ResearchRound[] = []
   const tried = new Set<string>()
-  const pending = [message.trim()]
+  const pending = [question.trim()]
   let rewritten = false
   while (rounds.length <= config.maxRewrites) {
     if (!pending.length) {
       if (rewritten || config.maxRewrites === 0) break
       rewritten = true
-      pending.push(...await rewrites(message, moduleName, rewrite))
+      pending.push(...await rewrites(question, scope.moduleName, conversation, rewrite))
       continue
     }
     const query = pending.shift()!
     if (!query || tried.has(query)) continue
     tried.add(query)
-    const found = await search.search(courseId, query, config.k)
+    const found = await search.search(scope.courseId, query, config.k)
     rounds.push({ query, passages: found.map(passage => ({ id: passage.id, score: passage.score })) })
     const passing = found.filter(passage => passage.score >= config.threshold)
     if (passing.length) {

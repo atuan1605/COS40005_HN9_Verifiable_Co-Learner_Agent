@@ -1,5 +1,6 @@
 import type { RuleCheck, TurnAgent } from '../../shared/turn'
-import { briefPassageIds, type Move, type RoleTable } from '../agents'
+import { briefPassageIds } from '../co-learner'
+import type { Move, RoleTable } from '../agents'
 import { checkReadingSuggestion } from './check-reading-suggestion'
 import { planStepKey, planStepLimit, type PlanStep, type PlanTrigger } from '../learning-plan'
 

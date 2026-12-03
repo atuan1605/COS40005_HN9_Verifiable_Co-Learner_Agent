@@ -1,6 +1,13 @@
-import { describe, expect, it, vi } from 'vitest'
-import { retrievePassages } from '../server/agents/retrieval'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { createAgents, createConfiguredAgents, researchOperation } from '../server/agents'
+import { createFakeLanguageModel } from '../server/language-model'
 import type { Passage, PassageSearch } from '../server/passage-search'
+
+afterEach(() => {
+  vi.unstubAllGlobals()
+})
+
+const scope = { courseId: 'course', moduleName: 'Lists' }
 
 function passage(id: string, score: number): Passage {
   return { id, documentId: 'doc', documentTitle: 'Doc', courseId: 'course', text: 'text', section: 's', page: null, score }
@@ -19,11 +26,11 @@ function searchFinding(hits: Record<string, number>): PassageSearch & { queries:
   }
 }
 
-describe('retrievePassages with a query rewriter', () => {
+describe('researchOperation with a query rewriter', () => {
   it('does not ask the rewriter when the question itself finds a passage', async () => {
     const search = searchFinding({ 'what is slicing?': 0.9 })
     const rewrite = vi.fn(async () => ['list slicing'])
-    const result = await retrievePassages(search, 'course', 'what is slicing?', 'Lists', undefined, rewrite)
+    const result = await researchOperation(scope, 'what is slicing?', [], search, undefined, rewrite)
     expect(rewrite).not.toHaveBeenCalled()
     expect(result.passages.map(item => item.id)).toEqual(['what is slicing?'])
   })
@@ -31,8 +38,8 @@ describe('retrievePassages with a query rewriter', () => {
   it('searches the rewritten queries after the question finds nothing', async () => {
     const search = searchFinding({ 'python list slicing start stop': 0.85 })
     const rewrite = vi.fn(async () => ['python list slicing start stop', 'unused'])
-    const result = await retrievePassages(search, 'course', 'how does that work?', 'Lists', undefined, rewrite)
-    expect(rewrite).toHaveBeenCalledWith('how does that work?', 'Lists')
+    const result = await researchOperation(scope, 'how does that work?', [], search, undefined, rewrite)
+    expect(rewrite).toHaveBeenCalledWith('how does that work?', 'Lists', [])
     expect(search.queries).toEqual(['how does that work?', 'python list slicing start stop'])
     expect(result.rounds).toHaveLength(2)
     expect(result.passages.map(item => item.id)).toEqual(['python list slicing start stop'])
@@ -41,7 +48,7 @@ describe('retrievePassages with a query rewriter', () => {
   it('caps the rounds at maxRewrites + 1', async () => {
     const search = searchFinding({})
     const rewrite = async () => ['one', 'two', 'three']
-    const result = await retrievePassages(search, 'course', 'q', 'Lists', { k: 5, threshold: 0.8, maxRewrites: 2, maxPassages: 3 }, rewrite)
+    const result = await researchOperation(scope, 'q', [], search, { k: 5, threshold: 0.8, maxRewrites: 2, maxPassages: 3 }, rewrite)
     expect(search.queries).toEqual(['q', 'one', 'two'])
     expect(result.passages).toEqual([])
   })
@@ -50,9 +57,51 @@ describe('retrievePassages with a query rewriter', () => {
     const error = vi.spyOn(console, 'error').mockImplementation(() => {})
     for (const rewrite of [async () => { throw new Error('down') }, async () => []]) {
       const search = searchFinding({})
-      await retrievePassages(search, 'course', 'How does slicing work?', 'Lists', undefined, rewrite)
+      await researchOperation(scope, 'How does slicing work?', [], search, undefined, rewrite)
       expect(search.queries).toEqual(['How does slicing work?', 'slicing work', 'slicing work lists'])
     }
     error.mockRestore()
+  })
+})
+
+describe('the Teacher rewrites the query', () => {
+  it('rewrites on the Teacher model, never the Co-learner model, in per-agent mode', async () => {
+    const models: string[] = []
+    vi.stubGlobal('fetch', async (input: RequestInfo | URL, init?: RequestInit) => {
+      const request = input instanceof Request ? input : new Request(input, init)
+      const body = await request.json() as { model: string }
+      models.push(body.model)
+      const message = { role: 'assistant', content: JSON.stringify({ proposal: { queries: ['list slicing'] } }) }
+      return Response.json({ choices: [{ message, finish_reason: 'stop' }], usage: { prompt_tokens: 1, completion_tokens: 1 } })
+    })
+    const agents = createConfiguredAgents({
+      provider: 'real',
+      apiKey: 'sk-not-a-real-key',
+      baseUrl: 'https://api.deepseek.com',
+      modelName: 'shared-model',
+      mode: 'perAgent',
+      teacherModelName: 'teacher-model',
+      coLearnerModelName: 'co-learner-model',
+    })
+
+    await expect(agents.rewriteQuery!('how does that work?', 'Lists', [])).resolves.toEqual(['list slicing'])
+    expect(models).toEqual(['teacher-model'])
+  })
+
+  it('reports the rewrite tokens through the Teacher takeUsage', async () => {
+    const model = createFakeLanguageModel({ proposals: [JSON.stringify({ proposal: { queries: ['slicing'] } })] })
+    const used = { input: 0, output: 0 }
+    const agents = createAgents({
+      ...model,
+      async proposeMove(instructions, prompt, schema) {
+        used.input += 7
+        used.output += 3
+        return model.proposeMove(instructions, prompt, schema)
+      },
+      takeUsage: () => ({ ...used }),
+    })
+
+    await expect(agents.rewriteQuery!('how does that work?', 'Lists', [])).resolves.toEqual(['slicing'])
+    expect(agents.teacher.takeUsage!()).toEqual({ input: 7, output: 3 })
   })
 })

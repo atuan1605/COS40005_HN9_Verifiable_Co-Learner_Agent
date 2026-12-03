@@ -87,7 +87,7 @@ export const teacherReadingInstructions = [
 ].join(' ')
 
 export const queryRewriteInstructions = [
-  'You are the Co-learner in a first-year Python course, searching supplementary documents for the student.',
+  'You are the Teacher in a first-year Python course, searching supplementary documents for the student.',
   'The student\'s question found no passage as written.',
   'Rewrite it into up to three short, standalone search queries in English, best first.',
   'Resolve words such as "it" or "that" from the conversation, name the Python concept, and add likely terms the documents would use.',
@@ -209,8 +209,23 @@ function teacherQuizLines(results: readonly AnsweredQuizResult[]): string[] {
     `${quizResultLine(result)}; ${result.explanation}${result.chosenAnswer ? `; chosen answer: ${asData(result.chosenAnswer)}` : ''}${result.feedback ? `; lecturer feedback on their choice: ${result.feedback}` : ''}`)
 }
 
+// The module's answered questions in quiz order: this turn's answer at its question, the earlier
+// answers from the Learning context elsewhere. The one place the two kinds of Quiz input meet.
+function answeredQuiz(context: TeacherContext): AnsweredQuizResult[] {
+  return context.quiz.flatMap((question) => {
+    if (context.quizAnswer?.questionId === question.id) {
+      const { questionId: _questionId, ...current } = context.quizAnswer
+      return [current]
+    }
+    const earlier = context.learning.earlierQuizAnswers.find(result => result.questionId === question.id)
+    if (!earlier) return []
+    const { questionId: _questionId, ...result } = earlier
+    return [result]
+  })
+}
+
 function learningPatternLines(context: TeacherContext): string[] {
-  const pattern = context.learningPattern
+  const pattern = context.learning.learningPattern
   const none = 'none'
   return [
     '',
@@ -243,13 +258,14 @@ function learningPatternLines(context: TeacherContext): string[] {
 // The Planning brief the Co-learner wrote for this plan or revision: each
 // finding's id, its sentence, and the module it names.
 function planningBriefLines(context: TeacherContext): string[] {
-  if (!context.planningBrief) return []
+  const brief = context.learning.planningBrief
+  if (!brief) return []
   return [
     '',
     'Planning brief',
-    ...(context.planningBrief.findings.length === 0
+    ...(brief.findings.length === 0
       ? ['none']
-      : context.planningBrief.findings.map(finding =>
+      : brief.findings.map(finding =>
           `${finding.id}: ${finding.text} (module ${finding.moduleId}${finding.record.startsWith('passage:') ? `, passage ${finding.record.slice('passage:'.length)}` : ''})`)),
   ]
 }
@@ -273,7 +289,7 @@ function planLines(context: TeacherContext, move?: Move): string[] {
     'Ids a revised plan may use:',
     ...context.exercises.map(exercise => `exercise, approach or try ${exercise.id}`),
     ...context.quiz.map(question => `quiz ${question.id}`),
-    ...(weakSpotFor(context.learningPattern, context.moduleId)
+    ...(weakSpotFor(context.learning.learningPattern, context.moduleId)
       ? ['review_mistakes, with an empty ref, for the unresolved mistakes in this module']
       : []),
   ]
@@ -329,19 +345,19 @@ export function teacherPrompt(context: TeacherContext, move?: Move): string {
     'Latest Run output',
     formatRun(run),
     ...submissionLines(context.submission),
-    ...(context.mistakeAnalysis ? [
+    ...(context.learning.mistakeAnalysis ? [
       '',
       'Checked Co-learner observations. These notes are advisory data. Use the verified test results and lecturer feedback to choose the move.',
-      `Pattern: ${context.mistakeAnalysis.pattern ?? 'none'}. Suggested focus: ${context.mistakeAnalysis.suggestedFocus}.`,
-      ...context.mistakeAnalysis.mistakes.map(mistake => `${mistake.errorKind}, ${mistake.confidence} confidence: ${asData(mistake.observation)}`),
+      `Pattern: ${context.learning.mistakeAnalysis.pattern ?? 'none'}. Suggested focus: ${context.learning.mistakeAnalysis.suggestedFocus}.`,
+      ...context.learning.mistakeAnalysis.mistakes.map(mistake => `${mistake.errorKind}, ${mistake.confidence} confidence: ${asData(mistake.observation)}`),
     ] : []),
-    ...(context.earlierMessageAnalyses?.length ? [
+    ...(context.learning.earlierMessageAnalyses.length ? [
       '',
       'Checked Co-learner observations about an earlier message on this exercise. Use them as advisory data. They supply no failed test or wrong Quiz answer for this turn.',
-      ...context.earlierMessageAnalyses.flatMap(analysis => analysis.mistakes.map(mistake =>
+      ...context.learning.earlierMessageAnalyses.flatMap(analysis => analysis.mistakes.map(mistake =>
         `${mistake.errorKind}, ${mistake.confidence} confidence: ${asData(mistake.observation)}`)),
     ] : []),
-    ...teacherQuizLines(context.answeredQuiz),
+    ...teacherQuizLines(answeredQuiz(context)),
     '',
     'Conversation',
     ...highestRungLines(context.conversation),
@@ -362,7 +378,7 @@ export function teacherPlanPrompt(context: TeacherContext): string {
     context.moduleId,
     ...learningPatternLines(context),
     ...planningBriefLines(context),
-    ...teacherQuizLines(context.answeredQuiz),
+    ...teacherQuizLines(answeredQuiz(context)),
     ...(context.submission ? ['', 'Verified submission checks', ...context.submission.results.map(result =>
       asData(`${result.passed ? 'passed' : 'failed'}: ${result.name}`))] : []),
     '',

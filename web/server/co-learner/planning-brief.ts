@@ -2,11 +2,12 @@
 // before every revision. It is read from the student's verified records across
 // every unlocked module, never from what an agent said. Each finding names the
 // record it rests on and the module that record belongs to, so a plan step can
-// carry a reason that quotes it. A passage the Co-learner retrieved for a
+// carry a reason that quotes it. A passage the Teacher retrieved for a
 // concept question is a finding too, naming the passage as passage:<id>, so a
 // materials step can suggest reading it.
 
 import type { ReadingSuggestion } from '../../shared/turn'
+import type { CoLearnerScope } from './scope'
 
 // One finding: what the records show, in one short sentence.
 export interface BriefFinding {
@@ -65,8 +66,15 @@ export interface PlanningBriefInput {
   masteryThreshold: number
   // Each approach the student wrote, by module and exercise.
   approaches: readonly { moduleId: string, exerciseId: string }[]
-  // Passages the Co-learner retrieved for a concept question, by module.
+  // Passages the Teacher retrieved for a concept question, by module.
   passages?: readonly { moduleId: string, passage: ReadingSuggestion }[]
+}
+
+// The Planning brief for the turn's module. Readings of another module are
+// ignored, so a materials step can only suggest reading in the open module.
+export function planningBrief(scope: CoLearnerScope, input: PlanningBriefInput): PlanningBrief {
+  const passages = input.passages?.filter(item => item.moduleId === scope.moduleId)
+  return buildPlanningBrief({ ...input, passages })
 }
 
 export function buildPlanningBrief(input: PlanningBriefInput): PlanningBrief {

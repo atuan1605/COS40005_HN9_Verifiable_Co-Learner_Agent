@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { createFakeAgents } from './fake-agents'
 import { checkAdminRole, handleAdmin, handleConnectionTest, isConnectionTest } from '../server/admin/handle-admin'
 import { lecturerAccount, productOwnerAccount } from '../server/auth/demo-accounts'
-import { agentsForTurn } from '../server/agents'
+import { agentsAndCoLearnerForTurn, agentsForTurn } from '../server/agents'
 import type { ModelSettings } from '../server/language-model'
 import { createMemoryConversationStore } from '../server/storage/conversation-store'
 import { createMemoryDecisionLogStore, type DecisionRecord } from '../server/storage/decision-log'
@@ -860,11 +860,11 @@ describe('admin connection test', () => {
       },
     }))
     const teacher = mode === 'perAgent' ? 'teacher-test-model' : form.modelName
-    const coLearner = mode === 'perAgent' ? 'co-learner-test-model' : form.modelName
+    const coLearnerModel = mode === 'perAgent' ? 'co-learner-test-model' : form.modelName
     expect(saved.model).toMatchObject(mode === 'perAgent'
-      ? { mode, teacherModelName: teacher, coLearnerModelName: coLearner }
+      ? { mode, teacherModelName: teacher, coLearnerModelName: coLearnerModel }
       : { mode, modelName: teacher })
-    expect(provider.models).toEqual(mode === 'perAgent' ? [teacher, teacher, coLearner] : [])
+    expect(provider.models).toEqual(mode === 'perAgent' ? [teacher, teacher, coLearnerModel] : [])
 
     const eventId = crypto.randomUUID()
     const calls: { model: string, url: string, authorization: string }[] = []
@@ -888,18 +888,21 @@ describe('admin connection test', () => {
       })
     })
     const runs: MistakeAnalysisRun[] = []
+    const analysisRuns = { async record(run: MistakeAnalysisRun) { runs.push(run) } }
+    const { agents, coLearner } = await agentsAndCoLearnerForTurn(store, realEnv, { production: true, analysisRuns })
     const state = await handleTurn({
       sessionStudentId: signedInStudent,
       body: {
         event: 'run_finished', moduleId: 'getting_started', exerciseId: 'say_hello',
         eventId, outcome: 'error', errorType: 'NameError', errorMessage: 'A name was not defined.',
       },
-    }, createMemoryConversationStore({ [signedInStudent]: 'An' }), await agentsForTurn(store, realEnv, { production: true }), {
+    }, createMemoryConversationStore({ [signedInStudent]: 'An' }), agents, {
       activity: createMemoryActivityLog(),
-      analysisRuns: { async record(run) { runs.push(run) } },
+      analysisRuns,
+      coLearner,
     })
 
-    expect(calls.map(call => call.model)).toEqual([coLearner, teacher, teacher])
+    expect(calls.map(call => call.model)).toEqual([coLearnerModel, teacher, teacher])
     expect(calls.every(call => call.url === 'https://api.deepseek.com/chat/completions' && call.authorization === `Bearer ${savedKey}`)).toBe(true)
     expect(runs).toMatchObject([{ source: 'run', outcome: 'ok' }])
     expect(state.conversation.find(message => message.author === 'teacher')?.text).toBe(realSentence)

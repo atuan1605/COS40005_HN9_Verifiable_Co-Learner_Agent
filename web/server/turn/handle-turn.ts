@@ -1,11 +1,12 @@
 import type { ActivityEvent, ActivityRecorder } from '../activity-recorder'
 import type { StudySuggestionView, ConversationMessage, CurrentExercise, FinishedRun, LearningPlanView, PracticeTestResult, ProgressView, QuizQuestionView, Quote, RedrawState, RunOutput, TurnEvent, TurnTrace, WeakSpotCard } from '../../shared/turn'
 import { createAgentTools, type TurnTools } from '../agent-tools'
-import { classifyTurn, defaultRetrievalConfig, retrievePassages, type Retrieval, type RetrievalConfig } from '../agents'
+import { defaultResearchConfig, researchDecision, researchOperation, type ResearchConfig, type ResearchResult } from '../agents'
 import type { PassageSearch } from '../passage-search'
 import { checkReadingSuggestion, readingSuggestionRuleId } from '../verify-shield'
 import type { ReadingSuggestion, RetrievalRecord } from '../../shared/turn'
-import { moveKey, roleTable, submissionCheckForResult, buildPlanningBrief, planningBriefMove, type Agents, type AnsweredQuizResult, type BriefModule, type Move, type PlanningBrief, type ReadingPassage, type SubmissionCheck, type TeacherContext } from '../agents'
+import { moveKey, roleTable, submissionCheckForResult, type Agents, type AnsweredQuizResult, type Move, type ReadingPassage, type SubmissionCheck, type TeacherContext } from '../agents'
+import { learningContext, planningBrief, planningBriefMove, readMastery, type ActivityAnalysis, type BriefModule, type ChatAnalysis, type CoLearner, type PlanningBrief } from '../co-learner'
 import { canonicalModuleId, defaultCourseId, presentedRoadmap, redirectText, roadmapForStanding, studyModule, type Course, type Exercise, type StudyModule } from '../course'
 import { createMemoryCourseStore, type CourseStore } from '../storage/course-store'
 import type { ConversationStore, ResumePoint, StoredMessage } from '../storage/conversation-store'
@@ -39,10 +40,10 @@ import type { LearningPattern, MistakeTarget } from '../learning-pattern'
 import { weakSpotFor } from '../learning-pattern'
 import { chooseStudyStep, studySuggestionKey, visibleStudySuggestion, type StudyStep } from '../study-suggestion'
 import type { StudySuggestionStore } from '../storage/study-suggestion-store'
-import { readCheckedChat, type CheckedChatAnalysis, type MistakeAnalysisStore } from '../storage/mistake-analysis-store'
+import type { CheckedChatAnalysis, MistakeAnalysisStore } from '../storage/mistake-analysis-store'
 import type { TeacherRun, TeacherRunStore } from '../storage/teacher-run-log'
 import type { TeacherRunOutcome } from '../../shared/teacher-run-log'
-import { analyseTurnEvidence, chatWork, recordDiagnosticActivity, type ActivityAnalysis, type ChatAnalysis } from './mistake-analysis'
+import { chatWork, recordDiagnosticActivity } from './mistake-analysis'
 
 const teacherFallback = 'The Teacher could not answer just now. Please try again.'
 const dailyTurnLimitNotice = `You have used your ${dailyProposingTurnLimit} turns for today. The Teacher will answer again tomorrow.`
@@ -100,6 +101,9 @@ export interface TurnRequest {
 
 export interface TurnOptions {
   analysisRuns?: MistakeAnalysisStore
+  // The Co-learner, built on the same settings row as the Teacher. Without it no evidence or chat
+  // message is analysed.
+  coLearner?: CoLearner
   // One row per Teacher call: its cost and how it ended. Absent in tests that are not about it.
   teacherRuns?: TeacherRunStore
   deferAfterReply?: (work: () => Promise<void>) => void
@@ -136,11 +140,11 @@ export interface TurnOptions {
   // The study suggestions the student has dismissed. Without it none is remembered, so a
   // dismissed suggestion would show again; the suggestion itself is read from `activity`.
   studySuggestions?: StudySuggestionStore
-  // The supplementary passages the Co-learner retrieves from for a concept
-  // question. Without it no turn retrieves. `retrieval` overrides k, the
+  // The supplementary passages the Teacher retrieves for a concept question.
+  // Without it no turn retrieves. `retrieval` overrides k, the
   // threshold and the number of rewrites.
   passageSearch?: PassageSearch
-  retrieval?: Partial<RetrievalConfig>
+  retrieval?: Partial<ResearchConfig>
 }
 
 export function studentIdForTurn(request: TurnRequest): string {
@@ -404,7 +408,7 @@ async function* turnBody(
   }
 
   if (isQuizAnswer(body)) {
-    const analysisEnabled = Boolean(agents?.coLearner && options?.analysisRuns)
+    const analysisEnabled = Boolean(options?.coLearner && options?.analysisRuns)
     if (body.practiceEventId) {
       const practice = await recordQuizPractice(studentId, placement, quizStore, body, options, analysisEnabled)
       // A retry is in the ledger, so mastery is taken again.
@@ -475,7 +479,7 @@ async function* turnBody(
       return
     }
     await adoptPlacement(studentId, store, placement)
-    if (agents?.coLearner && options?.analysisRuns) yield { type: 'progress', stage: 'testing' }
+    if (options?.coLearner) yield { type: 'progress', stage: 'testing' }
     const report = await checkedSubmission(body.code, placement.exercise.tests, options?.sandbox)
     if (report.outcome === 'refused') {
       await rememberSubmission(options?.submissions, {
@@ -681,7 +685,7 @@ async function* introduceModule(
   const context = await teacherContext(studentId, placement, standing, store, quizStore, seen, options)
 
   const snapshot = turnSnapshot(placement, standing, '', context, seen, options)
-  const tools = teacherTools(placement, standing)
+  const tools = teacherTools(studentId, placement, standing, options)
   let proposal: Move | null = null
   try {
     const move = await agents.teacher.propose(context, tools)
@@ -691,7 +695,7 @@ async function* introduceModule(
     logModelFailure('teacher propose', cause)
     yield {
       type: 'state',
-      state: await redrawWithTrace(studentId, placement, standing, store, quizStore, 'learn', verifyShieldTrace(null, undefined, snapshot), options, context.learningPattern),
+      state: await redrawWithTrace(studentId, placement, standing, store, quizStore, 'learn', verifyShieldTrace(null, undefined, snapshot), options, context.learning.learningPattern),
     }
     return
   }
@@ -720,7 +724,7 @@ async function* introduceModule(
     codeVersion: options?.codeVersion,
     courseHistoryId: options?.courseHistoryId,
     moduleId: placement.module.id,
-    learningPattern: context.learningPattern,
+    learningPattern: context.learning.learningPattern,
   })
   const verdict = teaching ? proposedVerdict : introductionVerdict
 
@@ -741,7 +745,7 @@ async function* introduceModule(
     }
   }
 
-  yield { type: 'state', state: await redrawWithTrace(studentId, placement, standing, store, quizStore, 'learn', trace, options, context.learningPattern) }
+  yield { type: 'state', state: await redrawWithTrace(studentId, placement, standing, store, quizStore, 'learn', trace, options, context.learning.learningPattern) }
 }
 
 // The Planning brief for this plan or revision: verified records across every
@@ -780,13 +784,13 @@ async function planningBriefFor(
     if (!moduleId || !exerciseId || !unlocked.has(moduleId)) return []
     return [{ moduleId, exerciseId }]
   })
-  // The passages the Co-learner retrieved this turn for a concept question in
+  // The passages the Teacher retrieved this turn for a concept question in
   // the open module, or the readings of the plan in force for a revision,
   // a finding each, so a materials step can suggest one.
   const passages = retrieved.length && unlocked.has(placement.module.id)
     ? retrieved.map(({ id, documentTitle, section, page }) => ({ moduleId: placement.module.id, passage: { passageId: id, documentTitle, section, page } }))
     : []
-  return buildPlanningBrief({
+  return planningBrief({ studentId, courseId: placement.course.id, moduleId: placement.module.id, exercise: placement.exercise }, {
     modules,
     passages,
     weakSpots: pattern.weakSpots.map(spot => ({ moduleId: spot.moduleId, targets: spot.targets })),
@@ -811,7 +815,7 @@ async function recordPlanningBrief(
   const decisions = options?.decisions
   if (!decisions) return
   await decisions.append({
-    ...coLearnerTurnFields(studentId, turnId, placement, standing, pattern, options),
+    ...turnFields('co_learner', studentId, turnId, placement, standing, pattern, options),
     outcome: 'ruled',
     proposedMove: planningBriefMove,
     verdict: 'allow',
@@ -849,9 +853,9 @@ async function ensurePlan(
   const context = work?.context ?? await teacherContext(studentId, placement, standing, store, quizStore, seen, options)
   // The Co-learner writes the brief the plan is built from, before the Teacher is asked for it.
   const turnId = crypto.randomUUID()
-  const brief = await planningBriefFor(studentId, placement, standing, quizStore, options, context.learningPattern, context.passages)
-  context.planningBrief = brief
-  await recordPlanningBrief(studentId, turnId, placement, standing, brief, context.learningPattern, options)
+  const brief = await planningBriefFor(studentId, placement, standing, quizStore, options, context.learning.learningPattern, context.passages)
+  context.learning.planningBrief = brief
+  await recordPlanningBrief(studentId, turnId, placement, standing, brief, context.learning.learningPattern, options)
   const snapshot = turnSnapshot(placement, standing, '', context, seen, options)
   let proposal: Move | null = null
   agents.teacher.takeUsage?.()
@@ -885,7 +889,7 @@ async function ensurePlan(
     decisions: options?.decisions,
     turnId,
     moduleId: placement.module.id,
-    learningPattern: context.learningPattern,
+    learningPattern: context.learning.learningPattern,
     codeVersion: options?.codeVersion,
     courseHistoryId: options?.courseHistoryId,
   })
@@ -1090,11 +1094,11 @@ function turnSnapshot(
     },
     planInForce: context.plan !== null,
     planTriggers: context.plan?.triggers ?? [],
-    moduleWeakSpot: weakSpotFor(context.learningPattern, placement.module.id),
+    moduleWeakSpot: weakSpotFor(context.learning.learningPattern, placement.module.id),
     approachAwaitingTry: context.plan?.approachAwaitingTry ?? false,
     studyStepModuleId: context.studySuggestion?.moduleId ?? null,
-    briefFindings: context.planningBrief?.findings.map(finding => ({ ...finding })) ?? [],
-    briefRecords: [...(context.planningBrief?.records ?? [])],
+    briefFindings: context.learning.planningBrief?.findings.map(finding => ({ ...finding })) ?? [],
+    briefRecords: [...(context.learning.planningBrief?.records ?? [])],
   }
 }
 
@@ -1173,22 +1177,27 @@ async function* answerMessage(
   const context = await teacherContext(studentId, placement, standing, store, quizStore, seen, options)
   const turnId = crypto.randomUUID()
   let analysisUnavailable = false
-  if ((seen.submission || seen.activityAnalysis || seen.quizAnswer?.correct === false) && agents.coLearner && options?.analysisRuns) {
+  const coLearner = options?.coLearner
+  if ((seen.submission || seen.activityAnalysis || seen.quizAnswer?.correct === false) && coLearner) {
     const evidence = seen.activityAnalysis ?? (seen.submissionEvidenceRef && options.submissions
-      ? { evidenceRef: seen.submissionEvidenceRef, submissions: options.submissions }
+      ? { source: 'submission' as const, evidenceRef: seen.submissionEvidenceRef }
       : null)
     analysisUnavailable = seen.quizAnswer?.correct === false && !evidence
     if (evidence) {
       yield { type: 'progress', stage: 'analysing' }
-      const analysis = await analyseTurnEvidence({
-        turnId, studentId, courseId: placement.course.id, exercise: placement.exercise, context,
+      const analysis = await coLearner.analyseEvidence(
+        { studentId, courseId: placement.course.id, moduleId: context.moduleId, exercise: placement.exercise },
         evidence,
-        coLearner: agents.coLearner, analysisRuns: options.analysisRuns,
-        recordDecision: coLearnerDecisionRecorder(studentId, turnId, placement, standing, context.learningPattern, options),
-      })
-      if (analysis) context.mistakeAnalysis = analysis
+        {
+          turnId,
+          weakSpotCount: weakSpotCountFor(context),
+          recordDecision: coLearnerDecisionRecorder(studentId, turnId, placement, standing, context.learning.learningPattern, options),
+        },
+      )
+      if (analysis) context.learning.mistakeAnalysis = analysis
       else analysisUnavailable = true
     }
+    context.learning.analysisUnavailable = analysisUnavailable
     yield { type: 'progress', stage: 'answering' }
   }
   // A brief is built before the Teacher proposes whenever the plan has a trigger,
@@ -1201,10 +1210,10 @@ async function* answerMessage(
     const readings = context.plan.steps.flatMap(step => step.reading
       ? [{ id: step.reading.passageId, documentTitle: step.reading.documentTitle, section: step.reading.section, page: step.reading.page }]
       : [])
-    brief = await planningBriefFor(studentId, placement, standing, quizStore, options, context.learningPattern, readings)
-    context.planningBrief = brief
+    brief = await planningBriefFor(studentId, placement, standing, quizStore, options, context.learning.learningPattern, readings)
+    context.learning.planningBrief = brief
   }
-  const tools = teacherTools(placement, standing)
+  const tools = teacherTools(studentId, placement, standing, options)
   agents.teacher.takeUsage?.()
   const teacherStarted = Date.now()
   const teacherSettled = await settleCall(agents.teacher.propose(context, tools))
@@ -1225,13 +1234,13 @@ async function* answerMessage(
     codeVersion: options?.codeVersion,
     courseHistoryId: options?.courseHistoryId,
     moduleId: placement.module.id,
-    learningPattern: context.learningPattern,
+    learningPattern: context.learning.learningPattern,
   })
   const teacherVerdict = teacherVerdicts.find(verdict => verdict.agent === 'teacher')
   const planRequested = teacherVerdict?.decision !== 'block' && teacherVerdict?.move?.type === 'request_plan'
     && teacherVerdict.move.scope === placement.module.id
   if (teacherVerdict && teacherVerdict.decision !== 'block' && teacherVerdict.move?.type === 'revise_plan') {
-    if (brief) await recordPlanningBrief(studentId, turnId, placement, standing, brief, context.learningPattern, options)
+    if (brief) await recordPlanningBrief(studentId, turnId, placement, standing, brief, context.learning.learningPattern, options)
     await reviseTurnPlan(studentId, placement, quizStore, context, teacherVerdict.move.steps, turnId, options)
   }
 
@@ -1239,8 +1248,8 @@ async function* answerMessage(
   const quizQuestion = quizAnswer && placement.module.quiz.find(item => item.id === quizAnswer.questionId)
   let teacherReplied = false
   let renderFailed = false
-  // Set when the Co-learner handed at least one passage to the Teacher this
-  // turn: a concept question with reading behind it, a first sign for a plan.
+  // Set when the Teacher retrieved at least one passage this turn: a concept
+  // question with reading behind it, a first sign for a plan.
   let retrieved = false
   if (analysisUnavailable && (!teacherVerdict?.move || teacherVerdict.decision === 'block')) {
     if (teacherSettled.status === 'rejected') logModelFailure('teacher propose', teacherSettled.reason)
@@ -1277,7 +1286,7 @@ async function* answerMessage(
   // is still spoken by the Teacher, as the ruled move.
   else if ((teacherVerdict?.decision === 'allow' || teacherVerdict?.decision === 'downgrade')
     && teacherVerdict.move && teacherVerdict.move.type !== 'request_plan') {
-    const retrieval = await retrieveForTurn(agents, context, placement, teacherVerdict.move, studentMessage, options)
+    const retrieval = await researchForTurn(agents, context, placement, teacherVerdict.move, studentMessage, options)
     if (retrieval) {
       retrieved = retrieval.passages.length > 0
       context.passages = retrieval.passages.map(({ id, documentTitle, section, page, text }) => ({ id, documentTitle, section, page, text }))
@@ -1301,7 +1310,7 @@ async function* answerMessage(
       if (reading?.card) await store.attachReadingSuggestion(studentId, placement.module.id, saved.id, reading.card)
     }
     // The retrieval is recorded even when the reply failed, with no suggestion.
-    if (retrieval) await recordRetrieval(studentId, turnId, placement, standing, context.learningPattern, retrieval, reading?.record ?? null, options)
+    if (retrieval) await recordRetrieval(studentId, turnId, placement, standing, context.learning.learningPattern, retrieval, reading?.record ?? null, options)
   }
 
   await recordTeacherRun(options, {
@@ -1324,18 +1333,21 @@ async function* answerMessage(
     }
   }
   const trace = verifyShieldTrace(teacherMove, teacherVerdict, snapshot)
-  const state = await redrawWithTrace(studentId, placement, standing, store, quizStore, null, trace, options, context.learningPattern)
+  const state = await redrawWithTrace(studentId, placement, standing, store, quizStore, null, trace, options, context.learning.learningPattern)
   const { chatAnalysis } = seen
-  const { coLearner } = agents
-  const analysisRuns = options?.analysisRuns
-  if (teacherReplied && chatAnalysis && coLearner && analysisRuns) {
-    const { moduleId, learningPattern } = context
+  if (teacherReplied && chatAnalysis && coLearner) {
+    const { moduleId } = context
+    const learningPattern = context.learning.learningPattern
     options?.deferAfterReply?.(async () => {
-      await analyseTurnEvidence({
-        turnId, studentId, courseId: placement.course.id, exercise: placement.exercise,
-        context: { moduleId, learningPattern }, evidence: chatAnalysis, coLearner, analysisRuns,
-        recordDecision: coLearnerDecisionRecorder(studentId, turnId, placement, standing, learningPattern, options),
-      })
+      await coLearner.analyseMessage(
+        { studentId, courseId: placement.course.id, moduleId, exercise: placement.exercise },
+        chatAnalysis,
+        {
+          turnId,
+          weakSpotCount: weakSpotCountFor(context),
+          recordDecision: coLearnerDecisionRecorder(studentId, turnId, placement, standing, learningPattern, options),
+        },
+      )
     })
   }
   yield { type: 'state', state }
@@ -1359,10 +1371,10 @@ async function reviseTurnPlan(
   const candidate: LearningPlan = {
     ...current,
     revision: current.revision + 1,
-    steps: withReadings(steps, context.planningBrief),
+    steps: withReadings(steps, context.learning.planningBrief),
     createdAt: (options?.now?.() ?? new Date()).toISOString(),
   }
-  const records = await planRecordsFor(studentId, placement, quizStore, options, context.learningPattern)
+  const records = await planRecordsFor(studentId, placement, quizStore, options, context.learning.learningPattern)
   await plans.append(studentId, {
     moduleId: candidate.moduleId,
     revision: candidate.revision,
@@ -1554,6 +1566,12 @@ async function recordDecisions({
   }
 }
 
+// The unresolved mistakes the learning pattern holds for this module, as the
+// Co-learner's prompt reads them.
+function weakSpotCountFor(context: Pick<TeacherContext, 'moduleId' | 'learning'>): number | null {
+  return context.learning.learningPattern.weakSpots.find(spot => spot.moduleId === context.moduleId)?.count ?? null
+}
+
 // The VerifyShield's check on one Co-learner analysis, as a decision of its own: the proposal is the
 // analysis, and the rule checks are the analysis check's. It calls no tools, and the check runs
 // whether or not the move check is switched on, which the decision records as it stood.
@@ -1570,7 +1588,7 @@ function coLearnerDecisionRecorder(
   return async (verdict) => {
     const deciding = verdict.checks.at(-1)
     await decisions.append({
-      ...coLearnerTurnFields(studentId, turnId, placement, standing, learningPattern, options),
+      ...turnFields('co_learner', studentId, turnId, placement, standing, learningPattern, options),
       outcome: 'ruled',
       proposedMove: coLearnerProposal,
       verdict: verdict.decision,
@@ -1583,9 +1601,10 @@ function coLearnerDecisionRecorder(
   }
 }
 
-// The part of a Co-learner decision that is the same whether it ruled on an
-// analysis or wrote the Planning brief.
-function coLearnerTurnFields(
+// The part of a decision that is the same whether it ruled on an analysis, wrote
+// the Planning brief, or recorded the Teacher's research.
+function turnFields(
+  agent: 'teacher' | 'co_learner',
   studentId: string,
   turnId: string,
   placement: Placement,
@@ -1597,7 +1616,7 @@ function coLearnerTurnFields(
     time: new Date().toISOString(),
     studentId,
     turnId,
-    agent: 'co_learner' as const,
+    agent,
     proposedScope: placement.module.id,
     toolTrace: [],
     masteries: standing.masteries.map(item => ({ ...item })),
@@ -1623,20 +1642,24 @@ async function recordTeacherRun(options: TurnOptions | undefined, run: TeacherRu
   }
 }
 
-// The Co-learner retrieves only for an answer or an explanation about the
+// The Teacher researches only for an answer or an explanation about the
 // module the student is on, which is unlocked. A locked-module or out-of-course
 // question has been redirected before this, and a greeting, a progress question
-// or an idle check-in is classified as needing no reading.
-async function retrieveForTurn(agents: Agents, context: TeacherContext, placement: Placement, move: Move, studentMessage: string, options?: TurnOptions): Promise<Retrieval | null> {
+// or an idle check-in is answered directly.
+async function researchForTurn(agents: Agents, context: TeacherContext, placement: Placement, move: Move, studentMessage: string, options?: TurnOptions): Promise<ResearchResult | null> {
   const search = options?.passageSearch
   if (!search || !studentMessage.trim()) return null
-  if ((move.type !== 'explain_concept' && move.type !== 'answer_question') || move.scope !== placement.module.id) return null
-  if (classifyTurn(studentMessage) !== 'needs_reading') return null
-  const config = { ...defaultRetrievalConfig, ...options?.retrieval }
+  if (researchDecision(move, placement.module.id, studentMessage) !== 'standard') return null
+  const config = { ...defaultResearchConfig, ...options?.retrieval }
   try {
-    const rewriteQuery = agents.rewriteQuery
-    const rewrite = rewriteQuery && ((message: string, moduleName: string) => rewriteQuery(message, moduleName, context.conversation))
-    return await retrievePassages(search, placement.course.id, studentMessage, nameOfModule(placement.course, placement.module.id), config, rewrite)
+    return await researchOperation(
+      { courseId: placement.course.id, moduleName: nameOfModule(placement.course, placement.module.id) },
+      studentMessage,
+      context.conversation,
+      search,
+      config,
+      agents.rewriteQuery,
+    )
   }
   catch (cause) {
     // A search that fails leaves the Teacher answering as before, from no passages.
@@ -1647,7 +1670,7 @@ async function retrieveForTurn(agents: Agents, context: TeacherContext, placemen
 
 // The Teacher's reading suggestion, checked by the VerifyShield: a passage not
 // handed on this turn is refused and the reply goes out without a card.
-async function readingSuggestionFor(agents: Agents, context: TeacherContext, retrieval: Retrieval, reply: string): Promise<{ card: ReadingSuggestion | null, record: RetrievalRecord['suggestion'] } | null> {
+async function readingSuggestionFor(agents: Agents, context: TeacherContext, retrieval: ResearchResult, reply: string): Promise<{ card: ReadingSuggestion | null, record: RetrievalRecord['suggestion'] } | null> {
   if (!retrieval.passages.length || !agents.teacher.suggestReading) return null
   let suggestion: { passageId: string } | null
   try {
@@ -1668,14 +1691,14 @@ async function readingSuggestionFor(agents: Agents, context: TeacherContext, ret
   }
 }
 
-// Every retrieval is a Co-learner decision. It writes no evidence and changes no mastery.
+// Every retrieval is the Teacher's decision. It writes no evidence and changes no mastery.
 async function recordRetrieval(
   studentId: string,
   turnId: string,
   placement: Placement,
   standing: CourseStanding,
   learningPattern: LearningPattern,
-  retrieval: Retrieval,
+  retrieval: ResearchResult,
   suggestion: RetrievalRecord['suggestion'],
   options?: TurnOptions,
 ): Promise<void> {
@@ -1684,7 +1707,7 @@ async function recordRetrieval(
   const blocked = suggestion?.verdict === 'block'
   const reasonCode = suggestion?.reasonCode ?? (retrieval.passages.length ? 'NO_SUGGESTION' : 'NO_PASSAGE_ABOVE_THRESHOLD')
   await decisions.append({
-    ...coLearnerTurnFields(studentId, turnId, placement, standing, learningPattern, options),
+    ...turnFields('teacher', studentId, turnId, placement, standing, learningPattern, options),
     outcome: 'ruled',
     proposedMove: retrievalProposal,
     verdict: blocked ? 'block' : 'allow',
@@ -1713,11 +1736,14 @@ type DecisionEnding = Pick<DecisionRecord, 'outcome' | 'proposedMove' | 'propose
 // The Teacher's tools for one turn, bound to this student's standing in this course: the model
 // chooses only whether to call them, never whose mastery they read. The standing's masteries are
 // the stored ones, read (and, for a module with no row yet, computed and saved) when the turn began.
-function teacherTools(placement: Placement, standing: CourseStanding): TurnTools {
+function teacherTools(studentId: string, placement: Placement, standing: CourseStanding, options?: TurnOptions): TurnTools {
+  const scope = { studentId, courseId: placement.course.id, moduleId: placement.module.id, exercise: placement.exercise }
+  const input = { studentId, course: placement.course, standing }
+  const read = options?.coLearner?.readMastery ?? readMastery
   return createAgentTools({
     masteryThreshold: placement.course.masteryThreshold,
     async readMastery() {
-      return roadmapForStanding(placement.course, standing).map(({ id, name, state, mastery }) => ({ id, name, state, mastery }))
+      return (await read(scope, input)).modules
     },
   })
 }
@@ -1758,21 +1784,21 @@ async function teacherContext(
   seen: SeenWork,
   options?: TurnOptions,
 ): Promise<TeacherContext> {
-  const chatSnapshot = readCheckedChat(options?.analysisRuns, studentId, placement.course.id)
-  const [messages, quizAnswers, pattern, checkedChat] = await Promise.all([
+  const [messages, learning] = await Promise.all([
     store.messages(studentId, placement.module.id),
-    quizStore.forStudentModule(studentId, placement.module.id),
-    learningPatternFor(studentId, placement, options, chatSnapshot),
-    chatSnapshot,
+    learningContext(
+      { studentId, courseId: placement.course.id, moduleId: placement.module.id, exercise: placement.exercise },
+      {
+        course: placement.course,
+        sources: { ...options, quizAnswers: quizStore },
+        excludeMessageId: seen.chatAnalysis?.message.id,
+        excludeQuizQuestionId: seen.quizAnswer?.questionId,
+      },
+    ),
   ])
-  const earlierMessageAnalyses = checkedChat
-    .filter(record => record.moduleId === placement.module.id && record.exerciseId === placement.exercise.id
-      && record.evidenceRef !== seen.chatAnalysis?.message.id)
-    .sort((left, right) => Date.parse(right.checkedAt) - Date.parse(left.checkedAt) || right.checkedAt.localeCompare(left.checkedAt))
-    .slice(0, 3)
-    .map(record => record.analysis)
   return {
-    ...(earlierMessageAnalyses.length ? { earlierMessageAnalyses } : {}),
+    learning,
+    quizAnswer: quizAnswerFor(placement.module, seen.quizAnswer),
     moduleId: placement.module.id,
     exercises: placement.module.exercises.map(exercise => ({ id: exercise.id, title: exercise.title })),
     quiz: placement.module.quiz.map(question => ({ id: question.id, prompt: question.prompt })),
@@ -1795,10 +1821,7 @@ async function teacherContext(
     })),
     // Mastery stays out: the Teacher looks it up with get_student_mastery.
     roadmap: roadmapForStanding(placement.course, standing).map(({ mastery: _mastery, ...module }) => module),
-    answeredQuiz: answeredQuiz(placement.module, quizAnswers, seen.quizAnswer),
-    learningPattern: pattern,
-    planningBrief: null,
-    plan: planContext(placement.module, await planStateFor(studentId, placement, quizStore, options, pattern)),
+    plan: planContext(placement.module, await planStateFor(studentId, placement, quizStore, options, learning.learningPattern)),
     // Told even after the student has dismissed the dialog, for as long as the rules choose it.
     studySuggestion: await studyStepFor(studentId, placement, standing, options)
       .then(step => step ? { sentence: step.sentence, moduleId: step.moduleId } : null),
@@ -1829,27 +1852,25 @@ function planContext(module: StudyModule, state: PlanState | null): TeacherConte
   }
 }
 
-// The answered quiz questions, in the module's quiz order. An unanswered
-// question yields nothing, so its correct choice never leaves the server.
-function answeredQuiz(
+// This turn's Quiz answer in the Teacher's answered-quiz shape, or null on any other event. An
+// unanswered question yields nothing, so its correct choice never leaves the server.
+function quizAnswerFor(
   module: StudyModule,
-  quizAnswers: readonly QuizAnswerRow[],
-  current: SeenWork['quizAnswer'] = null,
-): AnsweredQuizResult[] {
-  return module.quiz.flatMap((question) => {
-    const currentAnswer = current?.questionId === question.id ? current : null
-    const row = currentAnswer ?? quizAnswers.find(answer => answer.questionId === question.id)
-    if (!row) return []
-    return [{
-      prompt: question.prompt,
-      choice: row.choice,
-      ...(currentAnswer ? { chosenAnswer: question.choices[row.choice] } : {}),
-      correctIndex: question.correctIndex,
-      correct: row.correct,
-      explanation: question.explanation,
-      feedback: question.choiceFeedback?.[row.choice as 0 | 1 | 2 | 3] ?? null,
-    }]
-  })
+  current: SeenWork['quizAnswer'],
+): (AnsweredQuizResult & { questionId: string }) | null {
+  if (!current) return null
+  const question = module.quiz.find(item => item.id === current.questionId)
+  if (!question) return null
+  return {
+    questionId: question.id,
+    prompt: question.prompt,
+    choice: current.choice,
+    chosenAnswer: question.choices[current.choice],
+    correctIndex: question.correctIndex,
+    correct: current.correct,
+    explanation: question.explanation,
+    feedback: question.choiceFeedback?.[current.choice as 0 | 1 | 2 | 3] ?? null,
+  }
 }
 
 function textWithQuote(message: StoredMessage): string {
