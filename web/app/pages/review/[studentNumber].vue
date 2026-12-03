@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import PageLoading from '~/components/PageLoading.vue'
 import type { MistakeTarget } from '#shared/learning-pattern'
 import { targetLabel } from '#shared/learning-pattern'
 import type { ReviewMistakeRecord, StaffReview } from '#shared/staff-review'
@@ -18,10 +19,11 @@ useHead({ title: `Review ${studentNumber}` })
 
 // Opening the page is what writes the staff access log, so it is read once on
 // the server and not again from the browser.
-const { data, error } = await useFetch<StaffReview>('/api/staff/review', {
+const { data, error } = useFetch<StaffReview>('/api/staff/review', {
   key: `staff-review-${studentNumber}`,
   query: { studentNumber },
   getCachedData: () => undefined,
+  lazy: true,
 })
 
 const refused = computed(() => error.value?.statusCode === 403 || error.value?.statusCode === 401)
@@ -44,10 +46,19 @@ function openLinkedSubmission() {
   const target = window.location.hash.slice(1)
   nextTick(() => document.getElementById(target)?.scrollIntoView())
 }
-onMounted(() => {
+// The record can load after the page opens, so the linked submission is opened
+// once the record is on screen rather than on mount.
+let linkOpened = false
+function openLinkOnce() {
+  if (linkOpened || !data.value) return
+  linkOpened = true
   openLinkedSubmission()
+}
+onMounted(() => {
+  openLinkOnce()
   window.addEventListener('hashchange', openLinkedSubmission)
 })
+watch(data, () => nextTick(openLinkOnce))
 onBeforeUnmount(() => window.removeEventListener('hashchange', openLinkedSubmission))
 
 function duration(seconds: number): string {
@@ -342,6 +353,7 @@ const activityTable = useTemplateRef<InstanceType<typeof LatestActivityTable>>('
 
         <LatestActivityTable ref="activityTable" :activity="data.activity" />
       </template>
+      <PageLoading v-else label="Opening this student’s work" />
     </main>
   </div>
 </template>

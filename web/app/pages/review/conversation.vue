@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import PageLoading from '~/components/PageLoading.vue'
 import type { StaffConversation } from '#shared/staff-review'
 import ChatMarkdown from '~/components/workspace/ChatMarkdown.vue'
 import { bubbleClass, eventClass, nameClass, portraitClass, portraitSrc } from '~/workspace/message-style'
@@ -15,10 +16,11 @@ useHead({ title: `Conversation ${studentNumber}` })
 
 // Opening the page is what writes the staff access log, so it is read once on
 // the server and not again from the browser.
-const { data, error } = await useFetch<StaffConversation>('/api/staff/conversation', {
+const { data, error } = useFetch<StaffConversation>('/api/staff/conversation', {
   key: `staff-conversation-${studentNumber}-${moduleId}`,
   query: { studentNumber, moduleId },
   getCachedData: () => undefined,
+  lazy: true,
 })
 
 const refused = computed(() => error.value?.statusCode === 403 || error.value?.statusCode === 401)
@@ -103,6 +105,7 @@ const rows = computed(() => {
           </template>
         </ol>
       </template>
+      <PageLoading v-else label="Opening the conversation" />
     </main>
   </div>
 </template>

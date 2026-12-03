@@ -9,6 +9,7 @@ import WorkingArea from '~/components/workspace/WorkingArea.vue'
 import StudySuggestionToast from '~/components/workspace/StudySuggestionToast.vue'
 import SyllabusPanel from '~/components/workspace/SyllabusPanel.vue'
 import CampusStep from '~/components/workspace/CampusStep.vue'
+import WorkspaceLoading from '~/components/workspace/WorkspaceLoading.vue'
 import type { Campus } from '#shared/campus'
 import type { FinishedRun, StudySuggestionView, PracticeTestResult, QuizSelection, Quote, RedrawState, RunOutput, SubmissionStage, TurnEvent, TurnTrace } from '#shared/turn'
 import { sessionStudentId, studentIdFromAuth } from '#shared/student-id'
@@ -53,9 +54,12 @@ watch(layout, (value, previous) => {
   if (previous && value !== previous) void reportActivity({ event: 'layout_switched', layout: value })
 })
 
-const { data, error } = await useFetch<RedrawState>('/turn', {
+// Lazy, so opening the workspace from another page shows its frame at once and
+// fills it when /turn answers; the server still renders it with the state.
+const { data, error } = useFetch<RedrawState>('/turn', {
   method: 'POST',
   body: { event: 'open' },
+  lazy: true,
 })
 
 let suggestionTimer: ReturnType<typeof setTimeout> | undefined
@@ -764,22 +768,33 @@ function warmModules() {
   prefetchModule(next.id)?.then(() => warmModules()).catch(() => {})
 }
 
-if (data.value) {
-  showWorkspace(data.value)
+// The first state /turn answers with opens the workspace, whether it came with the
+// server's page or arrived after a link from another page.
+let opened = false
+function openWorkspace(state: RedrawState | null | undefined) {
+  if (opened || !state) return
+  opened = true
+  showWorkspace(state)
   if (import.meta.client) {
     void reportActivity({
       event: 'module_opened',
-      moduleId: data.value.workingArea.moduleId,
+      moduleId: state.workingArea.moduleId,
     })
   }
 }
+openWorkspace(data.value)
+// Arriving after mount, the state also starts the module warm-up that mount skipped.
+watch(data, (state) => {
+  openWorkspace(state)
+  warmModules()
+})
 
 if (import.meta.server) {
   const event = useRequestEvent()
   studentId.value = (event && await sessionStudentId(event)) || ''
 }
 else {
-  studentId.value = (await studentIdFromAuth(useNuxtApp().$supabase)) ?? ''
+  void studentIdFromAuth(useNuxtApp().$supabase).then((id) => { studentId.value = id ?? '' })
 }
 
 function openSyllabus() {
@@ -1287,8 +1302,9 @@ function initialsOf(name: string): string {
 </script>
 
 <template>
+  <WorkspaceLoading v-if="!workspace && !error" />
   <main
-    v-if="error || !workspace"
+    v-else-if="!workspace"
     class="phone-safe grid min-h-dvh place-items-center bg-default px-6 text-center"
   >
     <p class="max-w-sm text-sm text-balance">

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import PageLoading from '~/components/PageLoading.vue'
 import AdminHeader from '~/components/admin/AdminHeader.vue'
 import type { AdminPayload } from '~/admin/decisions'
 import { runFailed, runSourceText, runStatusText, tokensText } from '~/staff/co-learner-run-text'
@@ -9,9 +10,10 @@ definePageMeta({ middleware: 'signed-in' })
 useHead({ title: 'Agents' })
 
 const requestFetch = useRequestFetch()
-const { data, error } = await useAsyncData(
+const { data, error } = useAsyncData(
   'administrator-agent-runs',
   () => requestFetch<AdminPayload>('/api/admin', { method: 'POST', body: { event: 'agentRuns' } }),
+  { lazy: true },
 )
 
 const refused = computed(() => error.value?.statusCode === 403)
@@ -190,6 +192,7 @@ const agents = computed(() => {
           </template>
         </section>
       </template>
+      <PageLoading v-else label="Opening agent runs" />
     </main>
   </div>
 </template>

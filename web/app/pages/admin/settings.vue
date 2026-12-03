@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import PageLoading from '~/components/PageLoading.vue'
 import AdminHeader from '~/components/admin/AdminHeader.vue'
 import BusySpinner from '~/components/BusySpinner.vue'
 import { messageFrom } from '~/admin/message'
@@ -27,9 +28,10 @@ const switching = ref(false)
 const switchError = ref('')
 
 const requestFetch = useRequestFetch()
-const { data, error, refresh } = await useAsyncData(
+const { data, error, refresh } = useAsyncData(
   'product-owner-settings',
   () => requestFetch<AdminPayload>('/api/admin', { method: 'POST', body: { event: 'read' } }),
+  { lazy: true },
 )
 
 watch(data, (payload) => {
@@ -359,6 +361,7 @@ function checkText(label: string, check: ConnectionCheck): string {
         </form>
         </div>
       </template>
+      <PageLoading v-else label="Opening settings" />
     </main>
   </div>
 </template>

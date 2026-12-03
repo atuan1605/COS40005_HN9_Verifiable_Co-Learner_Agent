@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import PageLoading from '~/components/PageLoading.vue'
 import AdminHeader from '~/components/admin/AdminHeader.vue'
 import { messageFrom } from '~/admin/message'
 import { campuses, isCampus } from '#shared/campus'
@@ -10,9 +11,10 @@ definePageMeta({
 })
 
 const requestFetch = useRequestFetch()
-const { data, error, refresh } = await useAsyncData(
+const { data, error, refresh } = useAsyncData(
   'product-owner-students',
   () => requestFetch<AdminPayload>('/api/admin', { method: 'POST', body: { event: 'students' } }),
+  { lazy: true },
 )
 
 const drafts = reactive<Record<string, string>>({})
@@ -281,6 +283,7 @@ async function changeNumber(studentId: string) {
           </p>
         </section>
       </template>
+      <PageLoading v-else label="Opening students" />
     </main>
   </div>
 </template>

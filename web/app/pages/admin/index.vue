@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import PageLoading from '~/components/PageLoading.vue'
 import AdminHeader from '~/components/admin/AdminHeader.vue'
 import VerdictDrawer from '~/components/admin/VerdictDrawer.vue'
 import { agentText, outcomeText, type AdminPayload, type DecisionView } from '~/admin/decisions'
@@ -24,10 +25,10 @@ function decisionRequest() {
 }
 
 const requestFetch = useRequestFetch()
-const { data, error, status, refresh } = await useAsyncData(
+const { data, error, status, refresh } = useAsyncData(
   'product-owner',
   () => requestFetch<AdminPayload>('/api/admin', { method: 'POST', body: decisionRequest() }),
-  { watch: [appliedVerdict, appliedStudentId] },
+  { lazy: true, watch: [appliedVerdict, appliedStudentId] },
 )
 
 const pageSize = 10
@@ -339,6 +340,7 @@ function timeText(value: string): string {
           @close="closeVerdict"
         />
       </template>
+      <PageLoading v-else label="Opening decisions" />
     </main>
   </div>
 </template>

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import type { StudentResponse } from '../../server/student'
 import BusySpinner from '~/components/BusySpinner.vue'
+import PageLoading from '~/components/PageLoading.vue'
 
 definePageMeta({
   middleware: ['signed-in', 'staff-landing'],
@@ -18,9 +19,16 @@ const uploading = ref(false)
 const navbarPicture = useState<string | null>('student-picture-url', () => null)
 
 const requestFetch = useRequestFetch()
-const loaded = await requestFetch<StudentResponse>('/api/student', { method: 'POST', body: { event: 'open' } })
-profile.value = loaded.profile
-displayName.value = loaded.profile.displayName
+const { data: loaded, error: loadError } = useAsyncData(
+  'student-profile',
+  () => requestFetch<StudentResponse>('/api/student', { method: 'POST', body: { event: 'open' } }),
+  { lazy: true },
+)
+watch(loaded, (value) => {
+  if (!value) return
+  profile.value = value.profile
+  displayName.value = value.profile.displayName
+}, { immediate: true })
 
 useHead({ title: 'Profile' })
 
@@ -140,45 +148,51 @@ async function sendPicture(file: File) {
       </UButton>
     </div>
     <h1 class="text-xl font-semibold text-highlighted">Profile</h1>
-    <RecordingNotice class="text-sm/6 text-muted" />
-    <div class="relative size-24">
-      <img
-        :src="profile?.pictureUrl ?? '/portraits/student.png'"
-        alt=""
-        class="size-24 rounded-[4px] border border-ink-200 object-cover"
-        :class="uploading ? 'opacity-50' : ''"
-        data-profile-picture
-      >
-      <div
-        v-if="uploading"
-        class="absolute inset-0 grid place-items-center rounded-[4px] text-ink-700"
-        data-picture-uploading
-      >
-        <BusySpinner class="size-6" />
+    <p v-if="loadError && !profile" role="alert" class="text-sm text-default">
+      Your profile could not be opened right now.
+    </p>
+    <PageLoading v-else-if="!profile" label="Opening your profile" />
+    <template v-else>
+      <RecordingNotice class="text-sm/6 text-muted" />
+      <div class="relative size-24">
+        <img
+          :src="profile?.pictureUrl ?? '/portraits/student.png'"
+          alt=""
+          class="size-24 rounded-[4px] border border-ink-200 object-cover"
+          :class="uploading ? 'opacity-50' : ''"
+          data-profile-picture
+        >
+        <div
+          v-if="uploading"
+          class="absolute inset-0 grid place-items-center rounded-[4px] text-ink-700"
+          data-picture-uploading
+        >
+          <BusySpinner class="size-6" />
+        </div>
       </div>
-    </div>
-    <!-- The browser's own file button is drawn in the browser's language, so the
-         input is hidden and this label is the visible English button. -->
-    <label
-      class="inline-flex min-h-11 w-fit cursor-pointer items-center rounded-sm border border-ink-300 bg-paper px-4 text-sm font-medium text-ink-900 focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-brand-600"
-      :class="busy ? 'pointer-events-none opacity-60' : 'hover:bg-ink-50'"
-    >
-      <BusySpinner v-if="uploading" class="mr-2" />
-      {{ uploading ? 'Uploading…' : 'Upload picture' }}
-      <input ref="pictureInput" type="file" accept="image/jpeg,image/png,image/webp" class="sr-only" :disabled="busy" @change="onPicture">
-    </label>
-    <form class="flex flex-col gap-4" @submit.prevent="saveName">
-      <label class="flex flex-col gap-1 text-sm">
-        Display name
-        <input v-model="displayName" name="displayName" required class="min-h-11 rounded-sm border border-ink-300 px-3">
+      <!-- The browser's own file button is drawn in the browser's language, so the
+           input is hidden and this label is the visible English button. -->
+      <label
+        class="inline-flex min-h-11 w-fit cursor-pointer items-center rounded-sm border border-ink-300 bg-paper px-4 text-sm font-medium text-ink-900 focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-brand-600"
+        :class="busy ? 'pointer-events-none opacity-60' : 'hover:bg-ink-50'"
+      >
+        <BusySpinner v-if="uploading" class="mr-2" />
+        {{ uploading ? 'Uploading…' : 'Upload picture' }}
+        <input ref="pictureInput" type="file" accept="image/jpeg,image/png,image/webp" class="sr-only" :disabled="busy" @change="onPicture">
       </label>
-      <p class="text-sm text-ink-600">Email <span class="text-ink-900">{{ profile?.email }}</span></p>
-      <p class="text-sm text-ink-600">Student number <span class="font-mono text-ink-900">{{ profile?.studentNumber }}</span></p>
-      <p class="text-sm text-ink-600">Campus <span class="text-ink-900" data-profile-campus>{{ profile?.campus ?? 'Not chosen yet' }}</span></p>
-      <button type="submit" class="min-h-11 rounded-sm bg-accent px-4 text-sm font-medium text-on-accent" :disabled="busy">Save name</button>
-    </form>
-    <p v-if="uploading" role="status" class="sr-only">Uploading your picture</p>
-    <p v-if="saved" role="status" class="text-sm text-emerald-700">{{ saved }}</p>
-    <p v-if="errorMessage" role="alert" class="text-sm text-rose-700">{{ errorMessage }}</p>
+      <form class="flex flex-col gap-4" @submit.prevent="saveName">
+        <label class="flex flex-col gap-1 text-sm">
+          Display name
+          <input v-model="displayName" name="displayName" required class="min-h-11 rounded-sm border border-ink-300 px-3">
+        </label>
+        <p class="text-sm text-ink-600">Email <span class="text-ink-900">{{ profile?.email }}</span></p>
+        <p class="text-sm text-ink-600">Student number <span class="font-mono text-ink-900">{{ profile?.studentNumber }}</span></p>
+        <p class="text-sm text-ink-600">Campus <span class="text-ink-900" data-profile-campus>{{ profile?.campus ?? 'Not chosen yet' }}</span></p>
+        <button type="submit" class="min-h-11 rounded-sm bg-accent px-4 text-sm font-medium text-on-accent" :disabled="busy">Save name</button>
+      </form>
+      <p v-if="uploading" role="status" class="sr-only">Uploading your picture</p>
+      <p v-if="saved" role="status" class="text-sm text-emerald-700">{{ saved }}</p>
+      <p v-if="errorMessage" role="alert" class="text-sm text-rose-700">{{ errorMessage }}</p>
+    </template>
   </main>
 </template>

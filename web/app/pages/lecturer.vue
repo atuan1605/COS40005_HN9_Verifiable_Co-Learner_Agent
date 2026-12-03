@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import PageLoading from '~/components/PageLoading.vue'
 import type { LecturerCourse, LecturerResponse } from '#shared/lecturer'
 import { isProductOwner } from '~/staff/landing'
 import ClassOverview from '~/components/lecturer/ClassOverview.vue'
@@ -24,8 +25,9 @@ async function signOut() {
   await navigateTo('/sign-in')
 }
 
-const { data, error, status } = await useFetch<LecturerResponse>('/api/lecturer', {
+const { data, error, status } = useFetch<LecturerResponse>('/api/lecturer', {
   key: 'lecturer-courses',
+  lazy: true,
   getCachedData: () => undefined,
 })
 
@@ -146,7 +148,7 @@ const dateTime = new Intl.DateTimeFormat('en', {
       </div>
       <CourseEditor v-if="pane === 'editor'" course-id="intro_python" />
       <CoursePreviewPanel v-if="pane === 'preview'" course-id="intro_python" />
-      <p v-if="status === 'pending'" role="status" class="text-sm text-muted">Loading courses…</p>
+      <PageLoading v-if="status === 'pending' && !data" label="Opening your courses" />
       <p v-else-if="error" role="alert" class="text-sm text-default">
         {{ error.statusCode === 403 ? 'This page is for lecturers.' : 'Courses are unavailable right now.' }}
       </p>

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import PageLoading from '~/components/PageLoading.vue'
 import AdminHeader from '~/components/admin/AdminHeader.vue'
 import type { AdminPayload } from '~/admin/decisions'
 import type { StaffAccessEntry } from '#shared/staff-review'
@@ -7,9 +8,10 @@ definePageMeta({ middleware: 'signed-in' })
 useHead({ title: 'Access log' })
 
 const requestFetch = useRequestFetch()
-const { data, error } = await useAsyncData(
+const { data, error } = useAsyncData(
   'product-owner-staff-access',
   () => requestFetch<AdminPayload>('/api/admin', { method: 'POST', body: { event: 'staffAccessLog' } }),
+  { lazy: true },
 )
 
 const refused = computed(() => error.value?.statusCode === 403)
@@ -85,6 +87,7 @@ const roleLabels: Record<string, string> = { administrator: 'Administrator', lec
           </table>
         </div>
       </section>
+      <PageLoading v-else label="Opening the access log" />
     </main>
   </div>
 </template>

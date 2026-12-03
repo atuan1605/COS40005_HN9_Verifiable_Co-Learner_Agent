@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import AdminHeader from '~/components/admin/AdminHeader.vue'
 import BusySpinner from '~/components/BusySpinner.vue'
+import PageLoading from '~/components/PageLoading.vue'
 import CyberCaseRow from '~/components/admin/CyberCaseRow.vue'
 import CyberRunSummary from '~/components/admin/CyberRunSummary.vue'
 import { messageFrom } from '~/admin/message'
@@ -19,15 +20,18 @@ definePageMeta({ middleware: 'signed-in' })
 useHead({ title: 'Cyber Security' })
 
 const requestFetch = useRequestFetch()
-const { data, error } = await useAsyncData(
+const { data, error } = useAsyncData(
   'product-owner-injection-suite',
   () => requestFetch<InjectionSuiteView>('/api/admin/security-suite'),
+  { lazy: true },
 )
 
 // The switch reads and writes the same setting as the Settings page, through the same admin event.
-const { data: shieldState, error: shieldError, refresh: refreshShield } = await useAsyncData(
+// The page stays on its loading screen until this is read too, so the switch never shows a guess.
+const { data: shieldState, error: shieldError, status: shieldStatus, refresh: refreshShield } = useAsyncData(
   'product-owner-shield-state',
   () => requestFetch<AdminPayload>('/api/admin', { method: 'POST', body: { event: 'read' } }),
+  { lazy: true },
 )
 
 const verifyShieldOn = ref(true)
@@ -397,7 +401,7 @@ function onDeleteDialogClick(event: MouseEvent) {
           </li>
         </ul>
       </section>
-      <section v-else-if="data" class="page-enter flex min-w-0 flex-col gap-5">
+      <section v-else-if="data && (shieldState || shieldStatus === 'error')" class="page-enter flex min-w-0 flex-col gap-5">
         <div class="flex flex-wrap items-baseline justify-between gap-3">
           <h1 class="text-xl font-semibold tracking-tight text-highlighted">
             Cyber Security
@@ -820,6 +824,7 @@ function onDeleteDialogClick(event: MouseEvent) {
           </div>
         </dialog>
       </section>
+      <PageLoading v-else label="Opening Cyber Security" />
     </main>
   </div>
 </template>
