@@ -159,7 +159,7 @@ The owning lecturer's view of where the students enrolled in their course stand 
 _Avoid_: analytics, dashboard, statistics
 
 **Unlocked module**:
-A module that is open or mastered. Module 1 is unlocked from the start; each later module unlocks when the one before it is mastered, and stays unlocked even if mastery later falls or the lecturer raises the mastery threshold.
+A module that is open or mastered. Module 1 is unlocked from the start; each later module unlocks when the one before it is mastered, and stays unlocked even if the lecturer changes the mastery parameters or raises the mastery threshold.
 _Avoid_: available, accessible
 
 **Out of course**:
