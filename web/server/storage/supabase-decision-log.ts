@@ -1,12 +1,16 @@
 import { createClient } from '@supabase/supabase-js'
-import type { DecisionChain, DecisionLogStore, DecisionMastery, DecisionQuery, DecisionRecord } from './decision-log'
+import { explainChainBreak, type DecisionChain, type DecisionLogStore, type DecisionMastery, type DecisionQuery, type DecisionRecord } from './decision-log'
 import type { PlanningBrief } from '../co-learner'
 import type { LearningPattern } from '../learning-pattern'
 import type { ReadingSuggestion, RetrievalRecord, RuleCheck, ToolCallRecord } from '../../shared/turn'
 
 const studentIdPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
-// Scoped to one course: it reads and writes only that course's rows.
+// Every column the administrator's view of a decision reads, for the list and for a broken row alike.
+const decisionColumns = 'recorded_at, student_id, turn_id, agent, proposed_move, proposed_scope, outcome, verdict, ruled_move, ruled_scope, rule_id, reason_code, masteries, unlocked_module_ids, verify_shield_on, mastery_threshold, rule_checks, tool_trace, code_version, course_history_id, module_id, learning_pattern, brief, retrieval'
+
+// Scoped to one course: it reads and writes only that course's rows, except that the hash
+// chain runs across every course, so the broken row it names may belong to another.
 export function createSupabaseDecisionLogStore(options: {
   url: string
   secretKey: string
@@ -56,7 +60,7 @@ export function createSupabaseDecisionLogStore(options: {
       const page = (from: number, to: number) => {
         let request = supabase
           .from('decisions')
-          .select('recorded_at, student_id, turn_id, agent, proposed_move, proposed_scope, outcome, verdict, ruled_move, ruled_scope, rule_id, reason_code, masteries, unlocked_module_ids, verify_shield_on, mastery_threshold, rule_checks, tool_trace, code_version, course_history_id, module_id, learning_pattern, brief, retrieval')
+          .select(decisionColumns)
           .order('recorded_at', { ascending: false })
           .order('id', { ascending: false })
           .eq('course_id', options.courseId)
@@ -84,10 +88,27 @@ export function createSupabaseDecisionLogStore(options: {
     },
     async chain(): Promise<DecisionChain> {
       // verify_decision_chain returns the first broken row's id, or null when the chain holds.
-      // The page is told only which of those two it is.
+      // A broken chain is rare, so only then is that one row read back for the page.
       const result = await supabase.rpc('verify_decision_chain')
       if (result.error) throw new Error(result.error.message)
-      return result.data == null ? 'verified' : 'broken'
+      if (result.data == null) return { status: 'verified' }
+      const firstBrokenId = Number(result.data)
+      // The broken row with the link it stores, and the row now before it with its own hash: the
+      // two hashes say whether the row itself changed or the one before it did. Neither leaves here.
+      const [row, previous] = await Promise.all([
+        supabase.from('decisions').select(`${decisionColumns}, previous_hash`).eq('id', firstBrokenId).maybeSingle(),
+        supabase.from('decisions').select('id, content_hash').lt('id', firstBrokenId).order('id', { ascending: false }).limit(1).maybeSingle(),
+      ])
+      if (row.error) throw new Error(row.error.message)
+      if (previous.error) throw new Error(previous.error.message)
+      const stored = row.data as (DecisionRow & { previous_hash: string | null }) | null
+      const before = previous.data as { id: number | string, content_hash: string | null } | null
+      const chainBreak = explainChainBreak(
+        firstBrokenId,
+        stored?.previous_hash ?? null,
+        before ? { id: Number(before.id), contentHash: before.content_hash } : null,
+      )
+      return { status: 'broken', firstBrokenId, decision: stored ? presentDecision(stored) : null, ...chainBreak }
     },
   }
 }

@@ -1,13 +1,15 @@
 <script setup lang="ts">
 import PageLoading from '~/components/PageLoading.vue'
-import AdminHeader from '~/components/admin/AdminHeader.vue'
+import AdminLoadFailed from '~/components/admin/AdminLoadFailed.vue'
+import AdminNotice from '~/components/admin/AdminNotice.vue'
 import AdminPageTitle from '~/components/admin/AdminPageTitle.vue'
-import BusySpinner from '~/components/BusySpinner.vue'
+import VerifyShieldSwitch from '~/components/admin/VerifyShieldSwitch.vue'
 import { messageFrom } from '~/admin/message'
 import type { ConnectionCheck, ConnectionReport, ModelMode } from '#shared/model-settings'
 import type { AdminPayload } from '~/admin/decisions'
 
 definePageMeta({
+  layout: 'admin',
   middleware: 'signed-in',
 })
 
@@ -24,9 +26,6 @@ const savedNotice = ref('')
 const testing = ref(false)
 const testError = ref('')
 const report = ref<ConnectionReport | null>(null)
-const verifyShieldOn = ref(true)
-const switching = ref(false)
-const switchError = ref('')
 
 const requestFetch = useRequestFetch()
 const { data, error, refresh } = useAsyncData(
@@ -43,12 +42,11 @@ watch(data, (payload) => {
   mode.value = payload.model.mode ?? 'shared'
   teacherModelName.value = payload.model.teacherModelName ?? payload.model.modelName
   coLearnerModelName.value = payload.model.coLearnerModelName ?? payload.model.modelName
-  verifyShieldOn.value = payload.verifyShieldOn
 }, { immediate: true })
 
 const refused = computed(() => error.value?.statusCode === 403)
-const unavailable = computed(() => Boolean(error.value) && !refused.value)
-const inputClass = 'min-h-11 rounded-sm px-[13px] py-[9px] text-base/6 md:min-h-0 md:text-sm/5'
+const inputClass = 'min-h-11 rounded-md px-3 py-2 text-base/6 md:min-h-0 md:text-sm/5'
+const labelClass = 'flex flex-col gap-1.5 text-xs font-medium text-muted'
 
 // The provider as the form holds it, sent as it is for a save and for a connection test alike.
 const separateModels = computed(() => mode.value === 'perAgent')
@@ -65,24 +63,6 @@ const modelFields = computed(() => ({
 }))
 
 useHead({ title: 'Settings' })
-
-async function onVerifyShield(event: Event) {
-  const enabled = event.target instanceof HTMLInputElement && event.target.checked
-  verifyShieldOn.value = enabled
-  switchError.value = ''
-  switching.value = true
-  try {
-    await $fetch('/api/admin', { method: 'POST', body: { event: 'verifyShield', enabled } })
-    await refresh()
-  }
-  catch (caught) {
-    switchError.value = messageFrom(caught, 'The settings could not be saved.')
-    await refresh()
-  }
-  finally {
-    switching.value = false
-  }
-}
 
 async function save() {
   saveError.value = ''
@@ -133,80 +113,55 @@ function checkText(label: string, check: ConnectionCheck): string {
 </script>
 
 <template>
-  <div class="flex min-h-dvh flex-col bg-muted">
-    <AdminHeader />
-    <main class="phone-safe-bottom mx-auto flex w-full max-w-[90rem] flex-1 flex-col gap-6 p-4 md:p-8">
-      <p
-        v-if="refused"
-        role="alert"
-        class="max-w-sm text-sm text-default"
-      >
-        This page is for the administrator.
-      </p>
-      <p
-        v-else-if="unavailable"
-        role="alert"
-        class="max-w-sm text-sm text-default"
-      >
-        This page is unavailable right now.
-      </p>
-      <template v-else-if="data">
-        <AdminPageTitle
-          class="page-enter"
-          title="Settings"
-          description="Switch the VerifyShield for every student, and choose the language model the agents run on."
-        />
-        <div class="page-enter grid divide-y divide-default overflow-hidden rounded-xl border border-default bg-default shadow-xs lg:grid-cols-2 lg:divide-x lg:divide-y-0">
-        <section class="flex flex-col gap-2 p-4 md:p-6">
+  <AdminLoadFailed
+    v-if="error"
+    :refused="refused"
+    @retry="refresh()"
+  />
+  <template v-else-if="data">
+    <AdminPageTitle
+      class="page-enter"
+      title="Settings"
+      description="Switch the VerifyShield for every student, and choose the language model the agents run on."
+    />
+    <div class="page-enter grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)]">
+      <section class="flex flex-col gap-4 rounded-xl border border-default bg-default p-4 shadow-xs md:p-6">
+        <div class="flex flex-col gap-1">
           <h2 class="text-lg font-semibold tracking-tight text-highlighted">
             VerifyShield
           </h2>
-          <label class="flex min-h-11 items-center gap-3 text-sm text-default">
-            <input
-              type="checkbox"
-              class="size-5"
-              name="verifyShield"
-              :checked="verifyShieldOn"
-              :disabled="switching"
-              :aria-busy="switching"
-              @change="onVerifyShield"
-            >
-            VerifyShield is {{ verifyShieldOn ? 'on' : 'off' }}
-            <BusySpinner
-              v-if="switching"
-              class="text-brand-600"
-            />
-          </label>
-          <p class="text-xs leading-4 text-muted">
-            {{ verifyShieldOn
-              ? 'On for every student. A closed module or anything out of course is redirected.'
-              : 'Off for every student. The next turn allows every proposed move, and the decision log still records it.' }}
+          <p class="text-sm text-muted">
+            Applies to every student from their next turn.
           </p>
-          <p
-            v-if="switchError"
-            role="alert"
-            class="text-xs leading-4 text-rose-700"
-          >
-            {{ switchError }}
-          </p>
-        </section>
-        <form
-          method="post"
-          class="flex w-full flex-col gap-6 p-4 md:p-6"
-          @submit.prevent="save"
-        >
-          <div class="flex flex-col gap-1">
-            <h2 class="text-lg font-semibold tracking-tight text-highlighted">
-              Language model
-            </h2>
-          <p class="text-xs leading-4 text-muted">
+        </div>
+        <VerifyShieldSwitch
+          :on="data.verifyShieldOn"
+          @saved="refresh()"
+        />
+        <p class="text-sm text-default">
+          {{ data.verifyShieldOn
+            ? 'A closed module or anything out of course is redirected.'
+            : 'Every proposed move is allowed. The decision log still records each one.' }}
+        </p>
+      </section>
+
+      <form
+        method="post"
+        class="flex w-full flex-col gap-6 rounded-xl border border-default bg-default p-4 shadow-xs md:p-6"
+        @submit.prevent="save"
+      >
+        <div class="flex flex-col gap-1">
+          <h2 class="text-lg font-semibold tracking-tight text-highlighted">
+            Language model
+          </h2>
+          <p class="text-sm text-muted">
             {{ data.model.saved
               ? 'Saved settings are used on the next turn.'
               : 'Nothing has been saved, so the server environment is used. Saving replaces it on the next turn.' }}
           </p>
         </div>
         <div class="flex flex-col gap-4">
-          <label class="flex flex-col gap-1.5 text-xs font-medium leading-4 text-default">
+          <label :class="labelClass">
             <span>API key</span>
             <UInput
               v-model="apiKey"
@@ -220,12 +175,12 @@ function checkText(label: string, check: ConnectionCheck): string {
             />
             <span
               v-if="data.model.apiKeyMask"
-              class="font-normal text-muted"
+              class="font-normal"
             >
-              Current key {{ data.model.apiKeyMask }}. Leave this blank to keep it.
+              Current key <span class="font-mono text-default">{{ data.model.apiKeyMask }}</span>. Leave this blank to keep it.
             </span>
           </label>
-          <label class="flex flex-col gap-1.5 text-xs font-medium leading-4 text-default">
+          <label :class="labelClass">
             <span>Base URL</span>
             <UInput
               v-model="baseUrl"
@@ -240,20 +195,35 @@ function checkText(label: string, check: ConnectionCheck): string {
             />
           </label>
           <fieldset class="flex flex-col gap-2">
-            <legend class="text-xs font-medium leading-4 text-default">
+            <legend class="mb-1.5 text-xs font-medium text-muted">
               Model selection
             </legend>
-            <label class="flex items-center gap-2 text-sm text-default">
-              <input v-model="mode" type="radio" name="modelMode" value="shared" class="size-4">
-              Shared model
+            <label class="flex min-h-11 items-center gap-2 text-sm text-default md:min-h-0">
+              <input
+                v-model="mode"
+                type="radio"
+                name="modelMode"
+                value="shared"
+                class="size-4"
+              >
+              One model for both agents
             </label>
-            <label class="flex items-center gap-2 text-sm text-default">
-              <input v-model="mode" type="radio" name="modelMode" value="perAgent" class="size-4">
-              Separate model names
+            <label class="flex min-h-11 items-center gap-2 text-sm text-default md:min-h-0">
+              <input
+                v-model="mode"
+                type="radio"
+                name="modelMode"
+                value="perAgent"
+                class="size-4"
+              >
+              A model for each agent
             </label>
           </fieldset>
-          <label v-if="!separateModels" class="flex flex-col gap-1.5 text-xs font-medium leading-4 text-default">
-            <span>Shared model name</span>
+          <label
+            v-if="!separateModels"
+            :class="labelClass"
+          >
+            <span>Model name</span>
             <UInput
               v-model="modelName"
               type="text"
@@ -266,8 +236,11 @@ function checkText(label: string, check: ConnectionCheck): string {
               :ui="{ base: inputClass }"
             />
           </label>
-          <template v-else>
-            <label class="flex flex-col gap-1.5 text-xs font-medium leading-4 text-default">
+          <div
+            v-else
+            class="grid gap-4 md:grid-cols-2"
+          >
+            <label :class="labelClass">
               <span>Teacher model name</span>
               <UInput
                 v-model="teacherModelName"
@@ -280,7 +253,7 @@ function checkText(label: string, check: ConnectionCheck): string {
                 :ui="{ base: inputClass }"
               />
             </label>
-            <label class="flex flex-col gap-1.5 text-xs font-medium leading-4 text-default">
+            <label :class="labelClass">
               <span>Co-learner model name</span>
               <UInput
                 v-model="coLearnerModelName"
@@ -293,81 +266,87 @@ function checkText(label: string, check: ConnectionCheck): string {
                 :ui="{ base: inputClass }"
               />
             </label>
-          </template>
-          <div class="flex flex-col gap-2">
+          </div>
+        </div>
+
+        <div class="flex flex-col gap-3 rounded-lg bg-ink-50 p-4">
+          <div class="flex flex-wrap items-center justify-between gap-3">
+            <p class="text-sm text-muted">
+              {{ separateModels
+                ? 'Both models must pass their checks before these settings can be saved.'
+                : 'Checks a plain reply and a tool call before you save.' }}
+            </p>
             <UButton
               type="button"
               size="lg"
+              color="neutral"
+              variant="outline"
               :loading="testing"
               :disabled="testing || saving"
               :aria-busy="testing"
-              class="min-h-11 self-start rounded-sm bg-accent text-on-accent px-4 py-2.5 text-sm font-medium shadow-xs hover:bg-accent-hover disabled:bg-accent md:min-h-0"
+              class="admin-button secondary"
               @click="testConnection"
             >
               Test connection
             </UButton>
-            <p
-              v-if="testError"
-              role="alert"
-              class="text-xs leading-4 text-rose-700"
-            >
-              {{ testError }}
-            </p>
-            <div
-              v-else-if="report"
-              role="status"
-            >
-              <ul class="flex flex-col gap-1 text-xs leading-4">
-                <li :class="report.reply.ok ? 'text-emerald-700' : 'text-rose-700'">
-                  {{ checkText(report.coLearner ? 'Teacher reply' : 'Plain reply', report.reply) }}
-                </li>
-                <li :class="report.toolCall.ok ? 'text-emerald-700' : 'text-rose-700'">
-                  {{ checkText(report.coLearner ? 'Teacher tool call' : 'Tool call', report.toolCall) }}
-                </li>
-                <li
-                  v-if="report.coLearner"
-                  :class="report.coLearner.ok ? 'text-emerald-700' : 'text-rose-700'"
-                >
-                  {{ checkText('Co-learner structured response', report.coLearner) }}
-                </li>
-              </ul>
-            </div>
-            <p class="text-xs leading-4 text-muted">
-              {{ separateModels
-                ? 'Both models must pass their connection checks before these settings can be saved.'
-                : 'Checks a plain reply and a tool call for the shared model.' }}
-            </p>
           </div>
+          <p
+            v-if="testError"
+            role="alert"
+            class="text-sm text-rose-700"
+          >
+            {{ testError }}
+          </p>
+          <ul
+            v-else-if="report"
+            role="status"
+            class="flex flex-col gap-1 text-sm"
+          >
+            <li :class="report.reply.ok ? 'text-emerald-700' : 'text-rose-700'">
+              {{ checkText(report.coLearner ? 'Teacher reply' : 'Plain reply', report.reply) }}
+            </li>
+            <li :class="report.toolCall.ok ? 'text-emerald-700' : 'text-rose-700'">
+              {{ checkText(report.coLearner ? 'Teacher tool call' : 'Tool call', report.toolCall) }}
+            </li>
+            <li
+              v-if="report.coLearner"
+              :class="report.coLearner.ok ? 'text-emerald-700' : 'text-rose-700'"
+            >
+              {{ checkText('Co-learner structured response', report.coLearner) }}
+            </li>
+          </ul>
         </div>
-        <p
+
+        <AdminNotice
           v-if="saveError"
-          role="alert"
-          class="rounded-sm border border-rose-200/80 bg-rose-50 px-[13px] py-[11px] text-xs leading-[19.5px] text-rose-700"
+          tone="error"
         >
           {{ saveError }}
-        </p>
+        </AdminNotice>
         <p
           v-else-if="savedNotice"
           role="status"
-          class="text-xs leading-4 text-muted"
+          class="text-sm text-emerald-700"
         >
           {{ savedNotice }}
         </p>
-        <UButton
-          type="submit"
-          block
-          size="lg"
-          :loading="saving"
-          :disabled="saving || testing"
-          :aria-busy="saving"
-          class="min-h-11 rounded-sm bg-accent text-on-accent px-4 py-2.5 text-sm font-medium shadow-xs hover:bg-accent-hover active:bg-accent-hover disabled:bg-accent md:min-h-0"
-        >
-          Save
-        </UButton>
-        </form>
+        <div class="flex justify-end">
+          <UButton
+            type="submit"
+            size="lg"
+            :loading="saving"
+            :disabled="saving || testing"
+            :aria-busy="saving"
+            class="admin-button primary"
+          >
+            Save
+          </UButton>
         </div>
-      </template>
-      <PageLoading v-else label="Opening settings" />
-    </main>
-  </div>
+      </form>
+    </div>
+  </template>
+  <PageLoading
+    v-else
+    label="Opening settings"
+  />
 </template>
