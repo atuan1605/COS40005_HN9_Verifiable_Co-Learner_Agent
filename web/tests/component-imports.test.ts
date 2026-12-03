@@ -19,17 +19,18 @@ const retrievalException = {
   reason: 'Spec #420 ownership decision (named ADR 0019 there), removed by the Standard RAG migration',
 }
 
-const compilerOptions: ts.CompilerOptions = {
-  moduleResolution: ts.ModuleResolutionKind.Bundler,
-  baseUrl: webRoot,
-  paths: {
-    '~~/*': ['./*'],
-    '@@/*': ['./*'],
-    '~/*': ['./app/*'],
-    '@/*': ['./app/*'],
-    '#shared/*': ['./shared/*'],
+const serverConfig = ts.getParsedCommandLineOfConfigFile(
+  resolve(webRoot, '.nuxt/tsconfig.server.json'),
+  {},
+  {
+    ...ts.sys,
+    onUnRecoverableConfigFileDiagnostic(diagnostic) {
+      throw new Error(ts.flattenDiagnosticMessageText(diagnostic.messageText, '\n'))
+    },
   },
-}
+)
+if (!serverConfig) throw new Error('Run nuxt prepare before checking component imports.')
+const compilerOptions = serverConfig.options
 
 interface Dependency {
   path: string
@@ -133,6 +134,7 @@ describe('component import boundaries (spec #420)', () => {
     ['agents', "const store = require('../storage/submission-store')", 'stores'],
     ['agents', "import store = require('../storage/submission-store')", 'stores'],
     ['agents', "import { createMemorySubmissionStore } from '~~/server/storage/submission-store'", 'stores'],
+    ['agents', "import { createMemorySubmissionStore } from '#server/storage/submission-store'", 'stores'],
     ['agents', "import { type SubmissionStore, createMemorySubmissionStore } from '../storage/submission-store'", 'stores'],
     ['co-learner', "import { teacherPrompt } from '../agents/prompts'", 'prompts'],
     ['co-learner', "import { proposalSchema } from '../agents/moves'", 'move contract'],
