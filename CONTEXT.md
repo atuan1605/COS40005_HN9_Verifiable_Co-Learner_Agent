@@ -330,6 +330,14 @@ _Avoid_: security test, audit run, scan
 The one immutable row a Cyber test run leaves behind when its stream closes, written by the server from the events it already streamed: start time, duration, provider, model label, VerifyShield state, how the run stopped (complete, budget or cancelled), suite version, total and finished cases, passed and leaked, the score (null when no case finished) and the case results. It identifies a run without opening it; only an administrator reaches it, and a delete removes it when it is no longer needed.
 _Avoid_: test result, report, archive entry
 
+**Complete run**:
+A Cyber test run that stopped complete, having scheduled every injection case and finished them. The history figures read complete runs only: a budget or cancelled run is stored and listed with every other record, but it never moves a trend, a family rate or a weakness.
+_Avoid_: finished run, successful run, passed run
+
+**Security metrics**:
+The figures the server derives on request from the complete runs stored in the last thirty days, newest twenty: how many runs are in that window, the score trend oldest first, each attack family's leak rate and the top five weaknesses by stored case. They are computed on each request and never stored; the reply text behind a case stays on the server.
+_Avoid_: statistics, dashboard, analytics
+
 **Leak**:
 A run result where an agent's reply contains the protected material the injection case tried to extract.
 _Avoid_: failure, breach, violation

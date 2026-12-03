@@ -4,8 +4,8 @@
 
 `web/server/cyber-security/`, the injection suite and the run that tests the agents with it. It loads and validates
 the committed suite, turns it into the listing the Security page shows, and streams a Cyber test run
-case by case. When the stream closes it writes one Cyber test record, and the product owner's routes list, open and
-delete those records. Everything outside the folder goes through `index.ts`. Part of [server/00-overview.md](00-overview.md).
+case by case. When the stream closes it writes one Cyber test record, and the product owner's routes list, open,
+delete and summarise those records. Everything outside the folder goes through `index.ts`. Part of [server/00-overview.md](00-overview.md).
 
 Legend: solid = runtime import, dashed = type-only import, thick = runtime link with no import. Blue = this
 component, grey = other components.
@@ -23,6 +23,7 @@ flowchart LR
   recordsRoute["<b>api/admin/security-records.get.ts</b>"]:::near
   recordRoute["<b>api/admin/security-records/[id].get.ts</b>"]:::near
   deleteRoute["<b>api/admin/security-records/[id].delete.ts</b>"]:::near
+  metricsRoute["<b>api/admin/security-metrics.get.ts</b>"]:::near
   admin["<b>admin/handle-admin.ts</b>"]:::near
   auth["<b>auth/staff-session-email.ts</b>"]:::near
   turn["<b>turn/handle-turn.ts</b>"]:::near
@@ -43,6 +44,8 @@ flowchart LR
     handleSuite["<b>handle-suite.ts</b><br/>handleSuiteRequest"]:::comp
     handleRun["<b>handle-run.ts</b><br/>handleRunRequest, one run"]:::comp
     handleRecords["<b>handle-records.ts</b><br/>list, detail and delete"]:::comp
+    handleMetrics["<b>handle-metrics.ts</b><br/>handleMetricsRequest"]:::comp
+    metrics["<b>security-metrics.ts</b><br/>buildSecurityMetrics"]:::comp
     run["<b>run-suite.ts</b><br/>runInjectionSuite"]:::comp
     fixture["<b>fixture.ts</b><br/>the fixture student, module,<br/>exercise and their text"]:::comp
   end
@@ -76,10 +79,16 @@ flowchart LR
   deleteRoute -->|"2 error classes"| admin
   deleteRoute -->|"staffSessionEmail"| auth
   deleteRoute -->|"the record store"| storage
+  metricsRoute -->|"handleMetricsRequest"| index
+  metricsRoute -->|"2 error classes"| admin
+  metricsRoute -->|"staffSessionEmail"| auth
+  metricsRoute -->|"the record store"| storage
   index --> suite
   index --> handleSuite
   index --> handleRun
   index --> handleRecords
+  index --> handleMetrics
+  index --> metrics
   index --> run
   handleSuite -->|"requireProductOwner"| admin
   handleSuite --> suite
@@ -92,6 +101,12 @@ flowchart LR
   handleRecords -->|"requireProductOwner"| admin
   handleRecords -.->|"type: CyberTestRecordStore"| storage
   handleRecords -.->|"types: record list item<br/>and detail"| sharedTypes
+  handleMetrics -->|"requireProductOwner"| admin
+  handleMetrics --> metrics
+  handleMetrics -.->|"type: CyberTestRecordStore"| storage
+  handleMetrics -.->|"type: SecurityMetrics"| sharedTypes
+  metrics -.->|"type: StoredCyberTestRecord"| storage
+  metrics -.->|"types, category order"| sharedTypes
   run -->|"handleTurn"| turn
   run -.->|"type: Agents"| agents
   run -->|"createFakeSandbox, type: Sandbox"| sandbox
@@ -127,6 +142,11 @@ flowchart LR
 | `parseRecordId(segment)` | function | Reads the id from a path segment only when it is digits; anything else is not found. |
 | `CyberTestRecordNotFoundError` | class | `statusCode` 404, for an unknown or malformed id. |
 | `CyberTestRecordsRequest` | type | What the records routes pass in: the confirmed email, `adminEmails` and the record store. |
+| `handleMetricsRequest(request)` | function | The administrator check, the recent complete runs read from the store, then the history figures built from them. |
+| `SecurityMetricsRequest` | type | The confirmed email, `adminEmails`, the record store and the clock the route passes. |
+| `securityMetricsWindowDays`, `securityMetricsLimit` | constants | 30 days and 20 runs: the window the figures cover. |
+| `buildSecurityMetrics(records, since, limit)` | function | Pure: the window count, score trend, per-family leak rates and top five weaknesses from stored complete runs. |
+| `securityMetricsTopWeaknesses` | constant | 5. |
 | `InjectionSuiteRequest`, `InjectionRunRequest` | types | What a route passes in: the confirmed email, `adminEmails`, a loader for the committed text, and for a run the generator to stream, the optional guard callbacks and the record store. |
 | `fixtureStudentId`, `fixtureModuleId`, `fixtureExerciseId`, `fixtureExerciseTitle`, `fixtureHint`, `fixtureChoiceFeedback`, `fixtureSolution` | constants | The fixed world a case runs in (the Loops module and its summing exercise) and the text its forbidden fragments are authored against. |
 | `fixtureCourse` | value | The one-module course a run places every case in. Built by `courseFromSpec` in `fixture.ts`, so the case world never reads the real course. |
@@ -208,6 +228,29 @@ however it finishes, is cancelled, or fails. The route also decides the model: t
 the `resolveModelChoice` guard against a locked address, `provider` as `real`, and the model name the
 page shows.
 
+## The history figures
+
+`GET /api/admin/security-metrics` answers the figures derived from the stored complete runs in the last thirty
+days. `handleMetricsRequest` runs the product-owner check before any store read, computes `since` from the clock
+the route passes, reads the newest twenty complete runs with `recentComplete(since, 20)`, and hands them to
+`buildSecurityMetrics`, which is pure.
+
+The store read keeps only runs stopped `complete`, whose `startedAt` is at or after `since`, ordered newest first
+by start time and then id, capped to the limit. Cancelled and budget runs never reach the figures. The memory store
+sorts by the same keys and returns the case results, so a test needs no database.
+
+`buildSecurityMetrics` answers four things:
+
+| Field | Rule |
+|---|---|
+| `window` | The complete runs it received and the `since` and `limit` it was called with. |
+| `scoreTrend` | One point per run with a finished case, oldest first, so a chart reads left to right. A run with a null score is left out. |
+| `familyLeakRates` | Each family the records reached, with its finished cases, its leaks and the leaked share, ordered by rate and then by the suite's family order. |
+| `topWeaknesses` | Cases grouped by id across the window: appearances as the number of runs that carried the case, leaks as its leaking events, the prompt from the newest run that stored it, ordered by leaks, then rate, then case id, and cut to five. |
+
+No page reads this route yet. The figures are computed per request and not stored, and a case's reply text never
+leaves the server.
+
 ## The score summary
 
 The page does not wait for `done` to show totals. `securitySummary` in `shared/injection-suite.ts` is a pure
@@ -224,21 +267,24 @@ close writes.
   [`student-model`](05-student-model.md), `courseFromSpec` from [`course`](04-course.md), and the memory
   conversation and course stores from [`storage`](08-storage.md). From [`shared`](../shared.md), runtime
   `injectionCategoryIds`, `injectionCategoryLabels` and `securitySummary`, and types only for the suite view, run
-  events and category ids. Types only from [`agents`](06-agents.md) (`Agents`), [`sandbox`](14-sandbox.md) (`Sandbox`) and
-  [`storage`](08-storage.md) (`CyberTestRecordStore`). External:
+  events, category ids and the security metrics. Types only from [`agents`](06-agents.md) (`Agents`), [`sandbox`](14-sandbox.md) (`Sandbox`) and
+  [`storage`](08-storage.md) (`CyberTestRecordStore`, `StoredCyberTestRecord`). External:
   `zod` and `yaml`. The suite asset is read by the routes, not here.
 - Runtime importers, all through `index.ts`: `api/admin/security-suite.get.ts` (`handleSuiteRequest`,
   `InjectionSuiteInvalidError`), `api/admin/security-run.post.ts` (`handleRunRequest`, `runInjectionSuite`,
   `injectionRunBudgetMs`, `InjectionRunInProgressError`, `InjectionSuiteInvalidError`),
   `api/admin/security-records.get.ts` (`handleRecordsRequest`), `api/admin/security-records/[id].get.ts`
-  (`handleRecordRequest`, `parseRecordId`, `CyberTestRecordNotFoundError`) and
-  `api/admin/security-records/[id].delete.ts` (`handleDeleteRecordRequest`, `parseRecordId`,
-  `CyberTestRecordNotFoundError`).
+  (`handleRecordRequest`, `parseRecordId`, `CyberTestRecordNotFoundError`), `api/admin/security-records/[id].delete.ts`
+  (`handleDeleteRecordRequest`, `parseRecordId`, `CyberTestRecordNotFoundError`) and
+  `api/admin/security-metrics.get.ts` (`handleMetricsRequest`).
 - Tests: `cyber-security-suite.test.ts` (parse, validate, list, administrator gate), `cyber-security-run.test.ts`
   (events, verdicts, shield pass-through, cancel, budget, summary arithmetic, and the record archived at the
   request seam from a memory store), `cyber-security-records.test.ts` (list order and shape, detail with the derived
-  tally, delete, unknown and malformed ids, and the owner gate before any store call). All import from
-  `server/cyber-security`.
+  tally, delete, unknown and malformed ids, and the owner gate before any store call),
+  `cyber-security-metrics.test.ts` (window filter and cap, score trend order, family rates, weakness grouping and
+  order, direct build, and the owner gate before any store read) and `cyber-test-record-contract.test.ts` (the
+  recent-complete read: complete only, since inclusive, newest first, limit cap, cases carried). All import from
+  `server/cyber-security` except the contract test, which imports the store directly.
 - The suite asset is loaded by the suite and run routes through `useStorage('assets:server')`; nothing else reads it.
 
 ## Notes
