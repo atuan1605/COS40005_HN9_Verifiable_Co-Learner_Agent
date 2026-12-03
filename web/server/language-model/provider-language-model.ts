@@ -49,6 +49,7 @@ export function createProviderLanguageModel(model: ProviderModel): LanguageModel
     async analyse(instructions, prompt, schema, signal, limits) {
       const maxOutputTokens = limits?.maxOutputTokens ?? 2048
       if (!Number.isSafeInteger(maxOutputTokens) || maxOutputTokens < 1 || maxOutputTokens > 2048) throw new Error('Invalid structured-call output budget.')
+      let reported: ModelTokenUsage = { input: null, output: null }
       try {
         const result = await generateText({
           model,
@@ -59,9 +60,12 @@ export function createProviderLanguageModel(model: ProviderModel): LanguageModel
           maxOutputTokens,
           maxRetries: 0,
         })
+        // Accessing output may throw after a completed (and billed) request,
+        // including an empty response that exhausted its output budget.
+        reported = { input: result.totalUsage.inputTokens ?? null, output: result.totalUsage.outputTokens ?? null }
         return {
           output: result.output,
-          tokens: { input: result.totalUsage.inputTokens ?? null, output: result.totalUsage.outputTokens ?? null },
+          tokens: reported,
           raw: result.text,
         }
       }
@@ -69,11 +73,11 @@ export function createProviderLanguageModel(model: ProviderModel): LanguageModel
         if (NoObjectGeneratedError.isInstance(error)) {
           return {
             output: null,
-            tokens: { input: error.usage?.inputTokens ?? null, output: error.usage?.outputTokens ?? null },
+            tokens: { input: error.usage?.inputTokens ?? reported.input, output: error.usage?.outputTokens ?? reported.output },
             ...(error.text === undefined ? {} : { raw: error.text }),
           }
         }
-        if (NoOutputGeneratedError.isInstance(error)) return { output: null, tokens: { input: null, output: null } }
+        if (NoOutputGeneratedError.isInstance(error)) return { output: null, tokens: reported }
         throw error
       }
     },
