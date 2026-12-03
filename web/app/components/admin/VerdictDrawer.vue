@@ -110,7 +110,7 @@ function moveText(move: string | null, scope: string | null): string {
               :aria-label="check.passed ? 'Passed' : 'Failed'"
             >{{ check.passed ? '✓' : '✗' }}</span>
             <span class="flex min-w-0 flex-col">
-              <span class="font-mono text-[11px] text-muted [overflow-wrap:anywhere]">{{ check.ruleId }}</span>
+              <span class="font-mono text-xs text-muted [overflow-wrap:anywhere]">{{ check.ruleId }}</span>
               <span class="text-default">{{ check.reason }}</span>
               <span
                 v-if="check.deciding"
@@ -141,7 +141,7 @@ function moveText(move: string | null, scope: string | null): string {
             :key="finding.id"
             class="flex flex-col rounded-sm border border-default px-3 py-2"
           >
-            <span class="font-mono text-[11px] text-muted [overflow-wrap:anywhere]">{{ finding.id }}</span>
+            <span class="font-mono text-xs text-muted [overflow-wrap:anywhere]">{{ finding.id }}</span>
             <span class="text-default">{{ finding.text }}</span>
             <span class="text-muted">Module {{ finding.moduleId }} · record {{ finding.record }}</span>
           </li>
@@ -166,12 +166,12 @@ function moveText(move: string | null, scope: string | null): string {
             class="flex flex-col rounded-sm border border-default px-3 py-2"
           >
             <span class="text-muted">{{ index === 0 ? 'Query' : `Rewrite ${index}` }}</span>
-            <span class="font-mono text-[11px] text-highlighted [overflow-wrap:anywhere]">{{ round.query }}</span>
+            <span class="font-mono text-xs text-highlighted [overflow-wrap:anywhere]">{{ round.query }}</span>
             <span v-if="round.passages.length === 0" class="text-muted">No passage found.</span>
             <span
               v-for="passage in round.passages"
               :key="passage.id"
-              class="font-mono text-[11px] text-default [overflow-wrap:anywhere]"
+              class="font-mono text-xs text-default [overflow-wrap:anywhere]"
             >{{ passage.id }} · {{ passage.score.toFixed(3) }}</span>
           </li>
         </ol>
@@ -206,7 +206,7 @@ function moveText(move: string | null, scope: string | null): string {
             :key="index"
             class="flex flex-col rounded-sm border border-default px-3 py-2"
           >
-            <span class="font-mono text-[11px] text-highlighted [overflow-wrap:anywhere]">{{ call.name }}({{ call.input }})</span>
+            <span class="font-mono text-xs text-highlighted [overflow-wrap:anywhere]">{{ call.name }}({{ call.input }})</span>
             <span class="text-default">{{ call.summary }}</span>
           </li>
         </ol>

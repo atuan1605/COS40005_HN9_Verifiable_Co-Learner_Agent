@@ -62,7 +62,7 @@ async function signOut() {
           >
         </span>
         <span class="truncate">Verifiable Co-Learner</span>
-        <span class="shrink-0 rounded-full bg-feature-line px-2 py-0.5 text-[0.625rem] font-semibold tracking-wider text-feature-accent uppercase">
+        <span class="shrink-0 rounded-full bg-feature-line px-2 py-0.5 text-xs font-semibold tracking-wide text-feature-accent uppercase">
           Admin
         </span>
       </p>

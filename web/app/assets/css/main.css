@@ -331,6 +331,38 @@ input:-webkit-autofill:focus {
 .mastery-strip > span[data-unlocked] > i { background: var(--color-brand-500); }
 .mastery-strip > span[data-mastered] > i { background: var(--color-emerald-500, #10b981); }
 
+/* The administrator's modal: the card rises slightly and settles while the backdrop fades
+   in, and leaves the same way a little quicker. */
+.admin-dialog::backdrop { background: rgb(31 42 68 / 0.4); }
+.admin-dialog[open] { animation: admin-dialog-in 180ms cubic-bezier(0.2, 0.9, 0.3, 1.2); }
+.admin-dialog[open]::backdrop { animation: admin-backdrop-in 180ms ease-out; }
+.admin-dialog.is-closing { animation: admin-dialog-out 140ms ease-in forwards; }
+.admin-dialog.is-closing::backdrop { animation: admin-backdrop-out 140ms ease-in forwards; }
+@keyframes admin-dialog-in { from { opacity: 0; transform: translateY(8px) scale(0.96); } }
+@keyframes admin-dialog-out { to { opacity: 0; transform: translateY(8px) scale(0.96); } }
+@keyframes admin-backdrop-in { from { opacity: 0; } }
+@keyframes admin-backdrop-out { to { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) {
+  .admin-dialog[open], .admin-dialog[open]::backdrop,
+  .admin-dialog.is-closing, .admin-dialog.is-closing::backdrop { animation: none; }
+}
+
+/* Buttons on the administrator's pages: one filled action per area, outlined for the rest,
+   rose for a destructive confirmation. Phone sizes keep a 44px target. */
+.admin-button {
+  display: inline-flex; min-height: 2.75rem; align-items: center; justify-content: center; gap: 0.5rem;
+  padding: 0 1rem; border-radius: 0.375rem; font-size: 0.875rem; font-weight: 500; line-height: 1.25rem;
+  transition: background-color 120ms ease-out;
+}
+.admin-button:disabled { opacity: 0.6; cursor: not-allowed; }
+.admin-button.primary { background: var(--color-accent); color: var(--color-on-accent); }
+.admin-button.primary:not(:disabled):hover { background: var(--color-accent-hover); }
+.admin-button.secondary { border: 1px solid var(--ui-border); background: var(--color-paper); color: var(--color-ink-800); }
+.admin-button.secondary:not(:disabled):hover { background: var(--ui-bg-elevated); }
+.admin-button.danger { background: var(--color-rose-700, #be123c); color: var(--color-on-accent); }
+.admin-button.danger:not(:disabled):hover { background: var(--color-rose-800, #9f1239); }
+@media (min-width: 768px) { .admin-button { min-height: 2.25rem; } }
+
 /* The admin phone menu drops in under the bar; its links follow one by one. */
 .admin-menu-enter-active { transition: opacity 220ms cubic-bezier(0.16, 1, 0.3, 1), transform 220ms cubic-bezier(0.16, 1, 0.3, 1); }
 .admin-menu-leave-active { transition: opacity 140ms ease-in, transform 140ms ease-in; }

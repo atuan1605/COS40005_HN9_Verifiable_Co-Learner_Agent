@@ -197,3 +197,21 @@ export function codeVersionText(version: string | null | undefined): string {
 export function courseHistoryText(id: number | null | undefined): string {
   return id == null ? 'not recorded' : String(id)
 }
+
+// The Decisions filters that narrow the decisions already read, so they apply as they change
+// without a new request. An empty value means any.
+export interface DecisionFilters {
+  agent: '' | DecisionAgent
+  move: string
+  shield: '' | 'on' | 'off'
+}
+
+export function filterDecisions<T extends Pick<DecisionView, 'agent' | 'proposedMove' | 'verifyShieldOn'>>(
+  decisions: readonly T[],
+  filters: DecisionFilters,
+): T[] {
+  return decisions.filter(decision =>
+    (!filters.agent || decision.agent === filters.agent)
+    && (!filters.move || decision.proposedMove === filters.move)
+    && (!filters.shield || decision.verifyShieldOn === (filters.shield === 'on')))
+}

@@ -62,5 +62,5 @@ flowchart LR
 
 - Imports from this repo: `signed-in.ts` imports `shared/student-id` and `utils/after-navigation`; `staff-landing.ts` imports `staff/landing` and `utils/after-navigation`; `workspace-layout.ts` imports `workspace/layout`. The two plugins import nothing from this repo.
 - Who reads `$supabase` (search for `$supabase`): `pages/sign-in.vue`, `pages/sign-up.vue`, `pages/index.vue`, `pages/home.vue`, `middleware/signed-in.ts`.
-- Middleware use (search for `definePageMeta`): `pages/index.vue`, `pages/lecturer.vue` and the two admin pages only.
+- Middleware use (search for `definePageMeta`): `pages/index.vue`, `pages/lecturer.vue`, `pages/profile.vue`, `pages/review/*` and the six admin pages, which also set `layout: 'admin'`.
 - No test imports these files.
