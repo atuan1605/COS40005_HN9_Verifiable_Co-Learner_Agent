@@ -7,13 +7,13 @@ import StudentFilters from '~/components/lecturer/StudentFilters.vue'
 import StudentPortrait from '~/components/lecturer/StudentPortrait.vue'
 import { furthestBehind, studentCountText } from '~/lecturer/course-insights'
 import { classSummary } from '~/lecturer/course-overview'
-import { filterStudents, isFiltering, noFilters, progressPieStudents } from '~/lecturer/student-filters'
+import { filterStudents, isFiltering, progressPieStudents, type StudentFilterValues } from '~/lecturer/student-filters'
 
 // The Insights tab: Course insights for each owned course, worked out here from the lecturer
-// response. One set of filters applies to the whole tab and sends no request.
+// response. The filters are the page's, shared with the Students tab, and send no request.
 const props = defineProps<{ courses: LecturerCourse[] }>()
+const filters = defineModel<StudentFilterValues>({ required: true })
 
-const filters = ref({ ...noFilters })
 const filtering = computed(() => isFiltering(filters.value))
 const views = computed(() => props.courses.map((course) => {
   const students = filterStudents(course.modules, course.students, filters.value)
