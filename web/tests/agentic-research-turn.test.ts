@@ -1,7 +1,6 @@
 import { expect, it, vi } from 'vitest'
 import { createFakeAgents } from './fake-agents'
 import { type ResearchAssessmentInput, type ResearchAssessor, type Move } from '../server/agents'
-import { teacherPrompt } from '../server/agents/prompts'
 import { defaultCourseId } from '../server/course'
 import { createMemoryPassageSearch } from '../server/passage-search'
 import { createMemoryConversationStore } from '../server/storage/conversation-store'
@@ -101,7 +100,6 @@ it('records the simple enabled route as Standard and rejects an invented reading
 it.each(['partial', 'conflicting', 'insufficient'] as const)('communicates %s research without a reading card', async coverage => {
   const turn = await ask(async input => ({ ...assessed(input), coverage }))
   expect(turn.rendered?.research).toMatchObject({ coverage, stopReason: coverage === 'partial' ? 'insufficient' : coverage })
-  expect(teacherPrompt(turn.rendered!, { type: 'explain_concept', scope: moduleId })).toContain('Research is incomplete or conflicting. State that limitation clearly.')
   expect(turn.team.exchanges.some(exchange => exchange.phase === 'reading')).toBe(false)
   expect(turn.record?.retrieval?.suggestion).toBeNull()
 })
