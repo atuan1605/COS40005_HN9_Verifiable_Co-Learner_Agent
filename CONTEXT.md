@@ -77,6 +77,14 @@ _Avoid_: chunk, snippet, excerpt
 The Teacher's finding out what the course's supplementary documents say about a student's question. For each question fixed rules choose **direct** (the Teacher answers from the module alone and nothing is searched) or **standard** (one search of the course's documents, with the question rewritten when nothing matches). Only a question about the student's current module is researched; a locked-module or out-of-course question is redirected first. Research writes no evidence and changes no mastery. Each standard research is a decision of the Teacher's in the Decision log; a search that fails is recorded as a failed search, not as a retrieval, and hands the Teacher nothing, so it answers directly. The search and its rewrites run on the Teacher's model and are logged as the Teacher's; rows written before this change keep the Co-learner's name. The search stays in the agents component under ADR 0020.
 _Avoid_: RAG (to students), lookup, Co-learner retrieval
 
+**Agentic research**:
+The Teacher's research when the server's agentic-research switch is on: after the first authorized search, an assessor decides from the evidence whether it is sufficient, whether to search again with evidence-dependent queries, or whether to read an allowed module's public materials, within three rounds, four queries, eight tool calls, three assessments and a ten-second deadline. Only evidence accepted by a valid assessment is handed on; a conflicting or insufficient result hands nothing on and the Teacher says it is unsure. It settles as standard research when the first assessment finds enough, and is off by default (ADR 0024).
+_Avoid_: adaptive RAG, agent loop, ReAct
+
+**Research trace**:
+The audit record of one research run: its route, stop reason, coverage, failure stage, counters and the ordered search, module-read and assessment steps, never the model's private reasoning or source text. Staff read it beside the Teacher's retrieval decision, and its route, coverage, stop reason and assessed public module text travel to the Teacher as research support.
+_Avoid_: reasoning trace, chain of thought, debug log
+
 **Reading suggestion**:
 The Teacher's pointer to a passage it answered from, such as "read §3.2 of *Think Python*, p. 41". It names a passage the Teacher retrieved for that turn, with the search staying in the agents component under ADR 0020.
 _Avoid_: citation, reference, source

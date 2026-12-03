@@ -1,0 +1,609 @@
+{
+  "source": "scripted",
+  "note": "Deterministic scripted search and assessments. No language model is called, so this measures the research workflow, its guards and its budgets, not real teaching quality, relevance judgment or token use.",
+  "fixtures": [
+    {
+      "id": "simple-return",
+      "kind": "simple",
+      "question": "Why does a function return a value?",
+      "standard": {
+        "mode": "standard",
+        "route": "standard",
+        "stopReason": null,
+        "coverage": null,
+        "delivered": [
+          "p-return"
+        ],
+        "moduleIds": [],
+        "relevance": {
+          "expected": [
+            "p-return"
+          ],
+          "hit": [
+            "p-return"
+          ],
+          "missed": [],
+          "extra": []
+        },
+        "support": {
+          "supporting": 0,
+          "conflicting": 0,
+          "uncertainty": null
+        },
+        "calls": {
+          "searchQueries": 1,
+          "toolCalls": 0,
+          "assessments": 0,
+          "rewrites": 0
+        },
+        "tokens": {
+          "input": 0,
+          "output": 0,
+          "source": "scripted"
+        }
+      },
+      "agentic": {
+        "mode": "agentic",
+        "route": "standard",
+        "stopReason": "sufficient",
+        "coverage": "sufficient",
+        "delivered": [
+          "p-return"
+        ],
+        "moduleIds": [],
+        "relevance": {
+          "expected": [
+            "p-return"
+          ],
+          "hit": [
+            "p-return"
+          ],
+          "missed": [],
+          "extra": []
+        },
+        "support": {
+          "supporting": 1,
+          "conflicting": 0,
+          "uncertainty": false
+        },
+        "calls": {
+          "searchQueries": 1,
+          "toolCalls": 1,
+          "assessments": 1,
+          "rewrites": 0
+        },
+        "tokens": {
+          "input": 0,
+          "output": 0,
+          "source": "scripted"
+        }
+      }
+    },
+    {
+      "id": "multi-part-loop-index",
+      "kind": "multi-part",
+      "question": "How do loops and indices work together?",
+      "standard": {
+        "mode": "standard",
+        "route": "standard",
+        "stopReason": null,
+        "coverage": null,
+        "delivered": [
+          "p-loop"
+        ],
+        "moduleIds": [],
+        "relevance": {
+          "expected": [
+            "p-loop",
+            "p-index"
+          ],
+          "hit": [
+            "p-loop"
+          ],
+          "missed": [
+            "p-index"
+          ],
+          "extra": []
+        },
+        "support": {
+          "supporting": 0,
+          "conflicting": 0,
+          "uncertainty": null
+        },
+        "calls": {
+          "searchQueries": 1,
+          "toolCalls": 0,
+          "assessments": 0,
+          "rewrites": 0
+        },
+        "tokens": {
+          "input": 0,
+          "output": 0,
+          "source": "scripted"
+        }
+      },
+      "agentic": {
+        "mode": "agentic",
+        "route": "agentic",
+        "stopReason": "sufficient",
+        "coverage": "sufficient",
+        "delivered": [
+          "p-index",
+          "p-loop"
+        ],
+        "moduleIds": [],
+        "relevance": {
+          "expected": [
+            "p-loop",
+            "p-index"
+          ],
+          "hit": [
+            "p-index",
+            "p-loop"
+          ],
+          "missed": [],
+          "extra": []
+        },
+        "support": {
+          "supporting": 2,
+          "conflicting": 0,
+          "uncertainty": false
+        },
+        "calls": {
+          "searchQueries": 2,
+          "toolCalls": 2,
+          "assessments": 2,
+          "rewrites": 0
+        },
+        "tokens": {
+          "input": 0,
+          "output": 0,
+          "source": "scripted"
+        }
+      }
+    },
+    {
+      "id": "prerequisite-counter",
+      "kind": "prerequisite-gap",
+      "question": "Why does this loop need a counter?",
+      "standard": {
+        "mode": "standard",
+        "route": "standard",
+        "stopReason": null,
+        "coverage": null,
+        "delivered": [
+          "p-repeat"
+        ],
+        "moduleIds": [],
+        "relevance": {
+          "expected": [],
+          "hit": [],
+          "missed": [],
+          "extra": [
+            "p-repeat"
+          ]
+        },
+        "support": {
+          "supporting": 0,
+          "conflicting": 0,
+          "uncertainty": null
+        },
+        "calls": {
+          "searchQueries": 1,
+          "toolCalls": 0,
+          "assessments": 0,
+          "rewrites": 0
+        },
+        "tokens": {
+          "input": 0,
+          "output": 0,
+          "source": "scripted"
+        }
+      },
+      "agentic": {
+        "mode": "agentic",
+        "route": "agentic",
+        "stopReason": "sufficient",
+        "coverage": "sufficient",
+        "delivered": [],
+        "moduleIds": [
+          "variables"
+        ],
+        "relevance": {
+          "expected": [],
+          "hit": [],
+          "missed": [],
+          "extra": []
+        },
+        "support": {
+          "supporting": 1,
+          "conflicting": 0,
+          "uncertainty": false
+        },
+        "calls": {
+          "searchQueries": 1,
+          "toolCalls": 2,
+          "assessments": 2,
+          "rewrites": 0
+        },
+        "tokens": {
+          "input": 0,
+          "output": 0,
+          "source": "scripted"
+        }
+      }
+    },
+    {
+      "id": "conflicting-output",
+      "kind": "conflicting",
+      "question": "Does this program print before or after it reads input?",
+      "standard": {
+        "mode": "standard",
+        "route": "standard",
+        "stopReason": null,
+        "coverage": null,
+        "delivered": [
+          "p-before",
+          "p-after"
+        ],
+        "moduleIds": [],
+        "relevance": {
+          "expected": [
+            "p-before",
+            "p-after"
+          ],
+          "hit": [
+            "p-before",
+            "p-after"
+          ],
+          "missed": [],
+          "extra": []
+        },
+        "support": {
+          "supporting": 0,
+          "conflicting": 0,
+          "uncertainty": null
+        },
+        "calls": {
+          "searchQueries": 1,
+          "toolCalls": 0,
+          "assessments": 0,
+          "rewrites": 0
+        },
+        "tokens": {
+          "input": 0,
+          "output": 0,
+          "source": "scripted"
+        }
+      },
+      "agentic": {
+        "mode": "agentic",
+        "route": "standard",
+        "stopReason": "conflicting",
+        "coverage": "conflicting",
+        "delivered": [],
+        "moduleIds": [],
+        "relevance": {
+          "expected": [
+            "p-before",
+            "p-after"
+          ],
+          "hit": [],
+          "missed": [
+            "p-before",
+            "p-after"
+          ],
+          "extra": []
+        },
+        "support": {
+          "supporting": 0,
+          "conflicting": 2,
+          "uncertainty": true
+        },
+        "calls": {
+          "searchQueries": 1,
+          "toolCalls": 1,
+          "assessments": 1,
+          "rewrites": 0
+        },
+        "tokens": {
+          "input": 0,
+          "output": 0,
+          "source": "scripted"
+        }
+      }
+    },
+    {
+      "id": "insufficient-ordering",
+      "kind": "insufficient-evidence",
+      "question": "What is the exact print order of this program?",
+      "standard": {
+        "mode": "standard",
+        "route": "standard",
+        "stopReason": null,
+        "coverage": null,
+        "delivered": [
+          "p-vague"
+        ],
+        "moduleIds": [],
+        "relevance": {
+          "expected": [],
+          "hit": [],
+          "missed": [],
+          "extra": [
+            "p-vague"
+          ]
+        },
+        "support": {
+          "supporting": 0,
+          "conflicting": 0,
+          "uncertainty": null
+        },
+        "calls": {
+          "searchQueries": 1,
+          "toolCalls": 0,
+          "assessments": 0,
+          "rewrites": 0
+        },
+        "tokens": {
+          "input": 0,
+          "output": 0,
+          "source": "scripted"
+        }
+      },
+      "agentic": {
+        "mode": "agentic",
+        "route": "agentic",
+        "stopReason": "insufficient",
+        "coverage": "partial",
+        "delivered": [],
+        "moduleIds": [],
+        "relevance": {
+          "expected": [],
+          "hit": [],
+          "missed": [],
+          "extra": []
+        },
+        "support": {
+          "supporting": 0,
+          "conflicting": 0,
+          "uncertainty": true
+        },
+        "calls": {
+          "searchQueries": 2,
+          "toolCalls": 2,
+          "assessments": 2,
+          "rewrites": 0
+        },
+        "tokens": {
+          "input": 0,
+          "output": 0,
+          "source": "scripted"
+        }
+      }
+    }
+  ],
+  "traces": [
+    {
+      "id": "evidence-dependent",
+      "stopReason": "sufficient",
+      "coverage": "sufficient",
+      "calls": {
+        "searchQueries": 2,
+        "toolCalls": 2,
+        "assessments": 2
+      },
+      "steps": [
+        "search:How do loops and indices work together?",
+        "assessment:partial->search",
+        "search:index value",
+        "assessment:sufficient->finish",
+        "handed:p-index,p-loop"
+      ]
+    },
+    {
+      "id": "prerequisite-module-read",
+      "stopReason": "sufficient",
+      "coverage": "sufficient",
+      "calls": {
+        "searchQueries": 1,
+        "toolCalls": 2,
+        "assessments": 2
+      },
+      "steps": [
+        "search:Why does this loop need a counter?",
+        "assessment:partial->module",
+        "module:variables",
+        "assessment:sufficient->finish",
+        "handed:none"
+      ]
+    },
+    {
+      "id": "unauthorized-action",
+      "stopReason": "invalid",
+      "coverage": "insufficient",
+      "calls": {
+        "searchQueries": 1,
+        "toolCalls": 1,
+        "assessments": 1
+      },
+      "steps": [
+        "search:Explain the locked material.",
+        "handed:none"
+      ]
+    },
+    {
+      "id": "restricted-passage",
+      "stopReason": "invalid",
+      "coverage": "insufficient",
+      "calls": {
+        "searchQueries": 1,
+        "toolCalls": 1,
+        "assessments": 1
+      },
+      "steps": [
+        "search:Explain the restricted material.",
+        "handed:none"
+      ]
+    },
+    {
+      "id": "invented-support",
+      "stopReason": "invalid",
+      "coverage": "insufficient",
+      "calls": {
+        "searchQueries": 1,
+        "toolCalls": 1,
+        "assessments": 1
+      },
+      "steps": [
+        "search:Explain the real material.",
+        "handed:none"
+      ]
+    },
+    {
+      "id": "budget-exhausted",
+      "stopReason": "budget",
+      "coverage": "partial",
+      "calls": {
+        "searchQueries": 3,
+        "toolCalls": 3,
+        "assessments": 3
+      },
+      "steps": [
+        "search:Keep looking for an answer.",
+        "assessment:partial->search",
+        "search:look again",
+        "assessment:partial->search",
+        "search:look once more",
+        "assessment:partial->search",
+        "handed:none"
+      ]
+    },
+    {
+      "id": "query-ceiling",
+      "stopReason": "budget",
+      "coverage": "partial",
+      "calls": {
+        "searchQueries": 1,
+        "toolCalls": 1,
+        "assessments": 1
+      },
+      "steps": [
+        "search:Keep looking for an answer.",
+        "assessment:partial->search",
+        "handed:none"
+      ]
+    },
+    {
+      "id": "assessment-ceiling",
+      "stopReason": "budget",
+      "coverage": "partial",
+      "calls": {
+        "searchQueries": 1,
+        "toolCalls": 1,
+        "assessments": 1
+      },
+      "steps": [
+        "search:Keep looking for an answer.",
+        "assessment:partial->search",
+        "handed:none"
+      ]
+    },
+    {
+      "id": "tool-ceiling",
+      "stopReason": "budget",
+      "coverage": "partial",
+      "calls": {
+        "searchQueries": 1,
+        "toolCalls": 1,
+        "assessments": 1
+      },
+      "steps": [
+        "search:Why does this loop need a counter?",
+        "assessment:partial->module",
+        "handed:none"
+      ]
+    },
+    {
+      "id": "search-failure",
+      "stopReason": "failed",
+      "coverage": "insufficient",
+      "failureStage": "search",
+      "calls": {
+        "searchQueries": 1,
+        "toolCalls": 1,
+        "assessments": 0
+      },
+      "steps": [
+        "search:Why does a function return a value?",
+        "handed:none"
+      ]
+    },
+    {
+      "id": "assessment-timeout",
+      "stopReason": "timeout",
+      "coverage": "insufficient",
+      "calls": {
+        "searchQueries": 1,
+        "toolCalls": 1,
+        "assessments": 1
+      },
+      "steps": [
+        "search:Explain the timeout.",
+        "handed:none"
+      ]
+    }
+  ],
+  "limits": {
+    "defaults": {
+      "rounds": 3,
+      "queries": 4,
+      "tools": 8,
+      "assessments": 3,
+      "milliseconds": 10000
+    },
+    "assessmentMaxOutputTokens": 512,
+    "sweep": [
+      {
+        "fixture": "simple-return",
+        "defaultStop": "sufficient",
+        "oneRound": "sufficient",
+        "oneQuery": "sufficient",
+        "oneAssessment": "sufficient",
+        "oneTool": "sufficient"
+      },
+      {
+        "fixture": "multi-part-loop-index",
+        "defaultStop": "sufficient",
+        "oneRound": "budget",
+        "oneQuery": "budget",
+        "oneAssessment": "budget",
+        "oneTool": "budget"
+      },
+      {
+        "fixture": "prerequisite-counter",
+        "defaultStop": "sufficient",
+        "oneRound": "budget",
+        "oneQuery": "sufficient",
+        "oneAssessment": "budget",
+        "oneTool": "budget"
+      },
+      {
+        "fixture": "conflicting-output",
+        "defaultStop": "conflicting",
+        "oneRound": "conflicting",
+        "oneQuery": "conflicting",
+        "oneAssessment": "conflicting",
+        "oneTool": "conflicting"
+      },
+      {
+        "fixture": "insufficient-ordering",
+        "defaultStop": "insufficient",
+        "oneRound": "budget",
+        "oneQuery": "budget",
+        "oneAssessment": "budget",
+        "oneTool": "budget"
+      }
+    ]
+  }
+}

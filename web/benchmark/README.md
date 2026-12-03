@@ -41,3 +41,25 @@ The [Sprint 1 report](../../docs/reports/sprint-1/main.tex) also describes the T
 closed-module question. Its wording is absent from the report and screenshots. The benchmark has
 closed-module regressions, and the specific historical question still needs its transcript to
 meet that acceptance criterion in #230.
+
+## Standard vs Agentic research comparison
+
+`research/compare.ts` runs five scripted question classes (simple, multi-part, prerequisite gap,
+conflicting and insufficient evidence) through the public `researchOperation` twice: the legacy
+Standard search and the adaptive Agentic workflow. Both runs see identical scripted passages and
+assessments. Each row reports relevance against the expected passages, coverage and stop reason,
+supporting and conflicting counts, handed citation ids, calls, latency and tokens. Trace cases
+cover an evidence-dependent second query, an early stop, an unauthorized module action, an
+exhausted budget, a failed search and an assessment timeout.
+
+`tests/research-comparison.test.ts` writes `research/results/latest.json` and `latest.md` on every
+run of `pnpm test`, and compares everything except latency against the retained
+`research/baseline.json`. Regenerate the baseline with `UPDATE_RESEARCH_BASELINE=1 pnpm vitest run
+tests/research-comparison.test.ts` and review the diff before committing it. The scripted search
+and assessor make the results deterministic; token counts are zero because no model is called.
+This measures the workflow, its authorization and its budgets, not the model's relevance judgment,
+teaching quality or real token cost.
+
+The same file sweeps reduced limits (one round, query and assessment; one tool) and records which
+classes degrade, which is the evidence behind the three-round, four-query, eight-tool,
+three-assessment and ten-second defaults and the 512-token assessment cap.

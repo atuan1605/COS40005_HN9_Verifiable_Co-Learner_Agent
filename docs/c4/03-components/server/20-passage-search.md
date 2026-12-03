@@ -26,12 +26,13 @@ The local index stores `accessModuleId` and `studentVisible` beside the existing
 columns with deny-by-default values before replacing that document. An older index with no access columns returns
 no authorized results and remains readable through legacy course-only search. Authorization does not download a
 new model, duplicate the store, change passage ids or change the Supabase metadata schema. Mixed-access documents
-must be split/classified by their owner; the extractor never infers permission from document text. Issue #507 adds
-this capability without enabling it on production turns; the later Spec 07 integration controls rollout.
+must be split/classified by their owner; the extractor never infers permission from document text. Issue #507 added
+this capability; the turn now uses it for bounded agentic research only when server configuration
+`agenticResearch` is `on`, `true` or `1` (off by default), and turning the flag off restores standard research.
 
 `authorized-passage-search.test.ts` exercises both adapters, legacy-index evolution, reclassification and scope
 isolation. `rag-ingest.test.ts` checks that manifest access reaches the indexed passages.
 
 ## Used by the Teacher
 
-The turn route passes `createLocalPassageSearch()` as `TurnOptions.passageSearch`; the Teacher's research (`agents/research.ts`) calls `search` for concept questions about the current module. With no corpus ingested every search returns nothing and the Teacher answers as before. The injection run plants a case's `passages` in an in-memory search so an injection can arrive through a retrieved passage.
+The turn route passes `createLocalPassageSearch()` as `TurnOptions.passageSearch`; the Teacher's research (`agents/research.ts`) calls `search` for concept questions about the current module, and passes it through the authorized scope when agentic research is enabled. With no corpus ingested every search returns nothing and the Teacher answers as before. The injection run plants a case's `passages` in an in-memory search so an injection can arrive through a retrieved passage.
