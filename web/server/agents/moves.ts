@@ -13,15 +13,15 @@ const scope = z.string().min(1)
 export const planStepSchema = z.object({
   kind: z.enum(['materials', 'quiz', 'exercise', 'approach', 'try', 'review_mistakes']),
   ref: z.string(),
-  // Why the step is there, naming a finding of the Planning brief. The
+  // Why the step is there, naming a Planning brief or research finding. The
   // VerifyShield drops a reason that names no finding, or one whose finding
-  // names a record the records do not hold.
+  // names a record the records or the research do not hold.
   reason: z.object({
     findingId: z.string().min(1),
     text: z.string().min(1),
   }).optional(),
   // A passage to read, on a materials step only, naming a passage of the
-  // Planning brief. The VerifyShield drops a reading on any other step or
+  // research findings. The VerifyShield drops a reading on any other step or
   // naming any other passage.
   reading: z.object({ passageId: z.string().min(1) }).optional(),
 })

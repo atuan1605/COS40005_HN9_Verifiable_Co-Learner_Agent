@@ -2,7 +2,7 @@ import { createClient } from '@supabase/supabase-js'
 import { explainChainBreak, type DecisionChain, type DecisionLogStore, type DecisionMastery, type DecisionQuery, type DecisionRecord } from './decision-log'
 import type { PlanningBrief } from '../co-learner'
 import type { LearningPattern } from '../learning-pattern'
-import type { ReadingSuggestion, ResearchFindings, RetrievalRecord, RuleCheck, ToolCallRecord } from '../../shared/turn'
+import type { ResearchFindings, RetrievalRecord, RuleCheck, ToolCallRecord } from '../../shared/turn'
 
 const studentIdPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
@@ -222,7 +222,9 @@ function researchFrom(value: unknown): ResearchFindings {
   }
 }
 
-function briefFrom(value: unknown): PlanningBrief {
+// A decision row's brief, from any version of the row: rows written before the
+// research findings existed also list passages, which are read and dropped.
+export function briefFrom(value: unknown): PlanningBrief {
   if (typeof value !== 'object' || value === null || !('findings' in value) || !('records' in value)) {
     throw new Error('A decision row has a brief without its findings and records.')
   }
@@ -235,8 +237,6 @@ function briefFrom(value: unknown): PlanningBrief {
       if (typeof record !== 'string') throw new Error('A decision row has a brief record that is not a string.')
       return record
     }),
-    // A brief stored before passages were read holds none.
-    passages: 'passages' in value && Array.isArray(value.passages) ? value.passages as ReadingSuggestion[] : [],
   }
 }
 

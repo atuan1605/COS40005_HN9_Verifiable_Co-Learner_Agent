@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest'
 import { researchFindingsFor } from '../server/agents'
-import { planningBrief } from '../server/co-learner'
 
 const moduleId = 'getting_started'
 const moduleName = 'Getting started'
@@ -19,32 +18,10 @@ const revisedPassage = {
   page: null,
 }
 
-function briefPassageFindings(passages: readonly typeof passage[]) {
-  const brief = planningBrief(
-    { studentId: 'someone', courseId: 'intro_python', moduleId, exercise: { id: 'say_hello' } },
-    {
-      modules: [{ id: moduleId, name: moduleName, exercises: [], quiz: [] }],
-      weakSpots: [],
-      quizAnswers: [],
-      masteries: [],
-      masteryThreshold: 0.8,
-      approaches: [],
-      passages: passages.map(item => ({ moduleId, passage: item })),
-    },
-  )
-  return brief.findings.filter(finding => finding.record.startsWith('passage:'))
-}
-
 describe('research findings a plan decision keeps', () => {
-  it('states each passage exactly as the Planning brief does, plus where it is', () => {
+  it('states each passage with where it sits', () => {
     const findings = researchFindingsFor([{ moduleId, moduleName, passage }])
 
-    expect(findings.findings).toEqual(briefPassageFindings([passage]).map(finding => ({
-      ...finding,
-      documentTitle: passage.documentTitle,
-      section: passage.section,
-      page: passage.page,
-    })))
     expect(findings.findings).toEqual([{
       id: 'passage:getting_started:passage:p1',
       record: 'passage:p1',

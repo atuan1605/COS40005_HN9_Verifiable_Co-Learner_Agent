@@ -39,6 +39,7 @@ function snapshot(overrides: Partial<TurnSnapshot> = {}): TurnSnapshot {
     studyStepModuleId: null,
     briefFindings: [],
     briefRecords: [],
+    researchFindings: [],
     ...overrides,
   }
 }
@@ -823,6 +824,19 @@ describe('decide on a learning plan', () => {
       expect(verdict!.ruleChecks).toContainEqual({ ruleId: 'plan_finding_record', passed: true, reasonCode: 'PLAN_FINDINGS_EXIST' })
     })
 
+    it('keeps a reason that quotes a research finding in this turn', () => {
+      const [verdict] = decide([reasoned({ findingId: 'passage:loops:passage:byte-5-3', text: 'Slicing was read about.' })], snapshot({
+        researchFindings: [{ id: 'passage:loops:passage:byte-5-3', record: 'passage:byte-5-3', moduleId: 'loops' }],
+      }), roleTable, course)
+
+      expect(verdict).toMatchObject({
+        decision: 'allow',
+        move: { type: 'propose_plan', steps: [{ kind: 'exercise', ref: 'sum_of_a_list', reason: { findingId: 'passage:loops:passage:byte-5-3', text: 'Slicing was read about.' } }] },
+      })
+      expect(verdict!.ruleChecks).toContainEqual({ ruleId: 'plan_reason_grounded', passed: true, reasonCode: 'PLAN_REASONS_GROUNDED' })
+      expect(verdict!.ruleChecks).toContainEqual({ ruleId: 'plan_finding_record', passed: true, reasonCode: 'PLAN_FINDINGS_EXIST' })
+    })
+
     it('drops a reason that names no finding in the brief and lets the plan go ahead without it', () => {
       const [verdict] = decide(
         [reasoned({ findingId: 'mistake:loops:exercise:count_the_items', text: 'Count the items failed.' })],
@@ -888,13 +902,12 @@ describe('decide on a learning plan', () => {
 
 describe('decide on a reading suggestion in a plan step', () => {
   const passageGrounding = {
-    briefFindings: [{ id: 'passage:loops:passage:byte-5-3', record: 'passage:byte-5-3', moduleId: 'loops' }],
-    briefRecords: ['passage:byte-5-3'],
+    researchFindings: [{ id: 'passage:loops:passage:byte-5-3', record: 'passage:byte-5-3', moduleId: 'loops' }],
   }
   const plan = (step: { kind: 'materials' | 'exercise', ref: string, reading: { passageId: string } }) =>
     ({ agent: 'teacher' as const, move: { type: 'propose_plan' as const, steps: [step] } })
 
-  it('keeps a reading on a materials step that names a passage from the brief', () => {
+  it('keeps a reading on a materials step that names a passage from the research findings', () => {
     const step = { kind: 'materials' as const, ref: '', reading: { passageId: 'byte-5-3' } }
     const [verdict] = decide([plan(step)], snapshot(passageGrounding), roleTable, course)
 
@@ -902,7 +915,7 @@ describe('decide on a reading suggestion in a plan step', () => {
     expect(verdict!.ruleChecks).toContainEqual({ ruleId: 'plan_reading_in_brief', passed: true, reasonCode: 'PASSAGE_IN_BRIEF' })
   })
 
-  it('refuses a reading that names a passage the brief does not hold, and keeps the step', () => {
+  it('refuses a reading that names a passage the research findings do not hold, and keeps the step', () => {
     const [verdict] = decide([plan({ kind: 'materials', ref: '', reading: { passageId: 'invented-9-9' } })], snapshot(passageGrounding), roleTable, course)
 
     expect(verdict).toMatchObject({
