@@ -3,7 +3,7 @@ import type { StudySuggestionView, ConversationMessage, CurrentExercise, Finishe
 import { createAgentTools, type TurnTools } from '../agent-tools'
 import { defaultResearchConfig, researchDecision, researchFindingsFor, researchOperation, ResearchSearchFailed, type ResearchConfig, type ResearchResult } from '../agents'
 import type { PassageSearch } from '../passage-search'
-import { checkReadingSuggestion, readingSuggestionRuleId } from '../verify-shield'
+import { readingSuggestionRuleId, ruleResponsePackage } from '../verify-shield'
 import { passageRecord, type ReadingSuggestion, type ResearchFindings, type RetrievalRecord } from '../../shared/turn'
 import { moveKey, roleTable, submissionCheckForResult, type Agents, type AnsweredQuizResult, type Move, type ReadingPassage, type SubmissionCheck, type TeacherContext } from '../agents'
 import { learningContext, planningBrief, planningBriefMove, readMastery, type ActivityAnalysis, type BriefModule, type ChatAnalysis, type CoLearner, type EvidenceAnalysis, type PlanningBrief } from '../co-learner'
@@ -33,7 +33,7 @@ import type { DecisionLogStore, DecisionRecord } from '../storage/decision-log'
 import type { LearningPlanStore, NewLearningPlan } from '../storage/learning-plan-store'
 import type { NewSubmission, SubmissionStore } from '../storage/submission-store'
 import { couldNotCheck, type Sandbox, type SandboxReport } from '../sandbox'
-import { decide, type MistakeAnalysisVerdict, type Proposal, type TurnSnapshot, type Verdict } from '../verify-shield'
+import { type MistakeAnalysisVerdict, type Proposal, type TurnSnapshot, type Verdict } from '../verify-shield'
 import { planProgress, planStepTitle, planTriggers, planView, type LearningPlan, type PlanProgress, type PlanRecords, type PlanStep } from '../learning-plan'
 import { gatherLearningPattern } from '../learning-pattern/gather'
 import type { LearningPattern, MistakeTarget } from '../learning-pattern'
@@ -799,7 +799,7 @@ async function* introduceModule(
   }
   const proposed = proposal ? { agent: 'teacher' as const, move: proposal } : null
   const proposedVerdict = proposed
-    ? decide([proposed], snapshot, roleTable, placement.course.scope)[0]
+    ? ruleMove(proposed, snapshot, placement)
     : undefined
   const trace = verifyShieldTrace(proposal, proposedVerdict, snapshot)
   const teaching = Boolean(proposal && isTeachingMove(proposal))
@@ -807,7 +807,7 @@ async function* introduceModule(
     ? null
     : { agent: 'teacher' as const, move: { type: 'explain_concept' as const, scope: placement.module.id } }
   const introductionVerdict = introduction
-    ? decide([introduction], snapshot, roleTable, placement.course.scope)[0]
+    ? ruleMove(introduction, snapshot, placement)
     : undefined
   await recordDecisions({
     studentId,
@@ -989,7 +989,7 @@ async function ensurePlan(
     return null
   }
   const proposed = { agent: 'teacher' as const, move: proposal }
-  const verdict = decide([proposed], snapshot, roleTable, placement.course.scope)[0]
+  const verdict = ruleMove(proposed, snapshot, placement)
   await planRun(verdict && verdict.decision !== 'block' ? 'ok' : 'quiet', verdict)
   await recordDecisions({
     studentId,
@@ -1334,7 +1334,7 @@ async function* answerMessage(
   const teacherMove = proposal?.type === 'propose_plan' || (proposal?.type === 'request_plan' && !canRequestPlan) ? null : proposal
   const snapshot = turnSnapshot(placement, standing, studentMessage, context, seen, options)
   const teacherProposals = teacherMove ? [{ agent: 'teacher' as const, move: teacherMove }] : []
-  const teacherVerdicts = decide(teacherProposals, snapshot, roleTable, placement.course.scope)
+  const teacherVerdicts = teacherProposals.flatMap(proposal => ruleMove(proposal, snapshot, placement) ?? [])
   await recordDecisions({
     studentId,
     ruled: ruledPairs(teacherProposals, teacherVerdicts),
@@ -1420,7 +1420,7 @@ async function* answerMessage(
         exerciseId: placement.exercise.id,
       })
       teacherReplied = true
-      reading = retrieval && !retrieval.searchFailed ? await readingSuggestionFor(agents, context, retrieval, text) : null
+      reading = retrieval && !retrieval.searchFailed ? await readingSuggestionFor(agents, context, retrieval, text, snapshot, placement) : null
       if (reading?.card) await store.attachReadingSuggestion(studentId, placement.module.id, saved.id, reading.card)
     }
     // The retrieval is recorded even when the reply failed, with no suggestion.
@@ -1787,7 +1787,7 @@ async function researchForTurn(agents: Agents, context: TeacherContext, placemen
 
 // The Teacher's reading suggestion, checked by the VerifyShield: a passage not
 // handed on this turn is refused and the reply goes out without a card.
-async function readingSuggestionFor(agents: Agents, context: TeacherContext, retrieval: ResearchResult, reply: string): Promise<{ card: ReadingSuggestion | null, record: RetrievalRecord['suggestion'] } | null> {
+async function readingSuggestionFor(agents: Agents, context: TeacherContext, retrieval: ResearchResult, reply: string, snapshot: TurnSnapshot, placement: Placement): Promise<{ card: ReadingSuggestion | null, record: RetrievalRecord['suggestion'] } | null> {
   if (!retrieval.passages.length || !agents.teacher.suggestReading) return null
   let suggestion: { passageId: string } | null
   try {
@@ -1798,7 +1798,11 @@ async function readingSuggestionFor(agents: Agents, context: TeacherContext, ret
     return null
   }
   if (!suggestion) return null
-  const check = checkReadingSuggestion(suggestion.passageId, retrieval.passages.map(passage => passage.id))
+  const ruled = ruleResponsePackage(
+    { move: null, reply, readingSuggestion: { passageId: suggestion.passageId } },
+    { snapshot, roleTable, course: placement.course.scope, handed: retrieval.passages.map(passage => passage.id) },
+  )
+  const check = ruled.readingSuggestion ?? { decision: 'block' as const, reasonCode: 'PASSAGE_NOT_RETRIEVED' }
   const passage = retrieval.passages.find(item => item.id === suggestion.passageId)
   return {
     card: check.decision === 'allow' && passage
@@ -1806,6 +1810,15 @@ async function readingSuggestionFor(agents: Agents, context: TeacherContext, ret
       : null,
     record: { passageId: suggestion.passageId, verdict: check.decision, reasonCode: check.reasonCode },
   }
+}
+
+// The Teacher's move ruled as a Response package that holds only the move: the move is
+// ruled before the Teacher renders it.
+function ruleMove(proposal: Proposal, snapshot: TurnSnapshot, placement: Placement): Verdict | undefined {
+  return ruleResponsePackage(
+    { move: proposal, reply: null, readingSuggestion: null },
+    { snapshot, roleTable, course: placement.course.scope, handed: [] },
+  ).move ?? undefined
 }
 
 // Every retrieval is the Teacher's decision. It writes no evidence and changes no mastery.

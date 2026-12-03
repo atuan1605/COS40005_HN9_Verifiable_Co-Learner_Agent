@@ -30,17 +30,21 @@ flowchart LR
   subgraph shield["verify-shield"]
     direction TB
     index["<b>index.ts</b><br/>the interface"]:::comp
+    rulePackage["<b>rule-response-package.ts</b><br/>ruleResponsePackage(package, gate)"]:::comp
+    readingCheck["<b>check-reading-suggestion.ts</b><br/>checkReadingSuggestion"]:::comp
     decide["<b>decide.ts</b><br/>decide(proposals, snapshot,<br/>roleTable, course.scope)"]:::comp
     store["<b>verify-shield-store.ts</b><br/>VerifyShieldStore, verifyShieldEnabled,<br/>verifyShieldForTurn"]:::comp
   end
 
-  handleTurn -->|"decide"| index
+  handleTurn -->|"ruleResponsePackage"| index
   coLearner -->|"checkMistakeAnalysis"| index
   turnRoute -->|"verifyShieldForTurn"| index
   handleAdmin -->|"verifyShieldEnabled"| index
   course -.->|"type: CourseScope"| index
   supaStore -.->|"type: VerifyShieldStore"| index
-  index --> decide
+  index --> rulePackage
+  rulePackage --> decide
+  rulePackage --> readingCheck
   index --> store
   decide -.->|"types: Move, RoleTable"| agents
   decide -->|"planStepLimit"| plan
@@ -52,7 +56,9 @@ flowchart LR
 
 | Export | Kind | What it is for |
 |---|---|---|
-| `decide(proposals, snapshot, roleTable, courseScope)` | function | The ruling. Pure: the same inputs always give the same verdicts. Every argument is required. |
+| `ruleResponsePackage(package, gate)` | function | The one entry point the turn handler calls for the Teacher's output (ADR 0023). It rules a `ResponsePackage` (move, reply, reading suggestion; a part the turn has not reached is null) against a `ResponsePackageGate` (turn snapshot, role table, course scope, passages handed on) and returns one `ResponsePackageVerdict`: `allow` or `block`, the move's `Verdict`, the reading-suggestion check, and every rule check run, the move's first. The move check (`decide`) and the reading-suggestion check are its steps. The move is still ruled before rendering, as a package holding only the move; the reading suggestion is ruled as a package with the reply. Pure and deterministic. |
+| `ResponsePackage`, `ResponsePackageGate`, `ResponsePackageVerdict` | types | The Teacher output contract version 2, pinned by `web/tests/response-package-contract.test-d.ts`. |
+| `decide(proposals, snapshot, roleTable, courseScope)` | function | The move check, a step of `ruleResponsePackage`; the turn handler no longer calls it directly. Pure: the same inputs always give the same verdicts. Every argument is required. |
 | `Proposal`, `Verdict`, `TurnSnapshot` | types | What goes into and comes out of `decide`. |
 | `CourseScope`, `CourseModule`, `ModuleMastery` | types | The course facts `decide` reads. `course/course.ts` builds a `CourseScope` from the course spec (`Course.scope`); the turn handler passes it in. |
 | `VerifyShieldStore` | type | `read()` and `save(enabled)` for the saved switch. |

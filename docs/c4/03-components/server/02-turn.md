@@ -37,7 +37,7 @@ flowchart LR
   turnTypes["<b>shared/turn.ts</b>"]:::near
 
   turnRoute -->|"handleTurn, streamTurn,<br/>UnknownExerciseError"| handleTurn
-  handleTurn -->|"decide"| shield
+  handleTurn -->|"ruleResponsePackage"| shield
   handleTurn -->|"defaultCourseId, studyModule,<br/>canonicalModuleId, presentedRoadmap,<br/>redirectText, ..."| course
   handleTurn -->|"moveKey, roleTable,<br/>submissionCheckForResult"| agents
   handleTurn -->|"learningContext, planningBrief,<br/>planningBriefMove"| coLearner
@@ -90,7 +90,7 @@ Chat containing Python code or a proposed answer schedules `analyseMessage` afte
 
 ## Verified imports
 
-- Runtime: `course` (`defaultCourseId`, `studyModule`, `canonicalModuleId`, roadmap helpers), `storage` (`createMemoryCourseStore`, the default when `options.courses` is not passed; `dailyProposingTurnLimit` from `daily-turn-allowance`), `sandbox` (`couldNotCheck`), `learning-pattern` (`learningPattern`), `learning-plan` (`planView`), `study-suggestion` (`chooseStudyStep`, `visibleStudySuggestion`, `studySuggestionKey`). The course is read once a turn from `options.courses` (`options.courseId`, else `defaultCourseId`), in parallel with the ledger and the resume point, and travels on the `Placement` (course, module, exercise), so every helper, the student model and `decide` read the same course. `co-learner` (`learningContext`, `planningBrief`, `planningBriefMove`), `agents` (`moveKey`, `roleTable`, `submissionCheckForResult`), `student-model` (`estimateCourse`, `standingFor`, `furthestUnlockedModuleId`, `readStoredMastery`, `saveMasteryFromEvidence`, `storedCourseEstimate`, and `createMemoryEvidenceStore`, used when no store is passed), `verify-shield` (`decide`).
+- Runtime: `course` (`defaultCourseId`, `studyModule`, `canonicalModuleId`, roadmap helpers), `storage` (`createMemoryCourseStore`, the default when `options.courses` is not passed; `dailyProposingTurnLimit` from `daily-turn-allowance`), `sandbox` (`couldNotCheck`), `learning-pattern` (`learningPattern`), `learning-plan` (`planView`), `study-suggestion` (`chooseStudyStep`, `visibleStudySuggestion`, `studySuggestionKey`). The course is read once a turn from `options.courses` (`options.courseId`, else `defaultCourseId`), in parallel with the ledger and the resume point, and travels on the `Placement` (course, module, exercise), so every helper, the student model and the VerifyShield read the same course. `co-learner` (`learningContext`, `planningBrief`, `planningBriefMove`), `agents` (`moveKey`, `roleTable`, `submissionCheckForResult`), `student-model` (`estimateCourse`, `standingFor`, `furthestUnlockedModuleId`, `readStoredMastery`, `saveMasteryFromEvidence`, `storedCourseEstimate`, and `createMemoryEvidenceStore`, used when no store is passed), `verify-shield` (`ruleResponsePackage`, its one entry point for the Teacher's move and reading suggestion).
 - Shared: `shared/turn` supplies the turn types, the run-outcome guards and the research-finding helpers (`researchFindingsFor`, `passageRecord`). Type-only imports cover agent contracts, VerifyShield, the student model, storage, sandbox and the activity recorder. The route passes the production activity log, both daily allowances, the learning-state source store, sandbox and submission store. Turn tests use in-memory stores and a fake sandbox.
 - It imports no Supabase code. The model, the stores and the options are passed in as arguments (`handleTurn(request, store, agents, options)`), which is why `turn-endpoint.test.ts` can run it with in-memory stores.
 
