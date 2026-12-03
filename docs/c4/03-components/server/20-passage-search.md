@@ -13,6 +13,25 @@ The Passage search component indexes supplementary documents by course. Its publ
 
 The in-memory implementation of `PassageSearch` supports downstream tests without model downloads or filesystem access. The local ingest command and server share the same data directory. See the [project README](../../../../README.md#prepare-supplementary-documents) for the command and layout.
 
-## Used by the Co-learner
+## Authorized research
+
+`createAuthorizedPassageSearch(store, scope)` binds the course and a copied list of unlocked module ids on the
+server. Research can supply only a query and result limit. Both adapters apply the optional access scope before
+ranking/top-k, and the bound capability checks returned rows again so an older adapter cannot expose unauthorized
+content. An explicit `access` classification supplies one module id and a `studentVisible` boolean for each passage;
+the trusted document manifest supplies the default for all passages in that file. Missing, restricted or locked
+classifications grant no access. The capability does not expose indexing or another student's records.
+
+The local index stores `accessModuleId` and `studentVisible` beside the existing vectors. Re-ingestion adds missing
+columns with deny-by-default values before replacing that document. An older index with no access columns returns
+no authorized results and remains readable through legacy course-only search. Authorization does not download a
+new model, duplicate the store, change passage ids or change the Supabase metadata schema. Mixed-access documents
+must be split/classified by their owner; the extractor never infers permission from document text. Issue #507 adds
+this capability without enabling it on production turns; the later Spec 07 integration controls rollout.
+
+`authorized-passage-search.test.ts` exercises both adapters, legacy-index evolution, reclassification and scope
+isolation. `rag-ingest.test.ts` checks that manifest access reaches the indexed passages.
+
+## Used by the Teacher
 
 The turn route passes `createLocalPassageSearch()` as `TurnOptions.passageSearch`; the Teacher's research (`agents/research.ts`) calls `search` for concept questions about the current module. With no corpus ingested every search returns nothing and the Teacher answers as before. The injection run plants a case's `passages` in an in-memory search so an injection can arrive through a retrieved passage.

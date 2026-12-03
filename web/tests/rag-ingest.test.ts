@@ -2,7 +2,7 @@ import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { expect, it } from 'vitest'
-import { createMemoryPassageSearch, ingestDocuments, type DocumentRecord } from '../server/passage-search'
+import { createAuthorizedPassageSearch, createMemoryPassageSearch, ingestDocuments, type DocumentRecord } from '../server/passage-search'
 
 // A one-page PDF with a bookmark and text. The fixture is generated so the
 // repository contains no supplementary documents.
@@ -41,7 +41,7 @@ it('indexes PDF bookmarks and Markdown headings, replaces a document and records
       writeFile(join(docs, 'notes.md'), '# Hướng dẫn\nMột biến lưu một giá trị.\n\nKiểu dữ liệu\n-------------\nSố nguyên là một kiểu.'),
       writeFile(manifestPath, JSON.stringify({
         documents: [
-          { id: 'guide', courseId, title: 'Python Guide', authors: ['An'], file: 'guide.pdf' },
+          { id: 'guide', courseId, title: 'Python Guide', authors: ['An'], file: 'guide.pdf', access: { studentVisible: true, moduleId: 'loops' } },
           { id: 'notes', courseId, title: 'Python Notes', authors: [], file: 'notes.md' },
           { id: 'missing', courseId, title: 'Missing document', authors: [], file: 'missing.txt' },
         ],
@@ -68,6 +68,10 @@ it('indexes PDF bookmarks and Markdown headings, replaces a document and records
       expect.objectContaining({ section: 'Kiểu dữ liệu' }),
     ])
     expect(records.get('guide')).toMatchObject({ status: 'ready', authors: ['An'], passageCount: 1 })
+    expect(records.get('guide')?.access).toEqual({ studentVisible: true, moduleId: 'loops' })
+    const authorized = createAuthorizedPassageSearch(search, { courseId, moduleIds: ['loops'] })
+    expect(await authorized.search('repeats', 1)).toHaveLength(1)
+    expect(await authorized.search('biến', 1)).toEqual([])
     expect(records.get('missing')).toMatchObject({ status: 'failed', passageCount: 0 })
 
     await writeFile(join(docs, 'guide.pdf'), fixturePdf(false))
