@@ -5,17 +5,19 @@ import StudentPortrait from '~/components/lecturer/StudentPortrait.vue'
 import { busiestStop, coursePath, pathStops, studentCountText, studentPage } from '~/lecturer/course-insights'
 
 // The course as a strip with a bar per module for how many students are working on it. The chosen
-// module's students are listed below, a page at a time.
+// module's students are listed below, a page at a time. The chosen module and page are the
+// lecturer's place, kept in the URL by the page.
 const props = defineProps<{ modules: LecturerCourse['modules'], students: LecturerStudent[] }>()
+// A stop id, or '' for none picked.
+const chosen = defineModel<string>('stop', { required: true })
+const page = defineModel<number>('page', { required: true })
 
 const stops = computed(() => pathStops(coursePath(props.modules, props.students)))
 const tallest = computed(() => Math.max(1, ...stops.value.map(stop => stop.here.length)))
 
 // The module the lecturer picked; with none picked, the busiest one shows.
-const chosen = ref<string | null>(null)
 const current = computed(() => stops.value.find(stop => stop.id === chosen.value) ?? busiestStop(stops.value)!)
 
-const page = ref(1)
 const shown = computed(() => studentPage(current.value.here, page.value))
 
 function choose(id: string) {
@@ -26,7 +28,7 @@ function choose(id: string) {
 // A change of filters starts from the first page, and lets go of a module it has emptied.
 watch(() => props.students, () => {
   page.value = 1
-  if (!stops.value.find(stop => stop.id === chosen.value)?.here.length) chosen.value = null
+  if (chosen.value && !stops.value.find(stop => stop.id === chosen.value)?.here.length) chosen.value = ''
 })
 </script>
 

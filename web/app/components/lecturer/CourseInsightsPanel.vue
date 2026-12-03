@@ -13,6 +13,9 @@ import { filterStudents, isFiltering, progressPieStudents, type StudentFilterVal
 // response. The filters are the page's, shared with the Students tab, and send no request.
 const props = defineProps<{ courses: LecturerCourse[] }>()
 const filters = defineModel<StudentFilterValues>({ required: true })
+// The module chosen in "Where each student is now" and its page, shared by every course.
+const stop = defineModel<string>('stop', { required: true })
+const page = defineModel<number>('page', { required: true })
 
 const filtering = computed(() => isFiltering(filters.value))
 const views = computed(() => props.courses.map((course) => {
@@ -43,7 +46,7 @@ const views = computed(() => props.courses.map((course) => {
           {{ filtering ? `${students.length} of ${studentCountText(course.students.length)} shown` : `${studentCountText(students.length)} shown` }}
         </p>
         <div class="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_24rem]">
-          <CoursePath :modules="course.modules" :students="students" />
+          <CoursePath v-model:stop="stop" v-model:page="page" :modules="course.modules" :students="students" />
           <div class="flex flex-col gap-4">
             <section class="rounded-xl border border-default bg-default p-4 shadow-xs md:p-5" data-testid="progress-pie">
               <h4 class="text-sm font-semibold text-highlighted">Course progress</h4>
