@@ -28,3 +28,7 @@ TypeScript conventions. Folders and files are `kebab-case`; classes, interfaces,
 ### C4 docs
 
 After modifying code, always update accordingly to docs/c4 if needed that strictly follow c4-architecture convention (e.g. if changes only little affect in function-level then there no need to update context or containers)
+
+### Testing
+
+Every ticket in spec #420 runs the regression checklist before it commits: the full suite and typecheck, the benchmark, and the pinned Teacher prompt snapshots. See `docs/agents/testing.md`.
