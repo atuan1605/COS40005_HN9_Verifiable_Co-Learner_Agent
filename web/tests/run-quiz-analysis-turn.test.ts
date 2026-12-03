@@ -64,7 +64,7 @@ it('uses checked activity from a failed Run in the same Teacher turn without cre
   expect(turn.analysis).toHaveBeenCalledTimes(1)
 })
 
-it('passes the chosen wrong Quiz answer to the Co-learner and keeps the first grade when practice corrects it', async () => {
+it('passes the chosen wrong Quiz answer to the Co-learner and records the right retry as evidence', async () => {
   const turn = setup({ type: 'explain_mistake', scope: moduleId })
   const wrong = { ...firstQuiz, choice: 0 }
   const first = await turn.send(wrong)
@@ -77,7 +77,10 @@ it('passes the chosen wrong Quiz answer to the Co-learner and keeps the first gr
   const corrected = await turn.send(practice)
   expect(corrected.at(-1)).toMatchObject({ type: 'state', state: { mistakePattern: 'resolved' } })
   const evidence = await turn.evidence.forStudent(studentId)
-  expect(evidence).toMatchObject([{ kind: 'quiz_answer', questionId: 'print-text', allPassed: false }])
+  expect(evidence).toMatchObject([
+    { kind: 'quiz_answer', questionId: 'print-text', allPassed: false },
+    { kind: 'quiz_answer', questionId: 'print-text', allPassed: true },
+  ])
   expect(turn.analysis).toHaveBeenCalledTimes(1)
   expect(turn.take).toHaveBeenCalledTimes(1)
   expect((await turn.send(practice)).at(-1)).not.toHaveProperty('state.mistakePattern')
@@ -141,7 +144,8 @@ it('uses the current Quiz choice and its feedback when a wrong practice answer f
   await turn.send(practice)
   expect(turn.take).toHaveBeenCalledTimes(2)
   expect(turn.analysis).toHaveBeenCalledTimes(2)
-  expect(await turn.evidence.forStudent(studentId)).toHaveLength(1)
+  // The first answer and the wrong retry.
+  expect(await turn.evidence.forStudent(studentId)).toHaveLength(2)
 })
 
 it('shows Run-specific guidance when analysis is unavailable and the Teacher has no move', async () => {

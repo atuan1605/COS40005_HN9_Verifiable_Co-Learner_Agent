@@ -878,7 +878,7 @@ async function answerQuiz(answer: QuizSelection) {
   // A quiz turn replaces the whole workspace, so it holds the same lock as a
   // module or exercise select: a stale answer must not land on a newer view.
   if (!current || selecting.value || sending.value) return
-  // A question already answered keeps its first answer and is locked.
+  // A question answered right is locked; one answered only wrongly may be retried.
   const question = current.workingArea.quiz.find(item => item.id === answer.questionId)
   if (!question || (answer.practice ? !question.canPractise : question.result !== null)) return
   let practiceEventId: string | undefined
