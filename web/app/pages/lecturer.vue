@@ -151,7 +151,7 @@ const timeZone = useViewerTimeZone()
 </script>
 
 <template>
-  <div class="flex min-h-dvh flex-col bg-muted">
+  <div class="lecturer-page flex min-h-dvh flex-col bg-muted">
     <LecturerHeader :tab="pane" :filters="filters" />
 
     <main class="phone-safe-bottom mx-auto flex w-full max-w-[90rem] flex-1 flex-col gap-6 p-4 md:p-8">

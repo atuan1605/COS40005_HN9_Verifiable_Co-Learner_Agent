@@ -429,18 +429,35 @@ input:-webkit-autofill:focus {
 }
 
 /* ---- Pinned header ----
-   --pinned-header-height is the height of a page's pinned header, the phone's
-   safe-area padding included. Anything pinned below the header, and every scroll
-   margin that must clear it, takes its offset from this one value; nothing is
-   measured in script. Phones: safe-area top (at least 1rem) + a 44px row + 0.75rem
-   + the 1px border. From 48rem: 0.75rem + a 1.25rem row + 0.75rem + the border. */
+   --pinned-header-height is the height of the page's pinned header, the phone's
+   safe-area padding included. The page sets it for its own header, and the header
+   takes its height from it, so the two cannot drift apart. Anything pinned below
+   the header (the course editor's save bar, the Staff review's section links), and
+   every scroll margin that must clear it, takes its offset from this one value;
+   nothing is measured in script. A page with no pinned header leaves it at 0. */
 :root {
-  --pinned-header-height: calc(2.75rem + 1px);
+  --pinned-header-height: 0px;
   --review-section-links-height: calc(2.75rem + 1px);
 }
+
+/* The Staff review's header. Phones: safe-area top (at least 1rem) + a 44px row
+   + 0.75rem + the 1px border. From 48rem: 0.75rem + a 1.25rem row + 0.75rem + the border. */
+.review-page { --pinned-header-height: calc(2.75rem + 1px); }
 @media (width < 48rem) {
-  :root { --pinned-header-height: calc(max(1rem, env(safe-area-inset-top)) + 3.5rem + 1px); }
+  .review-page { --pinned-header-height: calc(max(1rem, env(safe-area-inset-top)) + 3.5rem + 1px); }
 }
+
+/* The lecturer header. Below lg it is two rows, the 3.5rem brand row and the 3rem
+   tab row (its top border included); phones add the safe-area top (at least 1rem).
+   From lg it is one 3.5rem row. */
+.lecturer-page { --pinned-header-height: 6.5rem; }
+@media (width < 48rem) {
+  .lecturer-page { --pinned-header-height: calc(max(1rem, env(safe-area-inset-top)) + 6.5rem); }
+}
+@media (width >= 64rem) {
+  .lecturer-page { --pinned-header-height: 3.5rem; }
+}
+.lecturer-header { height: var(--pinned-header-height); }
 
 /* The Staff review's header stays pinned, its row of section links under it, and
    a jump to a heading, a submission or an event lands clear of both. */

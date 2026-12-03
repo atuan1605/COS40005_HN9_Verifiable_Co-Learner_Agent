@@ -363,7 +363,7 @@ const card = 'flex flex-col gap-4 rounded-xl border border-default bg-default p-
   <PageLoading v-else-if="!spec" label="Opening the course editor" />
   <section v-else class="flex flex-col gap-6" aria-label="Course editor">
     <!-- The action bar stays in view under the header, so saving is never a scroll away. -->
-    <div class="sticky top-[6.5rem] z-20 -mx-4 -mt-4 flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-default bg-muted/95 px-4 py-3 backdrop-blur md:-mx-8 md:-mt-8 md:px-8 lg:top-14">
+    <div class="sticky top-(--pinned-header-height) z-20 -mx-4 -mt-4 flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-default bg-muted/95 px-4 py-3 backdrop-blur md:-mx-8 md:-mt-8 md:px-8">
       <div class="flex min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-1">
         <p class="truncate text-sm font-semibold text-highlighted">{{ spec.title || 'Untitled course' }}</p>
         <span class="inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-medium" :class="status.class" role="status">
@@ -409,7 +409,7 @@ const card = 'flex flex-col gap-4 rounded-xl border border-default bg-default p-
 
     <div class="grid items-start gap-6 lg:grid-cols-[18rem_minmax(0,1fr)]">
       <!-- The outline: course details, then every module in course order under its part. -->
-      <nav class="flex flex-col gap-1 rounded-xl border border-default bg-default p-2 shadow-xs lg:sticky lg:top-[8.5rem] lg:max-h-[calc(100dvh-10rem)] lg:overflow-y-auto" aria-label="Course outline">
+      <nav class="flex flex-col gap-1 rounded-xl border border-default bg-default p-2 shadow-xs lg:sticky lg:top-[calc(var(--pinned-header-height)+5rem)] lg:max-h-[calc(100dvh-10rem)] lg:overflow-y-auto" aria-label="Course outline">
         <button
           type="button"
           class="flex min-h-11 items-center gap-2 rounded-md px-3 text-left text-sm font-medium md:min-h-9"
