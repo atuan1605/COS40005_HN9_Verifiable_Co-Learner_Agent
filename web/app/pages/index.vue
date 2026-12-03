@@ -407,7 +407,7 @@ const selectedMindmapModule = computed(() => workspace.value?.courseRoadmap
   .find(module => module.id === selectedMindmapModuleId.value))
 
 async function selectMindmapModule(moduleId: string) {
-  if (selecting.value || sending.value) return
+  if (moduleChangeBlocked.value) return
   selectError.value = ''
   selectedMindmapModuleId.value = moduleId
   choosePanel('notes')
@@ -777,57 +777,92 @@ function openSyllabus() {
   phonePanel.value = 'working'
 }
 
+// A module change unlocks as soon as the new module is on screen; its select_module turn
+// (which saves the resume point) is confirmed in the background. Those turns go to the
+// server one at a time, in the order chosen, so the last module chosen is the one saved.
+// `selecting` stays true while any is unconfirmed, so other turns still wait for them.
+let moduleSyncQueue: Promise<void> = Promise.resolve()
+const moduleSyncing = ref(0)
+// The chosen module is not on screen yet (it was not cached), so another change must wait.
+const openingModule = ref(false)
+// The last state the server confirmed, which a failed select rolls back to, rather
+// than to a module the student only passed through on the way.
+let confirmedState: RedrawState | null = null
+const moduleChangeBlocked = computed(() => openingModule.value || sending.value
+  || (selecting.value && moduleSyncing.value === 0))
+
 async function selectModule(moduleId: string) {
   syllabusOpen.value = false
   const current = workspace.value
-  if (!current || selecting.value || sending.value) return
+  if (!current || moduleChangeBlocked.value) return
   const chosen = current.courseRoadmap.find(module => module.id === moduleId)
   if (!chosen || chosen.current || chosen.state === 'closed') return
 
   markPracticeActivity()
   const snapshot = current
+  if (moduleSyncing.value === 0) confirmedState = snapshot
   const modeBeforeSelect = workingMode.value
   const generation = ++selectGeneration
   rememberModule(snapshot)
-  selecting.value = true
-  selectingModuleId.value = moduleId
   selectError.value = ''
-  const cached = moduleViews.get(moduleId)
-  if (cached) {
+
+  function finishOpening() {
+    openingModule.value = false
+    selectingModuleId.value = ''
     pendingModuleId.value = ''
     pendingModuleName.value = ''
+  }
+
+  const cached = moduleViews.get(moduleId)
+  if (cached) {
+    finishOpening()
     showWorkspace(withCurrentModule(cached, moduleId))
   }
   else {
+    openingModule.value = true
+    selectingModuleId.value = moduleId
     pendingModuleId.value = moduleId
     pendingModuleName.value = chosen.name
     workspace.value = withCurrentModule(snapshot, moduleId)
     moduleLoads.get(moduleId)?.then((state) => {
       if (generation !== selectGeneration || pendingModuleId.value !== moduleId) return
       if (state.workingArea.moduleId !== moduleId) return
-      pendingModuleId.value = ''
-      pendingModuleName.value = ''
+      finishOpening()
       showWorkspace(withCurrentModule(state, moduleId))
     }).catch(() => {})
   }
 
+  moduleSyncing.value += 1
+  selecting.value = true
+  const turn = moduleSyncQueue.then(async () => {
+    // A later choice made before this one was sent replaces it: only the latest is saved.
+    if (generation !== selectGeneration) return
+    try {
+      const state = await $fetch<RedrawState>('/turn', {
+        method: 'POST',
+        body: { event: 'select_module', moduleId },
+      })
+      confirmedState = state
+      void reportActivity({ event: 'module_opened', moduleId })
+      if (generation === selectGeneration) showWorkspace(state)
+    }
+    catch {
+      // A failure the student has already moved on from is left to the later choice.
+      if (generation !== selectGeneration) return
+      finishOpening()
+      workingMode.value = modeBeforeSelect
+      showWorkspace(confirmedState ?? snapshot)
+      selectError.value = 'That module could not be opened.'
+    }
+  })
+  moduleSyncQueue = turn
   try {
-    showWorkspace(await $fetch<RedrawState>('/turn', {
-      method: 'POST',
-      body: { event: 'select_module', moduleId },
-    }))
-    void reportActivity({ event: 'module_opened', moduleId })
-  }
-  catch {
-    workingMode.value = modeBeforeSelect
-    showWorkspace(snapshot)
-    selectError.value = 'That module could not be opened.'
+    await turn
   }
   finally {
-    selecting.value = false
-    selectingModuleId.value = ''
-    pendingModuleId.value = ''
-    pendingModuleName.value = ''
+    moduleSyncing.value -= 1
+    if (moduleSyncing.value === 0) selecting.value = false
+    if (generation === selectGeneration) finishOpening()
   }
 }
 
@@ -1288,7 +1323,7 @@ function initialsOf(name: string): string {
           type="button"
           class="grid size-11 place-items-center rounded-lg text-ink-700 hover:bg-ink-100 disabled:text-ink-300 disabled:hover:bg-transparent"
           :aria-label="adjacentModules.previous ? `Previous module: ${adjacentModules.previous.name}` : 'No previous module'"
-          :disabled="!adjacentModules.previous || selecting"
+          :disabled="!adjacentModules.previous || moduleChangeBlocked"
           @click="adjacentModules.previous && selectModule(adjacentModules.previous.id)"
         >
           <svg viewBox="0 0 24 24" class="size-5" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 6-6 6 6 6" /></svg>
@@ -1297,7 +1332,7 @@ function initialsOf(name: string): string {
           type="button"
           class="grid size-11 place-items-center rounded-lg text-ink-700 hover:bg-ink-100 disabled:text-ink-300 disabled:hover:bg-transparent"
           :aria-label="adjacentModules.next ? `Next module: ${adjacentModules.next.name}` : 'No next module'"
-          :disabled="!adjacentModules.next || selecting"
+          :disabled="!adjacentModules.next || moduleChangeBlocked"
           @click="adjacentModules.next && selectModule(adjacentModules.next.id)"
         >
           <svg viewBox="0 0 24 24" class="size-5" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6" /></svg>
@@ -1355,8 +1390,9 @@ function initialsOf(name: string): string {
                       module.current && !syllabusOpen ? 'border-brand-500 bg-brand-50' : 'border-transparent',
                       module.state === 'closed' ? 'cursor-not-allowed text-ink-400' : 'text-ink-800 hover:bg-ink-100',
                     ]"
-                    :disabled="module.state === 'closed' || selecting"
+                    :disabled="module.state === 'closed' || moduleChangeBlocked"
                     :aria-current="module.current ? 'true' : undefined"
+                    :aria-busy="selectingModuleId === module.id ? true : undefined"
                     @click="chooseModuleFromMenu(module.id)"
                   >
                     <span
@@ -1375,7 +1411,6 @@ function initialsOf(name: string): string {
                     />
                     <span class="min-w-0 flex-1 truncate text-sm" :class="module.current && !syllabusOpen ? 'font-medium' : ''">{{ module.name }}</span>
                     <span v-if="module.state === 'open'" class="shrink-0 text-xs text-ink-500 tabular-nums">{{ Math.round(module.mastery * 100) }}%</span>
-                    <BusySpinner v-if="selectingModuleId === module.id" />
                   </button>
                 </li>
               </template>
@@ -1645,7 +1680,7 @@ function initialsOf(name: string): string {
           <p v-if="selectedMindmapModule?.state === 'closed'" class="text-sm text-ink-600">
             {{ selectedMindmapModule.name }} · {{ selectedMindmapModule.closedReason }}
           </p>
-          <p v-else-if="selecting" role="status" class="text-sm text-ink-600">Opening module…</p>
+          <p v-else-if="openingModule" role="status" class="text-sm text-ink-600">Opening module…</p>
           <p v-else-if="selectError && selectedMindmapModuleId" role="alert" class="text-sm text-ink-600">{{ selectError }}</p>
           <NuxtLink
             v-else

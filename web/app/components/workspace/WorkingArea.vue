@@ -64,6 +64,12 @@ function modeClass(selected: boolean): string {
     : `${shape} text-ink-500`
 }
 
+// The next module starts at its top, not where the last one was scrolled to.
+const scrollArea = ref<HTMLElement | null>(null)
+function scrollToTop() {
+  scrollArea.value?.scrollTo({ top: 0 })
+}
+
 watch(() => props.mode, (mode) => {
   if (mode === 'practice') practiceOpened.value = true
 }, { immediate: true })
@@ -139,84 +145,103 @@ watch(() => props.mode, (mode) => {
     </header>
 
     <div
+      ref="scrollArea"
       class="min-h-0 min-w-0 flex-1 overflow-x-hidden overflow-y-auto [scrollbar-gutter:stable_both-edges]"
       :class="floating && expanded === false ? 'lg:hidden' : ''"
     >
-      <div
-        v-if="pendingName"
-        class="mx-auto flex w-full max-w-[720px] flex-col gap-4 px-4 py-6 md:p-8"
-        role="status"
-        aria-live="polite"
-      >
-        <p class="text-sm text-ink-500">
-          Loading {{ pendingName }}
-        </p>
-        <div class="h-4 w-2/3 animate-pulse rounded bg-ink-200" />
-        <div class="h-28 animate-pulse rounded-lg bg-ink-100" />
-        <div class="h-16 animate-pulse rounded-lg bg-ink-100" />
-      </div>
-      <p
-        v-else-if="selectError && shownMode === 'learn'"
-        role="alert"
-        class="mx-auto w-full max-w-[720px] px-4 pt-4 text-sm text-rose-600 md:px-8"
-      >
-        {{ selectError }}
-      </p>
-      <article
-        v-if="!pendingName && shownMode === 'learn'"
-        class="mx-auto flex w-full min-w-0 max-w-[720px] flex-col gap-6 px-4 py-6 md:p-8"
-      >
-        <LearningPlanPanel
-          v-if="!floating"
-          :plan="plan ?? null"
-          :pending="planPending === true"
-          @start="emit('startPlan')"
-          @request="emit('requestPlan')"
-        />
+      <!-- Changing module: the open module fades out, the loading state holds
+           while the new one is fetched, then the new module rises in. A module
+           already cached skips straight from the old one to the new. -->
+      <Transition name="module-swap" mode="out-in" @before-enter="scrollToTop">
+        <div
+          v-if="pendingName"
+          key="loading"
+          class="mx-auto flex w-full max-w-[720px] flex-col gap-6 px-4 py-6 md:p-8"
+          role="status"
+          aria-live="polite"
+        >
+          <p class="flex items-center gap-2 text-xs leading-4 font-medium text-ink-500">
+            <span class="module-loading-bar" aria-hidden="true" />
+            Opening {{ pendingName }}
+          </p>
+          <div class="flex flex-col gap-2.5" aria-hidden="true">
+            <div class="skeleton h-5 w-2/5 rounded" />
+            <div class="skeleton h-3.5 w-full rounded" />
+            <div class="skeleton h-3.5 w-11/12 rounded" />
+            <div class="skeleton h-3.5 w-3/4 rounded" />
+          </div>
+          <div class="skeleton h-32 rounded-lg" aria-hidden="true" />
+          <div class="flex flex-col gap-2.5" aria-hidden="true">
+            <div class="skeleton h-3.5 w-full rounded" />
+            <div class="skeleton h-3.5 w-5/6 rounded" />
+          </div>
+        </div>
 
-        <MaterialBlocks :blocks="area.materials" />
+        <div v-else :key="area.moduleId">
+          <p
+            v-if="selectError && shownMode === 'learn'"
+            role="alert"
+            class="mx-auto w-full max-w-[720px] px-4 pt-4 text-sm text-rose-600 md:px-8"
+          >
+            {{ selectError }}
+          </p>
+          <article
+            v-if="shownMode === 'learn'"
+            class="mx-auto flex w-full min-w-0 max-w-[720px] flex-col gap-6 px-4 py-6 md:p-8"
+          >
+            <LearningPlanPanel
+              v-if="!floating"
+              :plan="plan ?? null"
+              :pending="planPending === true"
+              @start="emit('startPlan')"
+              @request="emit('requestPlan')"
+            />
 
-        <p v-if="answering && submissionProgress" role="status" class="text-sm text-ink-600 md:hidden">
-          {{ submissionProgress }}
-        </p>
-        <QuizPanel
-          v-if="!floating && area.quiz.length > 0"
-          :questions="area.quiz"
-          :answering-id="answering?.questionId"
-          :answering-choice="answering?.choice"
-          @answer="emit('quizAnswer', $event)"
-        />
-      </article>
+            <MaterialBlocks :blocks="area.materials" />
 
-      <div
-        v-if="!pendingName && practiceOpened && studentId"
-        v-show="shownMode === 'practice'"
-        class="mx-auto w-full max-w-[720px] px-4 py-6 md:p-8"
-      >
-        <p v-if="submissionProgress" role="status" class="mb-3 text-sm text-ink-600 md:hidden">
-          {{ submissionProgress }}
-        </p>
-        <PracticePanel
-          :key="area.moduleId"
-          :module-id="area.moduleId"
-          :exercise="area.exercise"
-          :exercises="area.exercises"
-          :student-id="studentId"
-          :active="shownMode === 'practice'"
-          :selecting="selecting"
-          :selecting-exercise-id="selectingExerciseId"
-          :select-error="selectError"
-          :submitting="submitting"
-          @select-exercise="emit('selectExercise', $event)"
-          @draft="emit('draft', $event)"
-          @run="emit('run', $event)"
-          @run-finished="emit('runFinished', $event)"
-          @pasted="emit('pasted', $event)"
-          @active="emit('active')"
-          @running="emit('running', $event)"
-          @submit="emit('submit', $event)"
-        />
-      </div>
+            <p v-if="answering && submissionProgress" role="status" class="text-sm text-ink-600 md:hidden">
+              {{ submissionProgress }}
+            </p>
+            <QuizPanel
+              v-if="!floating && area.quiz.length > 0"
+              :questions="area.quiz"
+              :answering-id="answering?.questionId"
+              :answering-choice="answering?.choice"
+              @answer="emit('quizAnswer', $event)"
+            />
+          </article>
+
+          <div
+            v-if="practiceOpened && studentId"
+            v-show="shownMode === 'practice'"
+            class="mx-auto w-full max-w-[720px] px-4 py-6 md:p-8"
+          >
+            <p v-if="submissionProgress" role="status" class="mb-3 text-sm text-ink-600 md:hidden">
+              {{ submissionProgress }}
+            </p>
+            <PracticePanel
+              :key="area.moduleId"
+              :module-id="area.moduleId"
+              :exercise="area.exercise"
+              :exercises="area.exercises"
+              :student-id="studentId"
+              :active="shownMode === 'practice'"
+              :selecting="selecting"
+              :selecting-exercise-id="selectingExerciseId"
+              :select-error="selectError"
+              :submitting="submitting"
+              @select-exercise="emit('selectExercise', $event)"
+              @draft="emit('draft', $event)"
+              @run="emit('run', $event)"
+              @run-finished="emit('runFinished', $event)"
+              @pasted="emit('pasted', $event)"
+              @active="emit('active')"
+              @running="emit('running', $event)"
+              @submit="emit('submit', $event)"
+            />
+          </div>
+        </div>
+      </Transition>
     </div>
   </section>
 </template>

@@ -1,5 +1,4 @@
 <script setup lang="ts">
-import BusySpinner from '../BusySpinner.vue'
 import type { ProgressView, RoadmapModule } from '#shared/turn'
 import { courseProgress } from '#shared/course-progress'
 import { groupByPart } from '~/workspace/course-parts'
@@ -14,7 +13,7 @@ const props = defineProps<{
   // Whether the Syllabus is open in the middle column.
   syllabusOpen?: boolean
   pendingModuleId?: string
-  // The module a select turn is opening, shown with a spinner.
+  // The module a select turn is opening, marked busy for assistive tech.
   selectingModuleId?: string
 }>()
 
@@ -149,10 +148,6 @@ function cardClass(module: RoadmapModule): string {
                   :class="module.current ? 'font-semibold text-brand-950' : 'font-medium text-ink-800'"
                 >
                   {{ module.name }}
-                  <BusySpinner
-                    v-if="selectingModuleId === module.id"
-                    class="ml-1 inline text-brand-600"
-                  />
                 </p>
                 <p
                   v-if="module.state === 'mastered'"
