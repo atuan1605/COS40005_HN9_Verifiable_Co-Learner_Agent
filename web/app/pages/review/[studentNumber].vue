@@ -8,6 +8,7 @@ import ConversationList from '~/components/review/ConversationList.vue'
 import CourseProgressSection from '~/components/review/CourseProgressSection.vue'
 import LatestActivityTable from '~/components/review/LatestActivityTable.vue'
 import LearningPlanCard from '~/components/review/LearningPlanCard.vue'
+import { reviewSections, sectionInView } from '~/review/review-navigation'
 import { isProductOwner } from '~/staff/landing'
 import { timeText } from '~/staff/time-text'
 
@@ -97,17 +98,101 @@ const pagedSignals = computed(() => (data.value?.signals ?? []).slice((signalPag
 
 // A signal's event link turns the activity table to the page holding the event.
 const activityTable = useTemplateRef<InstanceType<typeof LatestActivityTable>>('activityTable')
+
+// The pinned row of section links marks the section being read. Headings are
+// measured on scroll; the row's own offset comes from CSS, not from script.
+const sections = computed(() => data.value ? reviewSections({ mastery: Boolean(data.value.mastery) }) : [])
+const sectionLinks = useTemplateRef<HTMLElement>('sectionLinks')
+const currentSection = ref<string | null>(null)
+let chosenSection: string | null = null
+let frame = 0
+function updateCurrentSection() {
+  frame = 0
+  const row = sectionLinks.value
+  if (!row) return
+  // A heading a jump has just landed sits 0.75rem below the row; count it as reached.
+  const line = row.getBoundingClientRect().bottom + 16
+  const headings = sections.value.map(section => ({
+    id: section.id,
+    top: document.getElementById(section.id)?.getBoundingClientRect().top ?? Number.POSITIVE_INFINITY,
+  }))
+  const atEnd = window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 2
+  currentSection.value = sectionInView(headings, line, atEnd ? { end: { viewportHeight: window.innerHeight, chosen: chosenSection } } : {})
+}
+function scheduleUpdate() {
+  if (!frame) frame = requestAnimationFrame(updateCurrentSection)
+}
+function chooseSection(id: string) {
+  chosenSection = id
+  currentSection.value = id
+}
+// The current link stays in view inside the row, which scrolls sideways on phones.
+watch(currentSection, () => nextTick(() => {
+  const row = sectionLinks.value
+  const link = row?.querySelector<HTMLElement>('[aria-current]')
+  if (!row || !link) return
+  if (link.offsetLeft < row.scrollLeft || link.offsetLeft + link.offsetWidth > row.scrollLeft + row.clientWidth)
+    row.scrollLeft = link.offsetLeft - 16
+}))
+onMounted(() => {
+  window.addEventListener('scroll', scheduleUpdate, { passive: true })
+  window.addEventListener('resize', scheduleUpdate, { passive: true })
+  scheduleUpdate()
+})
+watch(data, () => nextTick(scheduleUpdate))
+onBeforeUnmount(() => {
+  window.removeEventListener('scroll', scheduleUpdate)
+  window.removeEventListener('resize', scheduleUpdate)
+  if (frame) cancelAnimationFrame(frame)
+})
+
+// Following an evidence link from a Review signal, Mistake record or Co-learner run
+// remembers its row, and "Back to the record" returns there. Following any other
+// link forgets it.
+const recordRow = shallowRef<HTMLElement | null>(null)
+function rememberRecord(event: MouseEvent) {
+  if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
+  const link = (event.target as Element | null)?.closest('a[href]')
+  if (!link) return
+  recordRow.value = link.closest('td.evidence')?.closest('tr') ?? null
+}
+function backToRecord() {
+  const row = recordRow.value
+  recordRow.value = null
+  if (!row?.isConnected) return
+  if (!row.hasAttribute('tabindex')) row.setAttribute('tabindex', '-1')
+  row.focus({ preventScroll: true })
+  row.scrollIntoView({ block: 'center' })
+}
 </script>
 
 <template>
-  <div class="flex min-h-dvh flex-col bg-muted">
-    <header class="phone-safe-top shrink-0 border-b border-default/80 bg-default px-4 py-3 md:px-8">
+  <div class="review-page flex min-h-dvh flex-col bg-muted" @click="rememberRecord">
+    <header class="review-header phone-safe-top shrink-0 border-b border-default/80 bg-default px-4 py-3 md:px-8">
       <div class="mx-auto flex w-full max-w-[90rem] items-center justify-between gap-4">
         <NuxtLink :to="backTo" class="inline-flex min-h-11 items-center text-sm font-medium text-brand-700 underline underline-offset-4 md:min-h-0">
           Back to students
         </NuxtLink>
       </div>
     </header>
+    <nav
+      v-if="data && !error"
+      ref="sectionLinks"
+      aria-label="Sections"
+      class="review-section-links shrink-0 overflow-x-auto border-b border-default/80 bg-default"
+    >
+      <ul class="mx-auto flex w-full max-w-[90rem] items-stretch px-1 md:px-5">
+        <li v-for="section in sections" :key="section.id" class="flex shrink-0">
+          <a
+            :href="`#${section.id}`"
+            class="relative inline-flex min-h-11 items-center px-3 text-sm font-medium whitespace-nowrap transition-colors after:absolute after:inset-x-3 after:bottom-0 after:h-0.5 after:rounded-t-full after:transition-colors focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand-500"
+            :class="currentSection === section.id ? 'text-brand-700 after:bg-brand-500' : 'text-muted after:bg-transparent hover:text-highlighted hover:after:bg-ink-200'"
+            :aria-current="currentSection === section.id ? 'location' : undefined"
+            @click="chooseSection(section.id)"
+          >{{ section.label }}</a>
+        </li>
+      </ul>
+    </nav>
     <main class="phone-safe-bottom mx-auto flex w-full max-w-[90rem] flex-1 flex-col gap-6 p-4 md:p-8">
       <p v-if="refused" role="alert" class="max-w-sm text-sm text-default">
         You can only review students enrolled in a course you own.
@@ -336,7 +421,7 @@ const activityTable = useTemplateRef<InstanceType<typeof LatestActivityTable>>('
             v-for="submission in data.submissions"
             :id="`submission-${submission.id}`"
             :key="submission.id"
-            class="mt-3 scroll-mt-4 rounded-lg border border-default bg-default p-3 shadow-xs"
+            class="mt-3 rounded-lg border border-default bg-default p-3 shadow-xs"
           >
             <p class="flex flex-wrap items-baseline gap-x-3 text-sm">
               <strong class="text-highlighted">{{ outcomes[submission.outcome] }}</strong>
@@ -363,5 +448,14 @@ const activityTable = useTemplateRef<InstanceType<typeof LatestActivityTable>>('
       </template>
       <PageLoading v-else label="Opening this student’s work" />
     </main>
+    <button
+      v-if="recordRow"
+      type="button"
+      class="fixed right-4 bottom-[max(1rem,env(safe-area-inset-bottom))] z-30 inline-flex min-h-11 items-center gap-2 rounded-full bg-accent px-4 text-sm font-medium text-on-accent shadow-lg hover:bg-accent-hover md:right-8"
+      @click="backToRecord"
+    >
+      <span aria-hidden="true">↑</span>
+      Back to the record
+    </button>
   </div>
 </template>
