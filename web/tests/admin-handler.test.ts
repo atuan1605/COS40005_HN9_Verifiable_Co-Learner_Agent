@@ -313,12 +313,12 @@ describe('admin handler', () => {
       decisions: {
         ...decisions,
         async chain() {
-          return { status: 'broken' as const, firstBrokenId: 42, decision: stored! }
+          return { status: 'broken' as const, firstBrokenId: 42, decision: stored!, reason: 'unlinked' as const, previousId: 40 }
         },
       },
       body: { verdict: 'allow' },
     }))
-    expect(broken.chain).toEqual({ status: 'broken', firstBrokenId: 42, decision: stored })
+    expect(broken.chain).toEqual({ status: 'broken', firstBrokenId: 42, decision: stored, reason: 'unlinked', previousId: 40 })
     expect(broken.decisions.map(decision => decision.turnId)).toEqual(['turn-0'])
     expect(JSON.stringify(broken)).not.toContain('content_hash')
     expect(JSON.stringify(broken)).not.toContain('previous_hash')

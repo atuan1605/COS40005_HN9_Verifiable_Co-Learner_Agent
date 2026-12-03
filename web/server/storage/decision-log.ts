@@ -62,7 +62,24 @@ export interface DecisionQuery {
 // themselves stay in the database. `decision` is null if that row cannot be read back.
 export type DecisionChain =
   | { status: 'verified' }
-  | { status: 'broken', firstBrokenId: number, decision: DecisionRecord | null }
+  | ({ status: 'broken', firstBrokenId: number, decision: DecisionRecord | null } & ChainBreak)
+
+// Why the first broken decision failed. `edited`: its link to the decision before it holds, so its
+// own content changed. `unlinked`: that link no longer matches, so the decision before it was
+// deleted or rewritten. `previousId` is the decision now stored before it, if any.
+export interface ChainBreak {
+  reason: 'edited' | 'unlinked'
+  previousId: number | null
+}
+
+export function explainChainBreak(
+  firstBrokenId: number,
+  previousHash: string | null,
+  previous: { id: number, contentHash: string | null } | null,
+): ChainBreak {
+  const expected = previous ? previous.contentHash : 'genesis'
+  return { reason: previousHash === expected ? 'edited' : 'unlinked', previousId: previous?.id ?? null }
+}
 
 export interface DecisionLogStore {
   append(record: DecisionRecord): Promise<void>

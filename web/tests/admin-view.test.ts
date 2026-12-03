@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { clockText, dayText } from '../app/admin/time'
 import { rateText } from '../app/admin/rate'
-import { filterDecisions } from '../app/admin/decisions'
+import { chainBreakDetail, chainBreakTitle, filterDecisions } from '../app/admin/decisions'
+import { explainChainBreak } from '../server/storage/decision-log'
 
 // Every administrator page shows times in UTC, whatever the browser's zone.
 describe('admin times', () => {
@@ -42,5 +43,57 @@ describe('decision filters', () => {
     expect(filterDecisions(rows, { agent: 'teacher', move: 'hint', shield: '' })).toEqual([rows[0]])
     expect(filterDecisions(rows, { agent: '', move: '', shield: 'off' })).toEqual([rows[1]])
     expect(filterDecisions(rows, { agent: 'co_learner', move: '', shield: 'off' })).toEqual([])
+  })
+})
+
+describe('chain breaks', () => {
+  it('calls a row edited when its link to the decision before it still holds', () => {
+    expect(explainChainBreak(1167, 'abc', { id: 1166, contentHash: 'abc' }))
+      .toEqual({ reason: 'edited', previousId: 1166 })
+  })
+
+  it('calls a row unlinked when the decision before it no longer has the hash it points to', () => {
+    expect(explainChainBreak(1167, 'abc', { id: 1165, contentHash: 'xyz' }))
+      .toEqual({ reason: 'unlinked', previousId: 1165 })
+  })
+
+  it('treats the first decision as linked only to the genesis hash', () => {
+    expect(explainChainBreak(1, 'genesis', null)).toEqual({ reason: 'edited', previousId: null })
+    expect(explainChainBreak(5, 'abc', null)).toEqual({ reason: 'unlinked', previousId: null })
+  })
+})
+
+describe('chain break text', () => {
+  it('names the missing decisions when ids are skipped before an unlinked row', () => {
+    expect(chainBreakTitle({ firstBrokenId: 1167, reason: 'unlinked', previousId: 1165 }))
+      .toBe('Decision #1166 was deleted')
+    expect(chainBreakTitle({ firstBrokenId: 1170, reason: 'unlinked', previousId: 1165 }))
+      .toBe('Decisions #1166–#1169 were deleted')
+  })
+
+  it('says an unlinked row with no gap had the decision before it rewritten', () => {
+    expect(chainBreakTitle({ firstBrokenId: 1167, reason: 'unlinked', previousId: 1166 }))
+      .toBe('Decision #1166 was rewritten')
+  })
+
+  it('says every decision before the first one left was deleted', () => {
+    expect(chainBreakTitle({ firstBrokenId: 5, reason: 'unlinked', previousId: null }))
+      .toBe('Decisions before #5 were deleted')
+  })
+
+  it('names an edited row as edited', () => {
+    expect(chainBreakTitle({ firstBrokenId: 1167, reason: 'edited', previousId: 1166 }))
+      .toBe('Decision #1167 was edited')
+  })
+})
+
+describe('chain break detail', () => {
+  it('says in one line which link failed and that later decisions are unverified', () => {
+    expect(chainBreakDetail({ firstBrokenId: 1167, reason: 'edited', previousId: 1166 }))
+      .toBe('Its content no longer matches its hash. Decisions from #1167 on are unverified.')
+    expect(chainBreakDetail({ firstBrokenId: 1167, reason: 'unlinked', previousId: 1165 }))
+      .toBe('#1167 no longer links back to #1165. Decisions from #1167 on are unverified.')
+    expect(chainBreakDetail({ firstBrokenId: 5, reason: 'unlinked', previousId: null }))
+      .toBe('#5 is now the first decision but does not start the chain. Decisions from #5 on are unverified.')
   })
 })
