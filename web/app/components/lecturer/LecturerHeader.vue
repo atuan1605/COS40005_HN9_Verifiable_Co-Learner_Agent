@@ -14,8 +14,17 @@ import { lecturerTabs, type LecturerTab } from '~/lecturer/tabs'
 const props = defineProps<{ tab: LecturerTab, filters: StudentFilterValues }>()
 const tabQuery = (tab: LecturerTab) => lecturerPlaceQuery({ ...lecturerHome, tab, filters: props.filters })
 
+// Below lg the tab row scrolls sideways; the open tab is scrolled into it, so a deep link to
+// Settings doesn't open with its tab off the edge.
+const tabRow = ref<HTMLElement>()
+function showOpenTab() {
+  tabRow.value?.querySelector('[aria-current="page"]')?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
+}
+watch(() => props.tab, () => nextTick(showOpenTab))
+
 const productOwner = ref(false)
 onMounted(async () => {
+  showOpenTab()
   // Naming the one route this call uses keeps TypeScript's route comparison small.
   const role = (url: string) => $fetch(url as '/api/staff-role')
   productOwner.value = await isProductOwner(role)
@@ -40,8 +49,9 @@ onMounted(async () => {
 
       <!-- Below lg the tabs take their own row and scroll sideways, so every one stays one tap away. -->
       <nav
+        ref="tabRow"
         aria-label="Lecturer sections"
-        class="order-last -mx-4 flex h-12 w-[calc(100%+2rem)] items-stretch overflow-x-auto border-t border-feature-line px-1 lg:order-none lg:mx-0 lg:-ml-3 lg:h-auto lg:w-auto lg:border-t-0 lg:px-0"
+        class="lecturer-tabs order-last -mx-4 flex h-12 w-[calc(100%+2rem)] items-stretch overflow-x-auto border-t border-feature-line px-1 lg:order-none lg:mx-0 lg:-ml-3 lg:h-auto lg:w-auto lg:border-t-0 lg:px-0"
       >
         <NuxtLink
           v-for="item in lecturerTabs"

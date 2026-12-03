@@ -459,6 +459,18 @@ input:-webkit-autofill:focus {
 }
 .lecturer-header { height: var(--pinned-header-height); }
 
+/* Below lg the lecturer's tab row scrolls sideways with no scrollbar. Its right edge fades, so a
+   tab cut by the edge reads as "more this way", and it ends in padding as wide as the fade, so
+   the last tab is clear once the row is scrolled to the end. */
+.lecturer-tabs { scrollbar-width: none; }
+.lecturer-tabs::-webkit-scrollbar { display: none; }
+@media (width < 64rem) {
+  .lecturer-tabs {
+    padding-right: 2rem;
+    mask-image: linear-gradient(to right, currentColor calc(100% - 2rem), transparent);
+  }
+}
+
 /* The course editor's save bar, pinned under the lecturer header. Its height is fixed so the
    edit panel can scroll clear of header and bar: two rows below 48rem (title and status, then
    the 2.75rem buttons), one row of 2.25rem buttons from 48rem, each with 0.75rem padding and

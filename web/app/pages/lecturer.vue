@@ -10,7 +10,7 @@ import LecturerHeader from '~/components/lecturer/LecturerHeader.vue'
 import StudentFilters from '~/components/lecturer/StudentFilters.vue'
 import StudentRoster from '~/components/lecturer/StudentRoster.vue'
 import { lecturerPlaceQuery, readLecturerPlace, reviewFrom, type LecturerPlace } from '~/lecturer/place'
-import { filterStudents } from '~/lecturer/student-filters'
+import { filterStudents, isFiltering } from '~/lecturer/student-filters'
 import { lecturerTabs } from '~/lecturer/tabs'
 import { dateTimeText, zoneText } from '~/staff/local-time'
 
@@ -173,7 +173,9 @@ const timeZone = useViewerTimeZone()
         </div>
 
         <template v-else-if="pane === 'students'">
-          <StudentFilters v-model="filters" :courses="courses" />
+          <!-- One course (the usual case) reads figures, then the filters, then the students they
+               leave. With several, the one filter bar that narrows them all goes first. -->
+          <StudentFilters v-if="studentViews.length > 1" v-model="filters" :courses="courses" />
           <section
             v-for="{ course, students } in studentViews"
             :key="course.id"
@@ -182,6 +184,10 @@ const timeZone = useViewerTimeZone()
           >
             <h2 class="text-lg font-semibold tracking-tight text-highlighted">{{ course.title }}</h2>
             <ClassOverview :course="course" :students="students" />
+            <StudentFilters v-if="studentViews.length === 1" v-model="filters" :courses="courses" />
+            <p role="status" class="-mb-2 text-sm text-muted tabular-nums">
+              {{ isFiltering(filters) ? `Showing ${students.length} of ${course.students.length} students` : `${course.students.length} ${course.students.length === 1 ? 'student' : 'students'}` }}
+            </p>
             <StudentRoster :course="course" :students="students" :from="from" />
           </section>
         </template>
