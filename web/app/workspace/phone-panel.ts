@@ -2,6 +2,9 @@
 // the Working area or the Conversation. These rules decide what the phone shows
 // after a workspace event, so the workspace page only applies the result.
 
+/** The media query for a phone screen; the CSS uses the same 48rem breakpoint (Tailwind's md). */
+export const phoneMediaQuery = '(width < 48rem)'
+
 export type PhoneStudyPanel = 'working' | 'conversation'
 
 export type PhonePanelEvent =

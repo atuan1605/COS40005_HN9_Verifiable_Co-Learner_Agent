@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { phoneTopBar } from '../app/workspace/layout'
 
-const base = { syllabusOpen: false, phonePanel: 'working', moduleName: 'Loops', course: 'Intro to Python' }
+const base = { syllabusOpen: false, phonePanel: 'working' as const, moduleName: 'Loops', course: 'Intro to Python' }
 
 describe('phoneTopBar', () => {
   it('names the module and the Study layout in Study', () => {

@@ -17,7 +17,8 @@ import { createDraftStore } from '~/drafts/store'
 import { type Arrangement, type Point } from '~/mindmap/arrangement'
 import { recordStudentActivity } from '~/activity/record'
 import { clampStudyPanelWidth, initialStudyPanelWidths, phoneTopBar, resolveWorkspaceLayout, studyPanelBounds, type StudyPanel, workspaceLayoutCookie, workspaceLayoutCookieOptions, workspaceLayoutFrom, workspaceLayouts, type WorkspaceLayoutId } from '~/workspace/layout'
-import { type PhonePanelEvent, phonePanelAfter } from '~/workspace/phone-panel'
+import { type PhonePanelEvent, phoneMediaQuery, phonePanelAfter } from '~/workspace/phone-panel'
+import { askButtonPlace, type Box, type SelectionEdges } from '~/workspace/ask-button'
 import { tabAfterKey } from '~/workspace/panel-tabs'
 
 interface SubmissionPayload {
@@ -262,7 +263,16 @@ const noteToNoteLinks = computed(() => noteLinks.value.flatMap((link) => {
   return target.kind === 'note' ? [{ id: link.id, fromNoteId: link.fromNoteId, toNoteId: target.noteId }] : []
 }))
 const incomingQuote = ref<Quote | null>(null)
-const askButton = ref<{ x: number, y: number, text: string, source: 'agent' | 'materials' } | null>(null)
+const askButton = ref<{ selection: SelectionEdges, viewport: Box, text: string, source: 'agent' | 'materials' } | null>(null)
+// The computer's Ask button is measured once shown, so its place uses its real size.
+const askButtonEl = ref<HTMLElement | null>(null)
+const askButtonSize = ref<Box>({ width: 0, height: 0 })
+const askButtonPosition = computed(() => askButton.value && askButtonPlace(askButton.value.selection, askButtonSize.value, askButton.value.viewport))
+watch(askButtonEl, (element) => {
+  if (element) askButtonSize.value = { width: element.offsetWidth, height: element.offsetHeight }
+})
+// On a phone the Ask bar rises above Practice's pinned Run and Submit bar while it shows.
+const askBarLift = ref(0)
 const sendError = ref('')
 const streamingTeacher = ref('')
 const submissionStage = ref<SubmissionStage | null>(null)
@@ -384,7 +394,7 @@ const currentModuleName = computed(() => workspace.value?.workingArea.moduleName
 const phoneBar = computed(() => phoneTopBar({
   layout: layout.value,
   syllabusOpen: syllabusOpen.value,
-  phonePanel: phonePanel.value,
+  phonePanel: phonePanel.value === 'conversation' ? 'conversation' : 'working',
   moduleName: (layout.value === 'study' ? pendingModuleName.value : '') || currentModuleName.value,
   course: workspace.value?.course ?? '',
 }))
@@ -490,7 +500,7 @@ function syncPhone() {
 }
 
 onMounted(() => {
-  phoneMedia = window.matchMedia('(width < 48rem)')
+  phoneMedia = window.matchMedia(phoneMediaQuery)
   syncPhone()
   phoneMedia.addEventListener('change', syncPhone)
   document.addEventListener('selectionchange', onSelectionChange)
@@ -1237,27 +1247,32 @@ function onSelectionChange() {
     return
   }
   const rect = selection.getRangeAt(0).getBoundingClientRect()
-  // On a computer the button sits beside the selection, kept inside the viewport
-  // (about 5rem by 3rem with its margin); on a phone it is a bar pinned above
-  // the bottom safe area, so these coordinates go unused.
-  const below = rect.bottom + 8
-  const y = below + 52 > window.innerHeight ? rect.top - 52 : below
+  // On a phone the Ask bar is pinned at the bottom instead, so only its lift is used.
+  const actions = document.querySelector('[data-practice-actions]')?.getBoundingClientRect()
+  askBarLift.value = actions && actions.height > 0 && actions.top < window.innerHeight ? window.innerHeight - actions.top : 0
   askButton.value = {
-    x: Math.min(Math.max(8, rect.left), window.innerWidth - 88),
-    y: Math.min(Math.max(8, y), window.innerHeight - 52),
+    selection: { top: rect.top, bottom: rect.bottom, left: rect.left },
+    viewport: { width: window.innerWidth, height: window.innerHeight },
     text: selection.toString().trim(),
     source,
   }
 }
 
-function askQuote() {
+async function askQuote() {
   const ask = askButton.value
   const moduleId = workspace.value?.workingArea.moduleId
   if (!ask || !moduleId) return
   incomingQuote.value = { text: ask.text, source: ask.source, moduleId }
   askButton.value = null
-  applyPhonePanel('quote-asked')
   document.getSelection()?.removeAllRanges()
+  // The Conversation lives in Study, so a Quote asked from another layout goes there.
+  if (layout.value !== 'study') await navigateTo(layoutTarget('study'))
+  applyPhonePanel('quote-asked')
+}
+
+// A keyboard click (no pointer press) asks; a pointer already asked on its press.
+function onAskClick(event: MouseEvent) {
+  if (event.detail === 0) void askQuote()
 }
 
 async function sendMessage(text: string, quote: Quote | null) {
@@ -1383,7 +1398,7 @@ function initialsOf(name: string): string {
             type="button"
             class="-mx-1 flex min-h-6 max-w-full items-center gap-0.5 self-start rounded-md px-1 text-xs font-medium text-ink-600 hover:bg-ink-100"
             :aria-label="`Workspace layout: ${phoneBar.layoutName}. Switch layout`"
-            aria-haspopup="true"
+            :aria-expanded="layoutMenuOpen"
           >
             <span class="truncate">{{ phoneBar.layoutName }}</span>
             <UIcon name="i-lucide-chevron-down" class="size-3.5 shrink-0" aria-hidden="true" />
@@ -1861,30 +1876,39 @@ function initialsOf(name: string): string {
       </UButton>
     </div>
     <!-- Ask about a Quote. A pointer press (mouse, touch or pen) asks before the
-         tap can clear the selection; a click covers the keyboard. On a phone it
-         is a bar above the bottom safe area, clear of the native selection menu. -->
+         tap can clear the selection, and touchstart and mousedown are cancelled too
+         so iOS keeps the selection; a keyboard click covers the rest. On a phone it
+         is a bar above the bottom safe area, clear of the native selection menu,
+         and above Practice's Run and Submit bar while that shows. -->
     <div
       v-if="askButton && isPhone"
-      class="fixed inset-x-0 bottom-0 z-30 px-3 pt-2 pb-[max(0.75rem,env(safe-area-inset-bottom))]"
+      class="fixed inset-x-0 z-30 px-3 pt-2"
+      :class="askBarLift ? 'pb-2' : 'pb-[max(0.75rem,env(safe-area-inset-bottom))]'"
+      :style="{ bottom: `${askBarLift}px` }"
     >
       <button
         type="button"
         aria-label="Ask the Teacher about the selected text"
         class="flex min-h-12 w-full items-center justify-center rounded-full bg-accent px-4 text-base hover:bg-accent-hover font-medium text-on-accent shadow-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-600"
         @pointerdown.prevent="askQuote"
-        @click="askQuote"
+        @touchstart.prevent
+        @mousedown.prevent
+        @click="onAskClick"
       >
         Ask the Teacher
       </button>
     </div>
     <button
       v-else-if="askButton"
+      ref="askButtonEl"
       type="button"
       aria-label="Ask the Teacher about the selected text"
       class="fixed z-30 min-h-11 rounded-full bg-accent px-3 text-sm font-medium text-on-accent shadow-md hover:bg-accent-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-600"
-      :style="{ left: `${askButton.x}px`, top: `${askButton.y}px` }"
+      :style="{ left: `${askButtonPosition?.x ?? 0}px`, top: `${askButtonPosition?.y ?? 0}px` }"
       @pointerdown.prevent="askQuote"
-      @click="askQuote"
+      @touchstart.prevent
+      @mousedown.prevent
+      @click="onAskClick"
     >
       Ask
     </button>

@@ -1,3 +1,5 @@
+import type { PhoneStudyPanel } from './phone-panel'
+
 export const workspaceLayouts = [
   { id: 'study', name: 'Study' },
   { id: 'mindmap', name: 'Progress map' },
@@ -30,7 +32,7 @@ export function resolveWorkspaceLayout(requested: unknown, remembered: unknown):
 export function phoneTopBar(view: {
   layout: WorkspaceLayoutId
   syllabusOpen: boolean
-  phonePanel: string
+  phonePanel: PhoneStudyPanel
   moduleName?: string
   course: string
 }): { title: string, layoutName: string } {
