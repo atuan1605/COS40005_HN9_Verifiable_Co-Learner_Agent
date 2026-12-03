@@ -141,6 +141,11 @@ p { text-wrap: pretty; }
 
 /* Quiet, thin scrollbars inside panels. */
 * { scrollbar-width: thin; scrollbar-color: var(--color-ink-300) transparent; }
+/* Phone layout: scrolling still works, but no scrollbar is drawn. */
+@media (max-width: 767px) {
+  * { scrollbar-width: none; }
+  *::-webkit-scrollbar { display: none; }
+}
 
 /* Code reads as code everywhere it appears. */
 :where(code, pre, kbd) { font-family: var(--font-mono); font-variant-ligatures: none; }

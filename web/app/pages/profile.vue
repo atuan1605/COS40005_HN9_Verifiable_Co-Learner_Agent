@@ -130,7 +130,15 @@ async function sendPicture(file: File) {
 </script>
 <template>
   <main class="phone-safe mx-auto flex min-h-dvh w-full max-w-lg flex-col gap-6 bg-default px-4 py-8">
-    <p class="text-sm"><NuxtLink to="/" class="text-brand-700 underline">Back to the workspace</NuxtLink></p>
+    <div>
+      <UButton
+        to="/"
+        icon="i-lucide-arrow-left"
+        class="min-h-11 rounded-sm bg-accent text-on-accent px-4 py-2.5 text-sm font-medium shadow-xs hover:bg-accent-hover active:bg-accent-hover md:min-h-0"
+      >
+        Back
+      </UButton>
+    </div>
     <h1 class="text-xl font-semibold text-highlighted">Profile</h1>
     <RecordingNotice class="text-sm/6 text-muted" />
     <div class="relative size-24">

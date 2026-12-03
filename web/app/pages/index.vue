@@ -1309,7 +1309,7 @@ function initialsOf(name: string): string {
       side="left"
       title="Course menu"
       description="Pick a module, switch view, or manage your account."
-      :ui="{ content: 'w-[85vw] max-w-sm bg-paper', header: 'sr-only', body: 'p-0 sm:p-0' }"
+      :ui="{ content: 'w-[85vw] max-w-sm bg-paper border-r border-ink-300', header: 'sr-only', body: 'p-0 sm:p-0' }"
     >
       <template #body>
         <div class="flex h-full flex-col">
