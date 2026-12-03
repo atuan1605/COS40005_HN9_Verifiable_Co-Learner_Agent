@@ -1,6 +1,7 @@
 <script setup lang="ts">
 // Copies a full id the table shows shortened, and says so for a moment. With text it is a
-// labelled button, whose words turn to "Copied" and are announced.
+// labelled button, whose words turn to "Copied" and are announced. Either way it is 44px tall
+// on a phone.
 const props = defineProps<{ value: string, label: string, text?: string }>()
 const copied = ref(false)
 let timer: ReturnType<typeof setTimeout> | null = null
@@ -23,7 +24,7 @@ onBeforeUnmount(() => { if (timer) clearTimeout(timer) })
   <button
     type="button"
     class="shrink-0"
-    :class="text ? 'admin-button secondary' : 'inline-flex size-6 items-center justify-center rounded-md text-ink-500 transition-colors hover:bg-ink-100 hover:text-ink-800'"
+    :class="text ? 'admin-button secondary' : 'inline-flex size-11 items-center justify-center rounded-md text-ink-500 transition-colors hover:bg-ink-100 hover:text-ink-800 md:size-6'"
     :aria-label="text ? undefined : copied ? `${label} copied` : `Copy ${label}`"
     :title="copied ? 'Copied' : value"
     @click.stop="copy"
