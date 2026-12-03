@@ -27,6 +27,7 @@ export function createSupabaseMistakeAnalysisStore({ url, secretKey }: { url: st
         checked_analysis: run.analysis,
         raw_output: run.rawOutput,
       }).abortSignal(signal)
+      if (result.error?.code === '23505' && result.error.message.includes('evidence_ref')) return 'duplicate'
       if (result.error) throw new Error(result.error.message)
     },
     async checkedChat(studentId, courseId, signal) {

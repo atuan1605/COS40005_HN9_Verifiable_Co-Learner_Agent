@@ -56,7 +56,8 @@ export interface CheckedChatAnalysis {
 
 export interface MistakeAnalysisStore {
   // The adapter appends the run and its accepted mistake records atomically.
-  record: (run: MistakeAnalysisRun, signal: AbortSignal) => Promise<void>
+  // 'duplicate' when the unique key (student, course, source, evidence) already holds a run.
+  record: (run: MistakeAnalysisRun, signal: AbortSignal) => Promise<void | 'duplicate'>
   checkedChat?: (studentId: string, courseId: string, signal: AbortSignal) => Promise<CheckedChatAnalysis[]>
   // The student's Mistake records in the course. Absent when the store has nothing to read.
   mistakeRecords?: (studentId: string, courseId: string, signal: AbortSignal) => Promise<MistakeRecordRow[]>

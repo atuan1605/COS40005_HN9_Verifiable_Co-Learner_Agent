@@ -19,6 +19,9 @@ Attempts to pass an exercise: say_hello, 2 attempts
 Hint rungs used: getting_started: rung 1
 Seconds on materials: getting_started: 240
 
+Weak-spot failures (module, target, time, provenance): getting_started, exercise say_hello, 2026-11-28T09:00:00.000Z, verified; getting_started, question print-text, 2026-11-28T10:15:00.000Z, provisional (a possibility, not a diagnosis)
+Recurring mistakes (module, kind, standing, targets, first seen, last seen): getting_started, syntax, verified, on exercise say_hello, first seen 2026-11-27T08:00:00.000Z, last seen 2026-11-28T09:00:00.000Z; getting_started, concept, provisional (a possibility, not a diagnosis), on question print-text, first seen 2026-11-27T08:30:00.000Z, last seen 2026-11-28T10:15:00.000Z; getting_started, slip, resolved (not a current difficulty), on exercise say_hello and question print-text, first seen 2026-11-20T08:00:00.000Z, last seen 2026-11-21T08:00:00.000Z
+
 Planning brief
 mistake:getting_started:exercise:say_hello: Mistakes on Say hello are still unresolved in Getting started. (module getting_started)
 

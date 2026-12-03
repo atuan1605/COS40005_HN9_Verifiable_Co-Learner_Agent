@@ -32,7 +32,7 @@ export interface LearningContext {
   earlierMessageAnalyses: readonly MistakeAnalysis[]
   // The unresolved failures behind the pattern's weak spots, each tagged verified (a failed
   // Submission or wrong Quiz answer) or provisional (a failed Run or a checked student message).
-  // Optional.
+  // Optional. The propose prompt names each failure's provenance.
   weakSpotFailures?: readonly WeakSpotFailure[]
   // The module's earlier answered quiz questions, in the Teacher's answered-quiz shape, each with
   // its question id. The answer given this turn is not part of it.
@@ -44,7 +44,8 @@ export interface LearningContext {
   // The Planning brief, or null on a turn that writes none.
   planningBrief: PlanningBrief | null
   // Recurring mistakes in the course, from Mistake records. Optional.
-  // Empty when the student has none. Not rendered in the Teacher prompt yet.
+  // Empty when the student has none, or when the read is unavailable. The propose prompt lists them
+  // unless the unavailable marker is set. The render prompt does not.
   recurringMistakes?: readonly RecurringMistake[]
   // Set when the Recurring mistakes read failed or passed its one-second limit. The turn still proceeds.
   recurringMistakesUnavailable?: boolean
