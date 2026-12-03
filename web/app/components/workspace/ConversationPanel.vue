@@ -2,6 +2,7 @@
 import { type ConversationMessage, type Quote, type ReadingSuggestion, type TurnTrace } from '#shared/turn'
 import { bubbleClass, eventClass, metaClass, nameClass, portraitClass, portraitSrc } from '~/workspace/message-style'
 import { dateMessages } from '~/workspace/conversation-dates'
+import { messageBoxEnterKeyHint, messageBoxHeight, messageBoxKeyAction, type Pointer } from '~/workspace/message-box'
 import BusySpinner from '../BusySpinner.vue'
 import ChatMarkdown from './ChatMarkdown.vue'
 
@@ -63,6 +64,36 @@ interface EventRow {
 }
 
 const text = ref('')
+const messageBox = ref<HTMLTextAreaElement | null>(null)
+const pointer = ref<Pointer>('fine')
+const enterKeyHint = computed(() => messageBoxEnterKeyHint(pointer.value))
+
+function fitMessageBox() {
+  const box = messageBox.value
+  if (!box || box.getClientRects().length === 0) return
+  const style = getComputedStyle(box)
+  box.style.height = 'auto'
+  // An empty box is sized to its placeholder, so the whole Approach prompt shows.
+  const empty = box.value === ''
+  if (empty) box.value = box.placeholder
+  const scrollHeight = box.scrollHeight
+  if (empty) box.value = ''
+  const { height, scrolls } = messageBoxHeight({
+    scrollHeight,
+    lineHeight: Number.parseFloat(style.lineHeight) || 24,
+    paddingY: (Number.parseFloat(style.paddingTop) || 0) + (Number.parseFloat(style.paddingBottom) || 0),
+  })
+  box.style.height = `${height}px`
+  box.style.overflowY = scrolls ? 'auto' : 'hidden'
+}
+
+function onMessageKeydown(event: KeyboardEvent) {
+  if (messageBoxKeyAction(event, pointer.value) !== 'send') return
+  event.preventDefault()
+  submit()
+}
+
+watch([text, () => props.askingApproach], () => nextTick(fitMessageBox))
 const quote = ref<Quote | null>(null)
 watch(() => props.incomingQuote, (value) => {
   quote.value = value ?? null
@@ -161,6 +192,10 @@ watch(() => [rows.value.length, props.streamingTeacher, props.sending] as const,
 })
 
 onMounted(() => {
+  pointer.value = window.matchMedia('(pointer: coarse)').matches ? 'coarse' : 'fine'
+  fitMessageBox()
+  window.addEventListener('resize', fitMessageBox)
+
   mounted.value = true
   const element = scroller.value
   if (!element) return
@@ -168,6 +203,7 @@ onMounted(() => {
   revealObserver = new IntersectionObserver((entries) => {
     const visible = entries.some(entry => entry.isIntersecting)
     if (visible && wasHidden) {
+      fitMessageBox()
       scrollToNewest()
       nextTick(scrollToNewest)
     }
@@ -177,6 +213,7 @@ onMounted(() => {
 })
 
 onBeforeUnmount(() => {
+  window.removeEventListener('resize', fitMessageBox)
   revealObserver?.disconnect()
   revealObserver = null
 })
@@ -390,11 +427,11 @@ watch(() => props.sending, (sending) => {
       class="shrink-0 border-t border-ink-200 bg-paper p-3 md:px-4"
       @submit.prevent="submit"
     >
-      <div class="flex items-stretch gap-2">
-        <div class="flex min-w-0 flex-1 items-center gap-1.5 rounded-md border border-ink-200 bg-paper pl-2 focus-within:border-brand-500 focus-within:ring-1 focus-within:ring-brand-500">
+      <div class="flex items-end gap-2">
+        <div class="flex min-w-0 flex-1 items-start gap-1.5 rounded-md border border-ink-200 bg-paper pl-2 focus-within:border-brand-500 focus-within:ring-1 focus-within:ring-brand-500">
           <span
             v-if="quote"
-            class="inline-flex max-w-[40%] shrink-0 items-center gap-0.5 rounded-full bg-ink-200 py-0.5 pr-0.5 pl-2 text-xs leading-4 text-ink-800"
+            class="mt-2 inline-flex max-w-[40%] shrink-0 items-center gap-0.5 rounded-full md:mt-1 bg-ink-200 py-0.5 pr-0.5 pl-2 text-xs leading-4 text-ink-800"
           >
             <span class="truncate">{{ quote.text }}</span>
             <button
@@ -409,21 +446,25 @@ watch(() => props.sending, (sending) => {
           </span>
           <label class="min-w-0 flex-1">
             <span class="sr-only">Message</span>
-            <input
+            <textarea
+              ref="messageBox"
               data-composer-input
               v-model="text"
               name="message"
+              rows="1"
+              :enterkeyhint="enterKeyHint"
               :placeholder="askingApproach ? 'Write your approach in your own words, before you code' : 'Message the Teacher'"
               autocomplete="off"
               :disabled="sending"
-              class="h-11 w-full bg-transparent pr-3 pl-1 text-base text-ink-800 outline-none placeholder:text-ink-500 disabled:opacity-60 md:h-9 md:text-sm"
-              @input="emit('active')"
-            >
+              class="block w-full resize-none overflow-y-hidden bg-transparent py-2.5 pr-3 pl-1 text-base leading-6 text-ink-800 outline-none placeholder:text-ink-500 disabled:opacity-60 md:py-1.5 md:text-sm md:leading-6"
+              @input="emit('active'); fitMessageBox()"
+              @keydown="onMessageKeydown"
+            />
           </label>
         </div>
         <button
           type="submit"
-          class="min-h-11 min-w-11 shrink-0 rounded-md bg-accent px-4 text-sm font-medium text-on-accent shadow-xs hover:bg-accent-hover disabled:bg-accent disabled:text-on-accent disabled:opacity-100 md:min-h-0 md:min-w-0"
+          class="min-h-11 min-w-11 shrink-0 rounded-md bg-accent px-4 text-sm font-medium text-on-accent shadow-xs hover:bg-accent-hover disabled:bg-accent disabled:text-on-accent disabled:opacity-100 md:h-9 md:min-h-0 md:min-w-0"
           :disabled="sending || text.trim().length === 0"
           :aria-busy="sending"
         >
