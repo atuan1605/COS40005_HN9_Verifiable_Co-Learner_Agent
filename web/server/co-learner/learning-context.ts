@@ -1,12 +1,18 @@
+import { errorKinds, type ErrorKind } from '../../shared/error-kind'
 import type { MistakeAnalysis } from '../../shared/mistake-analysis'
+import type { MistakeTarget } from '../../shared/learning-pattern'
 import type { AnsweredQuizResult } from '../agents'
+import { callWithin } from '../bounded-call'
 import type { Course, StudyModule } from '../course'
-import { learningPattern as patternOf, weakSpotFailures as failuresOf, type LearningPattern, type WeakSpotFailure } from '../learning-pattern'
+import { learningPattern as patternOf, weakSpotFailures as failuresOf, type LearningPattern, type LearningPatternRecords, type WeakSpotFailure } from '../learning-pattern'
 import { gatherLearningRecords, type LearningPatternSources } from '../learning-pattern/gather'
-import { readCheckedChat } from '../storage/mistake-analysis-store'
+import { readCheckedChat, type MistakeAnalysisStore, type MistakeRecordRow } from '../storage/mistake-analysis-store'
 import type { QuizAnswerRow } from '../storage/quiz-answer-store'
 import type { PlanningBrief } from './planning-brief'
 import type { CoLearnerScope } from './scope'
+
+// How long the Recurring mistakes read may take before the turn goes on without them.
+const recurringMistakesReadMs = 1_000
 
 // The contract version the Teacher's side reads. Adding an optional field keeps it; removing,
 // renaming or changing a field's meaning bumps it and needs an adapter.
@@ -33,9 +39,29 @@ export interface LearningContext {
   analysisUnavailable: boolean
   // The Planning brief, or null on a turn that writes none.
   planningBrief: PlanningBrief | null
+  // Recurring mistakes in the course, from Mistake records. Optional, so the contract stays at version 1.
+  // Empty when the student has none. Not rendered in the Teacher prompt yet.
+  recurringMistakes?: readonly RecurringMistake[]
+  // Set when the Recurring mistakes read failed or passed its one-second limit. The turn still proceeds.
+  recurringMistakesUnavailable?: boolean
 }
 
 export type EarlierQuizAnswer = AnsweredQuizResult & { questionId: string }
+
+// Fixed-rule standing of one Recurring mistake. A model never sets it.
+export type RecurringMistakeStanding = 'verified' | 'provisional' | 'resolved'
+
+// One kind of Mistake record seen at least twice in one module.
+export interface RecurringMistake {
+  moduleId: string
+  kind: ErrorKind
+  targets: readonly MistakeTarget[]
+  // Ids of the Mistake records, oldest by the time the student made them.
+  recordRefs: readonly string[]
+  firstSeen: string
+  lastSeen: string
+  standing: RecurringMistakeStanding
+}
 
 export interface LearningContextInput {
   course: Pick<Course, 'id' | 'modules' | 'studyModules'>
@@ -54,13 +80,16 @@ export interface LearningContextInput {
 
 // The Learning context for a turn. A failed read of the learning pattern or the quiz answers fails
 // the turn; an empty pattern is never substituted. The earlier message analyses fall back to none
-// after their one-second read limit.
+// after their one-second read limit. A failed or slow Recurring-mistakes read falls back to none
+// with an unavailable marker and does not fail the turn.
 export async function learningContext(scope: CoLearnerScope, input: LearningContextInput): Promise<LearningContext> {
   const checkedChat = readCheckedChat(input.sources.analysisRuns, scope.studentId, scope.courseId)
-  const [records, chats, quizRows] = await Promise.all([
+  const mistakeRead = readMistakeRecords(input.sources.analysisRuns, scope.studentId, scope.courseId)
+  const [records, chats, quizRows, mistakes] = await Promise.all([
     gatherLearningRecords(input.sources, scope.studentId, input.course, checkedChat),
     checkedChat,
     quizRowsFor(scope, input.sources),
+    mistakeRead,
   ])
   const module = input.course.studyModules.find(item => item.id === scope.moduleId)
   return {
@@ -72,7 +101,154 @@ export async function learningContext(scope: CoLearnerScope, input: LearningCont
     mistakeAnalysis: input.mistakeAnalysis ?? null,
     analysisUnavailable: input.analysisUnavailable ?? false,
     planningBrief: input.planningBrief ?? null,
+    recurringMistakes: mistakes.unavailable ? [] : recurringMistakesOf(records, mistakes.records),
+    recurringMistakesUnavailable: mistakes.unavailable,
   }
+}
+
+// A store with no Mistake-record read contributes none. A failed or slow read is unavailable, and
+// never fails the turn: the learning-pattern read above is what rejects.
+async function readMistakeRecords(
+  store: MistakeAnalysisStore | undefined,
+  studentId: string,
+  courseId: string,
+): Promise<{ records: MistakeRecordRow[], unavailable: boolean }> {
+  if (!store?.mistakeRecords) return { records: [], unavailable: false }
+  const read = store.mistakeRecords
+  // An abort means the deadline already won. Settling that rejection keeps it from going unhandled.
+  const result = await callWithin(recurringMistakesReadMs, signal => read(studentId, courseId, signal).catch((error: unknown) => {
+    if (signal.aborted) return []
+    throw error
+  }))
+  if (result.status !== 'ok') return { records: [], unavailable: true }
+  return {
+    records: result.value.filter(record => record.studentId === studentId && record.courseId === courseId),
+    unavailable: false,
+  }
+}
+
+// Two or more Mistake records with the same module and kind are one Recurring mistake. One is none.
+// A later pass or right answer is read from the same records as the learning pattern, so the two
+// cannot disagree about what has since been passed.
+function recurringMistakesOf(patternRecords: LearningPatternRecords, records: readonly MistakeRecordRow[]): RecurringMistake[] {
+  const passes = laterPasses(patternRecords)
+  const groups = new Map<string, MistakeRecordRow[]>()
+  for (const record of records) {
+    if (!targetOf(record)) continue
+    const key = `${record.moduleId}\u0000${record.errorKind}`
+    const group = groups.get(key)
+    if (group) group.push(record)
+    else groups.set(key, [record])
+  }
+  return [...groups]
+    .filter(([, group]) => group.length >= 2)
+    .map(([, group]) => recurringMistake(group, passes, patternRecords))
+    .sort((left, right) => left.moduleId.localeCompare(right.moduleId) || errorKinds.indexOf(left.kind) - errorKinds.indexOf(right.kind))
+}
+
+function recurringMistake(
+  records: readonly MistakeRecordRow[],
+  passes: readonly Pass[],
+  patternRecords: LearningPatternRecords,
+): RecurringMistake {
+  const ordered = [...records].sort((left, right) =>
+    timeValue(seenTime(left, patternRecords)) - timeValue(seenTime(right, patternRecords)) || left.id.localeCompare(right.id))
+  const targets: MistakeTarget[] = []
+  for (const record of ordered) {
+    const target = targetOf(record)
+    if (target && !targets.some(item => item.kind === target.kind && item.id === target.id)) targets.push(target)
+  }
+  const first = ordered[0]!
+  const last = ordered[ordered.length - 1]!
+  return {
+    moduleId: first.moduleId,
+    kind: first.errorKind,
+    targets,
+    recordRefs: ordered.map(record => record.id),
+    firstSeen: seenTime(first, patternRecords),
+    lastSeen: seenTime(last, patternRecords),
+    standing: standingOf(ordered, targets, passes, patternRecords),
+  }
+}
+
+// When the student made the mistake: the Submission, the message, or the activity event. The row's
+// own clock is the insert, which for a chat record is after the reply, so a pass in between would
+// otherwise look earlier than a mistake the student had already made.
+function seenTime(record: MistakeRecordRow, patternRecords: LearningPatternRecords): string {
+  if (record.source === 'submission') {
+    const submission = patternRecords.submissions.find(item => item.id === record.evidenceRef)
+    if (submission) return submission.time
+  }
+  if (record.source === 'student_message') {
+    const message = patternRecords.chatMistakes?.find(item => item.evidenceRef === record.evidenceRef)
+    if (message) return message.time
+  }
+  if (record.source === 'run' || record.source === 'quiz_answer') {
+    const eventType = record.source === 'run' ? 'run_finished' : 'quiz_answered'
+    const event = patternRecords.activity.find(item => item.type === eventType && item.payload.eventId === record.evidenceRef)
+    if (event) return event.time
+  }
+  return record.recordedAt
+}
+
+interface Pass {
+  moduleId: string
+  target: MistakeTarget
+  time: string
+}
+
+// A passing Submission clears an exercise. A right Quiz answer, including a later practice answer,
+// clears a question. A finished Run clears neither.
+function laterPasses(records: LearningPatternRecords): Pass[] {
+  const passes: Pass[] = []
+  for (const submission of records.submissions) {
+    if (submission.outcome === 'passed') {
+      passes.push({ moduleId: submission.moduleId, target: { kind: 'exercise', id: submission.exerciseId }, time: submission.time })
+    }
+  }
+  for (const answer of records.quizAnswers) {
+    if (answer.correct) passes.push({ moduleId: answer.moduleId, target: { kind: 'question', id: answer.questionId }, time: answer.time })
+    if (answer.retry?.correct) passes.push({ moduleId: answer.moduleId, target: { kind: 'question', id: answer.questionId }, time: answer.retry.time })
+  }
+  for (const event of records.activity) {
+    if (event.type !== 'quiz_answered' || event.payload.correct !== true) continue
+    const moduleId = typeof event.payload.moduleId === 'string' ? event.payload.moduleId : event.moduleId
+    const questionId = typeof event.payload.questionId === 'string' ? event.payload.questionId : null
+    if (!moduleId || !questionId) continue
+    passes.push({ moduleId, target: { kind: 'question', id: questionId }, time: event.time })
+  }
+  return passes
+}
+
+function standingOf(
+  records: readonly MistakeRecordRow[],
+  targets: readonly MistakeTarget[],
+  passes: readonly Pass[],
+  patternRecords: LearningPatternRecords,
+): RecurringMistakeStanding {
+  const moduleId = records[0]?.moduleId
+  const resolved = targets.length > 0 && targets.every((target) => {
+    const latest = Math.max(...records.filter(record => sameTarget(record, target)).map(record => timeValue(seenTime(record, patternRecords))))
+    return passes.some(pass => pass.moduleId === moduleId && pass.target.kind === target.kind && pass.target.id === target.id && timeValue(pass.time) > latest)
+  })
+  if (resolved) return 'resolved'
+  return records.some(record => record.source === 'submission' || record.source === 'quiz_answer') ? 'verified' : 'provisional'
+}
+
+function sameTarget(record: MistakeRecordRow, target: MistakeTarget): boolean {
+  const own = targetOf(record)
+  return own?.kind === target.kind && own.id === target.id
+}
+
+function targetOf(record: MistakeRecordRow): MistakeTarget | null {
+  if (record.questionId) return { kind: 'question', id: record.questionId }
+  if (record.exerciseId) return { kind: 'exercise', id: record.exerciseId }
+  return null
+}
+
+function timeValue(time: string): number {
+  const parsed = Date.parse(time)
+  return Number.isNaN(parsed) ? 0 : parsed
 }
 
 async function quizRowsFor(scope: CoLearnerScope, sources: LearningPatternSources): Promise<readonly QuizAnswerRow[]> {

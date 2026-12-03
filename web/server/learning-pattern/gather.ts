@@ -74,11 +74,17 @@ async function quizAnswersInCourse(
   studentId: string,
   course: Pick<Course, 'studyModules'>,
   quizStore: QuizAnswerStore | undefined,
-): Promise<{ time: string, moduleId: string, questionId: string, correct: boolean }[]> {
+): Promise<LearningPatternRecords['quizAnswers'][number][]> {
   if (!quizStore) return []
   const answers = await Promise.all(course.studyModules.map(async (module) => {
     const rows = await quizStore.forStudentModule(studentId, module.id)
-    return rows.map(row => ({ time: row.time, moduleId: module.id, questionId: row.questionId, correct: row.correct }))
+    return rows.map(row => ({
+      time: row.time,
+      moduleId: module.id,
+      questionId: row.questionId,
+      correct: row.correct,
+      ...(row.retry ? { retry: { time: row.retry.time, correct: row.retry.correct } } : {}),
+    }))
   }))
   return answers.flat()
 }
