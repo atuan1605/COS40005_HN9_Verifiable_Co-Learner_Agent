@@ -28,7 +28,7 @@ flowchart LR
     course["<b>course</b><br/>Modules, study content, roadmap"]:::comp
     studentModel["<b>student-model</b><br/>Evidence ledger, mastery"]:::comp
     agents["<b>agents</b><br/>Teacher, moves and prompts"]:::comp
-    coLearner["<b>co-learner</b><br/>Mistake analysis and<br/>Planning brief"]:::comp
+    coLearner["<b>co-learner</b><br/>Learning context,<br/>Mistake analysis,<br/>Planning brief"]:::comp
     agentTools["<b>agent-tools</b><br/>get_student_mastery, tool trace"]:::comp
     lm["<b>language-model</b><br/>Real model, choice"]:::comp
     storage["<b>storage</b><br/>Store interfaces and<br/>Supabase versions"]:::comp
@@ -83,8 +83,10 @@ flowchart LR
   turn -->|"createMemoryCourseStore"| storage
   storage -->|"courseFromSpec"| course
   turn -->|"moveKey, roleTable,<br/>submissionCheckForResult"| agents
-  turn -->|"planningBrief, planningBriefMove"| coLearner
+  turn -->|"learningContext, planningBrief,<br/>planningBriefMove"| coLearner
   agents -->|"createConfiguredCoLearner,<br/>analysisRequest"| coLearner
+  coLearner -->|"gatherLearningPattern"| pattern
+  coLearner -->|"readCheckedChat"| storage
   coLearner -->|"checkMistakeAnalysis"| shield
   coLearner -->|"submissionCheckForResult,<br/>asData, dataRule"| agents
   shield -->|"briefPassageIds"| coLearner
@@ -154,7 +156,7 @@ flowchart LR
 | verify-shield | agents, learning-plan | `Move`, `RoleTable`; `PlanStep` |
 | course | shared, verify-shield, student-model | `RoadmapModule`; `CourseScope`; `CourseStanding` |
 | agents | shared, language-model, storage, learning-pattern, co-learner | `PracticeTestResult`, `RunOutput`, `ModuleMaterials` (in `contexts.ts`); `LanguageModel`, `ModelSettings`; `ModelSettingsStore`; `LearningPattern`; `PlanningBrief` (in `contexts.ts`) |
-| co-learner | agents, course, language-model, storage, verify-shield, shared | `submissionCheckForResult`, `asData`, `dataRule` (through `index.ts`); `QuizQuestion`; `ModelTokenUsage`, `StructuredModelResult`; `SubmissionStore`, `MistakeAnalysisStore`, `MistakeAnalysisRun`; `DiagnosticActivity`, `DiagnosticMessage`, `MistakeAnalysisVerdict`; `MistakeAnalysis`, the analysis schemas, `ReadingSuggestion` |
+| co-learner | agents, course, language-model, learning-pattern, storage, verify-shield, shared | `submissionCheckForResult`, `asData`, `dataRule`, `AnsweredQuizResult` (through `index.ts`); `Course`, `QuizQuestion`, `StudyModule`; `ModelTokenUsage`, `StructuredModelResult`; `LearningPattern`; `QuizAnswerRow`, `SubmissionStore`, `MistakeAnalysisStore`, `MistakeAnalysisRun`; `DiagnosticActivity`, `DiagnosticMessage`, `MistakeAnalysisVerdict`; `MistakeAnalysis`, the analysis schemas, `ReadingSuggestion` |
 | storage | verify-shield, student-model, language-model, activity recorder, learning-pattern, learning-plan, co-learner | `VerifyShieldStore`; `EvidenceStore`, `EvidenceRow`, `TimedObservation`; `ModelSettings`, `ModelSettingsStore`; `ActivityRecorder`; `LearningPattern`; `LearningPlan`, `PlanStep`, `PlanStepKind`; `PlanningBrief` (in the decision log) |
 | learning-plan | shared | `LearningPlanView`, `LearningPlanStepView` |
 | study-suggestion | activity recorder, course, shared | `ActivityRow`; `Course`; `StudySuggestionAction`, `StudySuggestionView` |

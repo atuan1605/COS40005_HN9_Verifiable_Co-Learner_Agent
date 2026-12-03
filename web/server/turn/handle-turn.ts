@@ -6,7 +6,7 @@ import type { PassageSearch } from '../passage-search'
 import { checkReadingSuggestion, readingSuggestionRuleId } from '../verify-shield'
 import type { ReadingSuggestion, RetrievalRecord } from '../../shared/turn'
 import { moveKey, roleTable, submissionCheckForResult, type Agents, type AnsweredQuizResult, type Move, type ReadingPassage, type SubmissionCheck, type TeacherContext } from '../agents'
-import { planningBrief, planningBriefMove, type ActivityAnalysis, type BriefModule, type ChatAnalysis, type CoLearner, type PlanningBrief } from '../co-learner'
+import { learningContext, planningBrief, planningBriefMove, type ActivityAnalysis, type BriefModule, type ChatAnalysis, type CoLearner, type PlanningBrief } from '../co-learner'
 import { canonicalModuleId, defaultCourseId, presentedRoadmap, redirectText, roadmapForStanding, studyModule, type Course, type Exercise, type StudyModule } from '../course'
 import { createMemoryCourseStore, type CourseStore } from '../storage/course-store'
 import type { ConversationStore, ResumePoint, StoredMessage } from '../storage/conversation-store'
@@ -40,7 +40,7 @@ import type { LearningPattern, MistakeTarget } from '../learning-pattern'
 import { weakSpotFor } from '../learning-pattern'
 import { chooseStudyStep, studySuggestionKey, visibleStudySuggestion, type StudyStep } from '../study-suggestion'
 import type { StudySuggestionStore } from '../storage/study-suggestion-store'
-import { readCheckedChat, type CheckedChatAnalysis, type MistakeAnalysisStore } from '../storage/mistake-analysis-store'
+import type { CheckedChatAnalysis, MistakeAnalysisStore } from '../storage/mistake-analysis-store'
 import type { TeacherRun, TeacherRunStore } from '../storage/teacher-run-log'
 import type { TeacherRunOutcome } from '../../shared/teacher-run-log'
 import { chatWork, recordDiagnosticActivity } from './mistake-analysis'
@@ -1774,21 +1774,20 @@ async function teacherContext(
   seen: SeenWork,
   options?: TurnOptions,
 ): Promise<TeacherContext> {
-  const chatSnapshot = readCheckedChat(options?.analysisRuns, studentId, placement.course.id)
-  const [messages, quizAnswers, pattern, checkedChat] = await Promise.all([
+  const [messages, learning] = await Promise.all([
     store.messages(studentId, placement.module.id),
-    quizStore.forStudentModule(studentId, placement.module.id),
-    learningPatternFor(studentId, placement, options, chatSnapshot),
-    chatSnapshot,
+    learningContext(
+      { studentId, courseId: placement.course.id, moduleId: placement.module.id, exercise: placement.exercise },
+      {
+        course: placement.course,
+        sources: { ...options, quizAnswers: quizStore },
+        excludeMessageId: seen.chatAnalysis?.message.id,
+        excludeQuizQuestionId: seen.quizAnswer?.questionId,
+      },
+    ),
   ])
-  const earlierMessageAnalyses = checkedChat
-    .filter(record => record.moduleId === placement.module.id && record.exerciseId === placement.exercise.id
-      && record.evidenceRef !== seen.chatAnalysis?.message.id)
-    .sort((left, right) => Date.parse(right.checkedAt) - Date.parse(left.checkedAt) || right.checkedAt.localeCompare(left.checkedAt))
-    .slice(0, 3)
-    .map(record => record.analysis)
   return {
-    ...(earlierMessageAnalyses.length ? { earlierMessageAnalyses } : {}),
+    ...(learning.earlierMessageAnalyses.length ? { earlierMessageAnalyses: learning.earlierMessageAnalyses } : {}),
     moduleId: placement.module.id,
     exercises: placement.module.exercises.map(exercise => ({ id: exercise.id, title: exercise.title })),
     quiz: placement.module.quiz.map(question => ({ id: question.id, prompt: question.prompt })),
@@ -1811,10 +1810,10 @@ async function teacherContext(
     })),
     // Mastery stays out: the Teacher looks it up with get_student_mastery.
     roadmap: roadmapForStanding(placement.course, standing).map(({ mastery: _mastery, ...module }) => module),
-    answeredQuiz: answeredQuiz(placement.module, quizAnswers, seen.quizAnswer),
-    learningPattern: pattern,
+    answeredQuiz: answeredQuiz(placement.module, learning.earlierQuizAnswers, seen.quizAnswer),
+    learningPattern: learning.learningPattern,
     planningBrief: null,
-    plan: planContext(placement.module, await planStateFor(studentId, placement, quizStore, options, pattern)),
+    plan: planContext(placement.module, await planStateFor(studentId, placement, quizStore, options, learning.learningPattern)),
     // Told even after the student has dismissed the dialog, for as long as the rules choose it.
     studySuggestion: await studyStepFor(studentId, placement, standing, options)
       .then(step => step ? { sentence: step.sentence, moduleId: step.moduleId } : null),
@@ -1845,26 +1844,32 @@ function planContext(module: StudyModule, state: PlanState | null): TeacherConte
   }
 }
 
-// The answered quiz questions, in the module's quiz order. An unanswered
-// question yields nothing, so its correct choice never leaves the server.
+// The answered quiz questions, in the module's quiz order. The Learning context
+// supplies the earlier answers; the answer given this turn joins on the Teacher's
+// side. An unanswered question yields nothing, so its correct choice never leaves
+// the server.
 function answeredQuiz(
   module: StudyModule,
-  quizAnswers: readonly QuizAnswerRow[],
+  earlier: readonly AnsweredQuizResult[],
   current: SeenWork['quizAnswer'] = null,
 ): AnsweredQuizResult[] {
+  if (!current) return [...earlier]
+  const answered = module.quiz.find(question => question.id === current.questionId)
+  if (!answered) return [...earlier]
   return module.quiz.flatMap((question) => {
-    const currentAnswer = current?.questionId === question.id ? current : null
-    const row = currentAnswer ?? quizAnswers.find(answer => answer.questionId === question.id)
-    if (!row) return []
-    return [{
-      prompt: question.prompt,
-      choice: row.choice,
-      ...(currentAnswer ? { chosenAnswer: question.choices[row.choice] } : {}),
-      correctIndex: question.correctIndex,
-      correct: row.correct,
-      explanation: question.explanation,
-      feedback: question.choiceFeedback?.[row.choice as 0 | 1 | 2 | 3] ?? null,
-    }]
+    if (question.id === answered.id) {
+      return [{
+        prompt: question.prompt,
+        choice: current.choice,
+        chosenAnswer: question.choices[current.choice],
+        correctIndex: question.correctIndex,
+        correct: current.correct,
+        explanation: question.explanation,
+        feedback: question.choiceFeedback?.[current.choice as 0 | 1 | 2 | 3] ?? null,
+      }]
+    }
+    const earlierAnswer = earlier.find(result => result.prompt === question.prompt)
+    return earlierAnswer ? [earlierAnswer] : []
   })
 }
 

@@ -1,15 +1,18 @@
 import { describe, expect, it, vi } from 'vitest'
-import { pythonCourseSpec } from '../server/course'
+import { pythonCourse, pythonCourseSpec } from '../server/course'
 import {
   createCoLearner,
+  learningContext,
   planningBrief,
   type AnalysisModel,
   type AnalysisRequest,
   type CoLearnerScope,
   type EvidenceAnalysis,
+  type PlanningBrief,
   type PlanningBriefInput,
 } from '../server/co-learner'
-import type { MistakeAnalysisRun } from '../server/storage/mistake-analysis-store'
+import type { CheckedChatAnalysis, MistakeAnalysisRun, MistakeAnalysisStore } from '../server/storage/mistake-analysis-store'
+import { createMemoryQuizAnswerStore } from '../server/storage/quiz-answer-store'
 import { createMemorySubmissionStore, type SubmissionStore } from '../server/storage/submission-store'
 
 const studentId = '6f1b0c1e-1111-4111-8111-111111111111'
@@ -179,5 +182,139 @@ describe('Co-learner component', () => {
       `quiz:${moduleId}:question:${question.id}`,
     ])
     expect(brief.records).toEqual([`exercise:${exercise.id}`, `question:${question.id}`])
+  })
+})
+
+function checkedChat(evidenceRef: string, checkedAt: string, recordModuleId = moduleId, recordExerciseId = exercise.id): CheckedChatAnalysis {
+  return {
+    evidenceRef,
+    moduleId: recordModuleId,
+    exerciseId: recordExerciseId,
+    time: checkedAt,
+    checkedAt,
+    analysis: {
+      mistakes: [{ evidenceRef, errorKind: 'logic', observation, confidence: 'high' }],
+      pattern: 'new',
+      suggestedFocus: 'concept',
+    },
+  }
+}
+
+function analysisRunsWith(chats: readonly CheckedChatAnalysis[]): MistakeAnalysisStore {
+  return { record: vi.fn(async () => {}), checkedChat: vi.fn(async () => chats) }
+}
+
+function briefFor(): PlanningBrief {
+  return planningBrief(scope, {
+    modules: [{ id: moduleId, name: 'Hello Python', exercises: [{ id: exercise.id, title: exercise.title }], quiz: [{ id: question.id, prompt: question.prompt }] }],
+    weakSpots: [{ moduleId, targets: [{ kind: 'exercise', id: exercise.id }] }],
+    quizAnswers: [],
+    masteries: [],
+    masteryThreshold: 0.95,
+    approaches: [],
+  })
+}
+
+describe('Co-learner Learning context', () => {
+  it('builds the version 1 context from the student\'s records', async () => {
+    const submissions = createMemorySubmissionStore()
+    await storedSubmission(submissions)
+    await storedSubmission(submissions)
+    const quizAnswers = createMemoryQuizAnswerStore()
+    await quizAnswers.record({ studentId, moduleId, questionId: question.id, choice: 0, correct: false })
+    const chats = [
+      checkedChat('message-1', '2026-12-01T10:00:00.000Z'),
+      checkedChat('message-2', '2026-12-02T10:00:00.000Z'),
+      checkedChat('message-elsewhere', '2026-12-03T10:00:00.000Z', moduleId, 'join_words'),
+    ]
+    const analysis = { mistakes: [{ evidenceRef: 'this-turn', errorKind: 'logic' as const, observation, confidence: 'high' as const }], pattern: 'new' as const, suggestedFocus: 'concept' as const }
+    const brief = briefFor()
+
+    const context = await setup().coLearner.learningContext(scope, {
+      course: pythonCourse,
+      sources: { submissions, quizAnswers, analysisRuns: analysisRunsWith(chats) },
+      mistakeAnalysis: analysis,
+      planningBrief: brief,
+    })
+
+    expect(context.contractVersion).toBe(1)
+    expect(context.learningPattern.weakSpots).toContainEqual(expect.objectContaining({ moduleId }))
+    expect(context.earlierMessageAnalyses).toEqual([chats[1]!.analysis, chats[0]!.analysis])
+    expect(context.earlierQuizAnswers).toEqual([{
+      prompt: question.prompt,
+      choice: 0,
+      correctIndex: question.correctIndex,
+      correct: false,
+      explanation: question.explanation,
+      feedback: question.choiceFeedback?.[0] ?? null,
+    }])
+    expect(context.mistakeAnalysis).toBe(analysis)
+    expect(context.analysisUnavailable).toBe(false)
+    expect(context.planningBrief).toBe(brief)
+  })
+
+  it('keeps other students\' and other courses\' records out of the context', async () => {
+    const quizAnswers = createMemoryQuizAnswerStore()
+    await quizAnswers.record({ studentId: 'other-student', moduleId, questionId: question.id, choice: 0, correct: false })
+    const checkedChatStore = vi.fn(async (ownerId: string, ownerCourseId: string) =>
+      ownerId === 'other-student' || ownerCourseId === 'other_course'
+        ? [checkedChat('message-1', '2026-12-01T10:00:00.000Z')]
+        : [])
+    const analysisRuns: MistakeAnalysisStore = { record: vi.fn(async () => {}), checkedChat: checkedChatStore }
+
+    const context = await learningContext(scope, { course: pythonCourse, sources: { quizAnswers, analysisRuns } })
+
+    expect(context.earlierMessageAnalyses).toEqual([])
+    expect(context.earlierQuizAnswers).toEqual([])
+    expect(context.learningPattern.weakSpots).toEqual([])
+    expect(checkedChatStore).toHaveBeenCalledWith(studentId, courseId, expect.any(AbortSignal))
+  })
+
+  it('leaves the answer given this turn out of the earlier quiz answers', async () => {
+    const quizAnswers = createMemoryQuizAnswerStore()
+    await quizAnswers.record({ studentId, moduleId, questionId: question.id, choice: 0, correct: false })
+    await quizAnswers.record({ studentId, moduleId, questionId: content.quiz[1].id, choice: 1, correct: true })
+
+    const context = await learningContext(scope, {
+      course: pythonCourse,
+      sources: { quizAnswers },
+      excludeQuizQuestionId: question.id,
+    })
+
+    expect(context.earlierQuizAnswers.map(answer => answer.prompt)).toEqual([content.quiz[1].prompt])
+  })
+
+  it('leaves the message analysed this turn out of the earlier analyses', async () => {
+    const chats = [
+      checkedChat('message-1', '2026-12-01T10:00:00.000Z'),
+      checkedChat('message-2', '2026-12-02T10:00:00.000Z'),
+    ]
+
+    const context = await learningContext(scope, {
+      course: pythonCourse,
+      sources: { analysisRuns: analysisRunsWith(chats) },
+      excludeMessageId: 'message-1',
+    })
+
+    expect(context.earlierMessageAnalyses).toEqual([chats[1]!.analysis])
+  })
+
+  it('yields no earlier analyses when the checked-chat read runs past its limit', async () => {
+    vi.useFakeTimers()
+    try {
+      const analysisRuns: MistakeAnalysisStore = {
+        record: vi.fn(async () => {}),
+        checkedChat: vi.fn((_ownerId: string, _courseId: string, signal: AbortSignal) => new Promise<never>((_, reject) => {
+          signal.addEventListener('abort', () => reject(new Error('aborted')))
+        })),
+      }
+      const pending = learningContext(scope, { course: pythonCourse, sources: { analysisRuns } })
+      await vi.advanceTimersByTimeAsync(1_000)
+
+      expect((await pending).earlierMessageAnalyses).toEqual([])
+    }
+    finally {
+      vi.useRealTimers()
+    }
   })
 })

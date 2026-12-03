@@ -2,10 +2,10 @@
 
 > [C4 index](../../README.md) / Level 3: Components / Turn and admin server
 
-`web/server/co-learner/`, the Co-learner. It turns this turn's evidence into a checked Mistake analysis, checks a
-chat message in the background after the reply, and builds the Planning brief. Everything outside the folder goes
-through `index.ts`, so both analyses can be driven with no Teacher and no turn handler. Part of
-[server/00-overview.md](00-overview.md).
+`web/server/co-learner/`, the Co-learner. It builds the Learning context for a turn, turns this turn's evidence into
+a checked Mistake analysis, checks a chat message in the background after the reply, and builds the Planning brief.
+Everything outside the folder goes through `index.ts`, so each operation can be driven with no Teacher and no turn
+handler. Part of [server/00-overview.md](00-overview.md).
 
 Legend: solid = runtime import, dashed = type-only import. Blue = this component, grey = other components.
 
@@ -23,6 +23,10 @@ flowchart LR
   agentsIndex["<b>agents/index.ts</b>"]:::near
   submissionStore["<b>storage/submission-store.ts</b>"]:::near
   runStore["<b>storage/mistake-analysis-store.ts</b>"]:::near
+  quizStore["<b>storage/quiz-answer-store.ts</b>"]:::near
+  gather["<b>learning-pattern/gather.ts</b>"]:::near
+  pattern["<b>learning-pattern/index.ts</b>"]:::near
+  course["<b>course/index.ts</b>"]:::near
   lm["<b>language-model/index.ts</b>"]:::near
 
   subgraph coLearner["co-learner"]
@@ -32,17 +36,26 @@ flowchart LR
     analyse["<b>analyse.ts</b><br/>prepare, bounded model call,<br/>check, run log, decision"]:::comp
     request["<b>analysis-request.ts</b><br/>CoLearnerContext, AnalysisModel,<br/>analysisRequest"]:::comp
     brief["<b>planning-brief.ts</b><br/>Planning brief: findings<br/>and the records they rest on"]:::comp
+    learning["<b>learning-context.ts</b><br/>Learning context:<br/>v1 fields from the records"]:::comp
     scope["<b>scope.ts</b><br/>CoLearnerScope"]:::comp
   end
 
-  handleTurn -->|"planningBrief, planningBriefMove"| index
+  handleTurn -->|"learningContext, planningBrief,<br/>planningBriefMove"| index
   configured -->|"createCoLearner, analysisRequest"| index
   index --> learner
   index --> analyse
   index --> request
   index --> brief
+  index --> learning
   index -.-> scope
   learner --> analyse
+  learning -->|"gatherLearningPattern"| gather
+  learning -->|"readCheckedChat"| runStore
+  learning -.->|"type: AnsweredQuizResult"| agentsIndex
+  learning -.->|"type: QuizAnswerRow"| quizStore
+  learning -.->|"types: Course, StudyModule"| course
+  learning -.->|"type: LearningPattern"| pattern
+  learning -.->|"type: PlanningBrief"| brief
   configured -.->|"type: CoLearner"| index
   handleTurn -.->|"types: ActivityAnalysis, ChatAnalysis,<br/>CoLearner, PlanningBrief, BriefModule"| index
   contexts -.->|"type: PlanningBrief"| index
@@ -62,8 +75,11 @@ flowchart LR
 | Export | Kind | What it is for |
 |---|---|---|
 | `createCoLearner({ analyse, analysisRuns, submissions? })` | function | Builds the component. `analyse` is the model call, `analysisRuns` the run log, `submissions` the store the Submission evidence is read from. |
-| `CoLearner` | type | `analyseEvidence(scope, evidence, request)` and `analyseMessage(scope, message, request)`. Both return the accepted analysis or null. |
-| `analyseEvidence`, `analyseMessage` | functions | The same two operations, unbound, for callers that hold the dependencies themselves. |
+| `CoLearner` | type | `learningContext(scope, input)`, plus `analyseEvidence(scope, evidence, request)` and `analyseMessage(scope, message, request)`. |
+| `learningContext(scope, input)` | function | The Learning context for a turn, built from the student's records each time it is called. |
+| `learningContextVersion` | constant | The contract version the Teacher's side reads; 1 today. |
+| `LearningContext`, `LearningContextInput` | types | The version 1 fields, and the course, stores and this-turn records they join. |
+| `analyseEvidence`, `analyseMessage` | functions | The same two analysis operations, unbound, for callers that hold the dependencies themselves. |
 | `AnalysisModel` | type | `(context, signal) => Promise<StructuredModelResult>`. A real model is wired to it by `analysisRequest`; tests script it. |
 | `analysisRequest(context)` | function | The instructions, prompt and schema for one context: the mistake schema, or the chat schema for a student message. |
 | `CoLearnerContext` | type | What the model reads: the evidence reference, the module's weak-spot count, and the Submission, Run, Quiz answer or chat message. |
@@ -78,6 +94,17 @@ flowchart LR
 | `passageRecord`, `briefPassageIds` | functions | The record a passage finding names, and the passage ids a brief's findings name. |
 
 ## Operations
+
+**Learning context for a turn** returns everything the Teacher should be told about the student's records, as
+contract version 1: the whole-course learning pattern; up to three recent checked analyses of the student's messages
+on this exercise, newest first; the module's earlier answered Quiz questions in the Teacher's answered-quiz shape;
+this turn's Mistake analysis, or an unavailable marker; and the Planning brief when the turn writes one. It reads the
+records at the start of the turn, with no cache and no state version, and takes the scope the server bound, so no
+model chooses the student, course, module or exercise. The chat message analysed this turn and the Quiz question
+answered this turn are left out of the earlier records, and each caller merges this turn's answer on the Teacher's
+side. A failed read of the learning pattern or the Quiz answers fails the turn: an empty pattern is never
+substituted. The earlier message analyses fall back to none after their one-second read limit. Adding an optional
+field keeps version 1; removing, renaming or changing a field's meaning bumps the version and needs an adapter.
 
 **Analyse evidence** runs on a failed Submission, a failed Run or a wrong first or practice Quiz answer, when the
 turn's daily allowance still allows analysis. Preparation refuses evidence that does not belong to the scope: a
@@ -126,21 +153,31 @@ input; it does not search.
 ## Verified imports
 
 - Runtime: `verify-shield` (`checkMistakeAnalysis`), `agents` (`submissionCheckForResult`, `asData` and `dataRule`
-  through `index.ts`), and `server/bounded-call.ts` (`callWithin`).
-- Type-only: `course` (`QuizQuestion`), `language-model` (`ModelTokenUsage`, `StructuredModelResult`), `storage`
-  (`SubmissionStore`, `MistakeAnalysisStore`, `MistakeAnalysisRun`), `verify-shield` (`DiagnosticActivity`,
-  `DiagnosticMessage`, `MistakeAnalysisVerdict`), `shared` (`MistakeAnalysis`, the analysis schemas, `ReadingSuggestion`).
-- Runtime importers: `turn/handle-turn.ts` (`planningBrief`, `planningBriefMove`), `agents/configured-agents.ts`
-  (`createCoLearner`, `analysisRequest`), `verify-shield/decide.ts` (`briefPassageIds`). Type-only:
-  `agents/contexts.ts`, `storage/decision-log.ts`, `storage/supabase-decision-log.ts`, `turn/handle-turn.ts`.
+  through `index.ts`), `learning-pattern/gather` (`gatherLearningPattern`), `storage/mistake-analysis-store`
+  (`readCheckedChat`), and `server/bounded-call.ts` (`callWithin`).
+- Type-only: `agents` (`AnsweredQuizResult`), `course` (`Course`, `QuizQuestion`, `StudyModule`),
+  `learning-pattern` (`LearningPattern`), `language-model` (`ModelTokenUsage`, `StructuredModelResult`), `storage`
+  (`QuizAnswerRow`, `SubmissionStore`, `MistakeAnalysisStore`, `MistakeAnalysisRun`), `verify-shield`
+  (`DiagnosticActivity`, `DiagnosticMessage`, `MistakeAnalysisVerdict`), `shared` (`MistakeAnalysis`, the analysis
+  schemas, `ReadingSuggestion`).
+- Runtime importers: `turn/handle-turn.ts` (`learningContext`, `planningBrief`, `planningBriefMove`),
+  `agents/configured-agents.ts` (`createCoLearner`, `analysisRequest`), `verify-shield/decide.ts`
+  (`briefPassageIds`). Type-only: `agents/contexts.ts`, `storage/decision-log.ts`, `storage/supabase-decision-log.ts`,
+  `turn/handle-turn.ts`.
 - Tests: `co-learner-component.test.ts` drives the interface with in-memory stores and a scripted model: the three
   evidence kinds each give a checked analysis, a run row and a decision; a timeout and a block; evidence from another
-  student, course, module or exercise refused; a chat message with no mistakes; one brief finding per record.
+  student, course, module or exercise refused; a chat message with no mistakes; one brief finding per record; the
+  version 1 Learning context for a student with failures, Quiz answers and checked messages, with another student's
+  records kept out, this turn's Quiz answer and message left out, and no earlier analyses after the read limit.
   `submission-analysis-turn.test.ts`, `run-quiz-analysis-turn.test.ts` and `chat-analysis-turn.test.ts` drive the same
   operations through the turn handler; `planning-brief.test.ts` covers the builder alone.
 
 ## Notes
 
+- The turn builds the Learning context before this turn's analysis, because the analysis's weak-spot count reads the
+  pattern in it. The Mistake analysis and the Planning brief therefore join the flat Teacher context after it is
+  built; the operation takes them as input for a caller that already holds them, and the next ticket of #420 carries
+  them inside the context itself.
 - The component is the only place the analysis deadline, the analysis check, the run log and the analysis decision
   live. The turn says when to analyse; it never screens or stores the result itself.
 - The component writes no mastery and no evidence row; its work never changes the student's standing.
