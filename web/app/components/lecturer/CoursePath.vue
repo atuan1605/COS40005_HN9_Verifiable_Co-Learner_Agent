@@ -3,15 +3,14 @@ import type { LecturerCourse, LecturerStudent } from '#shared/lecturer'
 import PagePicker from '~/components/lecturer/PagePicker.vue'
 import StudentPortrait from '~/components/lecturer/StudentPortrait.vue'
 import { carriedFrom } from '~/lecturer/place'
-import { busiestStop, coursePath, pathStops, studentCountText, studentPage } from '~/lecturer/course-insights'
+import { busiestStop, coursePath, noStopChosen, pathStops, studentCountText, studentPage, type ChosenStop } from '~/lecturer/course-insights'
 
 // The course as a strip with a bar per module for how many students are working on it. The chosen
 // module's students are listed below, a page at a time. The chosen module and page are the
 // lecturer's place, kept in the URL by the page.
 // from is the lecturer's place, carried to the Staff review so its Back link returns here.
 const props = defineProps<{ modules: LecturerCourse['modules'], students: LecturerStudent[], from: string }>()
-// A stop id, or '' for none picked.
-const chosen = defineModel<string>('stop', { required: true })
+const chosen = defineModel<ChosenStop>('stop', { required: true })
 const page = defineModel<number>('page', { required: true })
 
 const stops = computed(() => pathStops(coursePath(props.modules, props.students)))
@@ -22,7 +21,7 @@ const current = computed(() => stops.value.find(stop => stop.id === chosen.value
 
 const shown = computed(() => studentPage(current.value.here, page.value))
 
-function choose(id: string) {
+function choose(id: ChosenStop) {
   chosen.value = id
   page.value = 1
 }
@@ -30,7 +29,7 @@ function choose(id: string) {
 // A change of filters starts from the first page, and lets go of a module it has emptied.
 watch(() => props.students, () => {
   page.value = 1
-  if (chosen.value && !stops.value.find(stop => stop.id === chosen.value)?.here.length) chosen.value = ''
+  if (chosen.value && !stops.value.find(stop => stop.id === chosen.value)?.here.length) chosen.value = noStopChosen
 })
 </script>
 

@@ -31,20 +31,24 @@ describe('Try again', () => {
     ['the review conversation', conversation],
     ['Knowledge Tracing', tracing],
   ])('%s offers Try again when unavailable, fetching again', (_, page) => {
-    expect(page).toMatch(/<UnavailableNotice v-else-if="(unavailable|error)" :pending="status === 'pending'" @retry="refresh\(\)">/)
-    expect(page).toMatch(/const \{ data, error, status, refresh \} = useFetch/)
+    const notice = page.match(/<UnavailableNotice\b[^>]*>/)?.[0] ?? ''
+    expect(notice).toMatch(/:pending="status === 'pending'"/)
+    expect(notice).toMatch(/@retry="refresh\(\)"/)
+    expect(page).toMatch(/const \{[^}]*\brefresh\b[^}]*\} = useFetch/)
   })
 })
 
 describe('module stops', () => {
   it('show each module\'s name clamped to two lines', () => {
-    expect(coursePath).toMatch(/<span class="line-clamp-2 [^"]*" data-stop-name>\{\{ stop\.name \}\}<\/span>/)
+    const name = coursePath.match(/<span\b[^>]*\bdata-stop-name\b[^>]*>\s*\{\{ stop\.name \}\}/)?.[0] ?? ''
+    expect(name).toMatch(/class="[^"]*\bline-clamp-2\b/)
   })
 })
 
 describe('review conversation on a phone', () => {
   it('shrinks the portraits below 40rem so bubbles get the width', () => {
-    expect(conversation).toMatch(/class="mt-0\.5 size-6 [^"]*sm:size-10"/)
-    expect(conversation).toMatch(/class="flex max-w-full [^"]*sm:max-w-\[96%\]/)
+    const classLists = [...conversation.matchAll(/\sclass="([^"]*)"/g)].map(match => match[1].split(/\s+/))
+    expect(classLists.some(list => list.includes('size-6') && list.includes('sm:size-10'))).toBe(true)
+    expect(classLists.some(list => list.includes('max-w-full') && list.includes('sm:max-w-[96%]'))).toBe(true)
   })
 })

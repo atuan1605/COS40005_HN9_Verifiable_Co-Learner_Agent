@@ -1,6 +1,6 @@
 import type { MistakeTarget } from '../../shared/learning-pattern'
 import type { ReviewLearningPattern, ReviewNamedTarget, ReviewSubmission } from '../../shared/staff-review'
-import { canonicalModuleId, moduleName, type Course } from '../course'
+import { canonicalModuleId, moduleName, studyModule, type Course } from '../course'
 import type { LearningPattern } from '../learning-pattern'
 import type { StoredSubmission } from '../storage/staff-review-store'
 
@@ -32,7 +32,7 @@ export function namedSubmission(submission: StoredSubmission, course: Course): R
 
 function namedTarget(course: Course, moduleId: string, target: MistakeTarget): ReviewNamedTarget {
   if (target.kind === 'exercise') return { ...target, title: exerciseTitle(course, target.id) }
-  const quiz = course.studyModules.find(module => module.id === canonicalModuleId(moduleId))?.quiz ?? []
+  const quiz = studyModule(course, canonicalModuleId(moduleId))?.quiz ?? []
   const place = quiz.findIndex(question => question.id === target.id)
   return { ...target, title: place === -1 ? target.id : `Quiz question ${place + 1}` }
 }

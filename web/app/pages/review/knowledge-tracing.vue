@@ -1,5 +1,4 @@
 <script setup lang="ts">
-import { carriedFrom } from '~/lecturer/place'
 import PageLoading from '~/components/PageLoading.vue'
 import UnavailableNotice from '~/components/UnavailableNotice.vue'
 import TraceActivity from '~/components/review/TraceActivity.vue'
@@ -12,7 +11,7 @@ definePageMeta({ path: '/review/:studentNumber/tracing/:moduleId', middleware: '
 
 const route = useRoute()
 // The lecturer's place on the lecturer page, kept on the links back to the review.
-const fromQuery = carriedFrom(route.query.from)
+const fromQuery = useCarriedFrom()
 const studentNumber = String(route.params.studentNumber)
 const moduleId = String(route.params.moduleId)
 useHead({ title: `Knowledge Tracing ${studentNumber}` })
@@ -30,7 +29,7 @@ const refused = computed(() => error.value?.statusCode === 403 || error.value?.s
 const missing = computed(() => error.value?.statusCode === 404)
 const unavailable = computed(() => Boolean(error.value) && !refused.value && !missing.value)
 
-const conversationLink = { path: `/review/${studentNumber}/conversations/${moduleId}`, query: fromQuery }
+const conversationLink = computed(() => ({ path: `/review/${studentNumber}/conversations/${moduleId}`, query: fromQuery.value }))
 
 const percent = (value: number) => `${Math.round(value * 100)}%`
 // Times are in the viewer's zone. It is UTC until the page mounts, so the server and the browser's

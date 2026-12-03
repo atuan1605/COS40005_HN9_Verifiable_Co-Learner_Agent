@@ -1,5 +1,4 @@
 <script setup lang="ts">
-import { carriedFrom } from '~/lecturer/place'
 import type { ReviewMastery } from '#shared/staff-review'
 
 // The student's Course progress on the staff review: the x/total figure, then
@@ -7,7 +6,7 @@ import type { ReviewMastery } from '#shared/staff-review'
 // module's row is the link to its Knowledge Tracing.
 defineProps<{ mastery: ReviewMastery, studentNumber: string }>()
 // Links to the review's other pages keep the lecturer's place.
-const fromQuery = carriedFrom(useRoute().query.from)
+const fromQuery = useCarriedFrom()
 
 const percent = (share: number) => Math.round(share * 100)
 </script>

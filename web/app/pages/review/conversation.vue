@@ -1,5 +1,4 @@
 <script setup lang="ts">
-import { carriedFrom } from '~/lecturer/place'
 import PageLoading from '~/components/PageLoading.vue'
 import UnavailableNotice from '~/components/UnavailableNotice.vue'
 import type { StaffConversation } from '#shared/staff-review'
@@ -14,7 +13,7 @@ definePageMeta({ path: '/review/:studentNumber/conversations/:moduleId', middlew
 
 const route = useRoute()
 // The lecturer's place on the lecturer page, kept on the links back to the review.
-const fromQuery = carriedFrom(route.query.from)
+const fromQuery = useCarriedFrom()
 const studentNumber = String(route.params.studentNumber)
 const moduleId = String(route.params.moduleId)
 useHead({ title: `Conversation ${studentNumber}` })
