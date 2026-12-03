@@ -13,6 +13,9 @@ export type RuleCheckView = RuleCheck
 export interface DecisionView {
   time: string
   studentId: string
+  // The student's Student number, looked up when the log is read; null once the student is deleted.
+  // Absent on the first broken decision of the hash chain, which is read as stored.
+  studentNumber?: string | null
   turnId: string
   agent: DecisionAgent
   proposedMove: string
@@ -63,6 +66,8 @@ export interface AdminPayload {
   model: ModelSettingsView
   verifyShieldOn: boolean
   decisions: DecisionView[]
+  // Why the student filter found nothing, when it named a Student number nobody has; otherwise null.
+  decisionFilterMessage: string | null
   // Verified, or the first decision that no longer matches its hash or the one before it; the
   // decision is null when that row could not be read back.
   chain: { status: 'verified' } | ({ status: 'broken', decision: DecisionView | null } & ChainBreakView)
@@ -215,6 +220,13 @@ export function agentText(agent: DecisionAgent): string {
   if (agent === 'teacher') return 'Teacher'
   if (agent === 'co_learner') return 'Co-learner'
   return 'Former assistant'
+}
+
+// The student behind a decision as the Administrator knows them: their Student number, or
+// "Deleted student" once they are gone. Null when the decision was read without the lookup.
+export function studentNumberText(decision: Pick<DecisionView, 'studentNumber'>): string | null {
+  if (decision.studentNumber === undefined) return null
+  return decision.studentNumber ?? 'Deleted student'
 }
 
 // The commit recorded on a decision. One from before code versions were kept reads as not recorded.
