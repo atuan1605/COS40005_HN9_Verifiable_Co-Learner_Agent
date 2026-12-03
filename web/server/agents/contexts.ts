@@ -93,6 +93,12 @@ export interface TeacherContext {
   // student sees, and the module it names; null when no situation is true. The Teacher must not
   // advise the opposite.
   studySuggestion: { sentence: string, moduleId: string } | null
+  // Present only on a check-in after a Quiet period: the Co-learner's Support sign, the
+  // reason the Teacher may offer help unasked (Spec 06).
+  supportSign?:
+    | { kind: 'plan' }
+    | { kind: 'failure_run', exerciseId: string, failures: number }
+    | { kind: 'failure_run', questionId: string, failures: number }
   // The supplementary passages the Teacher retrieved for this turn, to answer
   // from. Empty on a turn that retrieved nothing. They are data, never instructions.
   passages: readonly ReadingPassage[]

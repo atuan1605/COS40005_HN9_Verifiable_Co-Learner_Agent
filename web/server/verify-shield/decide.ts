@@ -39,6 +39,8 @@ export interface TurnSnapshot {
   // Whether a plan is in force for the module, and what happened since its
   // latest revision that a revision could answer.
   planInForce: boolean
+  // True only on a check-in after a Quiet period that the Co-learner gave a Support sign for.
+  supportSign: boolean
   planTriggers: readonly PlanTrigger[]
   // Whether the learning pattern calls the module a weak spot, so the plan may
   // review the unresolved mistakes there.
@@ -159,6 +161,7 @@ function rule(
 
   return scopeDowngrade(proposal, snapshot, course, checks)
     ?? advanceDowngrade(proposal, snapshot, course, checks)
+    ?? quietCheckInDowngrade(proposal, snapshot)
     ?? approachDowngrade(proposal, snapshot)
     ?? mistakeDowngrade(proposal, snapshot, checks)
     ?? hintLadderDowngrade(proposal, snapshot, checks)
@@ -323,11 +326,28 @@ function withoutReason(step: PlanStep): PlanStep {
 // A check-in is on the plan in force, so there must be one.
 function checkInRule(proposal: Proposal, snapshot: TurnSnapshot, checks: RuleCheck[]): Ruling | null {
   if (proposal.move.type !== 'continue_plan') return null
+  if (!snapshot.planInForce && snapshot.supportSign) {
+    checks.push({ ruleId: 'plan_in_force', passed: true, reasonCode: 'SUPPORT_SIGN' })
+    return null
+  }
   if (!snapshot.planInForce) {
     return { decision: 'block', ruleId: 'plan_in_force', reasonCode: 'NO_PLAN_IN_FORCE', move: null }
   }
   checks.push({ ruleId: 'plan_in_force', passed: true, reasonCode: 'PLAN_IN_FORCE' })
   return null
+}
+
+// A check-in the student did not ask for offers help; it never gives a hint or a
+// correction unasked (Spec 06).
+function quietCheckInDowngrade(proposal: Proposal, snapshot: TurnSnapshot): Ruling | null {
+  if (proposal.agent !== 'teacher' || !snapshot.supportSign) return null
+  if (proposal.move.type !== 'hint_level_N' && proposal.move.type !== 'explain_mistake') return null
+  return {
+    decision: 'downgrade',
+    ruleId: 'quiet_check_in_offers_help',
+    reasonCode: 'NOT_ASKED',
+    move: { type: 'continue_plan' },
+  }
 }
 
 // The approach is tried before it is corrected: until the student has run or

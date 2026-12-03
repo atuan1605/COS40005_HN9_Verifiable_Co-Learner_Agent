@@ -26,7 +26,7 @@ import { createSubmissionSandbox } from '../sandbox'
 import { currentCodeVersion } from '../code-version'
 import { afterResponse } from '../turn/after-response'
 import { createLocalPassageSearch } from '../passage-search'
-import { editorSnapshotsEnabled, handleTurn, streamTurn, UnknownExerciseError, type TurnOptions } from '../turn/handle-turn'
+import { flagOnUnlessOff, handleTurn, streamTurn, UnknownExerciseError, type TurnOptions } from '../turn/handle-turn'
 
 export default defineEventHandler(async (event) => {
   const studentId = await sessionStudentId(event)
@@ -66,7 +66,9 @@ export default defineEventHandler(async (event) => {
     // Editor snapshots are refused unless the student turned observation on and
     // the server flag is on (ADR 0022).
     profile: createSupabaseProfileStore(connection),
-    editorSnapshotsOn: editorSnapshotsEnabled(config.editorSnapshots),
+    editorSnapshotsOn: flagOnUnlessOff(config.editorSnapshots),
+    // Off ignores students' Teacher check-ins switch, restoring the plan-only check-in (Spec 06).
+    teacherCheckInsOn: flagOnUnlessOff(config.teacherCheckIns),
     agenticResearch: ['on', 'true', '1'].includes(String(config.agenticResearch).trim().toLowerCase()) ? {} : undefined,
     submissions: createSupabaseSubmissionStore(studentData),
     analysisRuns: createSupabaseMistakeAnalysisStore(connection),

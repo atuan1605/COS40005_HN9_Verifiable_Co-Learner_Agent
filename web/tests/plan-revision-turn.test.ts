@@ -6,6 +6,7 @@ import type { PlanStep } from '../server/learning-plan'
 import { planStepTitle } from '../server/learning-plan'
 import { createFakeSandbox } from '../server/sandbox'
 import { createMemoryConversationStore } from '../server/storage/conversation-store'
+import { createMemoryProfileStore } from '../server/storage/profile-store'
 import { createMemoryDecisionLogStore } from '../server/storage/decision-log'
 import { createMemoryLearningPlanStore } from '../server/storage/learning-plan-store'
 import { createMemoryQuizAnswerStore } from '../server/storage/quiz-answer-store'
@@ -24,7 +25,13 @@ const failing = [
 const longAgo = new Date(Date.now() - 3_600_000)
 
 // One student's world: every store a turn reads, and a plan agreed an hour ago.
-function world(steps: PlanStep[], teacherScript: FakeAgentScript<TeacherContext>, agreed = true) {
+function world(
+  steps: PlanStep[],
+  teacherScript: FakeAgentScript<TeacherContext>,
+  agreed = true,
+  setting: { teacherCheckIns?: boolean } = {},
+  teacherCheckInsOn?: boolean,
+) {
   // The seeded plan is an hour old; every revision after it is stamped by the real clock.
   let seeded = false
   const plans = createMemoryLearningPlanStore(() => {
@@ -40,6 +47,10 @@ function world(steps: PlanStep[], teacherScript: FakeAgentScript<TeacherContext>
     submissions: createMemorySubmissionStore(),
     evidence: createMemoryEvidenceStore(),
     sandbox: createFakeSandbox({ outcome: 'checked', results: failing }),
+    profile: createMemoryProfileStore({
+      [student]: { displayName: 'An', studentNumber: 'SWB0002', campus: 'Hanoi', picturePath: null, ...setting },
+    }),
+    teacherCheckInsOn,
   }
   const agents = createFakeAgents(teacherScript)
   const conversation = createMemoryConversationStore({ [student]: 'An' })
@@ -370,6 +381,23 @@ describe('checking in after a quiet period', () => {
       proposedMove: 'continue_plan',
       verdict: 'allow',
     }))
+  })
+
+  it('stays quiet for a student who switched Teacher check-ins off', async () => {
+    const { turn, agents } = world(practise, checkIn, true, { teacherCheckIns: false })
+    const before = await turn({ event: 'open' })
+    const exchanges = agents.exchanges.length
+    const state = await turn({ event: 'idle' })
+
+    expect(state.conversation).toEqual(before.conversation)
+    expect(agents.exchanges).toHaveLength(exchanges)
+  })
+
+  it('checks in on the plan as before when the server flag is off, whatever the switch', async () => {
+    const { turn } = world(practise, checkIn, true, { teacherCheckIns: false }, false)
+    const state = await turn({ event: 'idle' })
+
+    expect(state.conversation.at(-1)).toMatchObject({ author: 'teacher', approvedMove: 'continue_plan' })
   })
 
   it('has nothing to check in on when the module has no plan', async () => {
