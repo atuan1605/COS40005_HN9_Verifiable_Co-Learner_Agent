@@ -3,7 +3,8 @@
 > [C4 index](../../README.md) / Level 3: Components / Turn and admin server
 
 `web/server/co-learner/`, the Co-learner. It builds the Learning context for a turn, turns this turn's evidence into
-a checked Mistake analysis, checks a chat message in the background after the reply, and builds the Planning brief.
+a checked Mistake analysis, checks a chat message in the background after the reply, builds the Planning brief,
+and reads the turn's mastery snapshot for the Teacher's tool.
 Everything outside the folder goes through `index.ts`, so each operation can be driven with no Teacher and no turn
 handler. Part of [server/00-overview.md](00-overview.md).
 
@@ -38,15 +39,19 @@ flowchart LR
     brief["<b>planning-brief.ts</b><br/>Planning brief: findings<br/>and the records they rest on"]:::comp
     learning["<b>learning-context.ts</b><br/>Learning context:<br/>v1 fields from the records"]:::comp
     scope["<b>scope.ts</b><br/>CoLearnerScope"]:::comp
+    mastery["<b>read-mastery.ts</b><br/>Read-only mastery snapshot"]:::comp
   end
 
-  handleTurn -->|"learningContext, planningBrief,<br/>planningBriefMove"| index
+  handleTurn -->|"learningContext, planningBrief,<br/>planningBriefMove, readMastery"| index
   configured -->|"createCoLearner, analysisRequest"| index
   index --> learner
   index --> analyse
   index --> request
   index --> brief
   index --> learning
+  index --> mastery
+  learner --> mastery
+  mastery -->|"roadmapForStanding"| course
   index -.-> scope
   learner --> analyse
   learning -->|"gatherLearningPattern"| gather
@@ -75,7 +80,9 @@ flowchart LR
 | Export | Kind | What it is for |
 |---|---|---|
 | `createCoLearner({ analyse, analysisRuns, submissions? })` | function | Builds the component. `analyse` is the model call, `analysisRuns` the run log, `submissions` the store the Submission evidence is read from. |
-| `CoLearner` | type | `learningContext(scope, input)`, plus `analyseEvidence(scope, evidence, request)` and `analyseMessage(scope, message, request)`. |
+| `CoLearner` | type | `learningContext(scope, input)`, `readMastery(scope, input)`, `analyseEvidence(scope, evidence, request)` and `analyseMessage(scope, message, request)`. |
+| `readMastery(scope, input)` | function | Reads the server-bound student's mastery snapshot in the turn's course. Also available without an analysis model. |
+| `MasteryReadInput`, `MasteryRead` | types | Server-bound owner, course and standing, and the modules, threshold and maximum returned to the Teacher's tool. |
 | `learningContext(scope, input)` | function | The Learning context for a turn, built from the student's records each time it is called. |
 | `learningContextVersion` | constant | The contract version the Teacher's side reads; 1 today. |
 | `LearningContext`, `LearningContextInput` | types | The version 1 fields, and the course, stores and this-turn records they join. |
@@ -94,6 +101,13 @@ flowchart LR
 | `passageRecord`, `briefPassageIds` | functions | The record a passage finding names, and the passage ids a brief's findings name. |
 
 ## Operations
+
+**Read mastery** takes the scope and the stored standing already prepared by the evidence-only student model
+for this turn. It checks that the snapshot's student and course match the scope, then returns each module in
+that course with its id, name, state and mastery, the course threshold and a maximum of 1.0. This is a read-only
+operation: it calls no model, reads no additional stores and writes nothing. The turn binds the Teacher's
+`get_student_mastery` tool to it, including when no analysis model is configured. The Teacher still chooses
+whether to call the tool. The student model retains all computation and storage of mastery and unlocks.
 
 **Learning context for a turn** returns everything the Teacher should be told about the student's records, as
 contract version 1: the whole-course learning pattern; up to three recent checked analyses of the student's messages
@@ -154,13 +168,13 @@ input; it does not search.
 
 - Runtime: `verify-shield` (`checkMistakeAnalysis`), `agents` (`submissionCheckForResult`, `asData` and `dataRule`
   through `index.ts`), `learning-pattern/gather` (`gatherLearningPattern`), `storage/mistake-analysis-store`
-  (`readCheckedChat`), and `server/bounded-call.ts` (`callWithin`).
-- Type-only: `agents` (`AnsweredQuizResult`), `course` (`Course`, `QuizQuestion`, `StudyModule`),
+  (`readCheckedChat`), `course` (`roadmapForStanding`), and `server/bounded-call.ts` (`callWithin`).
+- Type-only: `student-model` (`CourseStanding`), `agents` (`AnsweredQuizResult`), `course` (`Course`, `QuizQuestion`, `StudyModule`),
   `learning-pattern` (`LearningPattern`), `language-model` (`ModelTokenUsage`, `StructuredModelResult`), `storage`
   (`QuizAnswerRow`, `SubmissionStore`, `MistakeAnalysisStore`, `MistakeAnalysisRun`), `verify-shield`
   (`DiagnosticActivity`, `DiagnosticMessage`, `MistakeAnalysisVerdict`), `shared` (`MistakeAnalysis`, the analysis
   schemas, `ReadingSuggestion`).
-- Runtime importers: `turn/handle-turn.ts` (`learningContext`, `planningBrief`, `planningBriefMove`),
+- Runtime importers: `turn/handle-turn.ts` (`learningContext`, `planningBrief`, `planningBriefMove`, `readMastery`),
   `agents/configured-agents.ts` (`createCoLearner`, `analysisRequest`), `verify-shield/decide.ts`
   (`briefPassageIds`). Type-only: `agents/contexts.ts`, `storage/decision-log.ts`, `storage/supabase-decision-log.ts`,
   `turn/handle-turn.ts`.

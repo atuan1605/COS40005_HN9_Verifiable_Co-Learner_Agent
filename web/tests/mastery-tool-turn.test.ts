@@ -1,4 +1,5 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
+import { createCoLearner } from '../server/co-learner'
 import { createAgents } from '../server/agents'
 import { pythonCourse } from '../server/course'
 import { createFakeLanguageModel, type FakeLanguageModelScript } from '../server/language-model'
@@ -14,7 +15,7 @@ const student = '6f1b0c1e-1111-4111-8111-111111111111'
 const lookUp = { toolCalls: [{ name: 'get_student_mastery', input: {} }] }
 const explain = { proposal: { type: 'explain_concept', scope: 'getting_started' } }
 
-async function turn(script: FakeLanguageModelScript) {
+async function turn(script: FakeLanguageModelScript, withCoLearner = false) {
   const model = createFakeLanguageModel(script)
   const mastery = createMemoryMasteryStore()
   await mastery.save(student, pythonCourse.modules.map(module => ({
@@ -24,7 +25,10 @@ async function turn(script: FakeLanguageModelScript) {
     everMastered: false,
   })))
   const quizAnswers = createMemoryQuizAnswerStore()
+  const coLearner = createCoLearner({ analyse: async () => { throw new Error('No analysis expected') }, analysisRuns: { record: async () => {} } })
+  const readMastery = vi.spyOn(coLearner, 'readMastery')
   const options: TurnOptions = {
+    coLearner: withCoLearner ? coLearner : undefined,
     mastery,
     quizAnswers,
     evidence: createMemoryEvidenceStore(quizAnswers.observationsForStudent),
@@ -37,10 +41,26 @@ async function turn(script: FakeLanguageModelScript) {
     sessionStudentId: student,
     body: { event: 'message', text: 'How close am I?' },
   }, store, createAgents(model), options)
-  return { model, state, decisions: await options.decisions!.list({ studentId: student }) }
+  return { model, state, readMastery, decisions: await options.decisions!.list({ studentId: student }) }
 }
 
 describe('the get_student_mastery tool', () => {
+  it('reads through the configured Co-learner with the same output and decision trace', async () => {
+    const script = { steps: [lookUp, explain], replies: ['A loop repeats.'] }
+    const configured = await turn(script, true)
+    const unconfigured = await turn(script)
+
+    expect(configured.readMastery).toHaveBeenCalledOnce()
+    expect(configured.readMastery.mock.calls[0]?.[0]).toMatchObject({
+      studentId: student, courseId: pythonCourse.id, moduleId: 'getting_started',
+    })
+    expect(configured.model.toolResults).toEqual(unconfigured.model.toolResults)
+    expect(configured.decisions[0]?.toolTrace).toEqual(unconfigured.decisions[0]?.toolTrace)
+    expect(configured.state.workingArea).toEqual(unconfigured.state.workingArea)
+    expect(configured.state.courseRoadmap).toEqual(unconfigured.state.courseRoadmap)
+    expect(configured.state.progress).toEqual(unconfigured.state.progress)
+  })
+
   it('gives the Teacher each module\'s stored mastery, the threshold and the maximum of 1.0', async () => {
     const { model } = await turn({ steps: [lookUp, explain], replies: ['A loop repeats.'] })
 

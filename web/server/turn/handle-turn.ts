@@ -6,7 +6,7 @@ import type { PassageSearch } from '../passage-search'
 import { checkReadingSuggestion, readingSuggestionRuleId } from '../verify-shield'
 import type { ReadingSuggestion, RetrievalRecord } from '../../shared/turn'
 import { moveKey, roleTable, submissionCheckForResult, type Agents, type AnsweredQuizResult, type Move, type ReadingPassage, type SubmissionCheck, type TeacherContext } from '../agents'
-import { learningContext, planningBrief, planningBriefMove, type ActivityAnalysis, type BriefModule, type ChatAnalysis, type CoLearner, type PlanningBrief } from '../co-learner'
+import { learningContext, planningBrief, planningBriefMove, readMastery, type ActivityAnalysis, type BriefModule, type ChatAnalysis, type CoLearner, type PlanningBrief } from '../co-learner'
 import { canonicalModuleId, defaultCourseId, presentedRoadmap, redirectText, roadmapForStanding, studyModule, type Course, type Exercise, type StudyModule } from '../course'
 import { createMemoryCourseStore, type CourseStore } from '../storage/course-store'
 import type { ConversationStore, ResumePoint, StoredMessage } from '../storage/conversation-store'
@@ -685,7 +685,7 @@ async function* introduceModule(
   const context = await teacherContext(studentId, placement, standing, store, quizStore, seen, options)
 
   const snapshot = turnSnapshot(placement, standing, '', context, seen, options)
-  const tools = teacherTools(placement, standing)
+  const tools = teacherTools(studentId, placement, standing, options)
   let proposal: Move | null = null
   try {
     const move = await agents.teacher.propose(context, tools)
@@ -1212,7 +1212,7 @@ async function* answerMessage(
     brief = await planningBriefFor(studentId, placement, standing, quizStore, options, context.learningPattern, readings)
     context.planningBrief = brief
   }
-  const tools = teacherTools(placement, standing)
+  const tools = teacherTools(studentId, placement, standing, options)
   agents.teacher.takeUsage?.()
   const teacherStarted = Date.now()
   const teacherSettled = await settleCall(agents.teacher.propose(context, tools))
@@ -1729,11 +1729,14 @@ type DecisionEnding = Pick<DecisionRecord, 'outcome' | 'proposedMove' | 'propose
 // The Teacher's tools for one turn, bound to this student's standing in this course: the model
 // chooses only whether to call them, never whose mastery they read. The standing's masteries are
 // the stored ones, read (and, for a module with no row yet, computed and saved) when the turn began.
-function teacherTools(placement: Placement, standing: CourseStanding): TurnTools {
+function teacherTools(studentId: string, placement: Placement, standing: CourseStanding, options?: TurnOptions): TurnTools {
+  const scope = { studentId, courseId: placement.course.id, moduleId: placement.module.id, exercise: placement.exercise }
+  const input = { studentId, course: placement.course, standing }
+  const read = options?.coLearner?.readMastery ?? readMastery
   return createAgentTools({
     masteryThreshold: placement.course.masteryThreshold,
     async readMastery() {
-      return roadmapForStanding(placement.course, standing).map(({ id, name, state, mastery }) => ({ id, name, state, mastery }))
+      return (await read(scope, input)).modules
     },
   })
 }
