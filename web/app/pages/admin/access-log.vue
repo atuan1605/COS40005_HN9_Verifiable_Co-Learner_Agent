@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import PageLoading from '~/components/PageLoading.vue'
 import AdminHeader from '~/components/admin/AdminHeader.vue'
+import AdminPageTitle from '~/components/admin/AdminPageTitle.vue'
 import TablePager from '~/components/admin/TablePager.vue'
 import { matchesSearch, usePager } from '~/admin/pager'
 import type { AdminPayload } from '~/admin/decisions'
@@ -46,19 +47,15 @@ const { page, pageSize, total, pageCount, pageRows: pageEntries } = usePager(ent
       <p v-else-if="unavailable" role="alert" class="max-w-sm text-sm text-default">
         This page is unavailable right now.
       </p>
-      <section v-else-if="data" class="page-enter flex min-w-0 flex-col gap-4">
-        <div class="flex flex-wrap items-baseline justify-between gap-3">
-          <h1 class="text-2xl font-semibold tracking-tight text-highlighted">
-            Staff access log
-          </h1>
-          <p class="text-sm text-muted">
-            Every time a lecturer or an administrator opened a student's records, newest first.
-          </p>
-        </div>
+      <section v-else-if="data" class="page-enter flex min-w-0 flex-col gap-6">
+        <AdminPageTitle
+          title="Staff access log"
+          description="Every time a lecturer or an administrator opened a student's records, newest first."
+        />
         <p v-if="!data.staffAccess.length" class="text-sm text-muted">
           Nobody has opened a student's records yet.
         </p>
-        <div v-else class="overflow-hidden rounded-lg border border-default bg-default shadow-xs">
+        <div v-else class="overflow-hidden rounded-xl border border-default bg-default shadow-xs">
           <div class="grid grid-cols-2 gap-3 border-b border-default p-4 md:flex md:items-end">
             <label class="admin-filter col-span-2 md:w-80">
               <span>Search</span>

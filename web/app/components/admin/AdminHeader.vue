@@ -50,7 +50,7 @@ async function signOut() {
 
 <template>
   <header class="phone-safe-top sticky top-0 z-30 shrink-0 bg-feature text-on-feature shadow-sm">
-    <div class="mx-auto flex h-15 w-full max-w-[90rem] items-stretch gap-6 px-4 lg:h-14 lg:px-8">
+    <div class="mx-auto flex h-15 w-full max-w-[90rem] items-stretch gap-6 px-4 md:px-8 lg:h-14">
       <p class="flex min-w-0 shrink-0 items-center gap-2.5 text-sm font-semibold tracking-tight">
         <span class="grid size-8 shrink-0 place-items-center rounded-md bg-paper p-0.5">
           <img

@@ -2,6 +2,7 @@
 import BusySpinner from '~/components/BusySpinner.vue'
 import PageLoading from '~/components/PageLoading.vue'
 import AdminHeader from '~/components/admin/AdminHeader.vue'
+import AdminPageTitle from '~/components/admin/AdminPageTitle.vue'
 import TablePager from '~/components/admin/TablePager.vue'
 import { matchesSearch, usePager } from '~/admin/pager'
 import { messageFrom } from '~/admin/message'
@@ -161,16 +162,16 @@ async function changeNumber(studentId: string) {
         This page is unavailable right now.
       </p>
       <template v-else-if="data">
-        <section class="page-enter flex min-w-0 flex-col gap-4">
-          <div class="flex flex-wrap items-baseline justify-between gap-3">
-            <h1 class="text-2xl font-semibold tracking-tight text-highlighted">
-              Students
-            </h1>
+        <section class="page-enter flex min-w-0 flex-col gap-6">
+          <AdminPageTitle
+            title="Students"
+            description="Every student account: open their work, move them to another campus, give them a new number or delete them."
+          >
             <p class="text-sm text-muted">
-              <strong class="text-highlighted">{{ data.students.length }}</strong>
+              <strong class="text-highlighted tabular-nums">{{ data.students.length }}</strong>
               {{ data.students.length === 1 ? 'student' : 'students' }}
             </p>
-          </div>
+          </AdminPageTitle>
           <p
             v-if="changeError"
             role="alert"

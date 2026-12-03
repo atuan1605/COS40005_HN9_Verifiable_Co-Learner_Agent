@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import PageLoading from '~/components/PageLoading.vue'
 import AdminHeader from '~/components/admin/AdminHeader.vue'
+import AdminPageTitle from '~/components/admin/AdminPageTitle.vue'
 import TablePager from '~/components/admin/TablePager.vue'
 import VerdictDrawer from '~/components/admin/VerdictDrawer.vue'
 import { agentText, type AdminPayload, type DecisionView } from '~/admin/decisions'
@@ -186,22 +187,17 @@ const tileBars = { allow: 'bg-emerald-500', downgrade: 'bg-amber-500', block: 'b
       </p>
       <template v-else-if="data">
         <section class="page-enter flex min-w-0 flex-col gap-6">
-          <div class="flex flex-wrap items-end justify-between gap-3">
-            <div class="flex flex-col gap-1">
-              <h1 class="text-2xl font-semibold tracking-tight text-highlighted">
-                Decisions
-              </h1>
-              <p class="max-w-prose text-sm text-muted">
-                Every move an agent proposed and what the VerifyShield ruled on it. Open a verdict to see each rule it checked.
-              </p>
-            </div>
+          <AdminPageTitle
+            title="Decisions"
+            description="Every move an agent proposed and what the VerifyShield ruled on it. Open a verdict to see each rule it checked."
+          >
             <p
               v-if="data.chain === 'broken'"
               class="admin-badge bg-rose-50 text-rose-700"
             >
               <span class="sr-only">Decision log </span>{{ data.chain }}
             </p>
-          </div>
+          </AdminPageTitle>
 
           <dl class="grid grid-cols-2 gap-3 lg:grid-cols-5">
             <div class="col-span-2 flex flex-col gap-1.5 rounded-lg border border-default bg-default px-3.5 py-3 shadow-xs md:gap-2 md:p-4 lg:col-span-1">

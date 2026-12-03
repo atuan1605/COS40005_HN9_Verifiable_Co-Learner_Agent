@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import PageLoading from '~/components/PageLoading.vue'
 import AdminHeader from '~/components/admin/AdminHeader.vue'
+import AdminPageTitle from '~/components/admin/AdminPageTitle.vue'
 import TablePager from '~/components/admin/TablePager.vue'
 import { usePager } from '~/admin/pager'
 import type { AdminPayload } from '~/admin/decisions'
@@ -95,14 +96,11 @@ const agents = computed(() => {
         This page is unavailable right now.
       </p>
       <template v-else-if="data">
-        <div class="page-enter flex flex-col gap-1">
-          <h1 class="text-2xl font-semibold tracking-tight text-highlighted">
-            Agents
-          </h1>
-          <p class="max-w-prose text-sm text-muted">
-            What the Teacher and the Co-learner cost and how often they failed, over the last 30 days and over every run, then each agent's latest 200 runs across every student, newest first. No student, prompt or code is shown here; open a student's review for their runs, which writes the access log.
-          </p>
-        </div>
+        <AdminPageTitle
+          class="page-enter"
+          title="Agents"
+          description="What the Teacher and the Co-learner cost and how often they failed, over the last 30 days and over every run, then each agent's latest 200 runs across every student, newest first. No student, prompt or code is shown here; open a student's review for their runs, which writes the access log."
+        />
 
         <section
           v-for="agent in agents"

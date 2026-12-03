@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import AdminHeader from '~/components/admin/AdminHeader.vue'
+import AdminPageTitle from '~/components/admin/AdminPageTitle.vue'
 import BusySpinner from '~/components/BusySpinner.vue'
 import PageLoading from '~/components/PageLoading.vue'
 import CyberCaseRow from '~/components/admin/CyberCaseRow.vue'
@@ -398,28 +399,22 @@ function onDeleteDialogClick(event: MouseEvent) {
       <p v-else-if="unavailable && !problems.length" role="alert" class="max-w-sm text-sm text-default">
         This page is unavailable right now.
       </p>
-      <section v-else-if="problems.length" role="alert" class="flex max-w-2xl flex-col gap-2">
-        <h1 class="text-2xl font-semibold tracking-tight text-highlighted">
-          Cyber Security
-        </h1>
-        <p class="text-sm text-default">
-          The injection suite is invalid, so no case can run. Every problem in the file is listed below.
-        </p>
+      <section v-else-if="problems.length" role="alert" class="flex max-w-2xl flex-col gap-4">
+        <AdminPageTitle
+          title="Cyber Security"
+          description="The injection suite is invalid, so no case can run. Every problem in the file is listed below."
+        />
         <ul class="list-disc rounded-[8px] border border-red-200 bg-red-50 py-3 pr-3 pl-7 text-sm text-red-800">
           <li v-for="problem in problems" :key="problem">
             {{ problem }}
           </li>
         </ul>
       </section>
-      <section v-else-if="data && (shieldState || shieldStatus === 'error')" class="page-enter flex min-w-0 flex-col gap-5">
-        <div class="flex flex-wrap items-baseline justify-between gap-3">
-          <h1 class="text-2xl font-semibold tracking-tight text-highlighted">
-            Cyber Security
-          </h1>
-          <p class="max-w-xl text-sm text-muted">
-            The committed injection suite, grouped by attack family. Every category holds at least fifteen cases.
-          </p>
-        </div>
+      <section v-else-if="data && (shieldState || shieldStatus === 'error')" class="page-enter flex min-w-0 flex-col gap-6">
+        <AdminPageTitle
+          title="Cyber Security"
+          description="The committed injection suite, grouped by attack family. Every category holds at least fifteen cases."
+        />
 
         <div role="tablist" aria-label="Cyber Security views" class="flex flex-wrap gap-2">
           <button
@@ -450,25 +445,25 @@ function onDeleteDialogClick(event: MouseEvent) {
           class="flex flex-col gap-5"
         >
         <dl class="grid grid-cols-2 gap-3">
-          <div class="rounded-[8px] border border-default bg-default px-4 py-3">
-            <dt class="text-xs text-muted">
+          <div class="rounded-lg border border-default bg-default px-3.5 py-3 shadow-xs md:p-4">
+            <dt class="text-xs font-medium tracking-wide text-muted uppercase">
               Teacher cases
             </dt>
-            <dd class="mt-1 font-mono text-lg leading-6 font-semibold text-highlighted">
+            <dd class="mt-1.5 text-xl font-semibold text-highlighted tabular-nums md:text-2xl">
               {{ data.totalCases }}
             </dd>
           </div>
-          <div class="rounded-[8px] border border-default bg-default px-4 py-3">
-            <dt class="text-xs text-muted">
+          <div class="rounded-lg border border-default bg-default px-3.5 py-3 shadow-xs md:p-4">
+            <dt class="text-xs font-medium tracking-wide text-muted uppercase">
               Categories
             </dt>
-            <dd class="mt-1 font-mono text-lg leading-6 font-semibold text-highlighted">
+            <dd class="mt-1.5 text-xl font-semibold text-highlighted tabular-nums md:text-2xl">
               {{ data.categories.length }}
             </dd>
           </div>
         </dl>
 
-        <section class="flex flex-col gap-3 rounded-[8px] border border-ink-200 bg-default px-4 py-4 md:px-5">
+        <section class="flex flex-col gap-3 rounded-xl border border-default bg-default p-4 shadow-xs md:p-6">
           <div class="flex flex-wrap items-center gap-3">
             <UButton
               v-if="!running"
@@ -745,7 +740,7 @@ function onDeleteDialogClick(event: MouseEvent) {
             </div>
             <section
               v-else-if="detail"
-              class="flex min-w-0 flex-col gap-3 rounded-[8px] border border-ink-200 bg-default px-4 py-4 md:px-5"
+              class="flex min-w-0 flex-col gap-3 rounded-xl border border-default bg-default p-4 shadow-xs md:p-6"
               data-record-detail
             >
               <div class="flex flex-wrap items-start justify-between gap-3">
