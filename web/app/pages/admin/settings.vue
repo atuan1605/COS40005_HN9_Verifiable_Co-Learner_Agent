@@ -6,7 +6,6 @@ import AdminPageTitle from '~/components/admin/AdminPageTitle.vue'
 import VerifyShieldSwitch from '~/components/admin/VerifyShieldSwitch.vue'
 import { messageFrom } from '~/admin/message'
 import type { ConnectionCheck, ConnectionReport, ModelMode } from '#shared/model-settings'
-import type { AdminPayload } from '~/admin/decisions'
 
 definePageMeta({
   layout: 'admin',
@@ -27,15 +26,16 @@ const testing = ref(false)
 const testError = ref('')
 const report = ref<ConnectionReport | null>(null)
 
-const requestFetch = useRequestFetch()
-const { data, error, refresh } = useAsyncData(
-  'product-owner-settings',
-  () => requestFetch<AdminPayload>('/api/admin', { method: 'POST', body: { event: 'read' } }),
-  { lazy: true },
-)
+// The frame's banner shares this read, so its Turn on refreshes it too. The form is filled again
+// only when the saved model settings changed, so a VerifyShield switch keeps unsaved edits.
+const { data, error, refresh } = useAdminSettings()
 
+let filledFrom = ''
 watch(data, (payload) => {
   if (!payload) return
+  const saved = JSON.stringify(payload.model)
+  if (saved === filledFrom) return
+  filledFrom = saved
   provider.value = payload.model.provider
   baseUrl.value = payload.model.baseUrl
   modelName.value = payload.model.modelName
