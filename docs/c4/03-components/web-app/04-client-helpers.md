@@ -57,7 +57,7 @@ flowchart LR
     courseEditorH["<b>lecturer/course-editor.ts</b><br/>Course editor steps and counts"]:::comp
     courseOverview["<b>lecturer/course-overview.ts</b><br/>Overview figures and pie shapes"]:::comp
     secRun["<b>composables/useSecurityRun.ts</b><br/>Shared live run and streaming"]:::comp
-    secState["<b>security/run-state.ts</b><br/>reduceSecurityRun"]:::comp
+    secState["<b>security/run-state.ts</b><br/>reduceSecurityRun, offersShieldBackOn"]:::comp
   end
 
   index -->|"createDraftStore"| drafts
@@ -137,8 +137,8 @@ flowchart LR
 | `lecturer/course-insights.ts` | Pure derivation of the Insights figures from the lecturer response: the course path (who is working on each module, who has none open), the stops a student can stand at and the busiest, a page of 10 students and the page numbers to offer, the students furthest behind, the student count in words, and one module's common mistakes (`moduleMistakes`: its Mistake record counts by error kind, most common first, kinds with none left out, on the module with the most records until one is chosen). | None. |
 | `sign-in/intro.ts` | Decides whether the sign-in intro plays (once per device, never with reduced motion) and computes the starting transform; exports an inline head script. | `localStorage` key `colearner-sign-in-intro`. |
 | `activity/record.ts` | Posts one client report to `POST /api/student`: `signed_in`, `module_opened`, `mode_switched`, `layout_switched`, `code_run`, `run_finished`, `pasted`, `went_idle`, or `returned`. A failure does not undo the action. A finished run reports the exercise id, and separately its outcome and error name. A paste reports the character count. The workspace reports going quiet and coming back. | None. The server keeps the activity log, and no page lists it. |
-| `security/run-state.ts` | The live security run as one immutable state, folded by `reduceSecurityRun` from the `start`, `case` and `done` events plus the `tick`, `cancel` and `finish` actions; an event after done or cancel is ignored. Imported by `composables/useSecurityRun.ts` and `tests/security-run-state.test.ts`. | None. |
-| `composables/useSecurityRun.ts` | The app-level live security run: `useState('admin-security-run')`, the client-only fetch of `/api/admin/security-run`, its AbortController and 500 ms ticker, and the flat refs the page binds to. Starting while a run is active is a no-op. Leaving the page never aborts the run; a reload clears it. Auto-imported and used by `pages/admin/security.vue`. | Nuxt shared state `admin-security-run`; the controller and ticker live in module scope. |
+| `security/run-state.ts` | The live security run as one immutable state, folded by `reduceSecurityRun` from the `start`, `case` and `done` events plus the `tick`, `cancel` and `finish` actions; an event after done or cancel is ignored. `offersShieldBackOn` derives, from the state and the current setting passed in, whether to offer turning the VerifyShield back on: the run has ended, however it ended, with the VerifyShield it captured off, and the setting is still off. Imported by `composables/useSecurityRun.ts` and `tests/security-run-state.test.ts`. | None. |
+| `composables/useSecurityRun.ts` | The app-level live security run: `useState('admin-security-run')`, the client-only fetch of `/api/admin/security-run`, its AbortController and 500 ms ticker, and the flat refs the page binds to, plus `offersShieldOn(setting)` for the after-run offer. Starting while a run is active is a no-op. Leaving the page never aborts the run; a reload clears it. Auto-imported and used by `pages/admin/security.vue`. | Nuxt shared state `admin-security-run`; the controller and ticker live in module scope. |
 
 ## Verified imports
 

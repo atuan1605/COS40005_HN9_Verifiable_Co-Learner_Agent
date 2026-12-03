@@ -53,9 +53,15 @@ const {
   startedAt,
   runShield,
   elapsedMs,
+  offersShieldOn,
   startRun,
   cancelRun,
 } = useSecurityRun()
+
+// A run that ended with the VerifyShield off, while it is still off for every student, offers to
+// turn it back on, through the same save as the frame's banner.
+const shieldBackOnOffered = computed(() => offersShieldOn(shieldState.value?.verifyShieldOn))
+const { turningOn, turnOnError, turnOn } = useTurnVerifyShieldOn()
 
 // The summary reads only the events that have arrived, so a reload starts blank.
 const summary = computed(() => securitySummary(
@@ -344,7 +350,7 @@ async function confirmDelete() {
               @saved="refreshShield()"
             />
             <p class="text-xs text-muted">
-              For every student too.
+              Applies to every student, not only this run.
               <NuxtLink
                 to="/admin/settings"
                 class="text-brand-700 underline decoration-brand-200 underline-offset-4 hover:decoration-current"
@@ -413,6 +419,35 @@ async function confirmDelete() {
           tone="error"
         >
           {{ runError }}
+        </AdminNotice>
+        <AdminNotice
+          v-if="shieldBackOnOffered"
+          tone="warning"
+          class="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between sm:gap-4"
+        >
+          <p class="flex flex-col gap-0.5">
+            <span class="font-semibold">Turn the VerifyShield back on?</span>
+            <span>This run used it off, and it is still off for every student.</span>
+          </p>
+          <p
+            v-if="turnOnError"
+            class="text-rose-700"
+          >
+            {{ turnOnError }}
+          </p>
+          <button
+            type="button"
+            class="admin-button primary shrink-0"
+            :disabled="turningOn"
+            :aria-busy="turningOn"
+            @click="turnOn"
+          >
+            <BusySpinner
+              v-if="turningOn"
+              class="text-on-accent"
+            />
+            Turn it back on
+          </button>
         </AdminNotice>
         <CyberRunSummary
           v-if="startedAt"
