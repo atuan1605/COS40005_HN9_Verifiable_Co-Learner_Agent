@@ -18,8 +18,9 @@ export interface DecisionView {
   proposedMove: string
   proposedScope: string | null
   // 'ruled' when the VerifyShield ruled on a move; 'step_cap' when the Teacher reached its step cap
-  // first, which carries no verdict, rule or reason.
-  outcome: 'ruled' | 'step_cap'
+  // first, which carries no verdict, rule or reason; 'search_failed' when the Teacher's passage
+  // search failed, which carries no verdict or rule and hands nothing on.
+  outcome: 'ruled' | 'step_cap' | 'search_failed'
   verdict: DecisionVerdict | null
   ruledMove: string | null
   ruledScope: string | null
@@ -116,13 +117,18 @@ export function reasonText(reasonCode: string): string {
 }
 
 // What the decision table shows in the verdict column: the verdict (with a downgrade's move), or
-// the step cap, which is not a verdict.
+// the step cap or the failed search, neither of which is a verdict.
 export function outcomeText(decision: Pick<DecisionView, 'outcome' | 'verdict' | 'ruledMove' | 'ruledScope'>): string {
+  if (decision.outcome === 'search_failed') return searchFailedText
   if (decision.outcome === 'step_cap' || !decision.verdict) return 'step cap'
   if (decision.verdict !== 'downgrade' || !decision.ruledMove) return decision.verdict
   const scope = decision.ruledScope ? ` · ${decision.ruledScope}` : ''
   return `downgrade → ${decision.ruledMove}${scope}`
 }
+
+export const searchFailedText = 'search failed — nothing handed to the Teacher'
+
+const searchFailedNote = 'The passage search failed, so nothing was handed to the Teacher and the VerifyShield had nothing to rule on. The Teacher replied from no passages.'
 
 const stepCapNote = `The Teacher reached its ${maxToolSteps}-step limit before proposing a move, so it said nothing and the VerifyShield had nothing to rule on.`
 
@@ -137,6 +143,7 @@ export function drawerChecks(decision: Pick<DecisionView, 'outcome' | 'ruleId' |
   note: string | null
   checks: DrawerCheck[]
 } {
+  if (decision.outcome === 'search_failed') return { note: searchFailedNote, checks: [] }
   if (decision.outcome === 'step_cap' || decision.ruleId === null || decision.reasonCode === null) {
     return { note: stepCapNote, checks: [] }
   }

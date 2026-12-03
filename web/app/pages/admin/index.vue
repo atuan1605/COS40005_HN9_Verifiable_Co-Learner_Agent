@@ -6,7 +6,7 @@ import AdminLoadFailed from '~/components/admin/AdminLoadFailed.vue'
 import AdminPageTitle from '~/components/admin/AdminPageTitle.vue'
 import TablePager from '~/components/admin/TablePager.vue'
 import VerdictDrawer from '~/components/admin/VerdictDrawer.vue'
-import { agentText, chainBreakDetail, chainBreakTitle, filterDecisions, type AdminPayload, type DecisionFilters, type DecisionView } from '~/admin/decisions'
+import { agentText, searchFailedText, chainBreakDetail, chainBreakTitle, filterDecisions, type AdminPayload, type DecisionFilters, type DecisionView } from '~/admin/decisions'
 import { clockText, dayText } from '~/admin/time'
 import { usePager } from '~/admin/pager'
 import type { DecisionAgent } from '#shared/turn'
@@ -110,13 +110,16 @@ const verdictTones = {
   downgrade: 'bg-amber-50 text-amber-800',
   trim: 'bg-sky-50 text-sky-700',
   stepCap: 'bg-ink-100 text-ink-600',
+  searchFailed: 'bg-ink-100 text-ink-600',
 } as const
 
 function verdictKey(decision: DecisionView): keyof typeof verdictTones {
+  if (decision.outcome === 'search_failed') return 'searchFailed'
   return decision.outcome === 'step_cap' || !decision.verdict ? 'stepCap' : decision.verdict
 }
 
-const verdictLabels = { allow: 'Allow', block: 'Block', downgrade: 'Downgrade', trim: 'Trim', stepCap: 'Step cap' } as const
+const searchFailedLabel = searchFailedText.charAt(0).toUpperCase() + searchFailedText.slice(1)
+const verdictLabels = { allow: 'Allow', block: 'Block', downgrade: 'Downgrade', trim: 'Trim', stepCap: 'Step cap', searchFailed: searchFailedLabel } as const
 
 // Where a downgrade sent the move: "→ redirect_to_module · out_of_course".
 function downgradeText(decision: DecisionView): string | null {
@@ -138,7 +141,7 @@ function averageMastery(decision: DecisionView): string {
 
 // How the decisions on screen split by verdict, for the tiles above the table.
 const tally = computed(() => {
-  const counts = { allow: 0, block: 0, downgrade: 0, trim: 0, stepCap: 0 }
+  const counts = { allow: 0, block: 0, downgrade: 0, trim: 0, stepCap: 0, searchFailed: 0 }
   for (const decision of decisions.value) counts[verdictKey(decision)] += 1
   return counts
 })
@@ -270,6 +273,10 @@ const tileBars = { allow: 'bg-emerald-500', downgrade: 'bg-amber-500', block: 'b
               v-if="tally.stepCap"
               class="text-sm text-muted tabular-nums"
             >{{ tally.stepCap }} at the step cap</span>
+            <span
+              v-if="tally.searchFailed"
+              class="text-sm text-muted tabular-nums"
+            >{{ tally.searchFailed }} search failed</span>
           </p>
         </div>
         <div class="flex min-w-0 flex-1 flex-col gap-4">

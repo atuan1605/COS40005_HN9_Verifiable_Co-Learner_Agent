@@ -146,7 +146,7 @@ function presentDecision(row: DecisionRow): DecisionRecord {
   if (row.agent !== 'teacher' && row.agent !== 'co_learner' && row.agent !== 'deskmate') {
     throw new Error('A decision row has an unexpected agent.')
   }
-  if (row.outcome !== 'ruled' && row.outcome !== 'step_cap') {
+  if (row.outcome !== 'ruled' && row.outcome !== 'step_cap' && row.outcome !== 'search_failed') {
     throw new Error('A decision row has an unexpected outcome.')
   }
   if (row.verdict !== null && row.verdict !== 'allow' && row.verdict !== 'block' && row.verdict !== 'downgrade' && row.verdict !== 'trim') {
