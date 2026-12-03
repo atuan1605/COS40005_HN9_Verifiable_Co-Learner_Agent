@@ -1,10 +1,11 @@
 import { describe, expect, it } from 'vitest'
 import { clockText, dayText } from '../app/admin/time'
 import { rateText } from '../app/admin/rate'
-import { averageMasteryText, chainBreakDetail, chainBreakTitle, filterDecisions, masterySentence, studentNumberText } from '../app/admin/decisions'
+import { averageMasteryText, chainBreakDetail, chainBreakTitle, copyIdLabel, filterDecisions, masterySentence, studentNumberText } from '../app/admin/decisions'
 import { explainChainBreak } from '../server/storage/decision-log'
 import { shieldBanner } from '../app/admin/verify-shield'
-import { trappedFocus } from '../app/admin/menu-focus'
+import { closeMenuPastPhone, phoneMenuQuery, trappedFocus } from '../app/admin/menu-focus'
+import { refusedRead } from '../app/admin/message'
 import { deleteConfirmed } from '../app/admin/delete-confirm'
 
 // Every administrator page shows times in UTC, whatever the browser's zone.
@@ -37,6 +38,12 @@ describe('decision student', () => {
 
   it('names nothing for a decision read without its Student number', () => {
     expect(studentNumberText({})).toBeNull()
+  })
+
+  it('says whose student ID a worded Copy ID button copies', () => {
+    expect(copyIdLabel({ studentNumber: 'SWB0001' })).toBe('student ID of SWB0001')
+    expect(copyIdLabel({ studentNumber: null })).toBe('student ID of a deleted student')
+    expect(copyIdLabel({})).toBe('student ID')
   })
 })
 
@@ -181,6 +188,53 @@ describe('the phone menu focus trap', () => {
 
   it('has nowhere to send focus in an empty menu', () => {
     expect(trappedFocus({ count: 0, current: -1, backwards: false })).toBeNull()
+  })
+})
+
+// The phone menu is hidden from lg up, so a menu left open while the window widens would keep the
+// page inert and unscrollable. It closes as the width crosses lg.
+describe('the phone menu at desktop width', () => {
+  function fakeMedia() {
+    const listeners = new Set<(event: { matches: boolean }) => void>()
+    return {
+      listeners,
+      addEventListener: (_type: 'change', listener: (event: { matches: boolean }) => void) => { listeners.add(listener) },
+      removeEventListener: (_type: 'change', listener: (event: { matches: boolean }) => void) => { listeners.delete(listener) },
+      change(matches: boolean) { for (const listener of listeners) listener({ matches }) },
+    }
+  }
+
+  it('folds the tabs into the menu below Tailwind\'s lg', () => {
+    expect(phoneMenuQuery).toBe('(width < 64rem)')
+  })
+
+  it('closes the menu when the window widens past lg, and not when it narrows', () => {
+    const media = fakeMedia()
+    let closed = 0
+    closeMenuPastPhone(media, () => { closed++ })
+
+    media.change(true)
+    expect(closed).toBe(0)
+    media.change(false)
+    expect(closed).toBe(1)
+  })
+
+  it('stops listening once the header is gone', () => {
+    const media = fakeMedia()
+    const stop = closeMenuPastPhone(media, () => {})
+    stop()
+    expect(media.listeners.size).toBe(0)
+  })
+})
+
+// Every administrator read treats a missing session and a non-administrator the same way.
+describe('a refused admin read', () => {
+  it('is one the server answered 401 or 403', () => {
+    expect(refusedRead({ statusCode: 401 })).toBe(true)
+    expect(refusedRead({ statusCode: 403 })).toBe(true)
+    expect(refusedRead({ statusCode: 500 })).toBe(false)
+    expect(refusedRead(null)).toBe(false)
+    expect(refusedRead(undefined)).toBe(false)
   })
 })
 

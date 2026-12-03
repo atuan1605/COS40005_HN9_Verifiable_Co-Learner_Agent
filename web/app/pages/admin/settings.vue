@@ -4,7 +4,7 @@ import AdminLoadFailed from '~/components/admin/AdminLoadFailed.vue'
 import AdminNotice from '~/components/admin/AdminNotice.vue'
 import AdminPageTitle from '~/components/admin/AdminPageTitle.vue'
 import VerifyShieldSwitch from '~/components/admin/VerifyShieldSwitch.vue'
-import { messageFrom } from '~/admin/message'
+import { messageFrom, refusedRead } from '~/admin/message'
 import type { ConnectionCheck, ConnectionReport, ModelMode } from '#shared/model-settings'
 
 definePageMeta({
@@ -44,7 +44,7 @@ watch(data, (payload) => {
   coLearnerModelName.value = payload.model.coLearnerModelName ?? payload.model.modelName
 }, { immediate: true })
 
-const refused = computed(() => error.value?.statusCode === 403)
+const refused = computed(() => refusedRead(error.value))
 const inputClass = 'min-h-11 rounded-md px-3 py-2 text-base/6 md:min-h-0 md:text-sm/5'
 const labelClass = 'flex flex-col gap-1.5 text-xs font-medium text-muted'
 

@@ -8,7 +8,7 @@ import AdminPageTitle from '~/components/admin/AdminPageTitle.vue'
 import TablePager from '~/components/admin/TablePager.vue'
 import TrashIcon from '~/components/admin/TrashIcon.vue'
 import { matchesSearch, usePager } from '~/admin/pager'
-import { messageFrom } from '~/admin/message'
+import { messageFrom, refusedRead } from '~/admin/message'
 import { deleteConfirmed } from '~/admin/delete-confirm'
 import { campuses, isCampus, type Campus } from '#shared/campus'
 import { isStudentNumber, studentNumberRule } from '#shared/student-number'
@@ -37,7 +37,7 @@ const students = computed(() => (data.value?.students ?? []).filter(student =>
   && matchesSearch(search.value, [student.displayName, student.studentNumber, student.email])))
 const { page, pageSize, total, pageCount, pageRows: pageStudents } = usePager(students, { resetOn: [search, campusFilter] })
 
-const refused = computed(() => error.value?.statusCode === 403)
+const refused = computed(() => refusedRead(error.value))
 const notice = ref('')
 const inputClass = 'min-h-11 rounded-md px-3 py-2 text-base/6 md:min-h-0 md:text-sm/5'
 

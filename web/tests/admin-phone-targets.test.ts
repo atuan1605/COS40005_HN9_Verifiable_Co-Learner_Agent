@@ -19,6 +19,17 @@ describe('Admin tap targets on phones', () => {
     expect(hasClass(iconClass, 'md:size-6')).toBe(true)
   })
 
+  it('keeps the label in a worded copy button\'s accessible name, beside its visible words', () => {
+    const copy = source('components/admin/CopyIdButton.vue')
+    expect(copy).toMatch(/<span\s+v-if="text"\s+class="sr-only"\s*>\{\{ ` \(\$\{label\}\)` \}\}<\/span>/)
+  })
+
+  it('names the student on each phone decision card\'s Copy ID button', () => {
+    const decisions = source('pages/admin/index.vue')
+    const button = decisions.match(/<CopyIdButton\b(?:(?!\/>)[\s\S])*?text="Copy ID"(?:(?!\/>)[\s\S])*\/>/)?.[0]
+    expect(button).toMatch(/:label="copyIdLabel\(decision\)"/)
+  })
+
   it('makes each Staff access log Student number link 44px tall below 48rem', () => {
     const log = source('pages/admin/access-log.vue')
     const link = log.match(/<NuxtLink\s+v-if="entry\.studentNumber"[\s\S]*?class="([^"]*)"/)?.[1]

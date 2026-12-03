@@ -10,3 +10,21 @@ export function trappedFocus(move: { count: number, current: number, backwards: 
   if (!backwards && current === last) return 0
   return null
 }
+
+// Below Tailwind's lg the header's tabs fold into the phone menu, which is hidden from lg up.
+export const phoneMenuQuery = '(width < 64rem)'
+
+export interface MenuMedia {
+  addEventListener(type: 'change', listener: (event: { matches: boolean }) => void): void
+  removeEventListener(type: 'change', listener: (event: { matches: boolean }) => void): void
+}
+
+// Closes the menu whenever the window widens past lg, so a menu hidden while open never leaves the
+// page behind it inert and unscrollable. Returns the call that stops listening.
+export function closeMenuPastPhone(media: MenuMedia, close: () => void): () => void {
+  const onChange = (event: { matches: boolean }) => {
+    if (!event.matches) close()
+  }
+  media.addEventListener('change', onChange)
+  return () => media.removeEventListener('change', onChange)
+}

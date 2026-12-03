@@ -1,61 +1,34 @@
 <script setup lang="ts">
-import AdminNotice from '~/components/admin/AdminNotice.vue'
-import BusySpinner from '~/components/BusySpinner.vue'
+import VerifyShieldNotice from '~/components/admin/VerifyShieldNotice.vue'
 import { shieldBanner } from '~/admin/verify-shield'
+import { refusedRead } from '~/admin/message'
 
 // Below the header on every administrator page, while the VerifyShield is off for every student or
-// its state could not be read. Turning it back on needs no confirmation, since that only restores
-// the guard; the shared read is refreshed after, so the banner and every switch agree.
+// its state could not be read.
 const { data, error } = useAdminSettings()
 
 const shown = computed(() => shieldBanner({
   on: data.value?.verifyShieldOn,
   failed: Boolean(error.value),
-  refused: error.value?.statusCode === 401 || error.value?.statusCode === 403,
+  refused: refusedRead(error.value),
 }))
 
-const { turningOn, turnOnError, turnOn } = useTurnVerifyShieldOn()
+// One notice for both states, so an error from turning it on stays if the state then turns unknown.
+const notice = computed(() => shown.value === 'off'
+  ? {
+      title: 'The VerifyShield is off for every student',
+      detail: 'Every move an agent proposes is allowed unchecked until it is turned back on.',
+      action: 'Turn on',
+    }
+  : {
+      title: 'The VerifyShield\'s state is unknown',
+      detail: 'The setting could not be read, so it may be off for every student. Reload to try again.',
+    })
 </script>
 
 <template>
-  <AdminNotice
+  <VerifyShieldNotice
     v-if="shown"
-    tone="warning"
-    class="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between sm:gap-4"
-  >
-    <p
-      v-if="shown === 'off'"
-      class="flex flex-col gap-0.5"
-    >
-      <span class="font-semibold">The VerifyShield is off for every student</span>
-      <span>Every move an agent proposes is allowed unchecked until it is turned back on.</span>
-    </p>
-    <p
-      v-else
-      class="flex flex-col gap-0.5"
-    >
-      <span class="font-semibold">The VerifyShield's state is unknown</span>
-      <span>The setting could not be read, so it may be off for every student. Reload to try again.</span>
-    </p>
-    <p
-      v-if="turnOnError"
-      class="text-rose-700"
-    >
-      {{ turnOnError }}
-    </p>
-    <button
-      v-if="shown === 'off'"
-      type="button"
-      class="admin-button primary shrink-0"
-      :disabled="turningOn"
-      :aria-busy="turningOn"
-      @click="turnOn"
-    >
-      <BusySpinner
-        v-if="turningOn"
-        class="text-on-accent"
-      />
-      Turn on
-    </button>
-  </AdminNotice>
+    v-bind="notice"
+  />
 </template>

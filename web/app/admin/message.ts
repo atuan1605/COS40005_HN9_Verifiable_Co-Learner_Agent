@@ -9,3 +9,9 @@ export function messageFrom(caught: unknown, fallback: string): string {
   }
   return fallback
 }
+
+// Whether the server refused an admin read: no session (401) or not the administrator (403). Every
+// administrator page and the frame's banner treat both the same.
+export function refusedRead(error: { statusCode?: number } | null | undefined): boolean {
+  return error?.statusCode === 401 || error?.statusCode === 403
+}

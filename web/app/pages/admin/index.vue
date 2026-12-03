@@ -6,10 +6,11 @@ import AdminLoadFailed from '~/components/admin/AdminLoadFailed.vue'
 import AdminPageTitle from '~/components/admin/AdminPageTitle.vue'
 import TablePager from '~/components/admin/TablePager.vue'
 import VerdictDrawer from '~/components/admin/VerdictDrawer.vue'
-import { agentText, averageMasteryText, masterySentence, searchFailedText, chainBreakDetail, chainBreakTitle, filterDecisions, studentNumberText, type AdminPayload, type DecisionFilters, type DecisionView } from '~/admin/decisions'
+import { agentText, averageMasteryText, copyIdLabel, masterySentence, searchFailedText, chainBreakDetail, chainBreakTitle, filterDecisions, studentNumberText, type AdminPayload, type DecisionFilters, type DecisionView } from '~/admin/decisions'
 import { clockText, dayText } from '~/admin/time'
 import { usePager } from '~/admin/pager'
 import type { DecisionAgent } from '#shared/turn'
+import { refusedRead } from '~/admin/message'
 
 definePageMeta({
   layout: 'admin',
@@ -57,7 +58,7 @@ const moves = computed(() => {
 const agents: readonly DecisionAgent[] = ['teacher', 'co_learner', 'deskmate']
 const filtersOn = computed(() => Boolean(verdict.value || appliedStudentId.value || filters.agent || filters.move || filters.shield))
 
-const refused = computed(() => error.value?.statusCode === 403)
+const refused = computed(() => refusedRead(error.value))
 
 useHead({ title: 'Decisions' })
 
@@ -231,12 +232,19 @@ const tileBars = { allow: 'bg-emerald-500', downgrade: 'bg-amber-500', block: 'b
             <dt class="text-xs text-muted">
               Student
             </dt>
-            <dd class="flex items-center gap-1 font-mono text-highlighted">
-              {{ data.chain.decision.studentId.slice(0, 8) }}
-              <CopyIdButton
-                :value="data.chain.decision.studentId"
-                label="student ID"
-              />
+            <dd class="flex flex-col gap-0.5">
+              <span
+                v-if="studentNumberText(data.chain.decision)"
+                class="font-medium"
+                :class="data.chain.decision.studentNumber ? 'text-highlighted' : 'text-muted'"
+              >{{ studentNumberText(data.chain.decision) }}</span>
+              <span class="flex items-center gap-1 font-mono text-highlighted">
+                <span><span class="sr-only">Student ID </span>{{ data.chain.decision.studentId.slice(0, 8) }}</span>
+                <CopyIdButton
+                  :value="data.chain.decision.studentId"
+                  label="student ID"
+                />
+              </span>
             </dd>
           </div>
           <div class="flex min-w-0 flex-col gap-0.5">
@@ -538,7 +546,7 @@ const tileBars = { allow: 'bg-emerald-500', downgrade: 'bg-amber-500', block: 'b
             <div class="flex flex-wrap gap-2 px-4 pb-4">
               <CopyIdButton
                 :value="decision.studentId"
-                label="student ID"
+                :label="copyIdLabel(decision)"
                 text="Copy ID"
               />
               <button

@@ -1,7 +1,8 @@
 <script setup lang="ts">
-// Copies a full id the table shows shortened, and says so for a moment. With text it is a
-// labelled button, whose words turn to "Copied" and are announced. Either way it is 44px tall
-// on a phone.
+// Copies a full id the table shows shortened, and says so for a moment. The label names what is
+// copied. Without text it is an icon button named "Copy <label>". With text it shows those words,
+// which turn to "Copied" and are announced, and keeps the label after them as hidden text, so the
+// accessible name still says whose id it is. Either way it is 44px tall on a phone.
 const props = defineProps<{ value: string, label: string, text?: string }>()
 const copied = ref(false)
 let timer: ReturnType<typeof setTimeout> | null = null
@@ -66,5 +67,9 @@ onBeforeUnmount(() => { if (timer) clearTimeout(timer) })
       v-if="text"
       aria-live="polite"
     >{{ copied ? 'Copied' : text }}</span>
+    <span
+      v-if="text"
+      class="sr-only"
+    >{{ ` (${label})` }}</span>
   </button>
 </template>
