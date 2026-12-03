@@ -1,4 +1,6 @@
 import type { Passage, PassageSearch } from '../passage-search'
+import type { ReadingSuggestion, ResearchFindings } from '../../shared/turn'
+import { passageFindingId, passageFindingText, passageRecord } from '../../shared/turn'
 import type { Move } from './moves'
 import type { TeacherContext } from './contexts'
 
@@ -92,6 +94,15 @@ async function rewrites(message: string, moduleName: string, conversation: Teach
   return ruleRewrites(message, moduleName)
 }
 
+// A passage search threw. It keeps the rounds completed before the failure, so
+// the turn can record what was read.
+export class ResearchSearchFailed extends Error {
+  constructor(readonly rounds: ResearchRound[], cause: unknown) {
+    super(`Passage search failed: ${cause instanceof Error ? cause.message : String(cause)}`, { cause })
+    this.name = 'ResearchSearchFailed'
+  }
+}
+
 export async function researchOperation(
   scope: ResearchScope,
   question: string,
@@ -114,7 +125,13 @@ export async function researchOperation(
     const query = pending.shift()!
     if (!query || tried.has(query)) continue
     tried.add(query)
-    const found = await search.search(scope.courseId, query, config.k)
+    let found: Passage[]
+    try {
+      found = await search.search(scope.courseId, query, config.k)
+    }
+    catch (cause) {
+      throw new ResearchSearchFailed(rounds.map(round => ({ query: round.query, passages: [...round.passages] })), cause)
+    }
     rounds.push({ query, passages: found.map(passage => ({ id: passage.id, score: passage.score })) })
     const passing = found.filter(passage => passage.score >= config.threshold)
     if (passing.length) {
@@ -122,4 +139,34 @@ export async function researchOperation(
     }
   }
   return { classification: 'needs_reading', rounds, passages: [] }
+}
+
+// One passage the server chose for a plan or a revision, with the module it
+// belongs to, so the finding can name that module in its sentence.
+export interface ResearchPassage {
+  moduleId: string
+  moduleName: string
+  passage: ReadingSuggestion
+}
+
+// The research a plan or revision decision keeps beside it: one finding per
+// passage, worded exactly as the Planning brief's passage findings. The server
+// chooses the passages; this builder only states them.
+export function researchFindingsFor(passages: readonly ResearchPassage[]): ResearchFindings {
+  const seen = new Set<string>()
+  const findings = passages.flatMap(({ moduleId, moduleName, passage }) => {
+    if (seen.has(passage.passageId)) return []
+    seen.add(passage.passageId)
+    const record = passageRecord(passage.passageId)
+    return [{
+      id: passageFindingId(moduleId, record),
+      record,
+      moduleId,
+      text: passageFindingText(moduleName, passage),
+      documentTitle: passage.documentTitle,
+      section: passage.section,
+      page: passage.page,
+    }]
+  })
+  return { findings: findings.sort((left, right) => left.id.localeCompare(right.id)) }
 }

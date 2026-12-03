@@ -93,6 +93,7 @@ describe('revising the plan as failures pile up', () => {
     expect(state.learningPlan).toMatchObject({ revision: 2, steps: [{ id: 'exercise:join_words' }] })
     const ruled = (await decisions.list({ studentId: student })).filter(decision => decision.turnId === latest!.decisionTurnId)
     expect(ruled).toContainEqual(expect.objectContaining({ proposedMove: 'revise_plan', verdict: 'allow' }))
+    expect(ruled.find(decision => decision.proposedMove === 'revise_plan')).not.toHaveProperty('research')
   })
 
   it('keeps nudging a revision that still does not review the mistakes', async () => {
@@ -163,13 +164,28 @@ describe('revising the plan when the module becomes a weak spot', () => {
       proposal: { type: 'revise_plan', steps: [{ kind: 'materials', ref: '', reading: { passageId: reading.passageId } }, { kind: 'exercise', ref: 'join_words' }] },
       text: 'Let us try another route.',
     }
-    const { submit, plans, agents } = world(withReading, keep)
+    const { submit, plans, agents, decisions } = world(withReading, keep)
     await submit()
     await submit()
 
     expect(await plans.latest(student, 'getting_started')).toMatchObject({ revision: 2, steps: [{ kind: 'materials', reading }, { kind: 'exercise', ref: 'join_words' }] })
     const proposed = agents.exchanges.filter(exchange => exchange.phase === 'propose').at(-1)!
     expect(proposed.context.plan!.steps[0]).toMatchObject({ reading: { passageId: reading.passageId } })
+
+    const revision = (await plans.latest(student, 'getting_started'))!.decisionTurnId
+    const decided = (await decisions.list({ studentId: student })).find(decision =>
+      decision.turnId === revision && decision.proposedMove === 'revise_plan')!
+    expect(decided.research).toEqual({
+      findings: [{
+        id: 'passage:getting_started:passage:think-python:0',
+        record: 'passage:think-python:0',
+        moduleId: 'getting_started',
+        text: 'A concept question in Getting Started with Programming and Python was answered from §1.3 The first program of Think Python, p. 4.',
+        documentTitle: 'Think Python',
+        section: '1.3 The first program',
+        page: 4,
+      }],
+    })
   })
 
   it('turns a review revision into a check-in while the module is not yet a weak spot', async () => {

@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { agentText, codeVersionText, courseHistoryText, drawerChecks, toolCallsView, type DecisionView } from '~/admin/decisions'
+import { clockText, dayText } from '~/admin/time'
+import { agentText, codeVersionText, courseHistoryText, drawerChecks, researchFindingsView, searchFailedText, toolCallsView, type DecisionView } from '~/admin/decisions'
 
 // How the VerifyShield reached one verdict. It reads only the decision already
 // loaded in the table, so opening it makes no request. A native modal dialog
@@ -18,6 +19,7 @@ const closeButton = ref<HTMLButtonElement | null>(null)
 
 const view = computed(() => props.decision ? drawerChecks(props.decision) : null)
 const tools = computed(() => props.decision ? toolCallsView(props.decision) : null)
+const research = computed(() => props.decision ? researchFindingsView(props.decision) : null)
 
 watch(() => props.decision, async (decision) => {
   await nextTick()
@@ -38,7 +40,11 @@ function onClick(event: MouseEvent) {
 }
 
 function moveText(move: string | null, scope: string | null): string {
-  if (!move) return props.decision?.outcome === 'step_cap' ? 'nothing (step cap)' : 'nothing (blocked)'
+  if (!move) {
+    if (props.decision?.outcome === 'step_cap') return 'nothing (step cap)'
+    if (props.decision?.outcome === 'search_failed') return 'nothing (search failed)'
+    return 'nothing (blocked)'
+  }
   return scope ? `${move} · ${scope}` : move
 }
 </script>
@@ -62,17 +68,17 @@ function moveText(move: string | null, scope: string | null): string {
             id="verdict-drawer-title"
             class="text-lg font-semibold tracking-tight text-highlighted"
           >
-            {{ decision.outcome === 'step_cap' ? 'Outcome: step cap' : `Verdict: ${decision.verdict}` }}
+            {{ decision.outcome === 'step_cap' ? 'Outcome: step cap' : decision.outcome === 'search_failed' ? `Outcome: ${searchFailedText}` : `Verdict: ${decision.verdict}` }}
           </h2>
           <p class="text-xs leading-4 text-muted">
             {{ agentText(decision.agent) }} ·
-            <time :datetime="decision.time">{{ new Date(decision.time).toLocaleString() }}</time>
+            <time :datetime="decision.time">{{ dayText(decision.time) }}, {{ clockText(decision.time) }} UTC</time>
           </p>
         </div>
         <button
           ref="closeButton"
           type="button"
-          class="inline-flex size-11 shrink-0 items-center justify-center rounded-sm text-muted hover:bg-elevated hover:text-highlighted md:size-9"
+          class="inline-flex size-11 shrink-0 items-center justify-center rounded-md text-muted hover:bg-elevated hover:text-highlighted md:size-9"
           aria-label="Close"
           @click="emit('close')"
         >
@@ -100,7 +106,7 @@ function moveText(move: string | null, scope: string | null): string {
           <li
             v-for="(check, index) in view.checks"
             :key="index"
-            class="flex gap-3 rounded-sm border px-3 py-2 text-xs leading-5"
+            class="flex gap-3 rounded-md border px-3 py-2 text-xs leading-5"
             :class="check.deciding ? 'border-brand-500 bg-brand-50' : 'border-default'"
             :data-deciding="check.deciding ? 'true' : undefined"
           >
@@ -110,7 +116,7 @@ function moveText(move: string | null, scope: string | null): string {
               :aria-label="check.passed ? 'Passed' : 'Failed'"
             >{{ check.passed ? '✓' : '✗' }}</span>
             <span class="flex min-w-0 flex-col">
-              <span class="font-mono text-[11px] text-muted [overflow-wrap:anywhere]">{{ check.ruleId }}</span>
+              <span class="font-mono text-xs text-muted [overflow-wrap:anywhere]">{{ check.ruleId }}</span>
               <span class="text-default">{{ check.reason }}</span>
               <span
                 v-if="check.deciding"
@@ -139,9 +145,9 @@ function moveText(move: string | null, scope: string | null): string {
           <li
             v-for="finding in decision.brief.findings"
             :key="finding.id"
-            class="flex flex-col rounded-sm border border-default px-3 py-2"
+            class="flex flex-col rounded-md border border-default px-3 py-2"
           >
-            <span class="font-mono text-[11px] text-muted [overflow-wrap:anywhere]">{{ finding.id }}</span>
+            <span class="font-mono text-xs text-muted [overflow-wrap:anywhere]">{{ finding.id }}</span>
             <span class="text-default">{{ finding.text }}</span>
             <span class="text-muted">Module {{ finding.moduleId }} · record {{ finding.record }}</span>
           </li>
@@ -163,15 +169,15 @@ function moveText(move: string | null, scope: string | null): string {
           <li
             v-for="(round, index) in decision.retrieval.rounds"
             :key="index"
-            class="flex flex-col rounded-sm border border-default px-3 py-2"
+            class="flex flex-col rounded-md border border-default px-3 py-2"
           >
             <span class="text-muted">{{ index === 0 ? 'Query' : `Rewrite ${index}` }}</span>
-            <span class="font-mono text-[11px] text-highlighted [overflow-wrap:anywhere]">{{ round.query }}</span>
+            <span class="font-mono text-xs text-highlighted [overflow-wrap:anywhere]">{{ round.query }}</span>
             <span v-if="round.passages.length === 0" class="text-muted">No passage found.</span>
             <span
               v-for="passage in round.passages"
               :key="passage.id"
-              class="font-mono text-[11px] text-default [overflow-wrap:anywhere]"
+              class="font-mono text-xs text-default [overflow-wrap:anywhere]"
             >{{ passage.id }} · {{ passage.score.toFixed(3) }}</span>
           </li>
         </ol>
@@ -181,6 +187,30 @@ function moveText(move: string | null, scope: string | null): string {
         <p v-if="decision.retrieval.suggestion" class="text-default">
           Suggestion {{ decision.retrieval.suggestion.passageId }}: {{ decision.retrieval.suggestion.verdict === 'allow' ? 'allowed' : 'refused' }}
         </p>
+      </section>
+
+      <section
+        v-if="research"
+        class="flex flex-col gap-2 border-t border-default px-4 py-4 text-xs leading-5 md:px-6"
+        data-research-findings
+      >
+        <h3 class="text-sm font-semibold text-highlighted">
+          Research findings
+        </h3>
+        <p class="text-muted">
+          What the Teacher read before it planned. The student never sees it.
+        </p>
+        <ol class="flex flex-col gap-2">
+          <li
+            v-for="finding in research"
+            :key="finding.id"
+            class="flex flex-col rounded-sm border border-default px-3 py-2"
+          >
+            <span class="font-mono text-[11px] text-muted [overflow-wrap:anywhere]">{{ finding.id }}</span>
+            <span class="text-default">{{ finding.text }}</span>
+            <span class="text-muted">{{ finding.place }}</span>
+          </li>
+        </ol>
       </section>
 
       <section
@@ -204,9 +234,9 @@ function moveText(move: string | null, scope: string | null): string {
           <li
             v-for="(call, index) in tools.calls"
             :key="index"
-            class="flex flex-col rounded-sm border border-default px-3 py-2"
+            class="flex flex-col rounded-md border border-default px-3 py-2"
           >
-            <span class="font-mono text-[11px] text-highlighted [overflow-wrap:anywhere]">{{ call.name }}({{ call.input }})</span>
+            <span class="font-mono text-xs text-highlighted [overflow-wrap:anywhere]">{{ call.name }}({{ call.input }})</span>
             <span class="text-default">{{ call.summary }}</span>
           </li>
         </ol>

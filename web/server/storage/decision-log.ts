@@ -1,4 +1,4 @@
-import type { DecisionAgent, DecisionVerdict, RetrievalRecord, RuleCheck, ToolCallRecord } from '../../shared/turn'
+import type { DecisionAgent, DecisionVerdict, ResearchFindings, RetrievalRecord, RuleCheck, ToolCallRecord } from '../../shared/turn'
 import type { PlanningBrief } from '../co-learner'
 import type { LearningPattern } from '../learning-pattern'
 
@@ -7,9 +7,9 @@ export interface DecisionMastery {
   mastery: number
 }
 
-// How a decision ended: the VerifyShield ruled on a proposed move, or the agent reached its step
-// cap before proposing one, so there was nothing to rule on.
-export type DecisionOutcome = 'ruled' | 'step_cap'
+// How a decision ended: the VerifyShield ruled on a proposed move, the agent reached its step
+// cap before proposing one, or a Teacher's passage search failed. Only the first is a ruling.
+export type DecisionOutcome = 'ruled' | 'step_cap' | 'search_failed'
 
 export interface DecisionRecord {
   time: string
@@ -19,7 +19,8 @@ export interface DecisionRecord {
   proposedMove: string
   proposedScope: string | null
   outcome: DecisionOutcome
-  // The VerifyShield's ruling: null, with no rule or reason, when the outcome is a step cap.
+  // The VerifyShield's ruling: null, with no rule, when the outcome is not `ruled`. A step cap
+  // has no reason code; a failed search has SEARCH_FAILED.
   // `trim` is only a Co-learner analysis's.
   verdict: DecisionVerdict | null
   ruledMove: string | null
@@ -40,6 +41,8 @@ export interface DecisionRecord {
   // Absent on a decision recorded before they were kept.
   codeVersion?: string | null
   courseHistoryId?: number | null
+  // The Learning context fingerprint the Teacher saw. Absent on older rows.
+  stateVersion?: string
   // The module the decision's turn was placed on. Absent on a row from before it was recorded.
   moduleId?: string
   // The learning pattern the Teacher saw this turn, a snapshot for audit. Absent
@@ -50,6 +53,9 @@ export interface DecisionRecord {
   brief?: PlanningBrief
   // What a Teacher retrieval read and handed on. Absent on every other decision.
   retrieval?: RetrievalRecord
+  // The research a Teacher plan or revision decision was built beside. Absent
+  // when the plan had no passage behind it and on every other decision.
+  research?: ResearchFindings
 }
 
 export interface DecisionQuery {
@@ -59,8 +65,29 @@ export interface DecisionQuery {
   all?: boolean
 }
 
-// What the administrator sees of the hash chain: the hashes themselves stay in the database.
-export type DecisionChain = 'verified' | 'broken'
+// What the administrator sees of the hash chain: verified, or the first decision that no longer
+// matches its own hash or the decision before it, so they can find what changed. The hashes
+// themselves stay in the database. `decision` is null if that row cannot be read back.
+export type DecisionChain =
+  | { status: 'verified' }
+  | ({ status: 'broken', firstBrokenId: number, decision: DecisionRecord | null } & ChainBreak)
+
+// Why the first broken decision failed. `edited`: its link to the decision before it holds, so its
+// own content changed. `unlinked`: that link no longer matches, so the decision before it was
+// deleted or rewritten. `previousId` is the decision now stored before it, if any.
+export interface ChainBreak {
+  reason: 'edited' | 'unlinked'
+  previousId: number | null
+}
+
+export function explainChainBreak(
+  firstBrokenId: number,
+  previousHash: string | null,
+  previous: { id: number, contentHash: string | null } | null,
+): ChainBreak {
+  const expected = previous ? previous.contentHash : 'genesis'
+  return { reason: previousHash === expected ? 'edited' : 'unlinked', previousId: previous?.id ?? null }
+}
 
 export interface DecisionLogStore {
   append(record: DecisionRecord): Promise<void>
@@ -93,7 +120,7 @@ export function createMemoryDecisionLogStore(): DecisionLogStore {
     },
     // The in-memory log has no edit, so its chain is intact. The database is what an edit can break.
     async chain() {
-      return 'verified'
+      return { status: 'verified' as const }
     },
   }
 }

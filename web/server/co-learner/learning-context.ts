@@ -8,8 +8,10 @@ import { learningPattern as patternOf, weakSpotFailures as failuresOf, type Lear
 import { gatherLearningRecords, type LearningPatternSources } from '../learning-pattern/gather'
 import { readCheckedChat, type MistakeAnalysisStore, type MistakeRecordRow } from '../storage/mistake-analysis-store'
 import type { QuizAnswerRow } from '../storage/quiz-answer-store'
+import type { LearningStateSourceStore } from '../storage/learning-state-source-store'
 import type { PlanningBrief } from './planning-brief'
 import type { CoLearnerScope } from './scope'
+import { stateVersion } from './state-version'
 
 // How long the Recurring mistakes read may take before the turn goes on without them.
 const recurringMistakesReadMs = 1_000
@@ -19,9 +21,11 @@ const recurringMistakesReadMs = 1_000
 export const learningContextVersion = 1
 
 // What the Co-learner hands the Teacher about the student for one turn. Built from the records at
-// the start of the turn: no cache and no state version.
+// the start of the turn, without a cache.
 export interface LearningContext {
   contractVersion: typeof learningContextVersion
+  // Opaque equality-only fingerprint of the source records and course history.
+  stateVersion?: string
   // The student's learning pattern in the whole course.
   learningPattern: LearningPattern
   // Up to three recent checked analyses of the student's messages on this exercise, newest first.
@@ -64,10 +68,11 @@ export interface RecurringMistake {
 }
 
 export interface LearningContextInput {
-  course: Pick<Course, 'id' | 'modules' | 'studyModules'>
+  course: Pick<Course, 'id' | 'modules' | 'studyModules' | 'masteryThreshold'>
+  courseHistoryId?: number | null
   // The stores the pattern and the earlier records are read through. One the turn does not hold
   // contributes nothing.
-  sources: LearningPatternSources
+  sources: LearningPatternSources & { stateVersions?: LearningStateSourceStore }
   // The chat message analysed this turn, left out of the earlier analyses.
   excludeMessageId?: string
   // The quiz question answered this turn, left out of the earlier answers.
@@ -83,6 +88,28 @@ export interface LearningContextInput {
 // after their one-second read limit. A failed or slow Recurring-mistakes read falls back to none
 // with an unavailable marker and does not fail the turn.
 export async function learningContext(scope: CoLearnerScope, input: LearningContextInput): Promise<LearningContext> {
+  // Independent store requests need a stable bracket: a concurrent append must
+  // never label newly read records with the earlier watermark. Fail rather than
+  // claim a consistent version after three continuously changing reads.
+  for (let attempt = 0; attempt < 3; attempt++) {
+    const before = await input.sources.stateVersions?.read(scope.studentId, scope.courseId)
+    const context = await readLearningContext(scope, input)
+    if (!input.sources.stateVersions) return context
+    const after = await input.sources.stateVersions.read(scope.studentId, scope.courseId)
+    if (stateVersion(scope, before) !== stateVersion(scope, after)) continue
+    return {
+      ...context,
+      stateVersion: stateVersion(scope, {
+        course: input.course,
+        courseHistoryId: input.courseHistoryId ?? null,
+        sources: before,
+      }),
+    }
+  }
+  throw new Error('Learning state changed during the read. Please try again.')
+}
+
+async function readLearningContext(scope: CoLearnerScope, input: LearningContextInput): Promise<LearningContext> {
   const checkedChat = readCheckedChat(input.sources.analysisRuns, scope.studentId, scope.courseId)
   const mistakeRead = readMistakeRecords(input.sources.analysisRuns, scope.studentId, scope.courseId)
   const [records, chats, quizRows, mistakes] = await Promise.all([

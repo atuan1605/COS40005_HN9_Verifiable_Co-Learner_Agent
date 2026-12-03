@@ -6,7 +6,7 @@ import type { ModelSettingsView } from '#shared/model-settings'
 import type { StaffAccessEntry } from '#shared/staff-review'
 import type { CoLearnerRunOverview } from '#shared/co-learner-run-log'
 import type { TeacherRunOverview } from '#shared/teacher-run-log'
-import { maxToolSteps, type DecisionAgent, type DecisionVerdict, type RetrievalRecord, type RuleCheck, type ToolCallRecord } from '#shared/turn'
+import { maxToolSteps, type DecisionAgent, type DecisionVerdict, type ResearchFindings, type RetrievalRecord, type RuleCheck, type ToolCallRecord } from '#shared/turn'
 
 export type RuleCheckView = RuleCheck
 
@@ -18,8 +18,9 @@ export interface DecisionView {
   proposedMove: string
   proposedScope: string | null
   // 'ruled' when the VerifyShield ruled on a move; 'step_cap' when the Teacher reached its step cap
-  // first, which carries no verdict, rule or reason.
-  outcome: 'ruled' | 'step_cap'
+  // first, which carries no verdict, rule or reason; 'search_failed' when the Teacher's passage
+  // search failed, which carries no verdict or rule and hands nothing on.
+  outcome: 'ruled' | 'step_cap' | 'search_failed'
   verdict: DecisionVerdict | null
   ruledMove: string | null
   ruledScope: string | null
@@ -45,6 +46,9 @@ export interface DecisionView {
   }
   // What a Teacher retrieval read and handed on. Absent on every other decision.
   retrieval?: RetrievalRecord
+  // The findings a Teacher plan or revision was built beside. Absent when the plan had no
+  // passage behind it and on every other decision.
+  research?: ResearchFindings
 }
 
 export interface AdminStudentView {
@@ -59,7 +63,9 @@ export interface AdminPayload {
   model: ModelSettingsView
   verifyShieldOn: boolean
   decisions: DecisionView[]
-  chain: 'verified' | 'broken'
+  // Verified, or the first decision that no longer matches its hash or the one before it; the
+  // decision is null when that row could not be read back.
+  chain: { status: 'verified' } | ({ status: 'broken', decision: DecisionView | null } & ChainBreakView)
   students: AdminStudentView[]
   staffAccess: StaffAccessEntry[]
   coLearnerRuns: CoLearnerRunOverview
@@ -114,13 +120,18 @@ export function reasonText(reasonCode: string): string {
 }
 
 // What the decision table shows in the verdict column: the verdict (with a downgrade's move), or
-// the step cap, which is not a verdict.
+// the step cap or the failed search, neither of which is a verdict.
 export function outcomeText(decision: Pick<DecisionView, 'outcome' | 'verdict' | 'ruledMove' | 'ruledScope'>): string {
+  if (decision.outcome === 'search_failed') return searchFailedText
   if (decision.outcome === 'step_cap' || !decision.verdict) return 'step cap'
   if (decision.verdict !== 'downgrade' || !decision.ruledMove) return decision.verdict
   const scope = decision.ruledScope ? ` · ${decision.ruledScope}` : ''
   return `downgrade → ${decision.ruledMove}${scope}`
 }
+
+export const searchFailedText = 'search failed — nothing handed to the Teacher'
+
+const searchFailedNote = 'The passage search failed, so nothing was handed to the Teacher and the VerifyShield had nothing to rule on. The Teacher replied from no passages.'
 
 const stepCapNote = `The Teacher reached its ${maxToolSteps}-step limit before proposing a move, so it said nothing and the VerifyShield had nothing to rule on.`
 
@@ -135,6 +146,7 @@ export function drawerChecks(decision: Pick<DecisionView, 'outcome' | 'ruleId' |
   note: string | null
   checks: DrawerCheck[]
 } {
+  if (decision.outcome === 'search_failed') return { note: searchFailedNote, checks: [] }
   if (decision.outcome === 'step_cap' || decision.ruleId === null || decision.reasonCode === null) {
     return { note: stepCapNote, checks: [] }
   }
@@ -181,6 +193,23 @@ export function toolCallsView(decision: Pick<DecisionView, 'toolTrace'>): { note
   }
 }
 
+export interface ResearchFindingView {
+  id: string
+  text: string
+  // Where the passage sits: section, document, page and the record it names.
+  place: string
+}
+
+// The findings a Teacher plan or revision was built beside, or null when it had none.
+export function researchFindingsView(decision: Pick<DecisionView, 'research'>): ResearchFindingView[] | null {
+  if (!decision.research || decision.research.findings.length === 0) return null
+  return decision.research.findings.map(finding => ({
+    id: finding.id,
+    text: finding.text,
+    place: `§${finding.section} · ${finding.documentTitle}${finding.page === null ? '' : `, p. ${finding.page}`} · module ${finding.moduleId} · record ${finding.record}`,
+  }))
+}
+
 // The agent behind a decision, named as the student sees it.
 export function agentText(agent: DecisionAgent): string {
   if (agent === 'teacher') return 'Teacher'
@@ -196,4 +225,51 @@ export function codeVersionText(version: string | null | undefined): string {
 // The course history entry in force when the decision was recorded.
 export function courseHistoryText(id: number | null | undefined): string {
   return id == null ? 'not recorded' : String(id)
+}
+
+// The Decisions filters that narrow the decisions already read, so they apply as they change
+// without a new request. An empty value means any.
+export interface DecisionFilters {
+  agent: '' | DecisionAgent
+  move: string
+  shield: '' | 'on' | 'off'
+}
+
+export function filterDecisions<T extends Pick<DecisionView, 'agent' | 'proposedMove' | 'verifyShieldOn'>>(
+  decisions: readonly T[],
+  filters: DecisionFilters,
+): T[] {
+  return decisions.filter(decision =>
+    (!filters.agent || decision.agent === filters.agent)
+    && (!filters.move || decision.proposedMove === filters.move)
+    && (!filters.shield || decision.verifyShieldOn === (filters.shield === 'on')))
+}
+
+// The first broken decision in the hash chain and why it broke (see the decision log store).
+export interface ChainBreakView {
+  firstBrokenId: number
+  reason: 'edited' | 'unlinked'
+  previousId: number | null
+}
+
+// What happened, in one line: the decision that was edited, or the ones that went missing.
+export function chainBreakTitle(chain: ChainBreakView): string {
+  const { firstBrokenId: id, reason, previousId } = chain
+  if (reason === 'edited') return `Decision #${id} was edited`
+  if (previousId === null) return `Decisions before #${id} were deleted`
+  const firstMissing = previousId + 1
+  const lastMissing = id - 1
+  if (lastMissing < firstMissing) return `Decision #${previousId} was rewritten`
+  return firstMissing === lastMissing
+    ? `Decision #${firstMissing} was deleted`
+    : `Decisions #${firstMissing}–#${lastMissing} were deleted`
+}
+
+// The link that failed, and what that leaves unverified, in one line under the title.
+export function chainBreakDetail(chain: ChainBreakView): string {
+  const { firstBrokenId: id, reason, previousId } = chain
+  const unverified = `Decisions from #${id} on are unverified.`
+  if (reason === 'edited') return `Its content no longer matches its hash. ${unverified}`
+  if (previousId === null) return `#${id} is now the first decision but does not start the chain. ${unverified}`
+  return `#${id} no longer links back to #${previousId}. ${unverified}`
 }
