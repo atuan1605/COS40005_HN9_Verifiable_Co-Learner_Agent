@@ -110,7 +110,7 @@ const signOut = useSignOut()
           >
         </span>
         <span class="truncate">Verifiable Co-Learner</span>
-        <span class="min-w-0 truncate rounded-full bg-feature-line px-2 py-0.5 text-xs font-semibold tracking-wide text-feature-accent uppercase">
+        <span class="shrink-0 rounded-full bg-feature-line px-2 py-0.5 text-xs font-semibold tracking-normal text-feature-accent uppercase sm:tracking-wide">
           Administrator
         </span>
       </p>
