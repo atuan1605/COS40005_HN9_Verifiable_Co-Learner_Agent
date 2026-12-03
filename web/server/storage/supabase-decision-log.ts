@@ -57,19 +57,34 @@ export function createSupabaseDecisionLogStore(options: {
     async list(query: DecisionQuery = {}) {
       if (query.studentId && !studentIdPattern.test(query.studentId)) return []
 
-      let request = supabase
-        .from('decisions')
-        .select(decisionColumns)
-        .order('recorded_at', { ascending: false })
-        .order('id', { ascending: false })
-        .eq('course_id', options.courseId)
-        .limit(100)
-      if (query.verdict) request = request.eq('verdict', query.verdict)
-      if (query.studentId) request = request.eq('student_id', query.studentId)
+      const page = (from: number, to: number) => {
+        let request = supabase
+          .from('decisions')
+          .select(decisionColumns)
+          .order('recorded_at', { ascending: false })
+          .order('id', { ascending: false })
+          .eq('course_id', options.courseId)
+          .range(from, to)
+        if (query.verdict) request = request.eq('verdict', query.verdict)
+        if (query.studentId) request = request.eq('student_id', query.studentId)
+        return request
+      }
 
-      const result = await request
-      if (result.error) throw new Error(result.error.message)
-      return (result.data ?? []).map(presentDecision)
+      if (!query.all) {
+        const result = await page(0, 99)
+        if (result.error) throw new Error(result.error.message)
+        return (result.data ?? []).map(presentDecision)
+      }
+      // Every row, a page at a time, since the API caps how many rows one request returns.
+      const pageSize = 1000
+      const rows: DecisionRecord[] = []
+      for (let from = 0; ; from += pageSize) {
+        const result = await page(from, from + pageSize - 1)
+        if (result.error) throw new Error(result.error.message)
+        const data = result.data ?? []
+        rows.push(...data.map(presentDecision))
+        if (data.length < pageSize) return rows
+      }
     },
     async chain(): Promise<DecisionChain> {
       // verify_decision_chain returns the first broken row's id, or null when the chain holds.

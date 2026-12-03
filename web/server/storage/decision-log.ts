@@ -55,6 +55,8 @@ export interface DecisionRecord {
 export interface DecisionQuery {
   verdict?: NonNullable<DecisionRecord['verdict']>
   studentId?: string
+  // Every matching decision rather than the newest hundred. Only a read for one student should ask.
+  all?: boolean
 }
 
 // What the administrator sees of the hash chain: verified, or the first decision that no longer
@@ -107,7 +109,7 @@ export function createMemoryDecisionLogStore(): DecisionLogStore {
           if (left.record.time !== right.record.time) return left.record.time < right.record.time ? 1 : -1
           return right.index - left.index
         })
-        .slice(0, 100)
+        .slice(0, query.all ? undefined : 100)
         .map(item => copyDecision(item.record))
     },
     // The in-memory log has no edit, so its chain is intact. The database is what an edit can break.

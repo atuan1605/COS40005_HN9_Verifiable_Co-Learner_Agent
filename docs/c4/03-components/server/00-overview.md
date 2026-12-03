@@ -64,11 +64,13 @@ flowchart LR
   cyber -->|"injectionCategoryIds,<br/>injectionCategoryLabels"| shared
   cyber -.->|"type: Agents"| agents
   routes -->|"GET /api/lecturer · handleLecturer"| lecturer
-  routes -->|"GET /api/staff/review · handleStaffReview<br/>GET /api/staff/conversation · handleStaffConversation"| staffReview
+  routes -->|"GET /api/staff/review · handleStaffReview<br/>GET /api/staff/conversation · handleStaffConversation<br/>GET /api/staff/knowledge-tracing · handleKnowledgeTracing"| staffReview
   staffReview -->|"defaultCourseId, moduleName"| course
   staffReview -->|"courseProgress"| shared
   admin -->|"moduleName"| course
-  staffReview -.->|"StaffReviewStore, StaffAccessLog"| storage
+  staffReview -.->|"StaffReviewStore, StaffAccessLog, DecisionLogStore"| storage
+  staffReview -->|"traceMastery, masteryParametersFor"| studentModel
+  staffReview -->|"hintRung, materialsStretches"| pattern
   routes -->|"handleStudent"| student
   student -->|"isNoteColour"| shared
   storage -->|"activityPayload"| activity
@@ -162,7 +164,7 @@ flowchart LR
 | study-suggestion | activity recorder, course, shared | `ActivityRow`; `Course`; `StudySuggestionAction`, `StudySuggestionView` |
 | admin | storage, language-model, verify-shield | `DecisionLogStore`, `ModelSettingsStore`, `StaffAccessLog`, `CourseStore`; `ModelSettings`; `VerifyShieldStore` |
 | cyber-security | agents, sandbox, shared | `Agents`; `Sandbox`; `InjectionSuiteView`, `InjectionAgent`, `InjectionCategoryId`, `InjectionRunEvent`, `InjectionCaseEvent`, `InjectionRunProvider` |
-| staff-review | storage, shared | `StaffReviewStore`, `StaffAccessLog`; `StaffReview` and its parts |
+| staff-review | storage, shared, student-model, learning-pattern, course | `StaffReviewStore`, `StaffAccessLog`, `DecisionLogStore`, `CourseStore`; `StaffReview`, `KnowledgeTrace` and their parts; `traceMastery`, `masteryParametersFor`, `EvidenceStore`, `TimedObservation`; `hintRung`, `materialsStretches`; `moduleName`, `defaultCourseId` |
 
 language-model imports nothing from agents: agents passes it the proposal schema as an argument, so the move set is
 known only to agents. The Co-learner and the VerifyShield name each other's interface (`checkMistakeAnalysis` one way,

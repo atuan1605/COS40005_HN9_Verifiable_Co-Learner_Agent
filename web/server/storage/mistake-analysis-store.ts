@@ -1,6 +1,26 @@
+import type { ErrorKind } from '../../shared/error-kind'
 import type { MistakeAnalysis } from '../../shared/mistake-analysis'
 import type { ModelTokenUsage } from '../language-model'
 import type { MistakeAnalysisVerdict } from '../verify-shield'
+
+export const mistakeRecordSources = ['submission', 'run', 'quiz_answer', 'student_message'] as const
+export type MistakeRecordSource = (typeof mistakeRecordSources)[number]
+
+// One accepted Mistake record of a student in a course, reduced to what Recurring mistakes group.
+export interface MistakeRecordRow {
+  id: string
+  studentId: string
+  courseId: string
+  source: MistakeRecordSource
+  moduleId: string
+  exerciseId: string | null
+  questionId: string | null
+  // The Submission, activity event or message this record describes. The time seen is that
+  // evidence's time when the other records still have it, and recordedAt otherwise.
+  evidenceRef: string
+  errorKind: ErrorKind
+  recordedAt: string
+}
 
 export type MistakeAnalysisTarget =
   | { source: 'submission' | 'run', exerciseId: string, questionId?: never }
@@ -38,6 +58,8 @@ export interface MistakeAnalysisStore {
   // The adapter appends the run and its accepted mistake records atomically.
   record: (run: MistakeAnalysisRun, signal: AbortSignal) => Promise<void>
   checkedChat?: (studentId: string, courseId: string, signal: AbortSignal) => Promise<CheckedChatAnalysis[]>
+  // The student's Mistake records in the course. Absent when the store has nothing to read.
+  mistakeRecords?: (studentId: string, courseId: string, signal: AbortSignal) => Promise<MistakeRecordRow[]>
 }
 
 export async function readCheckedChat(store: MistakeAnalysisStore | undefined, studentId: string, courseId: string): Promise<CheckedChatAnalysis[]> {

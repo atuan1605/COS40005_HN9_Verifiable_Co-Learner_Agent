@@ -186,7 +186,7 @@ const activityTable = useTemplateRef<InstanceType<typeof LatestActivityTable>>('
           </template>
         </section>
 
-        <CourseProgressSection v-if="data.mastery" :mastery="data.mastery" />
+        <CourseProgressSection v-if="data.mastery" :mastery="data.mastery" :student-number="studentNumber" />
 
         <section aria-labelledby="plan-heading" class="flex flex-col gap-3" data-testid="review-plans">
           <h2 id="plan-heading" class="text-base font-semibold text-highlighted">

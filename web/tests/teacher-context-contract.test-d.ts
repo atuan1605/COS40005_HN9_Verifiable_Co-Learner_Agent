@@ -1,6 +1,6 @@
 import { describe, expectTypeOf, it } from 'vitest'
 import type { AnsweredQuizResult, SubmissionCheck, TeacherContext } from '../server/agents'
-import type { LearningContext, PlanningBrief } from '../server/co-learner'
+import type { LearningContext, PlanningBrief, RecurringMistake } from '../server/co-learner'
 import type { LearningPattern, WeakSpotFailure } from '../server/learning-pattern'
 import type { PlanStepKind, PlanTrigger } from '../server/learning-plan'
 import type { MistakeAnalysis } from '../shared/mistake-analysis'
@@ -80,6 +80,8 @@ describe('Teacher context contract', () => {
       mistakeAnalysis: MistakeAnalysis | null
       analysisUnavailable: boolean
       planningBrief: PlanningBrief | null
+      recurringMistakes?: readonly RecurringMistake[]
+      recurringMistakesUnavailable?: boolean
     }>()
   })
 })

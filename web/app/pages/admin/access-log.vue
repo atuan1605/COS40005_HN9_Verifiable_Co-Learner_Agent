@@ -24,6 +24,7 @@ const refused = computed(() => error.value?.statusCode === 403)
 const openedLabels: Record<StaffAccessEntry['opened'], string> = {
   student_review: 'Their work',
   student_conversation: 'A conversation',
+  knowledge_tracing: 'Knowledge Tracing',
 }
 const roleLabels: Record<StaffAccessEntry['actorRole'], string> = { administrator: 'Administrator', lecturer: 'Lecturer' }
 

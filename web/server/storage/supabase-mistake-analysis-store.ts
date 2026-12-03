@@ -1,6 +1,7 @@
 import { createClient } from '@supabase/supabase-js'
+import { errorKinds, type ErrorKind } from '../../shared/error-kind'
 import { mistakeAnalysisSchema } from '../../shared/mistake-analysis'
-import type { CheckedChatAnalysis, MistakeAnalysisStore } from './mistake-analysis-store'
+import { mistakeRecordSources, type CheckedChatAnalysis, type MistakeAnalysisStore, type MistakeRecordRow, type MistakeRecordSource } from './mistake-analysis-store'
 
 export function createSupabaseMistakeAnalysisStore({ url, secretKey }: { url: string, secretKey: string }): MistakeAnalysisStore {
   const supabase = createClient(url, secretKey, { auth: { persistSession: false, autoRefreshToken: false } })
@@ -53,5 +54,42 @@ export function createSupabaseMistakeAnalysisStore({ url, secretKey }: { url: st
         if (result.data.length < pageSize) return analyses
       }
     },
+    async mistakeRecords(studentId, courseId, signal) {
+      const records: MistakeRecordRow[] = []
+      const pageSize = 500
+      for (let offset = 0; ; offset += pageSize) {
+        const result = await supabase.from('mistake_records')
+          .select('id, student_id, course_id, source, module_id, exercise_id, question_id, evidence_ref, error_kind, recorded_at')
+          .eq('student_id', studentId).eq('course_id', courseId)
+          .order('recorded_at', { ascending: true }).order('id', { ascending: true })
+          .range(offset, offset + pageSize - 1)
+          .abortSignal(signal)
+        if (result.error) throw new Error(result.error.message)
+        for (const row of result.data) {
+          if (!isRecordSource(row.source) || !isErrorKind(row.error_kind)) continue
+          records.push({
+            id: row.id,
+            studentId: row.student_id,
+            courseId: row.course_id,
+            source: row.source,
+            moduleId: row.module_id,
+            exerciseId: row.exercise_id,
+            questionId: row.question_id,
+            evidenceRef: row.evidence_ref,
+            errorKind: row.error_kind,
+            recordedAt: row.recorded_at,
+          })
+        }
+        if (result.data.length < pageSize) return records
+      }
+    },
   }
+}
+
+function isRecordSource(value: string): value is MistakeRecordSource {
+  return (mistakeRecordSources as readonly string[]).includes(value)
+}
+
+function isErrorKind(value: string): value is ErrorKind {
+  return (errorKinds as readonly string[]).includes(value)
 }

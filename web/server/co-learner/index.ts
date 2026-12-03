@@ -8,7 +8,7 @@ export { createCoLearner } from './co-learner'
 export type { CoLearner } from './co-learner'
 export { analyseEvidence, analyseMessage } from './analyse'
 export { learningContext, learningContextVersion } from './learning-context'
-export type { EarlierQuizAnswer, LearningContext, LearningContextInput } from './learning-context'
+export type { EarlierQuizAnswer, LearningContext, LearningContextInput, RecurringMistake, RecurringMistakeStanding } from './learning-context'
 export type {
   ActivityAnalysis,
   AnalysisDependencies,
