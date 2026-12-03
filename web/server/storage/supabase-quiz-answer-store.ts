@@ -5,6 +5,10 @@ const selected = 'recorded_at, student_id, module_id, question_id, choice, corre
 
 // Postgres raises this on a unique-constraint violation.
 const uniqueViolation = '23505'
+// PostgREST answers this for a table it does not know. Until the quiz_retries
+// migration is applied (the schema push runs after the deploy starts), the
+// store reads no retries and writes none, rather than failing every quiz view.
+const missingTable = 'PGRST205'
 
 // Scoped to one course: it reads and writes only that course's rows.
 export function createSupabaseQuizAnswerStore(options: {
@@ -42,6 +46,7 @@ export function createSupabaseQuizAnswerStore(options: {
         .order('recorded_at', { ascending: true })
         .order('id', { ascending: true })
         .range(offset, offset + pageSize - 1)
+      if (result.error?.code === missingTable && table === 'quiz_retries') return rows
       if (result.error) throw new Error(result.error.message)
       rows.push(...result.data.map(presentQuizAnswer))
       if (result.data.length < pageSize) return rows
@@ -71,7 +76,7 @@ export function createSupabaseQuizAnswerStore(options: {
       })
       // A resent event, or a second right retry, meets a unique index: nothing more is written.
       if (result.error) {
-        if (result.error.code === uniqueViolation) return { stored: false }
+        if (result.error.code === uniqueViolation || result.error.code === missingTable) return { stored: false }
         throw new Error(result.error.message)
       }
       return { stored: true }
@@ -115,9 +120,10 @@ export function createSupabaseQuizAnswerStore(options: {
         .eq('module_id', moduleId)
         .order('recorded_at', { ascending: true })
         .order('id', { ascending: true })
-      if (retries.error) throw new Error(retries.error.message)
+      if (retries.error && retries.error.code !== missingTable) throw new Error(retries.error.message)
+      const retryRows = retries.data ?? []
       return (result.data ?? []).map((row) => {
-        const latest = retries.data.filter(item => item.question_id === row.question_id).at(-1)
+        const latest = retryRows.filter(item => item.question_id === row.question_id).at(-1)
         return {
           ...presentQuizAnswer(row),
           ...(latest ? { retry: { time: latest.recorded_at, choice: latest.choice, correct: latest.correct } } : {}),
