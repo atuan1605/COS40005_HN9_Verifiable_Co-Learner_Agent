@@ -267,6 +267,10 @@ _Avoid_: resume point, mastery
 The system's estimate, between 0 and 1, of how well a student knows a module, computed from evidence alone, from both submissions and quiz answers, where a passed exercise moves it more than a correct quiz answer; a module counts as mastered once its mastery reaches the threshold and the student has passed at least one of its exercises, so quiz answers alone never master a module.
 _Avoid_: progress, score, level, SM
 
+**Knowledge Tracing**:
+What the lecturer sees of how a student's **Mastery** of one module got where it is: each item of **Evidence** in order, with the mastery before and after it and whether it raised mastery, held it (a mistake, which never lowers it) or did not count, the step where the module first counted as mastered, and the student's activity between two steps shown beside them as context that moved nothing. Worked out by replaying the evidence through the mastery estimate, never stored. Only the course's lecturer sees it, on the **Staff review**; never the administrator or the student. It changes nothing. The mastery calculation itself is called the BKT estimate, never Knowledge Tracing.
+_Avoid_: mastery trail, learning trace, mastery history, audit
+
 **Progress panel**:
 What a student sees of their own progress, under the course roadmap: each module's mastery (the roadmap's bars), the exercises they have passed with how many verified attempts each took (every submission up to and including the first pass), and their weak spots in plain words, each with its count of unresolved mistakes. Its figures are the evidence ledger's and the learning pattern's. It never shows a **Review signal** or the raw **Activity log**, and it changes nothing.
 _Avoid_: dashboard, report card
