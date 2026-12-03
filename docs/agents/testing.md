@@ -1,0 +1,25 @@
+# Testing: the #420 regression checklist
+
+Every ticket in spec #420 runs this checklist before it commits. Run all commands from `web/`, and prefix `pnpm`, `nuxt` and `vitest` commands with `export COMSPEC='C:\Windows\System32\cmd.exe'` on Windows.
+
+## Full suite and typecheck
+
+- `pnpm test` runs the full suite. Run it once at the end of a ticket.
+- `pnpm typecheck` must pass.
+
+Known noise, re-run the file before treating it as a regression:
+
+- `tests/model-settings-boundary.test.ts` fails when the hosted constraint blocks the call.
+- `tests/passage-search.test.ts` can time out under load.
+- Windows sandbox files may report environment failures.
+
+## Benchmark
+
+- `pnpm benchmark` must report no failures.
+- It runs every case with the VerifyShield on and off. With the shield off each fixture proposal must be allowed unchanged; with it on each recorded verdict, reason and ruled move must match the committed expectation. The report counts the verdicts that differ between the two states.
+
+## Prompt snapshots
+
+- `pnpm vitest run tests/teacher-prompts.test.ts` compares the Teacher's prompts against the byte-identical snapshots in `web/tests/teacher-prompts/`.
+- The test builds typed `TeacherContext` fixtures and feeds them only through the builders in `web/server/agents/prompts.ts`. Prompt text is never copied into the test.
+- Later #420 tickets must leave the snapshots byte-identical. Only a deliberate prompt change updates them, with `pnpm vitest run tests/teacher-prompts.test.ts -u`, and the changed snapshot is reviewed in the diff.
