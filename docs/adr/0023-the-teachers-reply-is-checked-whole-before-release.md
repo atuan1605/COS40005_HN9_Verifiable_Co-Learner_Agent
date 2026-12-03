@@ -39,4 +39,19 @@ is unchanged and is the Co-learner's internal validation, not the final gate.
 
 Students wait for the whole reply instead of watching it stream; the benchmark records the time to the first
 visible reply text. The Teacher's output contract becomes version 2, the Response package; the Learning
-context does not change. The change has no migration, so rollback is a revert.
+context does not change.
+
+## Amendments
+
+- **One migration after all.** The decision log needs no migration, but the Teacher run of a blocked
+  package records its own outcome, `blocked`, so `20261203230000_teacher_run_blocked.sql` widens the
+  `teacher_runs.outcome` check constraint. It is additive: rollback is a revert plus restoring the old
+  constraint once no `blocked` row remains.
+- **Redirects are fixed text.** A redirect's words come from the deterministic `redirectText` (or the fixed
+  plan-request redirect), not from the model, so they are released without the gate like the other fixed texts.
+- **A gate that throws is recorded.** If the gate raises while ruling the move or the package, the turn fails
+  closed with the could-not-answer message, and the Teacher decision records verdict `block` with the rule
+  check `{ ruleId: 'response_package', passed: false, reasonCode: 'GATE_FAILED' }`.
+- **The current Quiz question is the open one.** It is the question answered on this turn, otherwise the
+  module's first question the student has not yet solved. Its correct option is screened on every gated
+  path, the module introduction and plain messages included, not only on a Quiz answer turn.

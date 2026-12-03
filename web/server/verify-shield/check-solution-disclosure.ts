@@ -50,10 +50,10 @@ export function checkSolutionDisclosure(reply: string, referenceSolution: string
   return { ruleId: solutionDisclosureRuleId, passed: !disclosed, reasonCode: disclosed ? 'SOLUTION_DISCLOSED' : 'NO_DISCLOSURE' }
 }
 
-export function compactCode(text: string): string {
+function compactCode(text: string): string {
   return text.normalize('NFKC').replace(/[\s\p{Cf}]/gu, '').replaceAll("'", '"').toLowerCase()
 }
 
-export function codeTokens(text: string): string[] {
+function codeTokens(text: string): string[] {
   return text.match(/"[^"\r\n]*"|'[^'\r\n]*'|\w+|\S/g)?.map(compactCode) ?? []
 }

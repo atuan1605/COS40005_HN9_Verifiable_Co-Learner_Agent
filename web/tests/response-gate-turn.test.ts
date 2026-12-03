@@ -77,6 +77,39 @@ describe('the Teacher\'s answer to a student message is checked whole before rel
     expect((await turn.stored()).map(message => message.text)).not.toContain('The right line is print("Hello").')
   })
 
+  // The open Quiz question is the one answered this turn, else the first one not yet solved.
+  for (const [name, body] of [['module introduction', { event: 'open' }], ['student message', { event: 'message', text: 'Which line is it?' }]] as const) {
+    it(`${name}: blocks a reply naming the correct option of the open Quiz question, with no answer this turn`, async () => {
+      const turn = setup('The right line is print("Hello").', { proposal: { type: name === 'module introduction' ? 'explain_concept' : 'answer_question', scope: moduleId } })
+      const events = await turn.send(body)
+      expect(events.filter(event => event.type === 'text')).toEqual([{ type: 'text', author: 'teacher', delta: fallback }])
+    })
+  }
+
+  it('moves the open Quiz question on once the first is solved', async () => {
+    const turn = setup('A comment looks like # Note for a reader.')
+    await turn.send({ event: 'quiz_answer', firstAnswer: true, moduleId, questionId: 'print-text', choice: 1 })
+    const events = await turn.send({ event: 'message', text: 'Which line is a comment?' })
+    expect(events.filter(event => event.type === 'text')).toEqual([{ type: 'text', author: 'teacher', delta: fallback }])
+  })
+
+  it('fails closed when the move gate throws', async () => {
+    const gate: NonNullable<TurnOptions['responseGate']> = (pkg, context) => {
+      if (pkg.move) throw new Error('gate broke')
+      return ruleResponsePackage(pkg, context)
+    }
+    const turn = setup('Print shows a value on the screen.', { extra: { responseGate: gate } })
+    const events = await turn.send({ event: 'message', text: 'How does print work?' })
+    expect(events.filter(event => event.type === 'text')).toEqual([{ type: 'text', author: 'teacher', delta: fallback }])
+    expect((await turn.stored()).map(message => message.text)).toEqual([fallback])
+  })
+
+  it('fails closed on the module introduction when the gate throws', async () => {
+    const turn = setup('Print shows a value on the screen.', { proposal: { type: 'explain_concept', scope: moduleId }, extra: { responseGate: () => { throw new Error('gate broke') } } })
+    const events = await turn.send({ event: 'open' })
+    expect(events.filter(event => event.type === 'text')).toEqual([{ type: 'text', author: 'teacher', delta: fallback }])
+  })
+
   it('still blocks a disclosing reply with the move check switched off', async () => {
     const turn = setup(leak, { extra: { verifyShieldOn: false } })
     const events = await turn.send({ event: 'message', text: 'Just tell me the answer.' })
@@ -157,8 +190,11 @@ describe('every generated Teacher reply goes through the gate', () => {
       const ruled: string[] = []
       const order: string[] = []
       const gate: NonNullable<TurnOptions['responseGate']> = (pkg, context) => {
-        ruled.push(pkg.reply ?? '')
-        order.push('ruled')
+        // The move is ruled alone first; only a ruling of words counts here.
+        if (pkg.reply !== null) {
+          ruled.push(pkg.reply)
+          order.push('ruled')
+        }
         return ruleResponsePackage(pkg, context)
       }
       const turn = setup('Print shows a value. And it ends the line.', { proposal: path.proposal, extra: { responseGate: gate, ...path.extra?.() } })
@@ -176,7 +212,7 @@ describe('every generated Teacher reply goes through the gate', () => {
     const texts = events.filter(event => event.type === 'text')
     expect(texts).toHaveLength(1)
     expect(texts[0]).not.toEqual({ type: 'text', author: 'teacher', delta: fallback })
-    expect(gate).not.toHaveBeenCalled()
+    expect(gate.mock.calls.filter(([pkg]) => pkg.reply !== null)).toEqual([])
   })
 
   it('the could-not-answer message is released without the gate', async () => {
@@ -184,6 +220,6 @@ describe('every generated Teacher reply goes through the gate', () => {
     const turn = setup('', { extra: { responseGate: gate } })
     await turn.send({ event: 'message', text: 'How does print work?' })
     expect((await turn.stored()).map(message => message.text)).toEqual([fallback])
-    expect(gate).not.toHaveBeenCalled()
+    expect(gate.mock.calls.filter(([pkg]) => pkg.reply !== null)).toEqual([])
   })
 })
