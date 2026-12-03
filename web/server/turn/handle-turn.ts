@@ -407,6 +407,10 @@ async function* turnBody(
     const analysisEnabled = Boolean(agents?.coLearner && options?.analysisRuns)
     if (body.practiceEventId) {
       const practice = await recordQuizPractice(studentId, placement, quizStore, body, options, analysisEnabled)
+      // A retry is in the ledger, so mastery is taken again.
+      if (practice?.retried) {
+        standing = standingFor(await refreshEstimate(await ledger.forStudent(studentId), true), placement.module.id)
+      }
       if (practice?.activityUnavailable) flags.notice = quizReviewFallback
       if (practice?.resolved) flags.mistakePattern = 'resolved'
       if (practice?.analysis && agents) {
@@ -972,7 +976,7 @@ async function recordQuizPractice(
   event: QuizAnswerEvent,
   options: TurnOptions | undefined,
   analysisEnabled: boolean,
-): Promise<{ resolved: boolean, analysis?: ActivityAnalysis, activityUnavailable?: true } | undefined> {
+): Promise<{ resolved: boolean, retried: boolean, analysis?: ActivityAnalysis, activityUnavailable?: true } | undefined> {
   const { module, course } = placement
   const activity = options?.activity
   const eventId = event.practiceEventId
@@ -980,13 +984,19 @@ async function recordQuizPractice(
   const question = module.quiz.find(item => item.id === event.questionId)
   if (!question) return
   const first = (await quizStore.forStudentModule(studentId, module.id)).find(row => row.questionId === question.id)
-  if (!first || first.correct) return
+  if (!first || first.correct || first.retry?.correct) return
   const correct = event.choice === question.correctIndex
+  // The retry is evidence for mastery (ADR 0019), written before the activity row
+  // so a failed activity write still leaves the ledger right.
+  const { stored: retried } = await quizStore.recordRetry({
+    studentId, moduleId: module.id, questionId: question.id, choice: event.choice, correct, eventId,
+  })
   const previousCorrect = correct && await answeredBefore(options, studentId, course.id, module.id, question.id, first.correct)
   const saved = await recordQuizActivity(studentId, placement, event, correct, true, activity, eventId, analysisEnabled && !correct)
-  if (saved === null) return { resolved: false, activityUnavailable: true }
-  if (saved !== 'stored') return
+  if (saved === null) return { resolved: false, retried, activityUnavailable: true }
+  if (saved !== 'stored') return { resolved: false, retried }
   return {
+    retried,
     resolved: correct && !previousCorrect,
     analysis: analysisEnabled && !correct ? quizAnalysis(studentId, placement, event, eventId) : undefined,
   }
@@ -1267,7 +1277,7 @@ async function* answerMessage(
   // is still spoken by the Teacher, as the ruled move.
   else if ((teacherVerdict?.decision === 'allow' || teacherVerdict?.decision === 'downgrade')
     && teacherVerdict.move && teacherVerdict.move.type !== 'request_plan') {
-    const retrieval = await retrieveForTurn(placement, teacherVerdict.move, studentMessage, options)
+    const retrieval = await retrieveForTurn(agents, context, placement, teacherVerdict.move, studentMessage, options)
     if (retrieval) {
       retrieved = retrieval.passages.length > 0
       context.passages = retrieval.passages.map(({ id, documentTitle, section, page, text }) => ({ id, documentTitle, section, page, text }))
@@ -1386,7 +1396,11 @@ async function planRecordsFor(
     pattern ?? learningPatternFor(studentId, placement, options),
   ])
   return {
-    quizAnswers: quizRows.map(row => ({ questionId: row.questionId, correct: row.correct, time: row.time })),
+    // A right retry answers the question for the plan, as a right first answer does.
+    quizAnswers: quizRows.flatMap(row => [
+      { questionId: row.questionId, correct: row.correct, time: row.time },
+      ...(row.retry?.correct ? [{ questionId: row.questionId, correct: true, time: row.retry.time }] : []),
+    ]),
     submissions: submissions
       .filter(row => row.moduleId === moduleId)
       .map(row => ({ exerciseId: row.exerciseId, outcome: row.outcome, time: row.createdAt })),
@@ -1613,14 +1627,16 @@ async function recordTeacherRun(options: TurnOptions | undefined, run: TeacherRu
 // module the student is on, which is unlocked. A locked-module or out-of-course
 // question has been redirected before this, and a greeting, a progress question
 // or an idle check-in is classified as needing no reading.
-async function retrieveForTurn(placement: Placement, move: Move, studentMessage: string, options?: TurnOptions): Promise<Retrieval | null> {
+async function retrieveForTurn(agents: Agents, context: TeacherContext, placement: Placement, move: Move, studentMessage: string, options?: TurnOptions): Promise<Retrieval | null> {
   const search = options?.passageSearch
   if (!search || !studentMessage.trim()) return null
   if ((move.type !== 'explain_concept' && move.type !== 'answer_question') || move.scope !== placement.module.id) return null
   if (classifyTurn(studentMessage) !== 'needs_reading') return null
   const config = { ...defaultRetrievalConfig, ...options?.retrieval }
   try {
-    return await retrievePassages(search, placement.course.id, studentMessage, nameOfModule(placement.course, placement.module.id), config)
+    const rewriteQuery = agents.rewriteQuery
+    const rewrite = rewriteQuery && ((message: string, moduleName: string) => rewriteQuery(message, moduleName, context.conversation))
+    return await retrievePassages(search, placement.course.id, studentMessage, nameOfModule(placement.course, placement.module.id), config, rewrite)
   }
   catch (cause) {
     // A search that fails leaves the Teacher answering as before, from no passages.
@@ -2052,19 +2068,25 @@ function presentQuiz(
 ): QuizQuestionView[] {
   return module.quiz.map((question) => {
     const answered = quizAnswers.find(row => row.questionId === question.id)
+    // The latest choice: the latest retry of a wrong first answer, or the first answer.
+    const choice = answered?.retry?.choice ?? answered?.choice
+    const solved = Boolean(answered && (answered.correct || answered.retry?.correct))
+    const feedback = !solved && choice !== undefined ? question.choiceFeedback?.[choice as 0 | 1 | 2 | 3] : undefined
     return {
       id: question.id,
       prompt: question.prompt,
       choices: question.choices,
-      ...(answered && !answered.correct ? { canPractise: true } : {}),
+      ...(answered && !solved ? { canPractise: true } : {}),
       // The correct choice and the explanation are attached only once the
-      // student has answered, so an unanswered question never reveals them.
-      result: answered
+      // student has chosen it, so a question they can still retry never
+      // reveals them (ADR 0019).
+      result: answered && choice !== undefined
         ? {
-            choice: answered.choice,
-            correctIndex: question.correctIndex,
-            correct: answered.correct,
-            explanation: question.explanation,
+            choice,
+            correctIndex: solved ? question.correctIndex : null,
+            correct: solved,
+            explanation: solved ? question.explanation : null,
+            ...(feedback ? { feedback } : {}),
           }
         : null,
     }

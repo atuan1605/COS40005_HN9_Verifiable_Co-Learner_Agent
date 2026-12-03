@@ -43,6 +43,7 @@ export function estimateMastery(
   }]))
 
   const passedExercises = new Set<string>()
+  const answeredQuestions = new Set<string>()
 
   for (const observation of evidence) {
     const estimate = estimates.get(observation.moduleId)
@@ -50,8 +51,14 @@ export function estimateMastery(
     // A submission is one observation per exercise, correct only when every
     // test passed. Once an exercise is passed, later submissions on it, passes
     // and failures alike, stop being observations, so experimenting on a
-    // finished exercise neither raises nor lowers mastery. Evidence that is not
-    // an exercise is always an observation.
+    // finished exercise neither raises nor lowers mastery. A quiz question is the
+    // same: its first answer and each retry count until one is right, and none
+    // after (ADR 0019).
+    if (observation.kind === 'quiz_answer') {
+      const question = `${observation.moduleId} ${observation.questionId}`
+      if (answeredQuestions.has(question)) continue
+      if (observation.allPassed) answeredQuestions.add(question)
+    }
     if (observation.kind === 'submission') {
       const exercise = `${observation.moduleId} ${observation.exerciseId}`
       if (passedExercises.has(exercise)) continue
@@ -70,14 +77,16 @@ export function estimateMastery(
   return moduleIds.map(moduleId => ({ ...estimates.get(moduleId)! }))
 }
 
-// The posterior for one observation, then the learning step.
+// The posterior for one observation, then the learning step. A wrong answer
+// never lowers mastery: it can hold it where it is, but the estimate only ever
+// moves up, so a student is not set back for a mistake made while learning.
 function afterObservation(mastery: number, correct: boolean, parameters: MasteryParameters, kind: Observation['kind']): number {
   const { slip, guess, learning } = parameters.byKind[kind]
   const knew = correct ? mastery * (1 - slip) : mastery * slip
   const guessed = correct ? (1 - mastery) * guess : (1 - mastery) * (1 - guess)
   const evidenceWeight = knew + guessed
   const posterior = evidenceWeight === 0 ? mastery : knew / evidenceWeight
-  return posterior + (1 - posterior) * learning
+  return Math.max(mastery, posterior + (1 - posterior) * learning)
 }
 
 // A module the unlocking chain can open: it needs content for the student to

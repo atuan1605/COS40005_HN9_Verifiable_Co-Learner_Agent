@@ -102,7 +102,7 @@ The three multiple-choice questions belonging to one module, offered in Learn mo
 _Avoid_: test, exam, check
 
 **Quiz answer**:
-The student's choice on one quiz question, marked right or wrong by the server. The correct choice appears after the first answer. The first answer counts toward mastery. After a wrong first answer, the student can practise the question and resolve its earlier mistakes with a correct answer.
+The student's choice on one quiz question, marked right or wrong by the server. After a wrong answer the student sees only that it is wrong, with the lecturer's feedback on that choice, and may try the question again until they choose the right one; only then do the correct choice and the explanation appear. The first answer and every retry count toward mastery until the right one, and none after it.
 _Avoid_: response, quiz attempt
 
 **Test**:
@@ -159,7 +159,7 @@ The owning lecturer's view of where the students enrolled in their course stand 
 _Avoid_: analytics, dashboard, statistics
 
 **Unlocked module**:
-A module that is open or mastered. Module 1 is unlocked from the start; each later module unlocks when the one before it is mastered, and stays unlocked even if mastery later falls or the lecturer raises the mastery threshold.
+A module that is open or mastered. Module 1 is unlocked from the start; each later module unlocks when the one before it is mastered, and stays unlocked even if the lecturer changes the mastery parameters or raises the mastery threshold.
 _Avoid_: available, accessible
 
 **Out of course**:

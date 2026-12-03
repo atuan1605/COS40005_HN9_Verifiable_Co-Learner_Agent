@@ -27,8 +27,9 @@ watch(() => props.answeringId, (answeringId, previous) => {
   if (!answeringId && previous === practisingId.value) practisingId.value = null
 })
 
-// A question locks once answered: only the first answer counts, so its choices
-// stay disabled while the answer, the correct choice and the explanation show.
+// A question locks once answered. One answered wrongly can be tried again until
+// it is right; each try counts toward mastery, and the correct choice and the
+// explanation show only once the student has chosen it.
 function locked(question: QuizQuestionView): boolean {
   return Boolean(props.answeringId) || (question.result !== null && practisingId.value !== question.id)
 }
@@ -45,8 +46,8 @@ function marking(question: QuizQuestionView, choice: number): boolean {
 function choiceState(question: QuizQuestionView, choice: number): 'idle' | 'correct' | 'wrong' {
   const result = question.result
   if (!result || practisingId.value === question.id) return 'idle'
-  if (choice === result.correctIndex) return 'correct'
-  if (choice === result.choice) return 'wrong'
+  if (result.correctIndex !== null && choice === result.correctIndex) return 'correct'
+  if (choice === result.choice) return result.correct ? 'correct' : 'wrong'
   return 'idle'
 }
 
@@ -70,7 +71,7 @@ function choiceClass(state: 'idle' | 'correct' | 'wrong', answered: boolean, wai
           Test your knowledge
         </h3>
         <p class="text-xs leading-5 text-ink-500">
-          Only your first answer to each question counts toward mastery.
+          A wrong answer can be tried again until it is right. Every try counts toward mastery.
         </p>
       </div>
       <button
@@ -122,8 +123,11 @@ function choiceClass(state: 'idle' | 'correct' | 'wrong', answered: boolean, wai
           >
             {{ question.result.correct ? 'Correct' : 'Not quite' }}
           </p>
-          <p class="text-xs leading-5 text-ink-600">
+          <p v-if="question.result.explanation" class="text-xs leading-5 text-ink-600">
             <InlineText :text="question.result.explanation" />
+          </p>
+          <p v-else-if="question.result.feedback" class="text-xs leading-5 text-ink-600">
+            <InlineText :text="question.result.feedback" />
           </p>
           <button
             v-if="question.canPractise"
@@ -132,7 +136,7 @@ function choiceClass(state: 'idle' | 'correct' | 'wrong', answered: boolean, wai
             :disabled="Boolean(answeringId)"
             @click="practisingId = question.id"
           >
-            Try again for practice
+            Try again
           </button>
         </div>
       </li>

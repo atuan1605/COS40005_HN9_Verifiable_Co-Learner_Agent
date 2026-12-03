@@ -97,7 +97,7 @@ describe('the learning pattern in the turn', () => {
     expect(activity.events.filter(event => event.type === 'submitted')).toHaveLength(1)
   })
 
-  it('lets a student correct a quiz question through practice while keeping the first grade', async () => {
+  it('lets a student retry a wrong quiz answer until it is right, each retry counting once', async () => {
     const quizAnswers = createMemoryQuizAnswerStore()
     const evidence = createMemoryEvidenceStore(quizAnswers.observationsForStudent)
     const history = store()
@@ -115,10 +115,15 @@ describe('the learning pattern in the turn', () => {
     expect(retry.weakSpots[0]).toContain('2 mistakes still open')
     const fixed = await answer({ ...body, choice: 1, practiceEventId: crypto.randomUUID() })
     expect(fixed.weakSpots).toEqual([])
-    expect(fixed.workingArea.quiz[0]?.result).toEqual(first.workingArea.quiz[0]?.result)
-    expect(fixed.courseRoadmap).toEqual(first.courseRoadmap)
+    expect(first.workingArea.quiz[0]?.result).toMatchObject({ choice: 2, correctIndex: null, explanation: null })
+    expect(fixed.workingArea.quiz[0]).not.toHaveProperty('canPractise')
+    expect(fixed.workingArea.quiz[0]?.result).toMatchObject({ choice: 1, correctIndex: 1, correct: true })
     expect((await answer(firstAnswer)).weakSpots).toEqual([])
-    expect(await evidence.forStudent(student)).toHaveLength(1)
+    // The first answer, the wrong retry (sent twice, written once) and the right one.
+    expect((await evidence.forStudent(student)).map(row => row.allPassed)).toEqual([false, false, true])
+    // A question answered right takes no more retries.
+    await answer({ ...body, choice: 0, practiceEventId: crypto.randomUUID() })
+    expect(await evidence.forStudent(student)).toHaveLength(3)
     expect(activity.events.filter(event => event.payload.repeat)).toHaveLength(2)
   })
 

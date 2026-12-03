@@ -15,7 +15,7 @@ describe('mastery estimator', () => {
       { kind: 'quiz_answer', moduleId: 'getting_started', questionId: 'comment-line', allPassed: true },
     ]
     const estimated = estimateMastery(ledger, moduleIds, masteryParameters)
-    expect(masteryOf(estimated, 'getting_started')).toBeCloseTo(0.397151, 6)
+    expect(masteryOf(estimated, 'getting_started')).toBeCloseTo(0.746865, 6)
     expect(estimated[0]?.passedExercise).toBe(true)
   })
 
@@ -134,7 +134,7 @@ describe('mastery estimator', () => {
     expect(module?.everMastered).toBe(true)
   })
 
-  it('lowers a mastered module when a later non-exercise answer is wrong', () => {
+  it('keeps a mastered module where it was when a later answer is wrong', () => {
     const mastered = estimateMastery(passes(3), moduleIds, masteryParameters)
     const failed = estimateMastery(
       [...passes(3), { moduleId: 'getting_started', kind: 'quiz_answer', questionId: 'quiz', allPassed: false }],
@@ -142,19 +142,52 @@ describe('mastery estimator', () => {
       masteryParameters,
     )
 
-    expect(masteryOf(failed, 'getting_started')).toBeCloseTo(0.762845, 6)
-    expect(masteryOf(failed, 'getting_started')).toBeLessThan(masteryOf(mastered, 'getting_started'))
+    expect(masteryOf(failed, 'getting_started')).toBe(masteryOf(mastered, 'getting_started'))
+    expect(failed.find(item => item.moduleId === 'getting_started')?.everMastered).toBe(true)
   })
 
-  it('remembers that a module was mastered after its mastery falls back', () => {
-    const failed = estimateMastery(
-      [...passes(3), { moduleId: 'getting_started', kind: 'quiz_answer', questionId: 'quiz', allPassed: false }],
+  it('never lowers mastery below the prior on wrong answers and failed submissions', () => {
+    const estimated = estimateMastery(
+      [
+        { moduleId: 'getting_started', kind: 'quiz_answer', questionId: 'print-text', allPassed: false },
+        { moduleId: 'getting_started', kind: 'submission', exerciseId: 'say_hello', allPassed: false },
+        { moduleId: 'getting_started', kind: 'submission', exerciseId: 'say_hello', allPassed: false },
+      ],
       moduleIds,
       masteryParameters,
     )
 
-    expect(masteryOf(failed, 'getting_started')).toBeLessThan(masteryParameters.threshold)
-    expect(failed.find(item => item.moduleId === 'getting_started')?.everMastered).toBe(true)
+    expect(masteryOf(estimated, 'getting_started')).toBeGreaterThanOrEqual(masteryParameters.prior)
+  })
+
+  it('counts a wrong first answer and its retries until one is right, and none after', () => {
+    const question = (allPassed: boolean): Observation => ({ moduleId: 'getting_started', kind: 'quiz_answer', questionId: 'print-text', allPassed })
+    const rightOnRetry = estimateMastery([question(false), question(true)], moduleIds, masteryParameters)
+    const thenMore = estimateMastery([question(false), question(true), question(true), question(false)], moduleIds, masteryParameters)
+    const firstWrongOnly = estimateMastery([question(false)], moduleIds, masteryParameters)
+
+    expect(masteryOf(rightOnRetry, 'getting_started')).toBeGreaterThan(masteryOf(firstWrongOnly, 'getting_started'))
+    expect(masteryOf(thenMore, 'getting_started')).toBe(masteryOf(rightOnRetry, 'getting_started'))
+  })
+
+  it('ignores a second right answer to a question already answered right', () => {
+    const once = estimateMastery(quizPasses(1), moduleIds, masteryParameters)
+    const twice = estimateMastery([...quizPasses(1), ...quizPasses(1)], moduleIds, masteryParameters)
+    expect(masteryOf(twice, 'getting_started')).toBe(masteryOf(once, 'getting_started'))
+  })
+
+  it('never moves mastery down from one observation to the next', () => {
+    const ledger: Observation[] = [
+      { kind: 'submission', moduleId: 'getting_started', exerciseId: 'say_hello', allPassed: true },
+      { kind: 'quiz_answer', moduleId: 'getting_started', questionId: 'print-text', allPassed: false },
+      { kind: 'submission', moduleId: 'getting_started', exerciseId: 'join_words', allPassed: false },
+      { kind: 'quiz_answer', moduleId: 'getting_started', questionId: 'comment-line', allPassed: false },
+      { kind: 'submission', moduleId: 'getting_started', exerciseId: 'join_words', allPassed: true },
+    ]
+    const steps = ledger.map((_, index) => masteryOf(estimateMastery(ledger.slice(0, index + 1), moduleIds, masteryParameters), 'getting_started'))
+    for (const [index, value] of steps.entries()) {
+      expect(value).toBeGreaterThanOrEqual(index === 0 ? masteryParameters.prior : steps[index - 1]!)
+    }
   })
 
   it('gives the same numbers every time it reads the same ledger', () => {
@@ -189,7 +222,7 @@ describe('unlocking', () => {
     expect(unlocked(passes(3))).toEqual(['getting_started', 'variables'])
   })
 
-  it('keeps a module unlocked after the mastery that opened it falls back', () => {
+  it('keeps a module unlocked after wrong answers in the module that opened it', () => {
     const ledger = [
       ...passes(3),
       { moduleId: 'getting_started', kind: 'quiz_answer', questionId: 'quiz', allPassed: false },
@@ -197,7 +230,7 @@ describe('unlocking', () => {
     ]
 
     expect(masteryOf(estimateMastery(ledger, moduleIds, masteryParameters), 'getting_started'))
-      .toBeLessThan(masteryParameters.threshold)
+      .toBeGreaterThanOrEqual(masteryParameters.threshold)
     expect(unlocked(ledger)).toEqual(['getting_started', 'variables'])
   })
 
@@ -273,7 +306,7 @@ function quizPasses(count: number): Observation[] {
   const questionIds = ['print-text', 'comment-line', 'program-steps']
   return Array.from({ length: count }, (_, index) => ({
     moduleId: 'getting_started',
-    kind: 'quiz_answer', questionId: questionIds[index % questionIds.length]!,
+    kind: 'quiz_answer', questionId: questionIds[index] ?? `question-${index}`,
     allPassed: true,
   }))
 }
