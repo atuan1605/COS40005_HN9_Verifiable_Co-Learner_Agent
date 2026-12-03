@@ -3,6 +3,7 @@ import PageLoading from '~/components/PageLoading.vue'
 import BusySpinner from '~/components/BusySpinner.vue'
 import CopyIdButton from '~/components/admin/CopyIdButton.vue'
 import AdminLoadFailed from '~/components/admin/AdminLoadFailed.vue'
+import AdminNotice from '~/components/admin/AdminNotice.vue'
 import AdminPageTitle from '~/components/admin/AdminPageTitle.vue'
 import TablePager from '~/components/admin/TablePager.vue'
 import VerdictDrawer from '~/components/admin/VerdictDrawer.vue'
@@ -164,15 +165,98 @@ const tileBars = { allow: 'bg-emerald-500', downgrade: 'bg-amber-500', block: 'b
     <section class="page-enter flex min-w-0 flex-col gap-6">
       <AdminPageTitle
         title="Decisions"
-        description="Every move an agent proposed and what the VerifyShield ruled on it. Open a row to see each rule it checked. Times are UTC."
+        description="Every move an agent proposed and what the VerifyShield ruled on it, in a log that shows any later edit. Open a row to see each rule it checked. Times are UTC."
       >
         <p
-          v-if="data.chain === 'broken'"
-          class="admin-badge bg-rose-50 text-rose-700"
+          v-if="data.chain.status === 'verified'"
+          class="admin-badge bg-emerald-50 text-emerald-700"
+          title="Every stored decision still matches its own hash and the decision before it."
         >
-          <span class="sr-only">Decision log </span>{{ data.chain }}
+          Log verified
         </p>
       </AdminPageTitle>
+
+      <AdminNotice
+        v-if="data.chain.status === 'broken'"
+        tone="error"
+        class="flex flex-col gap-3"
+      >
+        <div class="flex flex-col gap-1">
+          <h2 class="text-base font-semibold">
+            The decision log has been altered
+          </h2>
+          <p class="max-w-prose">
+            Each decision is stored with a hash of its own content and of the decision before it, so a change made
+            outside the app shows up here. Decision <span class="font-mono font-medium">#{{ data.chain.firstBrokenId }}</span>
+            is the first that no longer matches: it was edited, or the decision before it was changed or removed,
+            directly in the database. Decisions after it cannot be checked until the chain is repaired.
+          </p>
+        </div>
+        <div
+          v-if="data.chain.decision"
+          class="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-md border border-rose-200 bg-paper px-3 py-2 text-ink-800"
+        >
+          <dl class="flex flex-wrap gap-x-4 gap-y-1">
+            <div class="flex gap-1.5">
+              <dt class="text-muted">
+                Recorded
+              </dt>
+              <dd class="tabular-nums">
+                <time :datetime="data.chain.decision.time">{{ dayText(data.chain.decision.time) }}, {{ clockText(data.chain.decision.time) }} UTC</time>
+              </dd>
+            </div>
+            <div class="flex gap-1.5">
+              <dt class="text-muted">
+                Agent
+              </dt>
+              <dd>{{ agentText(data.chain.decision.agent) }}</dd>
+            </div>
+            <div class="flex gap-1.5">
+              <dt class="text-muted">
+                Move
+              </dt>
+              <dd class="[overflow-wrap:anywhere]">
+                {{ data.chain.decision.proposedMove }}
+              </dd>
+            </div>
+            <div class="flex items-center gap-1.5">
+              <dt class="text-muted">
+                Student
+              </dt>
+              <dd class="flex items-center gap-1 font-mono">
+                {{ data.chain.decision.studentId.slice(0, 8) }}
+                <CopyIdButton
+                  :value="data.chain.decision.studentId"
+                  label="student ID"
+                />
+              </dd>
+            </div>
+            <div class="flex items-center gap-1.5">
+              <dt class="text-muted">
+                Turn
+              </dt>
+              <dd class="flex items-center gap-1 font-mono">
+                {{ data.chain.decision.turnId.slice(0, 8) }}
+                <CopyIdButton
+                  :value="data.chain.decision.turnId"
+                  label="turn ID"
+                />
+              </dd>
+            </div>
+          </dl>
+          <button
+            type="button"
+            class="admin-button secondary ml-auto"
+            aria-haspopup="dialog"
+            @click="openVerdict(data.chain.decision, $event)"
+          >
+            Open this decision
+          </button>
+        </div>
+        <p v-else>
+          That row could not be read back, so only its number is shown.
+        </p>
+      </AdminNotice>
 
       <dl class="grid grid-cols-2 gap-3 md:grid-cols-4 lg:grid-cols-[minmax(0,1.6fr)_repeat(4,minmax(0,1fr))]">
         <div class="col-span-2 flex flex-col gap-2 rounded-lg border border-default bg-default p-4 shadow-xs md:col-span-4 lg:col-span-1">

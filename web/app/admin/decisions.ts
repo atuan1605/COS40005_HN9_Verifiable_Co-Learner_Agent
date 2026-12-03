@@ -59,7 +59,9 @@ export interface AdminPayload {
   model: ModelSettingsView
   verifyShieldOn: boolean
   decisions: DecisionView[]
-  chain: 'verified' | 'broken'
+  // Verified, or the first decision that no longer matches its hash or the one before it; the
+  // decision is null when that row could not be read back.
+  chain: { status: 'verified' } | { status: 'broken', firstBrokenId: number, decision: DecisionView | null }
   students: AdminStudentView[]
   staffAccess: StaffAccessEntry[]
   coLearnerRuns: CoLearnerRunOverview

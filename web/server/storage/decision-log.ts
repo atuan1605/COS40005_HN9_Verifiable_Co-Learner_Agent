@@ -57,8 +57,12 @@ export interface DecisionQuery {
   studentId?: string
 }
 
-// What the administrator sees of the hash chain: the hashes themselves stay in the database.
-export type DecisionChain = 'verified' | 'broken'
+// What the administrator sees of the hash chain: verified, or the first decision that no longer
+// matches its own hash or the decision before it, so they can find what changed. The hashes
+// themselves stay in the database. `decision` is null if that row cannot be read back.
+export type DecisionChain =
+  | { status: 'verified' }
+  | { status: 'broken', firstBrokenId: number, decision: DecisionRecord | null }
 
 export interface DecisionLogStore {
   append(record: DecisionRecord): Promise<void>
@@ -91,7 +95,7 @@ export function createMemoryDecisionLogStore(): DecisionLogStore {
     },
     // The in-memory log has no edit, so its chain is intact. The database is what an edit can break.
     async chain() {
-      return 'verified'
+      return { status: 'verified' as const }
     },
   }
 }
