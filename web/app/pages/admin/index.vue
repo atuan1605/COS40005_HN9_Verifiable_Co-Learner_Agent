@@ -123,13 +123,15 @@ const verdictTones = {
   downgrade: 'bg-amber-50 text-amber-800',
   trim: 'bg-sky-50 text-sky-700',
   stepCap: 'bg-ink-100 text-ink-600',
+  searchFailed: 'bg-ink-100 text-ink-600',
 } as const
 
 function verdictKey(decision: DecisionView): keyof typeof verdictTones {
+  if (decision.outcome === 'search_failed') return 'searchFailed'
   return decision.outcome === 'step_cap' || !decision.verdict ? 'stepCap' : decision.verdict
 }
 
-const verdictLabels = { allow: 'Allow', block: 'Block', downgrade: 'Downgrade', trim: 'Trim', stepCap: 'Step cap' } as const
+const verdictLabels = { allow: 'Allow', block: 'Block', downgrade: 'Downgrade', trim: 'Trim', stepCap: 'Step cap', searchFailed: 'Search failed — nothing handed to the Teacher' } as const
 
 // Where a downgrade sent the move: "→ redirect_to_module · out_of_course".
 function downgradeText(decision: DecisionView): string | null {
@@ -151,7 +153,7 @@ function averageMastery(decision: DecisionView): string {
 
 // How the decisions on screen split by verdict, for the tiles above the table.
 const tally = computed(() => {
-  const counts = { allow: 0, block: 0, downgrade: 0, trim: 0, stepCap: 0 }
+  const counts = { allow: 0, block: 0, downgrade: 0, trim: 0, stepCap: 0, searchFailed: 0 }
   for (const decision of decisions.value) counts[verdictKey(decision)] += 1
   return counts
 })
@@ -211,6 +213,10 @@ const tileBars = { allow: 'bg-emerald-500', downgrade: 'bg-amber-500', block: 'b
                     v-if="tally.stepCap"
                     class="text-xs text-muted tabular-nums"
                   >{{ tally.stepCap }} step cap</span>
+                  <span
+                    v-if="tally.searchFailed"
+                    class="text-xs text-muted tabular-nums"
+                  >{{ tally.searchFailed }} search failed</span>
                 </span>
                 <span
                   class="flex h-1 gap-px overflow-hidden rounded-full bg-ink-100"

@@ -192,3 +192,52 @@ describe('the Teacher retrieves passages for the reply', () => {
     expect(record?.retrieval?.suggestion).toBeNull()
   })
 })
+
+// A search that throws once the given number of rounds have completed.
+function failingAfter(search: PassageSearch, rounds: number) {
+  let done = 0
+  return {
+    ...search,
+    search: async (courseId: string, query: string, limit: number) => {
+      if (done >= rounds) throw new Error('search is down')
+      done += 1
+      return search.search(courseId, query, limit)
+    },
+  } satisfies PassageSearch
+}
+
+describe('a passage search that fails', () => {
+  it.each([[0], [1], [2]])('is recorded as search_failed after %i completed rounds, and the Teacher still replies', async (completed) => {
+    const decisions = createMemoryDecisionLogStore()
+    const teacherRuns = createMemoryTeacherRunLog()
+    const team = agents({ type: 'explain_concept', scope: 'getting_started' }, { passageId: 'anything' })
+    const state = await handleTurn({ sessionStudentId: student, body: { event: 'message', text: 'Explain the zen banner again please' } },
+      createMemoryConversationStore({ [student]: 'An' }), team,
+      { decisions, passageSearch: failingAfter(await corpus(), completed), retrieval, teacherRuns })
+    const reply = state.conversation.at(-1)!
+    expect(reply).toMatchObject({ author: 'teacher', text: 'Print shows a value.' })
+    expect(reply.readingSuggestion).toBeUndefined()
+    expect(team.exchanges.some(exchange => exchange.phase === 'reading' || exchange.phase === 'plan')).toBe(false)
+    const records = (await decisions.list()).filter(decision => decision.proposedMove === 'retrieve_passages')
+    expect(records).toHaveLength(1)
+    expect(records[0]).toMatchObject({
+      outcome: 'search_failed', verdict: null, ruleId: null, ruledMove: null, ruledScope: null, reasonCode: 'SEARCH_FAILED',
+    })
+    expect(records[0]!.ruleChecks).toBeUndefined()
+    expect(records[0]!.retrieval!.rounds).toHaveLength(completed)
+    expect(records[0]!.retrieval).toMatchObject({ handed: [], suggestion: null })
+    expect(teacherRuns.runs).toMatchObject([{ phase: 'turn', outcome: 'ok' }])
+  })
+
+  it('is not a rewriter that throws: the rule-based rewrites are searched instead', async () => {
+    const { search, queries } = counting(await corpus())
+    const decisions = createMemoryDecisionLogStore()
+    const scripted = agents({ type: 'explain_concept', scope: 'getting_started' })
+    const team = { ...scripted, rewriteQuery: async () => { throw new Error('model down') } }
+    await handleTurn({ sessionStudentId: student, body: { event: 'message', text: 'Explain the zen banner again please' } },
+      createMemoryConversationStore({ [student]: 'An' }), team, { decisions, passageSearch: search, retrieval })
+    expect(queries).toHaveLength(3)
+    const record = (await decisions.list()).find(decision => decision.proposedMove === 'retrieve_passages')!
+    expect(record.outcome).toBe('ruled')
+  })
+})

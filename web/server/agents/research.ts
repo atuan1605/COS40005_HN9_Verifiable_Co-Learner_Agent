@@ -92,6 +92,15 @@ async function rewrites(message: string, moduleName: string, conversation: Teach
   return ruleRewrites(message, moduleName)
 }
 
+// A passage search threw. It keeps the rounds completed before the failure, so
+// the turn can record what was read.
+export class ResearchSearchFailed extends Error {
+  constructor(readonly rounds: ResearchRound[], cause: unknown) {
+    super(`Passage search failed: ${cause instanceof Error ? cause.message : String(cause)}`, { cause })
+    this.name = 'ResearchSearchFailed'
+  }
+}
+
 export async function researchOperation(
   scope: ResearchScope,
   question: string,
@@ -114,7 +123,13 @@ export async function researchOperation(
     const query = pending.shift()!
     if (!query || tried.has(query)) continue
     tried.add(query)
-    const found = await search.search(scope.courseId, query, config.k)
+    let found: Passage[]
+    try {
+      found = await search.search(scope.courseId, query, config.k)
+    }
+    catch (cause) {
+      throw new ResearchSearchFailed(rounds.map(round => ({ query: round.query, passages: [...round.passages] })), cause)
+    }
     rounds.push({ query, passages: found.map(passage => ({ id: passage.id, score: passage.score })) })
     const passing = found.filter(passage => passage.score >= config.threshold)
     if (passing.length) {

@@ -1,7 +1,7 @@
 import type { ActivityEvent, ActivityRecorder } from '../activity-recorder'
 import type { StudySuggestionView, ConversationMessage, CurrentExercise, FinishedRun, LearningPlanView, PracticeTestResult, ProgressView, QuizQuestionView, Quote, RedrawState, RunOutput, TurnEvent, TurnTrace, WeakSpotCard } from '../../shared/turn'
 import { createAgentTools, type TurnTools } from '../agent-tools'
-import { defaultResearchConfig, researchDecision, researchOperation, type ResearchConfig, type ResearchResult } from '../agents'
+import { defaultResearchConfig, researchDecision, researchOperation, ResearchSearchFailed, type ResearchConfig, type ResearchResult } from '../agents'
 import type { PassageSearch } from '../passage-search'
 import { checkReadingSuggestion, readingSuggestionRuleId } from '../verify-shield'
 import type { ReadingSuggestion, RetrievalRecord } from '../../shared/turn'
@@ -1646,7 +1646,11 @@ async function recordTeacherRun(options: TurnOptions | undefined, run: TeacherRu
 // module the student is on, which is unlocked. A locked-module or out-of-course
 // question has been redirected before this, and a greeting, a progress question
 // or an idle check-in is answered directly.
-async function researchForTurn(agents: Agents, context: TeacherContext, placement: Placement, move: Move, studentMessage: string, options?: TurnOptions): Promise<ResearchResult | null> {
+// A turn's research: what it read, and whether the search failed part way. A
+// failed search hands nothing on.
+type TurnResearch = ResearchResult & { searchFailed?: true }
+
+async function researchForTurn(agents: Agents, context: TeacherContext, placement: Placement, move: Move, studentMessage: string, options?: TurnOptions): Promise<TurnResearch | null> {
   const search = options?.passageSearch
   if (!search || !studentMessage.trim()) return null
   if (researchDecision(move, placement.module.id, studentMessage) !== 'standard') return null
@@ -1662,9 +1666,11 @@ async function researchForTurn(agents: Agents, context: TeacherContext, placemen
     )
   }
   catch (cause) {
-    // A search that fails leaves the Teacher answering as before, from no passages.
-    console.error(`Passage search failed: ${cause instanceof Error ? cause.message : String(cause)}`)
-    return null
+    // A search that fails leaves the Teacher answering as before, from no
+    // passages, and is recorded as search_failed, never as a retrieval.
+    if (!(cause instanceof ResearchSearchFailed)) throw cause
+    console.error(cause.message)
+    return { classification: 'needs_reading', rounds: cause.rounds, passages: [], searchFailed: true }
   }
 }
 
@@ -1698,12 +1704,33 @@ async function recordRetrieval(
   placement: Placement,
   standing: CourseStanding,
   learningPattern: LearningPattern,
-  retrieval: ResearchResult,
+  retrieval: TurnResearch,
   suggestion: RetrievalRecord['suggestion'],
   options?: TurnOptions,
 ): Promise<void> {
   const decisions = options?.decisions
   if (!decisions) return
+  const record: RetrievalRecord = {
+    classification: retrieval.classification,
+    rounds: retrieval.rounds.map(round => ({ query: round.query, passages: round.passages.map(passage => ({ ...passage })) })),
+    handed: retrieval.passages.map(passage => passage.id),
+    suggestion,
+  }
+  if (retrieval.searchFailed) {
+    // Not a ruling: there was nothing to rule on.
+    await decisions.append({
+      ...turnFields('teacher', studentId, turnId, placement, standing, learningPattern, options),
+      outcome: 'search_failed',
+      proposedMove: retrievalProposal,
+      verdict: null,
+      ruledMove: null,
+      ruledScope: null,
+      ruleId: null,
+      reasonCode: 'SEARCH_FAILED',
+      retrieval: { ...record, handed: [], suggestion: null },
+    })
+    return
+  }
   const blocked = suggestion?.verdict === 'block'
   const reasonCode = suggestion?.reasonCode ?? (retrieval.passages.length ? 'NO_SUGGESTION' : 'NO_PASSAGE_ABOVE_THRESHOLD')
   await decisions.append({
@@ -1716,12 +1743,7 @@ async function recordRetrieval(
     ruleId: readingSuggestionRuleId,
     reasonCode,
     ruleChecks: [{ ruleId: readingSuggestionRuleId, passed: !blocked, reasonCode }],
-    retrieval: {
-      classification: retrieval.classification,
-      rounds: retrieval.rounds.map(round => ({ query: round.query, passages: round.passages.map(passage => ({ ...passage })) })),
-      handed: retrieval.passages.map(passage => passage.id),
-      suggestion,
-    },
+    retrieval: record,
   })
 }
 

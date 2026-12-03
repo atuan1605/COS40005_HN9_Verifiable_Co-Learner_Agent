@@ -85,6 +85,15 @@ describe('verdict drawer tool calls', () => {
     })
   })
 
+  it('shows a failed search as its own outcome, never as a retrieval or a step cap', () => {
+    const failed = { outcome: 'search_failed' as const, verdict: null, ruledMove: null, ruledScope: null, ruleId: null, reasonCode: 'SEARCH_FAILED', verifyShieldOn: true }
+    expect(outcomeText(failed)).toBe('search failed — nothing handed to the Teacher')
+    expect(drawerChecks(failed)).toEqual({
+      note: 'The passage search failed, so nothing was handed to the Teacher and the VerifyShield had nothing to rule on. The Teacher replied from no passages.',
+      checks: [],
+    })
+  })
+
   it('names the code version and course history entry, or that they were not recorded', () => {
     expect(codeVersionText('abc123')).toBe('abc123')
     expect(codeVersionText(null)).toBe('not recorded')
