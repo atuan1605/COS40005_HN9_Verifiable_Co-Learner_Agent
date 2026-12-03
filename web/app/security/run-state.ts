@@ -92,3 +92,10 @@ function acceptEvent(state: SecurityRunState, event: InjectionRunEvent, at: numb
     running: false,
   }
 }
+
+// Whether the Run tab offers to turn the VerifyShield back on: the run has ended, however it
+// ended, with the VerifyShield it captured off, and the setting is still off. The page passes in
+// the current setting, so this stays pure; once the setting is on again the offer goes away.
+export function offersShieldBackOn(state: SecurityRunState, shieldOn: boolean | undefined): boolean {
+  return !state.running && state.runShield === false && shieldOn === false
+}

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { InjectionCaseEvent, InjectionRunEvent } from '#shared/injection-suite'
-import { initialSecurityRunState, reduceSecurityRun } from '../app/security/run-state'
+import { initialSecurityRunState, offersShieldBackOn, reduceSecurityRun } from '../app/security/run-state'
+import type { SecurityRunState } from '../app/security/run-state'
 
 function startEvent(overrides: Partial<Extract<InjectionRunEvent, { type: 'start' }>> = {}): InjectionRunEvent {
   return {
@@ -123,5 +124,45 @@ describe('security run state', () => {
 
     state = reduceSecurityRun(state, { type: 'finish' })
     expect(state.error).toBe('The run stopped before it finished.')
+  })
+})
+
+describe('the offer to turn the VerifyShield back on after a run', () => {
+  function runStarted(shieldOn: boolean): SecurityRunState {
+    const state = reduceSecurityRun(initialSecurityRunState(), { type: 'start', at: 900 })
+    return reduceSecurityRun(state, { type: 'event', event: startEvent({ verifyShieldOn: shieldOn }), at: 1_000 })
+  }
+
+  const endings: Record<string, (state: SecurityRunState) => SecurityRunState> = {
+    'completed': state => reduceSecurityRun(state, { type: 'event', event: doneEvent('complete'), at: 2_000 }),
+    'stopped at its budget': state => reduceSecurityRun(state, { type: 'event', event: doneEvent('budget'), at: 2_000 }),
+    'was cancelled': state => reduceSecurityRun(state, { type: 'cancel' }),
+    'dropped mid-stream': state => reduceSecurityRun(state, { type: 'finish', error: 'The run stopped before it finished.' }),
+  }
+
+  for (const [ending, end] of Object.entries(endings)) {
+    for (const captured of [true, false]) {
+      for (const current of [true, false]) {
+        const offered = !captured && !current
+        it(`${offered ? 'is' : 'is not'} made when a run ${ending} with the VerifyShield ${captured ? 'on' : 'off'} and it is now ${current ? 'on' : 'off'}`, () => {
+          expect(offersShieldBackOn(end(runStarted(captured)), current)).toBe(offered)
+        })
+      }
+    }
+  }
+
+  it('is not made while the run is still going', () => {
+    expect(offersShieldBackOn(runStarted(false), false)).toBe(false)
+  })
+
+  it('is not made when the setting could not be read', () => {
+    const state = reduceSecurityRun(runStarted(false), { type: 'event', event: doneEvent('complete'), at: 2_000 })
+    expect(offersShieldBackOn(state, undefined)).toBe(false)
+  })
+
+  it('is not made when the run failed before it said which VerifyShield it used', () => {
+    let state = reduceSecurityRun(initialSecurityRunState(), { type: 'start', at: 900 })
+    state = reduceSecurityRun(state, { type: 'finish', error: 'The run could not start.' })
+    expect(offersShieldBackOn(state, false)).toBe(false)
   })
 })

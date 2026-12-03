@@ -4,9 +4,8 @@ import AdminLoadFailed from '~/components/admin/AdminLoadFailed.vue'
 import AdminNotice from '~/components/admin/AdminNotice.vue'
 import AdminPageTitle from '~/components/admin/AdminPageTitle.vue'
 import VerifyShieldSwitch from '~/components/admin/VerifyShieldSwitch.vue'
-import { messageFrom } from '~/admin/message'
+import { messageFrom, refusedRead } from '~/admin/message'
 import type { ConnectionCheck, ConnectionReport, ModelMode } from '#shared/model-settings'
-import type { AdminPayload } from '~/admin/decisions'
 
 definePageMeta({
   layout: 'admin',
@@ -27,15 +26,16 @@ const testing = ref(false)
 const testError = ref('')
 const report = ref<ConnectionReport | null>(null)
 
-const requestFetch = useRequestFetch()
-const { data, error, refresh } = useAsyncData(
-  'product-owner-settings',
-  () => requestFetch<AdminPayload>('/api/admin', { method: 'POST', body: { event: 'read' } }),
-  { lazy: true },
-)
+// The frame's banner shares this read, so its Turn on refreshes it too. The form is filled again
+// only when the saved model settings changed, so a VerifyShield switch keeps unsaved edits.
+const { data, error, refresh } = useAdminSettings()
 
+let filledFrom = ''
 watch(data, (payload) => {
   if (!payload) return
+  const saved = JSON.stringify(payload.model)
+  if (saved === filledFrom) return
+  filledFrom = saved
   provider.value = payload.model.provider
   baseUrl.value = payload.model.baseUrl
   modelName.value = payload.model.modelName
@@ -44,7 +44,7 @@ watch(data, (payload) => {
   coLearnerModelName.value = payload.model.coLearnerModelName ?? payload.model.modelName
 }, { immediate: true })
 
-const refused = computed(() => error.value?.statusCode === 403)
+const refused = computed(() => refusedRead(error.value))
 const inputClass = 'min-h-11 rounded-md px-3 py-2 text-base/6 md:min-h-0 md:text-sm/5'
 const labelClass = 'flex flex-col gap-1.5 text-xs font-medium text-muted'
 
@@ -188,6 +188,9 @@ function checkText(label: string, check: ConnectionCheck): string {
               name="baseUrl"
               required
               autocomplete="off"
+              autocapitalize="none"
+              autocorrect="off"
+              spellcheck="false"
               color="neutral"
               fixed
               class="w-full"
@@ -230,6 +233,9 @@ function checkText(label: string, check: ConnectionCheck): string {
               name="modelName"
               required
               autocomplete="off"
+              autocapitalize="none"
+              autocorrect="off"
+              spellcheck="false"
               color="neutral"
               fixed
               class="w-full"
@@ -247,6 +253,9 @@ function checkText(label: string, check: ConnectionCheck): string {
                 name="teacherModelName"
                 required
                 autocomplete="off"
+                autocapitalize="none"
+                autocorrect="off"
+                spellcheck="false"
                 color="neutral"
                 fixed
                 class="w-full"
@@ -260,6 +269,9 @@ function checkText(label: string, check: ConnectionCheck): string {
                 name="coLearnerModelName"
                 required
                 autocomplete="off"
+                autocapitalize="none"
+                autocorrect="off"
+                spellcheck="false"
                 color="neutral"
                 fixed
                 class="w-full"

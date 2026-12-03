@@ -5,6 +5,7 @@ import AdminNotice from '~/components/admin/AdminNotice.vue'
 import AdminPageTitle from '~/components/admin/AdminPageTitle.vue'
 import AdminTabs from '~/components/admin/AdminTabs.vue'
 import TrashIcon from '~/components/admin/TrashIcon.vue'
+import VerifyShieldNotice from '~/components/admin/VerifyShieldNotice.vue'
 import VerifyShieldSwitch from '~/components/admin/VerifyShieldSwitch.vue'
 import BusySpinner from '~/components/BusySpinner.vue'
 import PageLoading from '~/components/PageLoading.vue'
@@ -12,9 +13,10 @@ import CyberCaseRow from '~/components/admin/CyberCaseRow.vue'
 import CyberRunSummary from '~/components/admin/CyberRunSummary.vue'
 import TablePager from '~/components/admin/TablePager.vue'
 import { usePager } from '~/admin/pager'
-import { messageFrom } from '~/admin/message'
+import { messageFrom, refusedRead } from '~/admin/message'
 import { clockText, dayText } from '~/admin/time'
-import type { AdminPayload } from '~/admin/decisions'
+import { createRunWakeLock } from '~/security/wake-lock'
+import type { RunWakeLock } from '~/security/wake-lock'
 import { injectionCategoryLabels, securitySummary } from '#shared/injection-suite'
 import type {
   CyberTestRecordDetail,
@@ -33,15 +35,12 @@ const { data, error, refresh } = useAsyncData(
   { lazy: true },
 )
 
-// The switch reads and writes the same setting as the Settings page, through the same admin event.
-// The page stays on its loading screen until this is read too, so the switch never shows a guess.
-const { data: shieldState, error: shieldError, status: shieldStatus, refresh: refreshShield } = useAsyncData(
-  'product-owner-shield-state',
-  () => requestFetch<AdminPayload>('/api/admin', { method: 'POST', body: { event: 'read' } }),
-  { lazy: true },
-)
+// The switch reads and writes the same setting as the Settings page and the frame's banner, through
+// the same shared admin read. The page stays on its loading screen until this is read too, so the
+// switch never shows a guess.
+const { data: shieldState, error: shieldError, status: shieldStatus, refresh: refreshShield } = useAdminSettings()
 
-const refused = computed(() => error.value?.statusCode === 403)
+const refused = computed(() => refusedRead(error.value))
 const problems = computed(() => {
   const details = error.value?.data as { problems?: string[] } | undefined
   return details?.problems ?? []
@@ -57,9 +56,14 @@ const {
   startedAt,
   runShield,
   elapsedMs,
+  offersShieldOn,
   startRun,
   cancelRun,
 } = useSecurityRun()
+
+// A run that ended with the VerifyShield off, while it is still off for every student, offers to
+// turn it back on, through the same notice and save as the frame's banner.
+const shieldBackOnOffered = computed(() => offersShieldOn(shieldState.value?.verifyShieldOn))
 
 // The summary reads only the events that have arrived, so a reload starts blank.
 const summary = computed(() => securitySummary(
@@ -80,8 +84,28 @@ function percent(score: number): string {
 function warnBeforeUnload(event: BeforeUnloadEvent) {
   if (running.value) event.preventDefault()
 }
-onMounted(() => window.addEventListener('beforeunload', warnBeforeUnload))
-onBeforeUnmount(() => window.removeEventListener('beforeunload', warnBeforeUnload))
+
+// A phone that rests or switches apps usually drops the stream, and the server saves the run as
+// cancelled, so the screen stays awake while a run streams. The browser drops the lock on a hidden
+// page; it is taken again when the page shows. Leaving the page lets the screen sleep.
+let wakeLock: RunWakeLock | null = null
+function syncWakeLock() {
+  void wakeLock?.sync({ streaming: running.value, visible: document.visibilityState === 'visible' })
+}
+watch(running, syncWakeLock)
+
+onMounted(() => {
+  window.addEventListener('beforeunload', warnBeforeUnload)
+  wakeLock = createRunWakeLock('wakeLock' in navigator ? navigator.wakeLock : undefined)
+  document.addEventListener('visibilitychange', syncWakeLock)
+  syncWakeLock()
+})
+onBeforeUnmount(() => {
+  window.removeEventListener('beforeunload', warnBeforeUnload)
+  document.removeEventListener('visibilitychange', syncWakeLock)
+  void wakeLock?.release()
+  wakeLock = null
+})
 
 const progress = computed(() => totalCases.value ? Math.round((cases.value.length / totalCases.value) * 100) : 0)
 
@@ -348,7 +372,7 @@ async function confirmDelete() {
               @saved="refreshShield()"
             />
             <p class="text-xs text-muted">
-              For every student too.
+              Applies to every student, not only this run.
               <NuxtLink
                 to="/admin/settings"
                 class="text-brand-700 underline decoration-brand-200 underline-offset-4 hover:decoration-current"
@@ -396,6 +420,12 @@ async function confirmDelete() {
               <span v-else-if="stopped === 'budget'">· Stopped at its time budget</span>
             </p>
           </div>
+          <p
+            v-if="running"
+            class="text-sm text-muted"
+          >
+            Keep this page open until the run finishes.
+          </p>
           <div
             v-if="running || cases.length"
             class="h-1.5 overflow-hidden rounded-full bg-ink-100"
@@ -418,6 +448,12 @@ async function confirmDelete() {
         >
           {{ runError }}
         </AdminNotice>
+        <VerifyShieldNotice
+          v-if="shieldBackOnOffered"
+          title="Turn the VerifyShield back on?"
+          detail="This run used it off, and it is still off for every student."
+          action="Turn it back on"
+        />
         <CyberRunSummary
           v-if="startedAt"
           :score="summary.score"

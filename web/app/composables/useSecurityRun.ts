@@ -1,6 +1,6 @@
 import type { InjectionRunEvent } from '#shared/injection-suite'
 import type { SecurityRunAction } from '~/security/run-state'
-import { initialSecurityRunState, reduceSecurityRun } from '~/security/run-state'
+import { initialSecurityRunState, offersShieldBackOn, reduceSecurityRun } from '~/security/run-state'
 
 // The fetch and its timer outlive the page, so they sit in module scope rather
 // than in useState, which must stay serializable.
@@ -25,6 +25,11 @@ export function useSecurityRun() {
     if (state.value.requestedAt === 0) return 0
     return Math.max(0, state.value.now - state.value.requestedAt)
   })
+
+  // Whether to offer turning the VerifyShield back on, given the setting as it stands now.
+  function offersShieldOn(shieldOn: boolean | undefined): boolean {
+    return offersShieldBackOn(state.value, shieldOn)
+  }
 
   function dispatch(action: SecurityRunAction) {
     state.value = reduceSecurityRun(state.value, action)
@@ -107,6 +112,7 @@ export function useSecurityRun() {
     durationMs,
     runShield,
     elapsedMs,
+    offersShieldOn,
     startRun,
     cancelRun,
   }

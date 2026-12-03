@@ -1,6 +1,9 @@
 <script setup lang="ts">
-// Copies a full id the table shows shortened, and says so for a moment.
-const props = defineProps<{ value: string, label: string }>()
+// Copies a full id the table shows shortened, and says so for a moment. The label names what is
+// copied. Without text it is an icon button named "Copy <label>". With text it shows those words,
+// which turn to "Copied" and are announced, and keeps the label after them as hidden text, so the
+// accessible name still says whose id it is. Either way it is 44px tall on a phone.
+const props = defineProps<{ value: string, label: string, text?: string }>()
 const copied = ref(false)
 let timer: ReturnType<typeof setTimeout> | null = null
 
@@ -21,8 +24,9 @@ onBeforeUnmount(() => { if (timer) clearTimeout(timer) })
 <template>
   <button
     type="button"
-    class="inline-flex size-6 shrink-0 items-center justify-center rounded-md text-ink-500 transition-colors hover:bg-ink-100 hover:text-ink-800"
-    :aria-label="copied ? `${label} copied` : `Copy ${label}`"
+    class="shrink-0"
+    :class="text ? 'admin-button secondary' : 'inline-flex size-11 items-center justify-center rounded-md text-ink-500 transition-colors hover:bg-ink-100 hover:text-ink-800 md:size-6'"
+    :aria-label="text ? undefined : copied ? `${label} copied` : `Copy ${label}`"
     :title="copied ? 'Copied' : value"
     @click.stop="copy"
   >
@@ -59,5 +63,13 @@ onBeforeUnmount(() => { if (timer) clearTimeout(timer) })
     >
       <path d="M20 6 9 17l-5-5" />
     </svg>
+    <span
+      v-if="text"
+      aria-live="polite"
+    >{{ copied ? 'Copied' : text }}</span>
+    <span
+      v-if="text"
+      class="sr-only"
+    >{{ ` (${label})` }}</span>
   </button>
 </template>

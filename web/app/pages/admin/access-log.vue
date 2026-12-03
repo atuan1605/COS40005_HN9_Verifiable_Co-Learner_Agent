@@ -7,9 +7,10 @@ import { matchesSearch, usePager } from '~/admin/pager'
 import { clockText, dayText } from '~/admin/time'
 import type { AdminPayload } from '~/admin/decisions'
 import type { StaffAccessEntry } from '#shared/staff-review'
+import { refusedRead } from '~/admin/message'
 
 definePageMeta({ layout: 'admin', middleware: 'signed-in' })
-useHead({ title: 'Access log' })
+useHead({ title: 'Staff access log' })
 
 const requestFetch = useRequestFetch()
 const { data, error, refresh } = useAsyncData(
@@ -18,7 +19,7 @@ const { data, error, refresh } = useAsyncData(
   { lazy: true },
 )
 
-const refused = computed(() => error.value?.statusCode === 403)
+const refused = computed(() => refusedRead(error.value))
 
 // What was opened, named the same in the table and in its filter.
 const openedLabels: Record<StaffAccessEntry['opened'], string> = {
@@ -180,7 +181,7 @@ const { page, pageSize, total, pageCount, pageRows: pageEntries } = usePager(ent
                 <NuxtLink
                   v-if="entry.studentNumber"
                   :to="`/review/${entry.studentNumber}`"
-                  class="num text-brand-700 underline decoration-brand-200 underline-offset-4 hover:decoration-current"
+                  class="num inline-flex min-h-11 items-center text-brand-700 underline md:min-h-0 decoration-brand-200 underline-offset-4 hover:decoration-current"
                   :aria-label="`Review the work of ${entry.studentNumber}`"
                 >
                   {{ entry.studentNumber }}
