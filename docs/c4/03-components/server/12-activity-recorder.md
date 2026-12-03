@@ -56,7 +56,7 @@ flowchart LR
 | `message_sent` | Turn, on a student message | Module, and whether the message quoted something. Never the text, the draft or a run |
 | `note_created`, `note_changed`, `note_linked`, `note_unlinked`, `note_deleted` | Student handler | Ids only, never the note text |
 | `mindmap_moved` | Student handler | The kind and id, `{ imported: true }` for a one-time import, or `{ reset: true }` when clearing saved positions |
-| `profile_changed` | Student handler | Whether the name or the picture changed, never the picture |
+| `profile_changed` | Student handler | Whether the name, the picture or editor observation changed, and the new editor observation setting; never the picture |
 | `approach_written` | Turn handler | `{ moduleId, exerciseId }`: the student's message while the agreed plan's approach step was current. Never the words |
 | `plan_agreed` | Turn handler | `{ moduleId }`: the student pressed Start |
 | `idle_check_in` | Turn handler | `{ moduleId, exerciseId }`: the Teacher was asked to check in after a quiet period; any later activity other than going quiet ends that period |
@@ -69,7 +69,7 @@ A turn that opens or selects a module appends nothing. The workspace reports `mo
 
 Row-level security is on with no policy. Insert and select are granted to the server role only. Update and delete are granted to nobody, including the server role. `anon` and `authenticated` cannot read, update or delete.
 
-Home and the profile tell the student that their activity, submitted code and conversations are recorded, that their lecturers and administrators can review them, and that DeepSeek processes their conversations. No page lists the events. The student model does not import this component.
+Home and the profile tell the student that their activity, submitted code and conversations are recorded, that their lecturers and administrators can review them, and that DeepSeek processes their conversations. The profile's Editor observation switch adds that, while it is on, draft code is sent after a pause in typing and analysed by DeepSeek, never kept and never changing mastery. No page lists the events. The student model does not import this component.
 
 ## Verified imports
 
