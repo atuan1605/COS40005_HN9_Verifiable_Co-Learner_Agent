@@ -158,6 +158,25 @@ describe('staff review handler', () => {
     })).rejects.toThrow('log down')
   })
 
+  it('shows no check-ins for a student who was never checked in on', async () => {
+    const review = await open('lecturer@example.com', 'SWB0001').result
+
+    expect(review.checkIns).toEqual({ delivered: 0, silent: 0, stale: 0, useful: 0, usefulnessRate: 0 })
+  })
+
+  it('reports delivered, silent and stale check-ins and the usefulness rate', async () => {
+    const checkedIn: ReviewEvent[] = [
+      { id: 11, type: 'idle_check_in', time: '2026-11-19T08:00:00Z', payload: { moduleId: 'loops', exerciseId: 'sum', outcome: 'delivered' } },
+      { id: 12, type: 'run_finished', time: '2026-11-19T08:05:00Z', payload: { moduleId: 'loops', exerciseId: 'sum', outcome: 'error' } },
+      { id: 13, type: 'idle_check_in', time: '2026-11-19T09:00:00Z', payload: { moduleId: 'loops', exerciseId: 'sum', outcome: 'silent' } },
+      { id: 14, type: 'idle_check_in', time: '2026-11-19T10:00:00Z', payload: { moduleId: 'loops', exerciseId: 'sum', outcome: 'stale' } },
+    ]
+
+    const review = await open('lecturer@example.com', 'SWB0001', setup({ activity: { 'an-id': checkedIn } })).result
+
+    expect(review.checkIns).toEqual({ delivered: 1, silent: 1, stale: 1, useful: 1, usefulnessRate: 1 })
+  })
+
   it('works the signals out on each opening and stores nothing of them', async () => {
     const parts = setup()
 

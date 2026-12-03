@@ -13,6 +13,9 @@ export type RuleCheckView = RuleCheck
 export interface DecisionView {
   time: string
   studentId: string
+  // The student's Student number, looked up when the log is read; null once the student is deleted.
+  // Absent when the student directory could not be read, so the number is unknown.
+  studentNumber?: string | null
   turnId: string
   agent: DecisionAgent
   proposedMove: string
@@ -63,6 +66,8 @@ export interface AdminPayload {
   model: ModelSettingsView
   verifyShieldOn: boolean
   decisions: DecisionView[]
+  // Why the student filter found nothing, when it named a Student number nobody has; otherwise null.
+  decisionFilterMessage: string | null
   // Verified, or the first decision that no longer matches its hash or the one before it; the
   // decision is null when that row could not be read back.
   chain: { status: 'verified' } | ({ status: 'broken', decision: DecisionView | null } & ChainBreakView)
@@ -215,6 +220,37 @@ export function agentText(agent: DecisionAgent): string {
   if (agent === 'teacher') return 'Teacher'
   if (agent === 'co_learner') return 'Co-learner'
   return 'Former assistant'
+}
+
+// The student behind a decision as the Administrator knows them: their Student number, or
+// "Deleted student" once they are gone. Null when the decision was read without the lookup.
+export function studentNumberText(decision: Pick<DecisionView, 'studentNumber'>): string | null {
+  if (decision.studentNumber === undefined) return null
+  return decision.studentNumber ?? 'Deleted student'
+}
+
+// What a worded Copy ID button copies, for its accessible name: whose student ID it is.
+export function copyIdLabel(decision: Pick<DecisionView, 'studentNumber'>): string {
+  if (decision.studentNumber) return `student ID of ${decision.studentNumber}`
+  if (decision.studentNumber === null) return 'student ID of a deleted student'
+  return 'student ID'
+}
+
+type MasteryPick = Pick<DecisionView, 'masteries' | 'unlockedModuleIds'>
+
+// The average mastery across the modules a decision read, to two places; a dash when it read none.
+export function averageMasteryText(decision: Pick<DecisionView, 'masteries'>): string {
+  if (!decision.masteries.length) return '—'
+  const sum = decision.masteries.reduce((total, item) => total + item.mastery, 0)
+  return (sum / decision.masteries.length).toFixed(2)
+}
+
+// What the mastery strip shows, in one sentence for a screen reader.
+export function masterySentence(decision: MasteryPick): string {
+  const total = decision.masteries.length
+  if (!total) return 'No module mastery recorded.'
+  const unit = total === 1 ? 'module' : 'modules'
+  return `${decision.unlockedModuleIds.length} of ${total} ${unit} unlocked, average mastery ${averageMasteryText(decision)}.`
 }
 
 // The commit recorded on a decision. One from before code versions were kept reads as not recorded.

@@ -53,7 +53,11 @@ async function confirmOff() {
 
 <template>
   <div class="flex flex-col gap-2">
-    <div class="flex min-h-11 items-center gap-3">
+    <!-- The label wraps the switch, so a tap on "VerifyShield" or its state toggles it too. -->
+    <label
+      class="flex min-h-11 items-center gap-3 self-start"
+      :class="switching || unavailable ? 'cursor-not-allowed' : 'cursor-pointer'"
+    >
       <button
         type="button"
         role="switch"
@@ -61,14 +65,19 @@ async function confirmOff() {
         :aria-busy="switching"
         :disabled="switching || unavailable"
         aria-label="VerifyShield"
-        class="relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-500 disabled:cursor-not-allowed disabled:opacity-60"
-        :class="shown ? 'bg-emerald-600' : 'bg-ink-300'"
+        class="group inline-flex h-11 w-11 shrink-0 items-center outline-none disabled:cursor-not-allowed disabled:opacity-60"
         @click="toggle"
       >
+        <!-- The track is drawn 24px tall inside a 44px target, and carries the focus ring. -->
         <span
-          class="inline-block size-5 rounded-full bg-paper shadow-sm transition-transform"
-          :class="shown ? 'translate-x-5.5' : 'translate-x-0.5'"
-        />
+          class="inline-flex h-6 w-11 items-center rounded-full transition-colors group-focus-visible:outline-2 group-focus-visible:outline-offset-2 group-focus-visible:outline-brand-500"
+          :class="shown ? 'bg-emerald-600' : 'bg-ink-300'"
+        >
+          <span
+            class="inline-block size-5 rounded-full bg-paper shadow-sm transition-transform"
+            :class="shown ? 'translate-x-5.5' : 'translate-x-0.5'"
+          />
+        </span>
       </button>
       <span class="flex items-center gap-2 text-sm">
         <span class="font-medium text-highlighted">VerifyShield</span>
@@ -81,7 +90,7 @@ async function confirmOff() {
           class="text-brand-600"
         />
       </span>
-    </div>
+    </label>
     <p
       v-if="switchError"
       role="alert"

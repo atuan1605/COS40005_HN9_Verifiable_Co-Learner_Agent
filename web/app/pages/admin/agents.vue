@@ -11,6 +11,7 @@ import { clockText, dayText } from '~/admin/time'
 import type { AdminPayload } from '~/admin/decisions'
 import { runFailed, runSourceText, runStatusText, tokensText } from '~/staff/co-learner-run-text'
 import { teacherPhaseText, teacherRunFailed, teacherRunStatusText } from '~/staff/teacher-run-text'
+import { refusedRead } from '~/admin/message'
 
 definePageMeta({ layout: 'admin', middleware: 'signed-in' })
 useHead({ title: 'Agents' })
@@ -49,7 +50,7 @@ const teacherModules = computed(() => moduleNames(data.value?.teacherRuns.runs ?
 const coLearnerModules = computed(() => moduleNames(data.value?.coLearnerRuns.runs ?? []))
 const coLearnerSources = ['submission', 'run', 'quiz_answer', 'student_message', 'snapshot'] as const
 
-const refused = computed(() => error.value?.statusCode === 403)
+const refused = computed(() => refusedRead(error.value))
 
 // One agent at a time; the other keeps its filters while hidden.
 const agentTabs = [

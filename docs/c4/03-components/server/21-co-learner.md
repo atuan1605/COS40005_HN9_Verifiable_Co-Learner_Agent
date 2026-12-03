@@ -4,7 +4,8 @@
 
 `web/server/co-learner/`, the Co-learner. It builds the Learning context for a turn, turns this turn's evidence into
 a checked Mistake analysis, checks a chat message in the background after the reply, builds the Planning brief,
-and reads the turn's mastery snapshot for the Teacher's tool.
+chooses the Support sign for an idle check-in, reports the check-ins the turn recorded, and reads the turn's
+mastery snapshot for the Teacher's tool.
 Everything outside the folder goes through `index.ts`, so each operation can be driven with no Teacher and no turn
 handler. Part of [server/00-overview.md](00-overview.md).
 
@@ -17,6 +18,7 @@ flowchart LR
   linkStyle default stroke:#8b949e,stroke-width:1.5px
 
   handleTurn["<b>turn/handle-turn.ts</b>"]:::near
+  staffReview["<b>staff-review/handle-staff-review.ts</b>"]:::near
   configured["<b>agents/configured-agents.ts</b>"]:::near
   contexts["<b>agents/contexts.ts</b>"]:::near
   decide["<b>verify-shield/decide.ts</b>"]:::near
@@ -44,10 +46,11 @@ flowchart LR
     version["<b>state-version.ts</b><br/>equality-only State version"]:::comp
     scope["<b>scope.ts</b><br/>CoLearnerScope"]:::comp
     mastery["<b>read-mastery.ts</b><br/>Read-only mastery snapshot"]:::comp
-    sign["<b>support-sign.ts</b><br/>Support sign: fixed rules,<br/>no model call"]:::comp
+    sign["<b>support-sign.ts</b><br/>Support sign and check-in report:<br/>fixed rules, no model call"]:::comp
   end
 
-  handleTurn -->|"learningContext, planningBrief,<br/>planningBriefMove, readMastery,<br/>supportSign"| index
+  handleTurn -->|"learningContext, planningBrief,<br/>planningBriefMove, readMastery,<br/>supportSign, recordedSign"| index
+  staffReview -->|"checkInReport"| index
   configured -->|"createCoLearner, analysisRequest"| index
   index --> learner
   index --> analyse
@@ -109,6 +112,10 @@ flowchart LR
 | `buildPlanningBrief(input)` | function | The same builder for any set of unlocked modules. Pure. |
 | `PlanningBrief`, `BriefFinding`, `BriefModule`, `PlanningBriefInput` | types | The brief and what it is built from. |
 | `planningBriefMove` | constant | The move name the decision log records for a brief. |
+| `supportSign(input)` | function | The Support sign for an idle check-in: a failure run, else an unused verified Recurring mistake, else a plan in force. Pure. |
+| `recordedSign(sign)` | function | The stored form of a sign for the `idle_check_in` activity payload. Pure. |
+| `SupportSign`, `SupportSignInput`, `RecurringSignal` | types | The sign kinds and what the choice is made from: the student's runs, the plan in force and the verified Recurring mistakes in the current module. |
+| `checkInReport(events)` | function | Delivered, silent and stale check-ins and their usefulness rate, from the student's activity rows. Pure; nothing is stored. |
 
 ## Operations
 
@@ -196,6 +203,24 @@ finding on the same record, and lists every record it read. It calls no model an
 records it before the Teacher plans and before a turn that may revise the plan; its findings are what a plan step's
 reason may quote, and what a materials step's reading may name.
 
+**Support sign** is a pure choice of what an idle check-in is about, made by fixed rules with no model call. A run
+of three verified failures on one exercise, or on one Quiz question, wins first (the course's
+`failuresBeforeRevision`, not yet spent by an earlier check-in); then an unused verified Recurring mistake in the
+current module; then a plan in force. A Recurring mistake feeds the choice only when its standing is `verified` and
+it belongs to the module being worked in: the caller passes those and the component never re-derives standing. Each
+sign is used once. A sign is either a failure run (exercise or question id, and the count), a Recurring mistake
+(module and Mistake-record kind), or the plan; `recordedSign` gives the stored form the `idle_check_in` event keeps.
+The sign names the module and mistake kind in the Teacher's prompt and forbids hints. The turn decides whether a
+check-in is stale just before release, never this component: it asks for a fresh sign and the fresh State version,
+and a changed version, a different or missing sign, or activity after the quiet period drops the check-in. The
+check-in's own release then records one outcome: `delivered` when the Teacher spoke, `silent` when it stayed quiet,
+`stale` when it was dropped after the sign was used.
+
+**Check-in report** is a pure read of the student's activity rows: it counts `idle_check_in` events by outcome, and
+calls a delivered check-in useful when a Run, Submission or message follows it within ten minutes. The usefulness
+rate is useful over delivered, or 0 when nothing was delivered. It stores nothing; the Turn state and the staff
+report read the same rows.
+
 ## The run log
 
 Each analysis run records the turn id, the student, course, module and target (exercise, or Quiz question, or
@@ -239,8 +264,8 @@ Type-only dependencies are permitted, matching the dashed arrows in this view.
   (`QuizAnswerRow`, `SubmissionStore`, `MistakeAnalysisStore`, `MistakeAnalysisRun`, `MistakeRecordRow`, `LearningStateSourceStore`), `verify-shield`
   (`DiagnosticActivity`, `DiagnosticMessage`, `MistakeAnalysisVerdict`), `shared` (`MistakeAnalysis`, the analysis
   schemas, `ReadingSuggestion`, `MistakeTarget`, `ErrorKind`).
-- Runtime importers: `turn/handle-turn.ts` (`learningContext`, `planningBrief`, `planningBriefMove`, `readMastery`),
-  `agents/configured-agents.ts` (`createCoLearner`, `analysisRequest`). Type-only: `agents/contexts.ts`,
+- Runtime importers: `turn/handle-turn.ts` (`learningContext`, `planningBrief`, `planningBriefMove`, `readMastery`, `supportSign`, `recordedSign`),
+  `agents/configured-agents.ts` (`createCoLearner`, `analysisRequest`), `staff-review/handle-staff-review.ts` (`checkInReport`). Type-only: `agents/contexts.ts`,
   `storage/decision-log.ts`, `storage/supabase-decision-log.ts`, `turn/handle-turn.ts`.
 - Tests: `co-learner-component.test.ts` drives the interface with in-memory stores and a scripted model: the three
   evidence kinds each give a checked analysis, a run row and a decision; a timeout and a block; evidence from another

@@ -8,7 +8,8 @@ import AdminPageTitle from '~/components/admin/AdminPageTitle.vue'
 import TablePager from '~/components/admin/TablePager.vue'
 import TrashIcon from '~/components/admin/TrashIcon.vue'
 import { matchesSearch, usePager } from '~/admin/pager'
-import { messageFrom } from '~/admin/message'
+import { messageFrom, refusedRead } from '~/admin/message'
+import { deleteConfirmed } from '~/admin/delete-confirm'
 import { campuses, isCampus, type Campus } from '#shared/campus'
 import { isStudentNumber, studentNumberRule } from '#shared/student-number'
 import type { AdminPayload, AdminStudentView } from '~/admin/decisions'
@@ -36,7 +37,7 @@ const students = computed(() => (data.value?.students ?? []).filter(student =>
   && matchesSearch(search.value, [student.displayName, student.studentNumber, student.email])))
 const { page, pageSize, total, pageCount, pageRows: pageStudents } = usePager(students, { resetOn: [search, campusFilter] })
 
-const refused = computed(() => error.value?.statusCode === 403)
+const refused = computed(() => refusedRead(error.value))
 const notice = ref('')
 const inputClass = 'min-h-11 rounded-md px-3 py-2 text-base/6 md:min-h-0 md:text-sm/5'
 
@@ -105,10 +106,15 @@ const deleteDialog = ref<InstanceType<typeof AdminDialog> | null>(null)
 const pendingDelete = ref<AdminStudentView | null>(null)
 const deleting = ref(false)
 const deleteError = ref('')
+// What the Administrator typed to confirm; Delete student waits until it is the Student number.
+const deleteTyped = ref('')
+const deleteReady = computed(() =>
+  pendingDelete.value !== null && deleteConfirmed(deleteTyped.value, pendingDelete.value.studentNumber))
 
 async function askDelete(student: AdminStudentView) {
   notice.value = ''
   deleteError.value = ''
+  deleteTyped.value = ''
   pendingDelete.value = student
   await nextTick()
   deleteDialog.value?.open()
@@ -116,7 +122,7 @@ async function askDelete(student: AdminStudentView) {
 
 async function confirmDelete() {
   const target = pendingDelete.value
-  if (!target || deleting.value) return
+  if (!target || deleting.value || !deleteReady.value) return
   deleteError.value = ''
   deleting.value = true
   try {
@@ -400,6 +406,28 @@ async function confirmDelete() {
         Their account, submissions, learning plans, activity, conversations and the record of who opened their
         work will be removed. No other student is touched. This cannot be undone.
       </p>
+      <form
+        id="delete-student"
+        class="flex flex-col gap-1.5"
+        @submit.prevent="confirmDelete"
+      >
+        <label class="flex flex-col gap-1.5 text-xs font-medium text-muted">
+          <span>Type {{ pendingDelete?.studentNumber }} to delete this student</span>
+          <UInput
+            v-model="deleteTyped"
+            type="text"
+            name="confirmStudentNumber"
+            autocomplete="off"
+            autocapitalize="characters"
+            autocorrect="off"
+            spellcheck="false"
+            color="neutral"
+            fixed
+            :disabled="deleting"
+            :ui="{ base: inputClass }"
+          />
+        </label>
+      </form>
       <AdminNotice
         v-if="deleteError"
         tone="error"
@@ -417,10 +445,10 @@ async function confirmDelete() {
           Keep student
         </button>
         <button
-          type="button"
+          type="submit"
+          form="delete-student"
           class="admin-button danger"
-          :disabled="deleting"
-          @click="confirmDelete"
+          :disabled="deleting || !deleteReady"
         >
           <BusySpinner
             v-if="deleting"

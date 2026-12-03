@@ -200,6 +200,17 @@ export interface ReviewCoLearnerRun {
   evidence: ReviewMistakeEvidence | null
 }
 
+// The Teacher check-ins the student's Activity log holds, counted by outcome, and how many
+// delivered ones the student acted on within ten minutes. Worked out on opening; never stored.
+export interface ReviewCheckIns {
+  delivered: number
+  silent: number
+  stale: number
+  useful: number
+  // useful / delivered, 0 when nothing was delivered.
+  usefulnessRate: number
+}
+
 export interface StaffReview {
   student: ReviewedStudent
   courseId: string
@@ -211,6 +222,8 @@ export interface StaffReview {
   signals: ReviewSignal[]
   plans: ReviewPlan[]
   learningPattern: ReviewLearningPattern
+  // The Teacher check-ins from the whole Activity log, counted by outcome.
+  checkIns: ReviewCheckIns
   // The checked Mistake records, newest first.
   mistakeRecords: ReviewMistakeRecord[]
   // The Co-learner's run log for the student, newest first.

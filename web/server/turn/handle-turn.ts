@@ -1,4 +1,4 @@
-import type { ActivityEvent, ActivityRecorder } from '../activity-recorder'
+import type { ActivityEvent, ActivityRecorder, ActivityRow } from '../activity-recorder'
 import type { StudySuggestionView, ConversationMessage, CurrentExercise, FinishedRun, LearningPlanView, PracticeTestResult, ProgressView, QuizQuestionView, Quote, RedrawState, RunOutput, TurnEvent, TurnTrace, WeakSpotCard } from '../../shared/turn'
 import { createAgentTools, type TurnTools } from '../agent-tools'
 import { defaultResearchConfig, researchDecision, researchFindingsFor, researchOperation, ResearchSearchFailed, type AdaptiveResearchOptions, type ResearchConfig, type ResearchLimits, type ResearchResult } from '../agents'
@@ -620,22 +620,26 @@ async function* turnBody(
     // once per quiet period, only on a Support sign, and only if the student allows it.
     // With the server flag off the sign is the plan alone, as before Spec 06.
     const sign = agents && await teacherCheckInsFor(options, studentId) && await quietPeriodOpen(studentId, options)
-      ? await supportSignFor(studentId, placement, quizStore, options)
+      ? (await supportSignFor(studentId, placement, quizStore, options)).sign
       : null
     if (agents && sign) {
       const before = (await store.messages(studentId, placement.module.id)).length
+      // The stale check flips this if the state changed before release. The finally block
+      // reads it so a dropped check-in is recorded as stale, not as a silent one.
+      const checkIn = { stale: false }
       try {
-        yield* answerMessage(studentId, placement, standing, { ...noSeenWork(), supportSign: sign }, store, quizStore, agents, '', flags, options)
+        yield* answerMessage(studentId, placement, standing, { ...noSeenWork(), supportSign: sign, checkIn }, store, quizStore, agents, '', flags, options)
       }
       finally {
         // Recorded after the Teacher's choice, even when the stream closes early, so the sign
         // is used once whether it spoke or not. A fixed fallback message counts as delivered.
         const spoke = (await store.messages(studentId, placement.module.id)).length > before
+        const outcome = checkIn.stale ? 'stale' : spoke ? 'delivered' : 'silent'
         await options?.activity?.record({
           studentId,
           courseId: options?.courseId ?? defaultCourseId,
           type: 'idle_check_in',
-          payload: { moduleId: placement.module.id, exerciseId: placement.exercise.id, sign: recordedSign(sign), outcome: spoke ? 'delivered' : 'silent' },
+          payload: { moduleId: placement.module.id, exerciseId: placement.exercise.id, sign: recordedSign(sign), outcome },
         })
       }
       return
@@ -707,21 +711,68 @@ async function* turnBody(
 }
 
 // The Co-learner's Support sign for the current module, from its verified records and the
-// signs earlier check-ins used. With the rollback flag off only the plan counts.
-async function supportSignFor(studentId: string, placement: Placement, quizStore: QuizAnswerStore, options?: TurnOptions): Promise<SupportSign | null> {
+// signs earlier check-ins used, together with the state version it was read at. With the
+// rollback flag off only the plan counts.
+async function supportSignFor(studentId: string, placement: Placement, quizStore: QuizAnswerStore, options?: TurnOptions): Promise<{ sign: SupportSign | null, stateVersion: string | undefined }> {
   const plan = await planStateFor(studentId, placement, quizStore, options)
-  if (options?.teacherCheckInsOn === false) return plan ? { kind: 'plan' } : null
+  // The Learning context carries the verified Recurring mistakes in the current module, which
+  // the sign offers. Standing is never re-derived here: only `verified` ones are passed on.
+  const learning = await learningContext(
+    { studentId, courseId: placement.course.id, moduleId: placement.module.id, exercise: placement.exercise },
+    { course: placement.course, courseHistoryId: options?.courseHistoryId, sources: { ...options, quizAnswers: quizStore } },
+  )
+  if (options?.teacherCheckInsOn === false) return { sign: plan ? { kind: 'plan' } : null, stateVersion: learning.stateVersion }
   const records = await planRecordsFor(studentId, placement, quizStore, options)
   const used = records.activity
     .filter(event => event.type === 'idle_check_in' && isRecordedSign(event.payload.sign))
     .map(event => ({ sign: event.payload.sign as RecordedSign, time: event.time }))
-  return supportSign({
+  const recurringMistakes = (learning.recurringMistakes ?? [])
+    .filter(mistake => mistake.standing === 'verified' && mistake.moduleId === placement.module.id)
+    .map(mistake => ({ moduleId: mistake.moduleId, kind: mistake.kind }))
+  const sign = supportSign({
     planInForce: plan !== null,
     submissions: records.submissions,
     quizAnswers: records.quizAnswers,
+    recurringMistakes,
     failureLimit: placement.course.failuresBeforeRevision,
     used,
   })
+  return { sign, stateVersion: learning.stateVersion }
+}
+
+// Whether the check-in is stale by the time it would be released: the State version or the
+// sign changed, or the student has a Submission, a message or a module or exercise change
+// since the turn's activity baseline.
+async function checkInIsStale(
+  studentId: string,
+  placement: Placement,
+  quizStore: QuizAnswerStore,
+  context: TeacherContext,
+  sign: SupportSign,
+  activityBaseline: number,
+  options?: TurnOptions,
+): Promise<boolean> {
+  const fresh = await supportSignFor(studentId, placement, quizStore, options)
+  if (fresh.stateVersion !== context.learning.stateVersion) return true
+  if (!fresh.sign || !sameRecordedSign(recordedSign(fresh.sign), recordedSign(sign))) return true
+  const events = await options?.activity?.forStudent(studentId) ?? []
+  return events.slice(activityBaseline).some(event => activitySaysStale(event, placement))
+}
+
+function sameRecordedSign(left: RecordedSign, right: RecordedSign): boolean {
+  return JSON.stringify(left) === JSON.stringify(right)
+}
+
+// A Submission, a message, or a move to another module or exercise since the turn began.
+function activitySaysStale(event: ActivityRow, placement: Placement): boolean {
+  if (event.type === 'submitted' || event.type === 'message_sent') return true
+  if (event.type === 'module_opened' || event.type === 'returned') {
+    const moduleId = typeof event.payload.moduleId === 'string' ? event.payload.moduleId : event.moduleId
+    const exerciseId = typeof event.payload.exerciseId === 'string' ? event.payload.exerciseId : null
+    return (moduleId !== null && moduleId !== placement.module.id)
+      || (exerciseId !== null && exerciseId !== placement.exercise.id)
+  }
+  return false
 }
 
 function isRecordedSign(value: unknown): value is RecordedSign {
@@ -1513,6 +1564,9 @@ async function* answerMessage(
     return
   }
   const context = await teacherContext(studentId, placement, standing, store, quizStore, seen, options)
+  // A check-in is dropped if the student acted since the turn began. The baseline is taken
+  // before any model call, so only activity that arrives during the turn counts.
+  const activityBaseline = seen.supportSign ? (await options?.activity?.forStudent(studentId) ?? []).length : 0
   const turnId = crypto.randomUUID()
   let analysisUnavailable = false
   const coLearner = options?.coLearner
@@ -1595,6 +1649,8 @@ async function* answerMessage(
   let teacherReplied = false
   let renderFailed = false
   let packageBlocked = false
+  // Set when a check-in is dropped as stale: nothing is released and no message is appended.
+  let checkInStale = false
   // The Teacher verdict as recorded: once a package is ruled, it holds the package's checks.
   let recordedVerdict = teacherVerdict
   // Set when the Teacher retrieved at least one passage this turn: a concept
@@ -1671,8 +1727,17 @@ async function* answerMessage(
       }
       const passage = suggestion && retrieval?.passages.find(item => item.id === suggestion.passageId)
       const card = passage ? { passageId: passage.id, documentTitle: passage.documentTitle, section: passage.section, page: passage.page } : null
-      teacherReplied = yield* releaseTeacherReply({ studentId, placement, store, move: teacherVerdict.move, text, ruled, card })
-      packageBlocked = !teacherReplied
+      // Just before release the server recomputes the State version and the sign, and scans the
+      // activity since the turn began. If any moved, the check-in is dropped: nothing is
+      // released and no message is appended. The caller records the outcome as stale.
+      if (seen.supportSign && await checkInIsStale(studentId, placement, quizStore, context, seen.supportSign, activityBaseline, options)) {
+        checkInStale = true
+        if (seen.checkIn) seen.checkIn.stale = true
+      }
+      else {
+        teacherReplied = yield* releaseTeacherReply({ studentId, placement, store, move: teacherVerdict.move, text, ruled, card })
+        packageBlocked = !teacherReplied
+      }
     }
     await recordTeacherDecision(teacherVerdicts.map(verdict => verdict === teacherVerdict ? packagedVerdict : verdict))
     // The retrieval is recorded even when the reply failed, with no suggestion.
@@ -1688,7 +1753,7 @@ async function* answerMessage(
       : packageBlocked ? 'blocked' : tools.ended === 'step_cap' ? 'step_cap' : teacherReplied || planRequested ? 'ok' : 'quiet',
     verdict: packageBlocked ? 'block' : teacherVerdict?.decision ?? null,
   })
-  if (!context.plan && (planRequested || snapshot.failedTest || snapshot.wrongQuizAnswer || retrieved)) {
+  if (!context.plan && !checkInStale && (planRequested || snapshot.failedTest || snapshot.wrongQuizAnswer || retrieved)) {
     const plan = await ensurePlan(studentId, placement, standing, store, quizStore, agents, options, { context, seen })
     if (planRequested) {
       const text = plan && !plan.allStepsRetired ? 'I added a learning plan to the Learn panel.' : planFallback
@@ -2570,6 +2635,9 @@ function presentExercise(exercise: Exercise): CurrentExercise {
 interface SeenWork {
   // The Co-learner's Support sign, only on a check-in after a Quiet period.
   supportSign?: SupportSign
+  // Set on a check-in only: the stale check flips it when the state moved before release, so
+  // the caller records the outcome as stale.
+  checkIn?: { stale: boolean }
   draft: string | null
   runOutput: RunOutput | null
   submission: SubmissionCheck | null

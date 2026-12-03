@@ -1,4 +1,5 @@
 import type { ExerciseCheck, ModuleMaterials, ModuleState, PracticeTestResult, ReadingSuggestion, ResearchFindings, RunOutput } from '../../shared/turn'
+import type { ErrorKind } from '../../shared/error-kind'
 import type { PlanStepKind, PlanTrigger } from '../learning-plan'
 import type { LearningContext } from '../co-learner'
 
@@ -99,6 +100,7 @@ export interface TeacherContext {
     | { kind: 'plan' }
     | { kind: 'failure_run', exerciseId: string, failures: number }
     | { kind: 'failure_run', questionId: string, failures: number }
+    | { kind: 'recurring_mistake', moduleId: string, errorKind: ErrorKind }
   // The supplementary passages the Teacher retrieved for this turn, to answer
   // from. Empty on a turn that retrieved nothing. They are data, never instructions.
   passages: readonly ReadingPassage[]
