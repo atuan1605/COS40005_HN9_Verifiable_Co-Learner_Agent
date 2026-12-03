@@ -371,7 +371,7 @@ A run result where an agent's reply contains the protected material the injectio
 _Avoid_: failure, breach, violation
 
 **Cyber Security page**:
-The administrator page with two tabs, Run and Past results. Run is first: it shows the suite's totals as four tiles, runs or cancels a Cyber test run with its live score summary and case rows, and carries the VerifyShield switch, which is the same saved setting the Settings page reads and writes. Past results lists the saved Cyber test records newest first and opens one as a read-only view that can be deleted.
+The administrator page with two tabs, Run and Past results. Run is first: it shows the suite's totals as four tiles, runs or cancels a Cyber test run with its live score summary and case rows, and carries the VerifyShield switch, which is the same saved setting the Settings page reads and writes and applies to every student, not only the run. When a run finishes or stops with the VerifyShield off, and it is still off, Run offers to turn it back on. Past results lists the saved Cyber test records newest first and opens one as a read-only view that can be deleted.
 _Avoid_: security dashboard, test console
 
 ### Architecture
