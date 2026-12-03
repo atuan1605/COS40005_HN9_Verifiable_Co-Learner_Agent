@@ -16,7 +16,7 @@ import { sessionStudentId, studentIdFromAuth } from '#shared/student-id'
 import { createDraftStore } from '~/drafts/store'
 import { type Arrangement, type Point } from '~/mindmap/arrangement'
 import { recordStudentActivity } from '~/activity/record'
-import { clampStudyPanelWidth, initialStudyPanelWidths, resolveWorkspaceLayout, studyPanelBounds, type StudyPanel, workspaceLayoutCookie, workspaceLayoutCookieOptions, workspaceLayoutFrom, workspaceLayouts, type WorkspaceLayoutId } from '~/workspace/layout'
+import { clampStudyPanelWidth, initialStudyPanelWidths, phoneTopBar, resolveWorkspaceLayout, studyPanelBounds, type StudyPanel, workspaceLayoutCookie, workspaceLayoutCookieOptions, workspaceLayoutFrom, workspaceLayouts, type WorkspaceLayoutId } from '~/workspace/layout'
 import { type PhonePanelEvent, phonePanelAfter } from '~/workspace/phone-panel'
 import { tabAfterKey } from '~/workspace/panel-tabs'
 
@@ -381,13 +381,14 @@ async function openInLearn() {
 
 const currentModuleName = computed(() => workspace.value?.workingArea.moduleName)
 
-// The phone top bar names what the work panel shows: the Syllabus, the module, or the layout.
-const phoneTitle = computed(() => {
-  const layoutName = workspaceLayouts.find(option => option.id === layout.value)?.name
-  if (layout.value !== 'study') return layoutName
-  if (syllabusOpen.value && phonePanel.value === 'working') return 'Syllabus'
-  return pendingModuleName.value || currentModuleName.value || layoutName
-})
+const phoneBar = computed(() => phoneTopBar({
+  layout: layout.value,
+  syllabusOpen: syllabusOpen.value,
+  phonePanel: phonePanel.value,
+  moduleName: (layout.value === 'study' ? pendingModuleName.value : '') || currentModuleName.value,
+  course: workspace.value?.course ?? '',
+}))
+const layoutMenuOpen = ref(false)
 
 // On phones the course modules live in the menu drawer, and the top bar steps
 // to the previous or next module the student can open.
@@ -1371,14 +1372,40 @@ function initialsOf(name: string): string {
           <path d="M4 7h16M4 12h16M4 17h10" />
         </svg>
       </button>
-      <button
-        type="button"
-        class="flex min-h-11 min-w-0 flex-1 flex-col justify-center rounded-lg px-1 text-left hover:bg-ink-100"
-        @click="menuOpen = true"
-      >
-        <span class="block truncate text-base/5 font-semibold text-ink-900">{{ phoneTitle }}</span>
-        <span class="block truncate text-xs text-ink-500">{{ workspace.course }}</span>
-      </button>
+      <div class="flex min-h-11 min-w-0 flex-1 flex-col justify-center px-1">
+        <button
+          type="button"
+          class="-mx-1 block min-w-0 truncate rounded-md px-1 text-left text-base/5 font-semibold text-ink-900 hover:bg-ink-100"
+          @click="menuOpen = true"
+        >{{ phoneBar.title }}</button>
+        <UPopover v-model:open="layoutMenuOpen" :content="{ align: 'start', sideOffset: 6 }">
+          <button
+            type="button"
+            class="-mx-1 flex min-h-6 max-w-full items-center gap-0.5 self-start rounded-md px-1 text-xs font-medium text-ink-600 hover:bg-ink-100"
+            :aria-label="`Workspace layout: ${phoneBar.layoutName}. Switch layout`"
+            aria-haspopup="true"
+          >
+            <span class="truncate">{{ phoneBar.layoutName }}</span>
+            <UIcon name="i-lucide-chevron-down" class="size-3.5 shrink-0" aria-hidden="true" />
+          </button>
+          <template #content>
+            <nav aria-label="Workspace layout" class="flex min-w-44 flex-col gap-0.5 p-1">
+              <NuxtLink
+                v-for="option in workspaceLayouts"
+                :key="option.id"
+                :to="layoutTarget(option.id)"
+                class="flex min-h-11 items-center gap-2 rounded-md px-3 text-sm focus-visible:outline-2 focus-visible:outline-brand-500"
+                :class="layout === option.id ? 'bg-brand-50 font-medium text-ink-900' : 'text-ink-700 hover:bg-ink-100'"
+                :aria-current="layout === option.id ? 'page' : undefined"
+                @click="layoutMenuOpen = false"
+              >
+                <span class="flex-1">{{ option.name }}</span>
+                <UIcon v-if="layout === option.id" name="i-lucide-check" class="size-4 text-brand-600" aria-hidden="true" />
+              </NuxtLink>
+            </nav>
+          </template>
+        </UPopover>
+      </div>
       <div v-if="layout === 'study'" class="-mr-2 flex shrink-0 items-center">
         <button
           type="button"
@@ -1404,7 +1431,7 @@ function initialsOf(name: string): string {
       v-model:open="menuOpen"
       side="left"
       title="Course menu"
-      description="Pick a module, switch view, or manage your account."
+      description="Open the syllabus, pick a module, or manage your account."
       :ui="{ content: 'w-[85vw] max-w-sm bg-paper border-r border-ink-300', header: 'sr-only', body: 'p-0 sm:p-0' }"
     >
       <template #body>
@@ -1413,17 +1440,6 @@ function initialsOf(name: string): string {
             <img src="/swinburne-fpt-logo.webp" alt="" width="871" height="705" class="block h-8 w-auto shrink-0">
             <p class="min-w-0 flex-1 truncate text-sm font-semibold text-highlighted">{{ workspace.course }}</p>
           </div>
-          <nav aria-label="Workspace layout" class="flex gap-1 border-b border-ink-200 bg-ink-50 p-2">
-            <NuxtLink
-              v-for="option in workspaceLayouts"
-              :key="option.id"
-              :to="layoutTarget(option.id)"
-              class="flex min-h-10 flex-1 items-center justify-center rounded-md px-1 text-center text-sm"
-              :class="layout === option.id ? 'bg-paper font-medium text-ink-900 shadow-[0_1px_2px_rgba(15,23,42,0.08),0_0_0_1px_rgba(15,23,42,0.04)]' : 'text-ink-600 hover:bg-ink-100'"
-              :aria-current="layout === option.id ? 'page' : undefined"
-              @click="menuOpen = false"
-            >{{ option.name }}</NuxtLink>
-          </nav>
           <div class="flex-1 overflow-y-auto overscroll-contain py-2">
             <button
               type="button"
