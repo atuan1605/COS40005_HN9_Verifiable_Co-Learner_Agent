@@ -180,7 +180,7 @@ const { page, pageSize, total, pageCount, pageRows: pageEntries } = usePager(ent
                 <NuxtLink
                   v-if="entry.studentNumber"
                   :to="`/review/${entry.studentNumber}`"
-                  class="num text-brand-700 underline decoration-brand-200 underline-offset-4 hover:decoration-current"
+                  class="num inline-flex min-h-11 items-center text-brand-700 underline md:min-h-0 decoration-brand-200 underline-offset-4 hover:decoration-current"
                   :aria-label="`Review the work of ${entry.studentNumber}`"
                 >
                   {{ entry.studentNumber }}
