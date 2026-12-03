@@ -1,6 +1,6 @@
-const dateTime = new Intl.DateTimeFormat('en', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'UTC' })
+import { dateTimeText } from './local-time'
 
-// A record's time as the staff review writes it.
+// A record's time as the staff review writes it: dateTimeText in UTC.
 export function timeText(value: string | null): string {
-  return value ? dateTime.format(new Date(value)) : 'Before times were kept'
+  return value ? dateTimeText(value, 'UTC') : 'Before times were kept'
 }

@@ -1,4 +1,5 @@
 import { noFilters, noModuleOpen, queryText, readStudentFilters, studentFiltersQuery, type PlaceQuery, type StudentFilterValues } from './student-filters'
+import { noStopChosen, type ChosenStop } from './course-insights'
 import { lecturerTabOf, lecturerTabs, type LecturerTab } from './tabs'
 
 // The lecturer's place on the lecturer page, kept in the URL so a reload, a bookmark or a shared
@@ -9,13 +10,13 @@ export interface LecturerPlace {
   tab: LecturerTab
   // Shared by the Students and Insights tabs; other tabs carry none.
   filters: StudentFilterValues
-  // On Insights, the stop chosen in "Where each student is now" (a module id or noModuleOpen), or ''
-  // for the default, and its page of students, counted from 1.
-  stop: string
+  // On Insights, the stop chosen in "Where each student is now" and its page of students, counted
+  // from 1.
+  stop: ChosenStop
   page: number
 }
 
-export const lecturerHome: LecturerPlace = { tab: lecturerTabs[0].key, filters: noFilters, stop: '', page: 1 }
+export const lecturerHome: LecturerPlace = { tab: lecturerTabs[0].key, filters: noFilters, stop: noStopChosen, page: 1 }
 
 function carriesFilters(tab: LecturerTab): boolean {
   return tab === 'students' || tab === 'insights'
@@ -32,7 +33,7 @@ export function readLecturerPlace(query: PlaceQuery, moduleIds: readonly string[
   return {
     tab,
     filters,
-    stop: stop === noModuleOpen || moduleIds.includes(stop) ? stop : '',
+    stop: stop === noModuleOpen || moduleIds.includes(stop) ? stop : noStopChosen,
     page: /^[1-9]\d{0,5}$/.test(page) ? Number(page) : 1,
   }
 }
@@ -42,7 +43,7 @@ export function lecturerPlaceQuery({ tab, filters, stop, page }: LecturerPlace):
   if (!carriesFilters(tab)) return query
   Object.assign(query, studentFiltersQuery(filters))
   if (tab === 'insights') {
-    if (stop !== '') query.stop = stop
+    if (stop !== noStopChosen) query.stop = stop
     if (page > 1) query.page = String(page)
   }
   return query

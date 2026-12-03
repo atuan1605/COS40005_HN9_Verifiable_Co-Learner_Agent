@@ -7,7 +7,7 @@ import ConversationList from '~/components/review/ConversationList.vue'
 import CourseProgressSection from '~/components/review/CourseProgressSection.vue'
 import LatestActivityTable from '~/components/review/LatestActivityTable.vue'
 import LearningPlanCard from '~/components/review/LearningPlanCard.vue'
-import { carriedFrom, lecturerBack } from '~/lecturer/place'
+import { lecturerBack } from '~/lecturer/place'
 import { hintUseText } from '~/review/pattern-text'
 import { reviewSections, sectionInView } from '~/review/review-navigation'
 import { isProductOwner } from '~/staff/landing'
@@ -39,7 +39,7 @@ onMounted(async () => {
 })
 // A lecturer goes back to the place on the lecturer page the review was opened from; the links to
 // this review's other pages keep that place, so Back from them returns here and then there.
-const fromQuery = computed(() => carriedFrom(route.query.from))
+const fromQuery = useCarriedFrom()
 const back = computed(() => administrator.value
   ? { to: '/admin/students', label: 'Back to students' }
   : lecturerBack(route.query.from))

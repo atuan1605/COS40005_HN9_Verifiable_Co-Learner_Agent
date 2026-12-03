@@ -62,6 +62,7 @@ describe('Staff review tables on phones', () => {
   })
 
   it('keeps a run\'s raw output folded until opened', () => {
-    expect(tables['Co-learner run log']).toMatch(/<details v-if="run.rawOutput">/)
+    expect(tables['Co-learner run log']).toMatch(/<details\b[^>]*v-if="run\.rawOutput"/)
+    expect(tables['Co-learner run log']).not.toMatch(/<details\b[^>]*\sopen\b/)
   })
 })

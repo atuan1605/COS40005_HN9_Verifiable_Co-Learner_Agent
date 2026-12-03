@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { dateTimeText, stampText, zoneText } from '../app/staff/local-time'
+import { timeText } from '../app/staff/time-text'
 
 const at = '2026-11-16T23:30:00Z'
 
@@ -29,5 +30,12 @@ describe('stampText', () => {
     expect(stampText(at, 'UTC')).toBe('2026-11-16 23:30')
     expect(stampText(at, 'Asia/Ho_Chi_Minh')).toBe('2026-11-17 06:30')
     expect(stampText('2026-03-05T00:05:00Z', 'America/New_York')).toBe('2026-03-04 19:05')
+  })
+})
+
+describe('timeText', () => {
+  it('writes a record time in UTC, or says it was not kept', () => {
+    expect(timeText(at)).toBe('Nov 16, 2026, 11:30 PM')
+    expect(timeText(null)).toBe('Before times were kept')
   })
 })

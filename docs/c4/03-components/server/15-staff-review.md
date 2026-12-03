@@ -68,7 +68,7 @@ flowchart LR
   mistakes -->|"moduleName"| course
   handle -->|"reviewCoLearnerRuns"| runs
   handle -->|"namedLearningPattern, namedSubmission"| names
-  names -->|"moduleName, canonicalModuleId"| course
+  names -->|"moduleName, studyModule,<br/>canonicalModuleId"| course
   names -.->|"type: LearningPattern"| gather
   names -.->|"type: StoredSubmission"| reviewStore
   runs -->|"evidenceOf"| mistakes

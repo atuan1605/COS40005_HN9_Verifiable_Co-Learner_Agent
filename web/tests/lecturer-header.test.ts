@@ -11,6 +11,17 @@ const signOut = read('../app/components/SignOutButton.vue')
 const editor = read('../app/components/lecturer/CourseEditor.vue')
 const page = read('../app/pages/lecturer.vue')
 
+// The class list of the first `<tag …>` whose attributes satisfy `has`, wherever its class sits among
+// them; '' when there is none.
+const classOf = (source: string, tag: string, has: (attributes: string) => boolean = () => true) => {
+  for (const [attributes] of source.matchAll(new RegExp(`<${tag}\\b[^>]*>`, 'g'))) {
+    if (has(attributes)) return attributes.match(/\sclass="([^"]*)"/)?.[1] ?? ''
+  }
+  return ''
+}
+const classes = (list: string) => list.split(/\s+/)
+const withClass = (name: string) => (attributes: string) => classes(attributes.match(/\sclass="([^"]*)"/)?.[1] ?? '').includes(name)
+
 const rule = (selector: string, source = css) => {
   const escaped = selector.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
   return [...source.matchAll(new RegExp(`(?:^|\\n)\\s*${escaped} \\{([^}]*)\\}`, 'g'))].map(m => m[1])
@@ -18,7 +29,7 @@ const rule = (selector: string, source = css) => {
 
 describe('the pinned header height', () => {
   it('is set by the lecturer page for its own header, phone safe-area padding included', () => {
-    expect(page).toMatch(/<div class="lecturer-page\b/)
+    expect(classOf(page, 'div', withClass('lecturer-page'))).not.toBe('')
     const values = rule('.lecturer-page').join('\n')
     expect(values).toMatch(/--pinned-header-height: calc\(max\(1rem, env\(safe-area-inset-top\)\) \+ 6\.5rem\)/)
     expect(values).toMatch(/--pinned-header-height: 6\.5rem/)
@@ -26,15 +37,14 @@ describe('the pinned header height', () => {
   })
 
   it('is the lecturer header\'s own height, so the two cannot drift apart', () => {
-    expect(header).toMatch(/<header class="lecturer-header\b/)
+    expect(classes(classOf(header, 'header'))).toContain('lecturer-header')
     expect(rule('.lecturer-header').join('\n')).toMatch(/height: var\(--pinned-header-height\)/)
   })
 
   it('is what the course editor\'s save bar pins under, at every width', () => {
-    const saveBar = editor.match(/<div class="(course-editor-save-bar\b[^"]*)">/)?.[1]
-    expect(saveBar).toBeDefined()
-    expect(saveBar).toMatch(/(?:^| )top-\(--pinned-header-height\)(?: |$)/)
-    expect(saveBar).not.toMatch(/top-\[|top-14/)
+    const saveBar = classes(classOf(editor, 'div', withClass('course-editor-save-bar')))
+    expect(saveBar).toContain('top-(--pinned-header-height)')
+    expect(saveBar.filter(name => /^top-(?:\[|14$)/.test(name))).toEqual([])
   })
 })
 
@@ -43,24 +53,23 @@ describe('the course editor\'s save bar and edit panel', () => {
     expect(rule('.course-editor').join('\n')).toMatch(/--save-bar-height: calc\(3\.75rem \+ 1px\)/)
     expect(rule('.course-editor').join('\n')).toMatch(/--save-bar-height: calc\(6\.25rem \+ 1px\)/)
     expect(rule('.course-editor-save-bar').join('\n')).toMatch(/height: var\(--save-bar-height\)/)
-    expect(editor).toMatch(/<section v-else class="course-editor\b/)
+    expect(classOf(editor, 'section', withClass('course-editor'))).not.toBe('')
   })
 
   it('lands the edit panel clear of both the header and the save bar', () => {
     expect(rule('.course-editor-panel').join('\n'))
       .toMatch(/scroll-margin-top: calc\(var\(--pinned-header-height\) \+ var\(--save-bar-height\) \+ 1rem\)/)
-    expect(editor).toMatch(/<div ref="panelTop" class="course-editor-panel\b/)
+    expect(classes(classOf(editor, 'div', attributes => attributes.includes('ref="panelTop"')))).toContain('course-editor-panel')
   })
 })
 
 describe('the lecturer header below lg', () => {
   it('lets the brand truncate while the Lecturer badge keeps its width', () => {
-    const brand = header.match(/<p class="([^"]*)">\s*<span class="grid size-8/)?.[1]
-    expect(brand).toMatch(/(?:^| )min-w-0(?: |$)/)
-    expect(brand).toMatch(/(?:^| )flex-1(?: |$)/)
-    expect(brand).toMatch(/lg:flex-none/)
-    expect(header).toMatch(/<span class="truncate">Verifiable Co-Learner<\/span>/)
-    expect(header).toMatch(/<span class="shrink-0[^"]*">\s*Lecturer\s*<\/span>/)
+    // The brand is the header's first paragraph.
+    const brand = classes(classOf(header, 'p'))
+    expect(brand).toEqual(expect.arrayContaining(['min-w-0', 'flex-1', 'lg:flex-none']))
+    expect(header).toMatch(/<span\b[^>]*class="[^"]*\btruncate\b[^"]*"[^>]*>\s*Verifiable Co-Learner\s*<\/span>/)
+    expect(header).toMatch(/<span\b[^>]*class="[^"]*\bshrink-0\b[^"]*"[^>]*>\s*Lecturer\s*<\/span>/)
   })
 
   it('shows Sign out with its text label, and keeps the icon with a tooltip from lg', () => {
@@ -82,6 +91,7 @@ describe('the lecturer header below lg', () => {
 
   it('keeps the Administrator page link beside Sign out from lg, as before', () => {
     const cluster = header.slice(header.lastIndexOf('</nav>'))
-    expect(cluster).toMatch(/<NuxtLink\s+v-if="productOwner"\s+to="\/admin"\s+class="[^"]*\bhidden\b[^"]*\blg:inline-flex\b/)
+    const link = classes(classOf(cluster, 'NuxtLink', attributes => attributes.includes('to="/admin"') && attributes.includes('v-if="productOwner"')))
+    expect(link).toEqual(expect.arrayContaining(['hidden', 'lg:inline-flex']))
   })
 })

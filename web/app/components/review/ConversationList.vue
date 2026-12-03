@@ -1,5 +1,4 @@
 <script setup lang="ts">
-import { carriedFrom } from '~/lecturer/place'
 import type { ReviewConversationSummary } from '#shared/staff-review'
 import { timeText } from '~/staff/time-text'
 
@@ -9,7 +8,7 @@ defineProps<{
   conversations: ReviewConversationSummary[]
 }>()
 // Links to the review's other pages keep the lecturer's place.
-const fromQuery = carriedFrom(useRoute().query.from)
+const fromQuery = useCarriedFrom()
 </script>
 
 <template>

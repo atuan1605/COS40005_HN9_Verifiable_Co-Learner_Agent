@@ -51,6 +51,11 @@ export interface PathStop {
   here: LecturerStudent[]
 }
 
+// The stop the lecturer chose on "Where each student is now": a PathStop id (a module id, or
+// noModuleOpen for the stop that is not a module), or noStopChosen, when the busiest stop shows.
+export type ChosenStop = PathStop['id']
+export const noStopChosen: ChosenStop = ''
+
 // The stop with the most students, the earlier one when equal.
 export function busiestStop(stops: readonly PathStop[]): PathStop | undefined {
   return stops.reduce<PathStop | undefined>((most, stop) => !most || stop.here.length > most.here.length ? stop : most, undefined)
