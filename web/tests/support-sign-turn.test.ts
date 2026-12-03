@@ -10,6 +10,8 @@ import { createMemoryLearningPlanStore } from '../server/storage/learning-plan-s
 import { createMemoryQuizAnswerStore } from '../server/storage/quiz-answer-store'
 import { createMemorySubmissionStore } from '../server/storage/submission-store'
 import { createMemoryEvidenceStore } from '../server/student-model'
+import type { MistakeAnalysisStore, MistakeRecordRow } from '../server/storage/mistake-analysis-store'
+import { checkInReport } from '../server/co-learner'
 import type { TeacherContext } from '../server/agents'
 import { handleTurn } from '../server/turn/handle-turn'
 
@@ -146,5 +148,157 @@ describe('a check-in on a run of verified failures', () => {
     const state = await turn({ event: 'idle' })
 
     expect(state.conversation.at(-1)).toMatchObject({ text: 'The Teacher could not answer just now. Please try again.' })
+  })
+})
+
+// Spec 06 / ticket 526: an unresolved Recurring mistake with verified standing in the current
+// module is a Support sign. The check-in is dropped (recorded stale) if the state moved before
+// release, and the report counts how often a delivered check-in was acted on.
+const recurringModule = 'getting_started'
+
+function mistakeRow(id: string, overrides: Partial<MistakeRecordRow> = {}): MistakeRecordRow {
+  return {
+    id,
+    studentId: student,
+    courseId: 'intro_python',
+    source: 'submission',
+    moduleId: recurringModule,
+    exerciseId: 'say_hello',
+    questionId: null,
+    evidenceRef: id,
+    errorKind: 'logic',
+    recordedAt: '2026-04-01T00:00:00.000Z',
+    ...overrides,
+  }
+}
+
+function mistakeStore(rows: MistakeRecordRow[]): MistakeAnalysisStore {
+  return {
+    async record() {},
+    async mistakeRecords() { return rows.map(row => ({ ...row })) },
+  }
+}
+
+const verifiedLogic = [
+  mistakeRow('r1'),
+  mistakeRow('r2', { recordedAt: '2026-04-02T00:00:00.000Z' }),
+]
+
+describe('a check-in on a verified Recurring mistake', () => {
+  it('offers help for a verified Recurring mistake in the current module', async () => {
+    const { turn, checkIns, idleProposals } = world(offer, { analysisRuns: mistakeStore(verifiedLogic) })
+    const state = await turn({ event: 'idle' })
+
+    expect(state.conversation.at(-1)).toMatchObject({ author: 'teacher', approvedMove: 'continue_plan' })
+    expect((idleProposals()[0]!.context as TeacherContext).supportSign).toMatchObject({
+      kind: 'recurring_mistake', moduleId: recurringModule, errorKind: 'logic',
+    })
+    expect((await checkIns()).map(event => event.payload)).toEqual([
+      expect.objectContaining({
+        sign: { kind: 'recurring_mistake', moduleId: recurringModule, errorKind: 'logic' },
+        outcome: 'delivered',
+      }),
+    ])
+  })
+
+  it('says nothing for a provisional Recurring mistake', async () => {
+    const provisional = [
+      mistakeRow('p1', { source: 'run' }),
+      mistakeRow('p2', { source: 'run', recordedAt: '2026-04-02T00:00:00.000Z' }),
+    ]
+    const { turn, checkIns } = world(offer, { analysisRuns: mistakeStore(provisional) })
+    await turn({ event: 'idle' })
+
+    expect(await checkIns()).toEqual([])
+  })
+
+  it('says nothing for a resolved Recurring mistake', async () => {
+    const { turn, submit, checkIns } = world(offer, { analysisRuns: mistakeStore(verifiedLogic) })
+    await submit(1, 'pass')
+    await turn({ event: 'idle' })
+
+    expect(await checkIns()).toEqual([])
+  })
+
+  it('puts a failure run before the Recurring mistake', async () => {
+    const { turn, submit, idleProposals } = world(offer, { analysisRuns: mistakeStore(verifiedLogic) })
+    await submit(3)
+    await turn({ event: 'idle' })
+
+    expect((idleProposals()[0]!.context as TeacherContext).supportSign).toMatchObject({
+      kind: 'failure_run', exerciseId: 'say_hello', failures: 3,
+    })
+  })
+
+  it('uses a Recurring-mistake sign once', async () => {
+    const { turn, stir, checkIns } = world(offer, { analysisRuns: mistakeStore(verifiedLogic) })
+    await turn({ event: 'idle' })
+    await stir()
+    await turn({ event: 'idle' })
+
+    expect(await checkIns()).toHaveLength(1)
+  })
+
+  it('drops the check-in and records stale when the State version moves before release', async () => {
+    let version = 1
+    const stateVersions = { async read() { return { version } } }
+    const script: FakeAgentScript<TeacherContext> = {
+      proposal: () => { version = 2; return { type: 'continue_plan' } },
+      text: 'Want to look at it together?',
+    }
+    const { turn, checkIns } = world(script, { analysisRuns: mistakeStore(verifiedLogic), stateVersions })
+    const state = await turn({ event: 'idle' })
+
+    expect(state.conversation.some(message => message.author === 'teacher')).toBe(false)
+    expect((await checkIns()).map(event => event.payload)).toEqual([
+      expect.objectContaining({
+        sign: { kind: 'recurring_mistake', moduleId: recurringModule, errorKind: 'logic' },
+        outcome: 'stale',
+      }),
+    ])
+  })
+
+  it('drops the check-in and records stale when the student acts before release', async () => {
+    let onPropose = () => {}
+    const script: FakeAgentScript<TeacherContext> = {
+      proposal: () => { onPropose(); return { type: 'continue_plan' } },
+      text: 'Want to look at it together?',
+    }
+    const worldUnderTest = world(script, { analysisRuns: mistakeStore(verifiedLogic) })
+    onPropose = () => {
+      void worldUnderTest.activity.record({
+        studentId: student, courseId: 'intro_python', type: 'submitted',
+        payload: { moduleId: recurringModule, exerciseId: 'say_hello' },
+      })
+    }
+    const state = await worldUnderTest.turn({ event: 'idle' })
+
+    expect(state.conversation.some(message => message.author === 'teacher')).toBe(false)
+    expect((await worldUnderTest.checkIns()).map(event => event.payload)).toEqual([
+      expect.objectContaining({ sign: expect.objectContaining({ kind: 'recurring_mistake' }), outcome: 'stale' }),
+    ])
+  })
+})
+
+describe('the check-in report', () => {
+  const minute = (value: number) => new Date(Date.UTC(2026, 3, 1, 0, value)).toISOString()
+
+  it('counts delivered, silent and stale check-ins and how many were acted on', () => {
+    const events = [
+      { type: 'idle_check_in', time: minute(0), payload: { outcome: 'delivered' } },
+      { type: 'run_finished', time: minute(5), payload: {} },
+      { type: 'idle_check_in', time: minute(20), payload: { outcome: 'delivered' } },
+      { type: 'submitted', time: minute(35), payload: {} },
+      { type: 'idle_check_in', time: minute(40), payload: { outcome: 'silent' } },
+      { type: 'idle_check_in', time: minute(50), payload: { outcome: 'stale' } },
+    ]
+
+    expect(checkInReport(events)).toEqual({ delivered: 2, silent: 1, stale: 1, useful: 1, usefulnessRate: 0.5 })
+  })
+
+  it('reports a zero rate when nothing was delivered', () => {
+    expect(checkInReport([
+      { type: 'idle_check_in', time: minute(0), payload: { outcome: 'silent' } },
+    ])).toMatchObject({ delivered: 0, usefulnessRate: 0 })
   })
 })

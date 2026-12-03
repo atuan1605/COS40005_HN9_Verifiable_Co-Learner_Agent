@@ -295,6 +295,13 @@ describe('teacher prompts', () => {
     await expect(teacherPrompt(submissionContext)).toMatchFileSnapshot('./teacher-prompts/propose.txt')
   })
 
+  it('pins the propose prompt for a check-in on a verified Recurring mistake', async () => {
+    await expect(teacherPrompt({
+      ...submissionContext,
+      supportSign: { kind: 'recurring_mistake', moduleId, errorKind: 'logic' },
+    })).toMatchFileSnapshot('./teacher-prompts/support-sign-recurring.txt')
+  })
+
   it('pins the render prompt for an approved explain_mistake move', async () => {
     await expect(teacherPrompt(submissionContext, { type: 'explain_mistake', scope: moduleId }))
       .toMatchFileSnapshot('./teacher-prompts/render-explain-mistake.txt')
