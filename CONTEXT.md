@@ -238,8 +238,12 @@ The record of what a student did in the app: signing in, opening a module, switc
 _Avoid_: audit log, tracking, telemetry, history
 
 **Draft**:
-The code currently in the student's editor that has not been submitted. Kept on the student's device only; it is neither evidence nor part of the resume point.
+The code currently in the student's editor that has not been submitted. Kept on the student's device; it reaches the server only with a message or as an **Editor snapshot**. It is neither evidence nor part of the resume point.
 _Avoid_: save, autosave
+
+**Editor snapshot**:
+A student's draft sent to the server after a pause in typing, only when the student has switched editor observation on. The Co-learner may analyse it into provisional observations; the code itself is never kept, and a snapshot never changes mastery.
+_Avoid_: keystroke log, telemetry, autosave
 
 **Staff review**:
 The read-only page where a lecturer, for a student enrolled in a course they own, or an administrator, for any student, looks at that student's latest activity, submissions with their code and test results, learning plans, **Course progress** with each module's mastery and whether it is unlocked or closed, and a list of their conversations, beside the **Review signals**. Each conversation, the student's messages included, opens on a page of its own. A student never sees it, and opening it or one of its conversation pages is recorded in the **Staff access log**.
