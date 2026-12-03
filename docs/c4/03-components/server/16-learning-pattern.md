@@ -22,11 +22,13 @@ flowchart LR
   decisionLog["<b>storage/decision-log.ts</b>"]:::near
   supabaseDecisionLog["<b>storage/supabase-decision-log.ts</b>"]:::near
   analysisStore["<b>storage/mistake-analysis-store.ts</b>"]:::near
+  coLearner["<b>co-learner/learning-context.ts</b>"]:::near
 
   gather["<b>learning-pattern/gather.ts</b><br/>gatherLearningPattern"]:::comp
   pattern["<b>learning-pattern/index.ts</b><br/>learningPattern,<br/>LearningPattern"]:::comp
 
   turn -->|"gatherLearningPattern"| gather
+  coLearner -->|"gatherLearningPattern"| gather
   gather -->|"learningPattern"| pattern
   gather -->|"readCheckedChat"| analysisStore
   contexts -.->|"type: LearningPattern"| pattern

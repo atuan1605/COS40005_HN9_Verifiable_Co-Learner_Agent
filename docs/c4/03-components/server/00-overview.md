@@ -83,7 +83,7 @@ flowchart LR
   turn -->|"createMemoryCourseStore"| storage
   storage -->|"courseFromSpec"| course
   turn -->|"moveKey, roleTable,<br/>submissionCheckForResult"| agents
-  turn -->|"learningContext, planningBrief,<br/>planningBriefMove"| coLearner
+  turn -->|"learningContext, planningBrief,<br/>planningBriefMove, readMastery"| coLearner
   agents -->|"createConfiguredCoLearner,<br/>analysisRequest"| coLearner
   coLearner -->|"gatherLearningPattern"| pattern
   coLearner -->|"readCheckedChat"| storage

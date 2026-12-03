@@ -9,14 +9,13 @@ const serverRoot = resolve(webRoot, 'server')
 const components = ['agents', 'co-learner', 'verify-shield'] as const
 type Component = typeof components[number]
 
-// Spec #420 names the ownership decision ADR 0019: retrieval stays in agents
-// until the Standard RAG migration. The checked-in ADR 0019 covers quiz retries,
-// so #420 is the ownership source while that numbering conflict is reconciled.
+// ADR 0020 records spec #420's ownership decision (originally named ADR 0019,
+// already used for Quiz retries). Retrieval stays in agents until Standard RAG.
 // This is the only exception, restricted to the named source and destination.
 const retrievalException = {
   source: 'agents/retrieval.ts',
   destination: 'passage-search',
-  reason: 'Spec #420 ownership decision (named ADR 0019 there), removed by the Standard RAG migration',
+  reason: 'ADR 0020 ownership decision (originally ADR 0019 in #420), removed by the Standard RAG migration',
 }
 
 const serverConfig = ts.getParsedCommandLineOfConfigFile(
