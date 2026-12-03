@@ -18,6 +18,7 @@ import { type Arrangement, type Point } from '~/mindmap/arrangement'
 import { recordStudentActivity } from '~/activity/record'
 import { clampStudyPanelWidth, initialStudyPanelWidths, phoneTopBar, resolveWorkspaceLayout, studyPanelBounds, type StudyPanel, workspaceLayoutCookie, workspaceLayoutCookieOptions, workspaceLayoutFrom, workspaceLayouts, type WorkspaceLayoutId } from '~/workspace/layout'
 import { type PhonePanelEvent, phonePanelAfter } from '~/workspace/phone-panel'
+import { tabAfterKey } from '~/workspace/panel-tabs'
 
 interface SubmissionPayload {
   code: string
@@ -455,6 +456,22 @@ watch(phonePanel, () => {
 
 // The phone tabs' underline is one bar that slides to the selected tab.
 const phoneTabIndex = computed(() => phoneTabs.value.findIndex(tab => tab.selected))
+
+// Learn and Practice both show the working panel; the Conversation has its own.
+const phoneTabPanelId = (key: string) => key === 'conversation' ? 'phone-panel-conversation' : 'phone-panel-working'
+const workingTabKey = computed(() => workingMode.value === 'practice' ? 'practice' : 'learn')
+const phoneTabList = ref<HTMLElement | null>(null)
+
+// Arrow keys move between the panel tabs, and the tab they reach opens.
+function onPhoneTabKeydown(event: KeyboardEvent) {
+  const next = tabAfterKey(event.key, phoneTabIndex.value, phoneTabs.value.length)
+  if (next === null) return
+  event.preventDefault()
+  const tab = phoneTabs.value[next]
+  if (!tab) return
+  tab.choose()
+  phoneTabList.value?.querySelector<HTMLElement>(`#phone-tab-${tab.key}`)?.focus()
+}
 
 watch(streamingTeacher, (teacher) => {
   if (teacher) applyPhonePanel('teacher-replied')
@@ -1556,15 +1573,20 @@ function initialsOf(name: string): string {
     <div
       v-show="layout === 'study'"
       class="relative flex shrink-0 border-b border-ink-200 bg-paper px-1 md:hidden [&>button]:flex-1 [&>button]:justify-center"
+      ref="phoneTabList"
       role="tablist"
       aria-label="Panels"
+      @keydown="onPhoneTabKeydown"
     >
       <button
         v-for="tab in phoneTabs"
         :key="tab.key"
         type="button"
+        :id="`phone-tab-${tab.key}`"
         role="tab"
         :aria-label="tab.name"
+        :aria-controls="phoneTabPanelId(tab.key)"
+        :tabindex="tab.selected || (phoneTabIndex < 0 && tab.key === 'learn') ? 0 : -1"
         class="relative flex min-h-11 items-center gap-1.5 px-3 text-sm transition-colors duration-200"
         :class="tab.selected ? 'font-medium text-ink-900' : 'text-ink-500'"
         :aria-selected="tab.selected"
@@ -1699,7 +1721,13 @@ function initialsOf(name: string): string {
         @select-module="selectModule"
         @prefetch-module="prefetchModule"
       />
-      <div v-show="layout === 'study'" :class="studyFrame('working')">
+      <div
+        v-show="layout === 'study'"
+        id="phone-panel-working"
+        :role="isPhone && layout === 'study' ? 'tabpanel' : undefined"
+        :aria-labelledby="isPhone && layout === 'study' ? `phone-tab-${workingTabKey}` : undefined"
+        :class="studyFrame('working')"
+      >
         <SyllabusPanel
           v-if="syllabusOpen"
           :course="workspace.course"
@@ -1740,12 +1768,14 @@ function initialsOf(name: string): string {
         />
       </div>
       <div
-        :role="layout === 'mindmap' ? 'complementary' : undefined"
+        :id="layout === 'study' ? 'phone-panel-conversation' : undefined"
+        :role="layout === 'mindmap' ? 'complementary' : isPhone ? 'tabpanel' : undefined"
         :aria-label="layout === 'mindmap' ? 'Mindmap panel' : undefined"
+        :aria-labelledby="layout === 'study' && isPhone ? 'phone-tab-conversation' : undefined"
         :class="layout === 'study' ? studyFrame('conversation') : [
           mindmapPanelChrome,
           'z-10 min-h-0 min-w-0 flex-col gap-3 overflow-hidden bg-paper p-4',
-          'max-md:absolute max-md:inset-x-0 max-md:bottom-0 max-md:h-[min(75%,36rem)] max-md:rounded-t-2xl max-md:border max-md:border-ink-200',
+          'max-md:absolute max-md:inset-x-0 max-md:bottom-0 max-md:h-[min(75%,36rem)] max-md:rounded-t-2xl max-md:border max-md:border-ink-200 max-md:pb-[max(1rem,env(safe-area-inset-bottom))]',
           'md:absolute md:top-4 md:right-4 md:max-h-[min(40rem,calc(100%-2rem))] md:w-[360px]',
           !mindmapPanelOpen ? 'hidden' : phonePanel === 'notes' ? 'flex' : 'max-md:hidden md:flex',
         ]"

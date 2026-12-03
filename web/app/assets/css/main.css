@@ -98,6 +98,22 @@
   .phone-safe-bottom {
     padding-bottom: max(1rem, env(safe-area-inset-bottom));
   }
+
+  /* iOS zooms the page when a field under 16px is focused. Unlayered, so it
+     outranks the text-size utilities on every field. */
+  input:not([type='checkbox'], [type='radio'], [type='range'], [type='file'], [type='color']),
+  textarea,
+  select,
+  [contenteditable='true'] {
+    font-size: 16px;
+  }
+}
+
+/* No double-tap zoom delay on controls, and a deliberate tap highlight in place
+   of the browser's grey flash. */
+:where(a, button, [role='button'], [role='tab'], summary, label, input, textarea, select) {
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: color-mix(in oklab, var(--color-brand-500) 16%, transparent);
 }
 
 /* ---- UI polish layer: type rendering, interaction states, focus, scroll ---- */

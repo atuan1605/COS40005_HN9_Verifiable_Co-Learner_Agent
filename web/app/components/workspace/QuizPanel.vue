@@ -139,7 +139,7 @@ function choiceClass(question: QuizQuestionView, choice: number): string {
         :key="question.id"
         class="flex flex-col gap-2.5"
       >
-        <p class="text-[13px] leading-5 font-medium text-ink-800">
+        <p class="text-[13px] max-md:text-sm leading-5 font-medium text-ink-800">
           <span class="text-ink-400">{{ index + 1 }}.</span>{{ ' ' }}<InlineText :text="question.prompt" />
         </p>
 
@@ -148,7 +148,7 @@ function choiceClass(question: QuizQuestionView, choice: number): string {
           class="flex items-center justify-between gap-2 rounded-[6px] border border-brand-200 bg-brand-50 px-3 py-1.5"
           role="status"
         >
-          <p class="text-xs leading-5 text-brand-800">
+          <p class="text-xs max-md:text-sm leading-5 text-brand-800">
             <span class="font-semibold">Retrying.</span> Choose another answer, then check it. This try counts toward mastery.
           </p>
           <button
@@ -167,7 +167,7 @@ function choiceClass(question: QuizQuestionView, choice: number): string {
             :key="choiceIndex"
             type="button"
             role="radio"
-            class="flex min-h-11 items-start gap-2 rounded-[6px] border px-3 py-2.5 md:min-h-0 md:py-2 text-left text-[13px] leading-5 transition-[color,background-color,border-color,transform] duration-100 motion-reduce:transition-none"
+            class="flex min-h-11 items-start gap-2 rounded-[6px] border px-3 py-2.5 md:min-h-0 md:py-2 text-left text-[13px] max-md:text-sm leading-5 transition-[color,background-color,border-color,transform] duration-100 motion-reduce:transition-none"
             :class="choiceClass(question, choiceIndex)"
             :aria-checked="isChosen(question, choiceIndex)"
             :disabled="locked(question)"
@@ -178,11 +178,11 @@ function choiceClass(question: QuizQuestionView, choice: number): string {
               :class="isChosen(question, choiceIndex) ? 'border-brand-600' : 'border-ink-300'"
               aria-hidden="true"
             ><span v-if="isChosen(question, choiceIndex)" class="size-2 rounded-full bg-brand-600" /></span>
-            <span class="font-mono text-[11px] leading-5 text-ink-400">{{ letters[choiceIndex] }}</span>
+            <span class="font-mono text-[11px] max-md:text-xs leading-5 text-ink-400">{{ letters[choiceIndex] }}</span>
             <span class="min-w-0 flex-1"><InlineText :text="choice" /></span>
             <span
               v-if="lastWrong(question, choiceIndex)"
-              class="mt-0.5 shrink-0 rounded-full bg-rose-50 px-2 text-[11px] leading-4 font-medium text-rose-700"
+              class="mt-0.5 shrink-0 rounded-full bg-rose-50 px-2 text-[11px] max-md:text-xs leading-4 font-medium text-rose-700"
             >Your last pick</span>
           </button>
         </div>
@@ -212,10 +212,10 @@ function choiceClass(question: QuizQuestionView, choice: number): string {
           >
             {{ question.result.correct ? 'Correct' : 'Not quite' }}
           </p>
-          <p v-if="question.result.explanation" class="text-xs leading-5 text-ink-600">
+          <p v-if="question.result.explanation" class="text-xs max-md:text-sm leading-5 text-ink-600">
             <InlineText :text="question.result.explanation" />
           </p>
-          <p v-else-if="question.result.feedback" class="text-xs leading-5 text-ink-600">
+          <p v-else-if="question.result.feedback" class="text-xs max-md:text-sm leading-5 text-ink-600">
             <InlineText :text="question.result.feedback" />
           </p>
           <div v-if="question.canPractise" class="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1">
