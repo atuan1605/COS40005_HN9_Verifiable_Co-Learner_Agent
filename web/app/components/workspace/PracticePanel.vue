@@ -5,6 +5,7 @@ import { RunStopped, type PythonRunner, type RunResult, type TestReport } from '
 import BusySpinner from '../BusySpinner.vue'
 import InlineText from './InlineText.vue'
 import PythonEditor from './PythonEditor.vue'
+import { phoneMediaQuery } from '~/workspace/phone-panel'
 import { runOutputScroll } from '~/workspace/run-output'
 
 const props = defineProps<{
@@ -66,7 +67,7 @@ const runOutput = ref<HTMLElement | null>(null)
 watch(outcome, async (result) => {
   if (!result) return
   const scroll = runOutputScroll({
-    isPhone: window.matchMedia('(width < 48rem)').matches,
+    isPhone: window.matchMedia(phoneMediaQuery).matches,
     reducedMotion: window.matchMedia('(prefers-reduced-motion: reduce)').matches,
   })
   if (!scroll) return
@@ -290,7 +291,7 @@ function onStop() {
     </div>
 
     <!-- On phones Run and Submit stay pinned to the bottom while the student scrolls. -->
-    <div class="flex gap-2 max-md:sticky max-md:bottom-0 max-md:z-10 max-md:-mx-4 max-md:border-t max-md:border-ink-200 max-md:bg-paper/95 max-md:px-4 max-md:py-2 max-md:backdrop-blur max-md:[&>*]:flex-1 max-md:[&>*]:justify-center">
+    <div data-practice-actions class="flex gap-2 max-md:sticky max-md:bottom-0 max-md:z-10 max-md:-mx-4 max-md:border-t max-md:border-ink-200 max-md:bg-paper/95 max-md:px-4 max-md:py-2 max-md:backdrop-blur max-md:[&>*]:flex-1 max-md:[&>*]:justify-center">
       <UButton
         label="Run"
         color="neutral"

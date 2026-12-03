@@ -42,4 +42,23 @@ describe('phone panel rules', () => {
       expect(phonePanelAfter({ isPhone: false, panel: 'working', noticeRaised: false }, event)).toEqual({ panel: 'working', noticeRaised: false })
     }
   })
+
+  // Every event on each panel, with the notice down and raised.
+  const expected = {
+    'quote-asked': { working: ['conversation', false, 'conversation', false], conversation: ['conversation', false, 'conversation', false] },
+    'teacher-replied': { working: ['working', true, 'working', true], conversation: ['conversation', false, 'conversation', false] },
+    'submission-sent': { working: ['working', false, 'working', true], conversation: ['conversation', false, 'conversation', true] },
+    'quiz-answered': { working: ['working', false, 'working', true], conversation: ['conversation', false, 'conversation', true] },
+    'conversation-opened': { working: ['conversation', false, 'conversation', false], conversation: ['conversation', false, 'conversation', false] },
+  } as const
+  for (const [event, panels] of Object.entries(expected)) {
+    for (const [panel, [quietPanel, quietNotice, raisedPanel, raisedNotice]] of Object.entries(panels)) {
+      it(`${event} on the ${panel} panel`, () => {
+        const from = panel as 'working' | 'conversation'
+        const on = event as keyof typeof expected
+        expect(phonePanelAfter(onPhone(from), on)).toEqual({ panel: quietPanel, noticeRaised: quietNotice })
+        expect(phonePanelAfter(onPhone(from, true), on)).toEqual({ panel: raisedPanel, noticeRaised: raisedNotice })
+      })
+    }
+  }
 })

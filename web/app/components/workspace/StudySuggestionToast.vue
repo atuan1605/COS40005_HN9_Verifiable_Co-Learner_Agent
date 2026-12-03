@@ -77,6 +77,12 @@ function onPointerUp() {
   touched.value = false
 }
 
+// A scroll cancels the pointer while the finger is still down, so a cancelled touch
+// keeps the hold until the touch itself ends; a cancelled pen press lets go now.
+function onPointerCancel(event: PointerEvent) {
+  if (event.pointerType !== 'touch') touched.value = false
+}
+
 onMounted(() => {
   if (running.value) start()
 })
@@ -101,7 +107,9 @@ function onFocusOut(event: FocusEvent) {
     @pointerleave="onPointerLeave"
     @pointerdown="onPointerDown"
     @pointerup="onPointerUp"
-    @pointercancel="onPointerUp"
+    @pointercancel="onPointerCancel"
+    @touchend="onPointerUp"
+    @touchcancel="onPointerUp"
     @keydown="onKeydown"
     @focusin="focused = true"
     @focusout="onFocusOut"

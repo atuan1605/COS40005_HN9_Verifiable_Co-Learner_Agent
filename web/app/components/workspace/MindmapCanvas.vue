@@ -2,6 +2,7 @@
 import type { RoadmapModule } from '#shared/turn'
 import { courseProgress } from '#shared/course-progress'
 import { arrangementScale, avoid, connectors, readLegacyArrangement, defaultArrangement, fittedModuleWidth, fitView, mergeArrangement, placeCard, pointAt, sizeClassOf, spread, type Arrangement, type Box, type Connector, type Point, type Size } from '~/mindmap/arrangement'
+import { phoneMediaQuery } from '~/workspace/phone-panel'
 
 interface CanvasNote {
   id: string
@@ -905,7 +906,7 @@ watch(() => {
 })
 
 onMounted(() => {
-  phoneQuery = window.matchMedia('(width < 48rem)')
+  phoneQuery = window.matchMedia(phoneMediaQuery)
   isPhone.value = phoneQuery.matches
   phoneQuery.addEventListener('change', onPhoneChange)
   observer = new ResizeObserver(() => measure())
