@@ -17,6 +17,7 @@ import { createSupabaseVerifyShieldStore } from '../storage/supabase-verify-shie
 import { createSupabaseUnlockStore } from '../storage/supabase-unlock-store'
 import { verifyShieldForTurn } from '../verify-shield'
 import { createSupabaseActivityLog } from '../storage/supabase-activity-log'
+import { createSupabaseProfileStore } from '../storage/supabase-profile-store'
 import { createSupabaseSubmissionStore } from '../storage/supabase-submission-store'
 import { createSupabaseTeacherRunLog } from '../storage/supabase-teacher-run-log'
 import { createSupabaseMistakeAnalysisStore } from '../storage/supabase-mistake-analysis-store'
@@ -25,7 +26,7 @@ import { createSubmissionSandbox } from '../sandbox'
 import { currentCodeVersion } from '../code-version'
 import { afterResponse } from '../turn/after-response'
 import { createLocalPassageSearch } from '../passage-search'
-import { handleTurn, streamTurn, UnknownExerciseError, type TurnOptions } from '../turn/handle-turn'
+import { editorSnapshotsEnabled, handleTurn, streamTurn, UnknownExerciseError, type TurnOptions } from '../turn/handle-turn'
 
 export default defineEventHandler(async (event) => {
   const studentId = await sessionStudentId(event)
@@ -62,6 +63,10 @@ export default defineEventHandler(async (event) => {
     courses: createSupabaseCourseStore(connection),
     courseId,
     activity: createSupabaseActivityLog(connection),
+    // Editor snapshots are refused unless the student turned observation on and
+    // the server flag is on (ADR 0022).
+    profile: createSupabaseProfileStore(connection),
+    editorSnapshotsOn: editorSnapshotsEnabled(config.editorSnapshots),
     submissions: createSupabaseSubmissionStore(studentData),
     analysisRuns: createSupabaseMistakeAnalysisStore(connection),
     stateVersions: createSupabaseLearningStateSourceStore(connection),
@@ -153,5 +158,5 @@ function isNavigationTurn(input: unknown): boolean {
   return typeof input === 'object'
     && input !== null
     && 'event' in input
-    && (input.event === 'select_module' || input.event === 'select_exercise' || input.event === 'preview_module' || input.event === 'plan_start' || input.event === 'dismiss_study_suggestion')
+    && (input.event === 'select_module' || input.event === 'select_exercise' || input.event === 'preview_module' || input.event === 'plan_start' || input.event === 'dismiss_study_suggestion' || input.event === 'editor_snapshot')
 }

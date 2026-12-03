@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import type { CurrentExercise, ExerciseChoice, FinishedRun, PracticeTestResult } from '#shared/turn'
 import { createDraftStore, draftAfterSwitch } from '~/drafts/store'
+import { snapshotDue, snapshotPauseMs, type EditorSnapshot, type SnapshotMemory } from '~/drafts/editor-snapshot'
 import { RunStopped, type PythonRunner, type RunResult, type TestReport } from '~/python/runner'
 import BusySpinner from '../BusySpinner.vue'
 import InlineText from './InlineText.vue'
@@ -19,11 +20,14 @@ const props = defineProps<{
   selectingExerciseId?: string
   selectError: string
   submitting: boolean
+  // The student's editor observation choice (ADR 0022). Off sends nothing.
+  editorObservation: boolean
 }>()
 
 const emit = defineEmits<{
   selectExercise: [exerciseId: string]
   draft: [code: string]
+  snapshot: [snapshot: EditorSnapshot]
   run: [result: RunResult | null]
   runFinished: [run: FinishedRun]
   pasted: [characters: number]
@@ -60,6 +64,62 @@ watch(draft, (code) => {
 }, { flush: 'sync' })
 
 watch(draft, code => emit('draft', code), { immediate: true })
+
+// An Editor snapshot is offered only after a pause, only for changed code and at
+// most once every thirty seconds per exercise (ADR 0022). The pure decision keeps
+// the rules; this only owns the timer.
+const snapshotMemory: SnapshotMemory = { sentAt: {}, hash: {} }
+let editedAt = Date.now()
+let snapshotTimer: ReturnType<typeof setTimeout> | undefined
+
+function stopSnapshotTimer() {
+  if (snapshotTimer === undefined) return
+  clearTimeout(snapshotTimer)
+  snapshotTimer = undefined
+}
+
+function scheduleSnapshot(delayMs: number) {
+  stopSnapshotTimer()
+  snapshotTimer = setTimeout(considerSnapshot, Math.max(0, delayMs))
+}
+
+function considerSnapshot() {
+  snapshotTimer = undefined
+  if (!props.editorObservation) return
+  const decision = snapshotDue({
+    enabled: true,
+    now: Date.now(),
+    exerciseId: props.exercise.id,
+    editedAt,
+    code: draft.value,
+    starterCode: props.exercise.starterCode,
+    memory: snapshotMemory,
+  })
+  if (!decision.send) {
+    if (decision.retryInMs !== undefined) scheduleSnapshot(decision.retryInMs)
+    return
+  }
+  snapshotMemory.sentAt[props.exercise.id] = Date.now()
+  snapshotMemory.hash[props.exercise.id] = decision.hash
+  emit('snapshot', { moduleId: props.moduleId, exerciseId: props.exercise.id, hash: decision.hash })
+}
+
+watch(draft, () => {
+  stopSnapshotTimer()
+  if (restoring) return
+  // Tracked even while observation is off, so switching it on waits for the pause.
+  editedAt = Date.now()
+  if (!props.editorObservation) return
+  scheduleSnapshot(snapshotPauseMs)
+}, { flush: 'sync' })
+
+watch(() => props.editorObservation, (on) => {
+  if (!on) {
+    stopSnapshotTimer()
+    return
+  }
+  scheduleSnapshot(snapshotPauseMs - (Date.now() - editedAt))
+})
 watch(outcome, result => emit('run', result))
 
 // A finished Run brings its output into view on a phone.
@@ -95,6 +155,8 @@ function finishRun(
 
 watch(() => props.exercise.id, (next, previous) => {
   if (!previous || previous === next) return
+  stopSnapshotTimer()
+  editedAt = Date.now()
   const reportRun = practiceRunInProgress()
   if (busy.value) {
     runGeneration += 1
@@ -118,6 +180,7 @@ watch(() => props.exercise.id, (next, previous) => {
 
 onBeforeUnmount(() => {
   alive = false
+  stopSnapshotTimer()
   drafts.write(props.exercise.id, draft.value)
   const reportRun = practiceRunInProgress()
   runner?.stop()
