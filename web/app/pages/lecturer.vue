@@ -8,14 +8,16 @@ import CoursePreviewPanel from '~/components/lecturer/CoursePreviewPanel.vue'
 import LecturerHeader from '~/components/lecturer/LecturerHeader.vue'
 import StudentFilters from '~/components/lecturer/StudentFilters.vue'
 import StudentRoster from '~/components/lecturer/StudentRoster.vue'
-import { filterStudents, noFilters } from '~/lecturer/student-filters'
-import { lecturerTabOf, lecturerTabs } from '~/lecturer/tabs'
+import { lecturerPlaceQuery, readLecturerPlace, type LecturerPlace } from '~/lecturer/place'
+import { filterStudents } from '~/lecturer/student-filters'
+import { lecturerTabs } from '~/lecturer/tabs'
 
 definePageMeta({ middleware: 'signed-in' })
 
-// The open tab is the URL's `?tab=`, so the back button and a shared link land on it.
+// The lecturer's place (the tab, the student filters, and on Insights the chosen module and its
+// page) is the URL's query, so a reload, the back button and a shared link land on it.
 const route = useRoute()
-const pane = computed(() => lecturerTabOf(route.query.tab))
+const router = useRouter()
 const paneLabel = computed(() => lecturerTabs.find(tab => tab.key === pane.value)!.label)
 useHead({ title: () => `${paneLabel.value} · Lecturer` })
 
@@ -25,11 +27,40 @@ const { data, error, status } = useFetch<LecturerResponse>('/api/lecturer', {
   getCachedData: () => undefined,
 })
 const courses = computed(() => data.value?.courses ?? [])
+const moduleIds = computed(() => courses.value.flatMap(course => course.modules.map(module => module.id)))
+const urlPlace = computed(() => readLecturerPlace(route.query, moduleIds.value))
+const pane = computed(() => urlPlace.value.tab)
 // The Course editor and Preview load a course of their own; the other tabs read the response.
 const readsCourses = computed(() => pane.value !== 'editor' && pane.value !== 'preview')
 
 // One set of filters for the Students and Insights tabs, so switching between them keeps them.
-const filters = ref({ ...noFilters })
+// They and the chosen module and page follow the URL, and write back to it.
+const filters = ref(urlPlace.value.filters)
+const stop = ref(urlPlace.value.stop)
+const page = ref(urlPlace.value.page)
+const placeKey = (place: LecturerPlace) => JSON.stringify(lecturerPlaceQuery(place))
+const shownPlace = (): LecturerPlace => ({ tab: pane.value, filters: filters.value, stop: stop.value, page: page.value })
+
+// The URL moved (Back, a tab, a link, or the courses arriving to check its modules against).
+// Only a part that changed is set, so an unchanged filter does not reset the page of students.
+watch(urlPlace, (place) => {
+  if (JSON.stringify(place.filters) !== JSON.stringify(filters.value)) filters.value = place.filters
+  stop.value = place.stop
+  page.value = place.page
+})
+
+// The lecturer moved: the current history entry is replaced, so Back leaves the page rather than
+// stepping through edits, and typing in the search waits until it pauses.
+let searchTimer: ReturnType<typeof setTimeout> | undefined
+watch([filters, stop, page], ([now], [before]) => {
+  clearTimeout(searchTimer)
+  const write = () => {
+    if (placeKey(shownPlace()) !== placeKey(urlPlace.value)) router.replace({ query: lecturerPlaceQuery(shownPlace()) })
+  }
+  if (now.search !== before.search) searchTimer = setTimeout(write, 400)
+  else write()
+})
+onBeforeUnmount(() => clearTimeout(searchTimer))
 const studentViews = computed(() => courses.value.map(course => ({
   course,
   students: filterStudents(course.modules, course.students, filters.value),
@@ -108,7 +139,7 @@ const dateTime = new Intl.DateTimeFormat('en', {
 
 <template>
   <div class="flex min-h-dvh flex-col bg-muted">
-    <LecturerHeader :tab="pane" />
+    <LecturerHeader :tab="pane" :filters="filters" />
 
     <main class="phone-safe-bottom mx-auto flex w-full max-w-[90rem] flex-1 flex-col gap-6 p-4 md:p-8">
       <h1 class="sr-only">{{ paneLabel }}</h1>
@@ -139,7 +170,13 @@ const dateTime = new Intl.DateTimeFormat('en', {
           </section>
         </template>
 
-        <CourseInsightsPanel v-else-if="pane === 'insights'" v-model="filters" :courses="courses" />
+        <CourseInsightsPanel
+          v-else-if="pane === 'insights'"
+          v-model="filters"
+          v-model:stop="stop"
+          v-model:page="page"
+          :courses="courses"
+        />
 
         <template v-else>
           <p v-if="notice" role="status" class="text-sm text-default">{{ notice }}</p>
