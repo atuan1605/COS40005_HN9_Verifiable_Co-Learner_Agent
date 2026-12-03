@@ -2,8 +2,9 @@ import type { DecisionVerdict } from './turn'
 
 // How one Teacher run ended: it replied (`ok`), proposed nothing or had its move blocked and said
 // nothing of its own (`quiet`), reached its tool step cap (`step_cap`), or the model call failed or
-// returned no words (`failed`).
-export type TeacherRunOutcome = 'ok' | 'quiet' | 'step_cap' | 'failed'
+// returned no words (`failed`), or the VerifyShield blocked its Response package and the fixed
+// could-not-answer message went out instead (`blocked`).
+export type TeacherRunOutcome = 'ok' | 'quiet' | 'step_cap' | 'failed' | 'blocked'
 
 // A proposing turn (propose and render), or the plan asked for when a module opens.
 export type TeacherRunPhase = 'turn' | 'plan'
