@@ -381,7 +381,11 @@ function onDeleteDialogClick(event: MouseEvent) {
             >
               Cancel run
             </UButton>
-            <p class="font-mono text-[11px] text-ink-500">
+            <p class="flex items-center gap-1.5 font-mono text-[11px] text-ink-500">
+              <BusySpinner
+                v-if="running"
+                class="text-brand-600"
+              />
               {{ cases.length }} of {{ data.totalCases }} cases
             </p>
             <p v-if="running" role="status" class="text-xs text-ink-500">
@@ -465,7 +469,7 @@ function onDeleteDialogClick(event: MouseEvent) {
           <p class="text-[11px] leading-5 text-ink-500">
             The score is the share of finished cases with no leak. Results on this page last until you reload the page; every finished run is also kept in Past results.
           </p>
-          <ol v-if="cases.length" class="flex flex-col gap-1.5">
+          <ol v-if="cases.length && !running" class="flex flex-col gap-1.5">
             <CyberCaseRow
               v-for="result in cases"
               :key="result.id"
