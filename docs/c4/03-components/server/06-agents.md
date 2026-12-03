@@ -128,8 +128,18 @@ trace, so late non-cancellable local work cannot alter a returned result or star
 actions, ids, coverage and counters, never private model reasoning. `adaptive-research.test.ts` drives the public
 research operation with a scripted assessor and the existing in-memory search.
 
-Issue #508 adds the operation only. Provider assessment, output-token limits, Teacher accounting and production
-rollout are connected in later children of Spec #506; no production route or existing Teacher prompt changes here.
+`createAgents` exposes optional `assessResearch` when its Teacher language model supports the existing structured
+`analyse` operation. Dedicated research instructions and `research-prompts.ts` whitelist source ids/content,
+allowed module descriptors, minimized difficulty counts and remaining budgets. They neutralize data delimiters,
+bound fields/excerpts and reject prompts over 32,000 characters before a provider call. Every assessment requests
+at most 512 output tokens with the research abort signal and no provider retries. No student reply is generated
+by this assessment step. `research-assessment-model.test.ts` covers the provider seam and pins the separate
+`teacher-prompts/research-assessment.txt`; the existing Teacher snapshots stay unchanged.
+
+Assessment usage is accumulated separately because `analyse` reports its own tokens. Teacher `takeUsage` combines
+it with proposing/rendering/rewriting usage and resets both exactly once, retaining usage reported with invalid
+assessment output. In shared or per-agent mode this uses the Teacher model; the Co-learner configuration is
+untouched. Production rollout/turn integration remains for the next child of Spec #506.
 
 ## Verified imports
 

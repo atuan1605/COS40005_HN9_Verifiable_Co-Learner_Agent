@@ -46,7 +46,9 @@ export function createProviderLanguageModel(model: ProviderModel): LanguageModel
       return taken
     },
 
-    async analyse(instructions, prompt, schema, signal) {
+    async analyse(instructions, prompt, schema, signal, limits) {
+      const maxOutputTokens = limits?.maxOutputTokens ?? 2048
+      if (!Number.isSafeInteger(maxOutputTokens) || maxOutputTokens < 1 || maxOutputTokens > 2048) throw new Error('Invalid structured-call output budget.')
       try {
         const result = await generateText({
           model,
@@ -54,7 +56,7 @@ export function createProviderLanguageModel(model: ProviderModel): LanguageModel
           prompt,
           output: Output.object({ schema }),
           abortSignal: signal,
-          maxOutputTokens: 2048,
+          maxOutputTokens,
           maxRetries: 0,
         })
         return {
