@@ -35,6 +35,9 @@ export interface StoredCoLearnerRun extends Omit<ReviewCoLearnerRun, 'moduleName
   evidenceRef: string
 }
 
+// A row of `submissions` as stored: the review names its module and exercise from the course.
+export type StoredSubmission = Omit<ReviewSubmission, 'moduleName' | 'exerciseTitle'>
+
 // One change of a course's mastery threshold, as the Course history keeps it.
 export interface ThresholdChange {
   time: string
@@ -48,7 +51,7 @@ export interface StaffReviewStore {
   ownedCourseOf: (lecturerEmail: string, studentId: string) => Promise<string | null>
   // The student's activity in the course, oldest first.
   activity: (studentId: string, courseId: string) => Promise<ReviewEvent[]>
-  submissions: (studentId: string, courseId: string) => Promise<ReviewSubmission[]>
+  submissions: (studentId: string, courseId: string) => Promise<StoredSubmission[]>
   // Every message of the student's conversations in the course, or of one module's alone.
   conversations: (studentId: string, courseId: string, moduleId?: string) => Promise<ReviewConversation[]>
   // Whether the student has a conversation in the module. It reads no message.
@@ -75,7 +78,7 @@ export interface MemoryStaffReviewData {
   // Lecturer email -> course -> enrolled student ids.
   courses: readonly { id: string, ownerEmail: string, enrolled: readonly string[] }[]
   activity?: Readonly<Record<string, readonly InCourse<ReviewEvent>[]>>
-  submissions?: Readonly<Record<string, readonly ReviewSubmission[]>>
+  submissions?: Readonly<Record<string, readonly StoredSubmission[]>>
   learningPlans?: Readonly<Record<string, readonly LearningPlan[]>>
   conversations?: Readonly<Record<string, readonly InCourse<ReviewConversation>[]>>
   masteries?: Readonly<Record<string, readonly StoredMastery[]>>

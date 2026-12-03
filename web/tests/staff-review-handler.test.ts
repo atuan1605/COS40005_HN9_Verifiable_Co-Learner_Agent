@@ -11,6 +11,8 @@ import { handleKnowledgeTracing, handleStaffConversation, handleStaffReview } fr
 import type { LearningPlan } from '../server/learning-plan'
 import { createMemoryDecisionLogStore, type DecisionRecord } from '../server/storage/decision-log'
 import type { ReviewEvent, ReviewMessage } from '../shared/staff-review'
+import { createMemoryQuizAnswerStore } from '../server/storage/quiz-answer-store'
+import { createMemoryActivityLog } from '../server/activity-recorder'
 
 const adminEmails = 'owner@example.com'
 const lecturerEmails = 'lecturer@example.com, other@example.com'
@@ -407,6 +409,90 @@ describe('the plan and the pattern a review shows', () => {
     const { result } = open('other@example.com', 'SWB0001')
 
     await expect(result).rejects.toMatchObject({ statusCode: 403 })
+  })
+})
+
+describe('the names a review shows', () => {
+  const at = (minute: number) => `2026-11-19T08:${String(minute).padStart(2, '0')}:00Z`
+  const decision = (moduleId: string, ruledMove: string, time: string) => ({
+    studentId: 'an-id', moduleId, ruledMove, time, turnId: time, agent: 'teacher', proposedMove: ruledMove, proposedScope: null,
+    outcome: 'ruled', verdict: 'allow', ruledScope: null, ruleId: null, reasonCode: null, masteries: [], unlockedModuleIds: [],
+    verifyShieldOn: true, masteryThreshold: 0.8,
+  }) as DecisionRecord
+
+  async function namedReview(submissions: MemoryStaffReviewData['submissions'] = undefined) {
+    const parts = setup()
+    const store = submissions
+      ? { ...parts.store, submissions: async () => [...submissions['an-id'] ?? []] }
+      : parts.store
+    await parts.submissions.record({ studentId: 'an-id', moduleId: 'getting_started', exerciseId: 'say_hello', code: 'x', results: [], outcome: 'failed', message: null })
+    const evidence: EvidenceStore = { ...createMemoryEvidenceStore(), forStudent: async () => [
+      { moduleId: 'getting_started', kind: 'submission', exerciseId: 'say_hello', allPassed: false, time: at(1) },
+      { moduleId: 'getting_started', kind: 'submission', exerciseId: 'say_hello', allPassed: true, time: at(2) },
+    ] }
+    const quizAnswers = { ...createMemoryQuizAnswerStore(), forStudentModule: async (_studentId: string, moduleId: string) =>
+      moduleId === 'getting_started'
+        ? [{ time: at(3), studentId: 'an-id', moduleId, questionId: 'comment-line', choice: 1, correct: false }]
+        : [] }
+    const decisions = createMemoryDecisionLogStore()
+    await decisions.append(decision('getting_started', 'hint_level_1', at(4)))
+    await decisions.append(decision('getting_started', 'hint_level_2', at(5)))
+    await decisions.append(decision('functions', 'hint_level_1', at(6)))
+    const activity = { ...createMemoryActivityLog(), forStudent: async () => [
+      { id: 1, courseId: 'intro_python', time: at(10), type: 'module_opened' as const, moduleId: 'functions', payload: {} },
+      { id: 2, courseId: 'intro_python', time: at(12), type: 'mode_switched' as const, moduleId: 'functions', payload: { mode: 'practice' } },
+    ] }
+    return handleStaffReview({
+      email: 'lecturer@example.com', adminEmails, lecturerEmails, studentNumber: 'SWB0001', store, accessLog: parts.accessLog,
+      courses: createMemoryCourseStore(),
+      patternSources: () => ({ submissions: parts.submissions, evidence, quizAnswers, decisions, activity }),
+    })
+  }
+
+  it('names a weak spot\'s module, and each exercise or quiz question it sits on, keeping the ids', async () => {
+    const review = await namedReview()
+
+    expect(review.learningPattern.weakSpots).toMatchObject([{
+      moduleId: 'getting_started',
+      moduleName: 'Getting Started with Programming and Python',
+      targets: [
+        { kind: 'exercise', id: 'say_hello', title: 'Say hello' },
+        { kind: 'question', id: 'comment-line', title: 'Quiz question 2' },
+      ],
+    }])
+  })
+
+  it('names the exercise behind each count of attempts', async () => {
+    const review = await namedReview()
+
+    expect(review.learningPattern.exerciseAttempts).toEqual([
+      { exerciseId: 'say_hello', title: 'Say hello', attempts: 2, passed: true },
+    ])
+  })
+
+  it('names the module of hint use and time on Materials, a module listed without content included', async () => {
+    const review = await namedReview()
+
+    expect(review.learningPattern.hintRungs).toEqual([
+      { moduleId: 'functions', moduleName: 'Functions', rungs: [1] },
+      { moduleId: 'getting_started', moduleName: 'Getting Started with Programming and Python', rungs: [1, 2] },
+    ])
+    expect(review.learningPattern.materialsSeconds).toEqual([
+      { moduleId: 'functions', moduleName: 'Functions', seconds: 120 },
+    ])
+  })
+
+  it('names each submission\'s module and exercise, and falls back to the ids the course no longer has', async () => {
+    const submission = { code: 'print(1)', results: [], outcome: 'failed' as const, message: null, time: at(20) }
+    const review = await namedReview({ 'an-id': [
+      { ...submission, id: 's1', moduleId: 'loops', exerciseId: pythonCourse.studyModules.find(module => module.id === 'loops')!.exercises[0]!.id },
+      { ...submission, id: 's2', moduleId: 'turtle_graphics', exerciseId: 'draw_square' },
+    ] })
+
+    expect(review.submissions.map(({ id, moduleId, moduleName, exerciseId, exerciseTitle }) => ({ id, moduleId, moduleName, exerciseId, exerciseTitle }))).toEqual([
+      { id: 's1', moduleId: 'loops', moduleName: 'Loops', exerciseId: pythonCourse.studyModules.find(module => module.id === 'loops')!.exercises[0]!.id, exerciseTitle: pythonCourse.studyModules.find(module => module.id === 'loops')!.exercises[0]!.title },
+      { id: 's2', moduleId: 'turtle_graphics', moduleName: 'turtle_graphics', exerciseId: 'draw_square', exerciseTitle: 'draw_square' },
+    ])
   })
 })
 
