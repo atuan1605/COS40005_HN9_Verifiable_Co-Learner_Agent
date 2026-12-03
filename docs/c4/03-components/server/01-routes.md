@@ -130,3 +130,5 @@ flowchart LR
 ## Tests
 
 No test imports these files. `turn-endpoint.test.ts` tests `handle-turn.ts` directly, not the route.
+
+- `turn.post.ts` passes optional bounded research only when server runtime configuration `agenticResearch` (`NUXT_AGENTIC_RESEARCH`) is `on`, `true` or `1`. The default is `off`; missing or other values keep legacy Standard retrieval. Browser input cannot enable it. Turning it off rolls back on the next configured server start.

@@ -67,6 +67,7 @@ export default defineEventHandler(async (event) => {
     // the server flag is on (ADR 0022).
     profile: createSupabaseProfileStore(connection),
     editorSnapshotsOn: editorSnapshotsEnabled(config.editorSnapshots),
+    agenticResearch: ['on', 'true', '1'].includes(String(config.agenticResearch).trim().toLowerCase()) ? {} : undefined,
     submissions: createSupabaseSubmissionStore(studentData),
     analysisRuns: createSupabaseMistakeAnalysisStore(connection),
     stateVersions: createSupabaseLearningStateSourceStore(connection),

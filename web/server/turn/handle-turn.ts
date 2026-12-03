@@ -1,7 +1,8 @@
 import type { ActivityEvent, ActivityRecorder } from '../activity-recorder'
 import type { StudySuggestionView, ConversationMessage, CurrentExercise, FinishedRun, LearningPlanView, PracticeTestResult, ProgressView, QuizQuestionView, Quote, RedrawState, RunOutput, TurnEvent, TurnTrace, WeakSpotCard } from '../../shared/turn'
 import { createAgentTools, type TurnTools } from '../agent-tools'
-import { defaultResearchConfig, researchDecision, researchFindingsFor, researchOperation, ResearchSearchFailed, type ResearchConfig, type ResearchResult } from '../agents'
+import { defaultResearchConfig, researchDecision, researchFindingsFor, researchOperation, ResearchSearchFailed, type AdaptiveResearchOptions, type ResearchConfig, type ResearchLimits, type ResearchResult } from '../agents'
+import { materialsText } from '../../shared/materials'
 import type { PassageSearch } from '../passage-search'
 import { readingSuggestionRuleId, ruleResponsePackage, type ResponsePackageGate, type ResponsePackageVerdict, type RuleCheck } from '../verify-shield'
 import { passageRecord, type ReadingSuggestion, type ResearchFindings, type RetrievalRecord } from '../../shared/turn'
@@ -160,6 +161,8 @@ export interface TurnOptions {
   // threshold and the number of rewrites.
   passageSearch?: PassageSearch
   retrieval?: Partial<ResearchConfig>
+  // Server-only opt-in. Overrides can only reduce the hard research ceilings.
+  agenticResearch?: { limits?: Partial<ResearchLimits> }
 }
 
 export function studentIdForTurn(request: TurnRequest): string {
@@ -1000,7 +1003,7 @@ async function ensurePlan(
   const turnId = crypto.randomUUID()
   const brief = await planningBriefFor(studentId, placement, standing, quizStore, options, context.learning.learningPattern)
   context.learning.planningBrief = brief
-  context.researchFindings = researchFindingsForPlan(placement, new Set(standing.unlockedModuleIds).has(placement.module.id)
+  context.researchFindings = researchFindingsForPlan(placement, (!context.research || context.research.stopReason === 'sufficient') && new Set(standing.unlockedModuleIds).has(placement.module.id)
     ? context.passages.map(passage => ({
       passageId: passage.id,
       documentTitle: passage.documentTitle,
@@ -1567,8 +1570,12 @@ async function* answerMessage(
     && teacherVerdict.move && teacherVerdict.move.type !== 'request_plan') {
     const retrieval = await researchForTurn(agents, context, placement, teacherVerdict.move, studentMessage, options)
     if (retrieval) {
-      retrieved = retrieval.passages.length > 0
+      retrieved = retrieval.passages.length > 0 && (!retrieval.adaptive || retrieval.adaptive.stopReason === 'sufficient')
       context.passages = retrieval.passages.map(({ id, documentTitle, section, page, text }) => ({ id, documentTitle, section, page, text }))
+      if (retrieval.adaptive) context.research = {
+        route: retrieval.adaptive.route, coverage: retrieval.adaptive.coverage,
+        stopReason: retrieval.adaptive.stopReason, moduleContents: retrieval.moduleContents ?? [],
+      }
     }
     yield { type: 'progress', stage: 'checking' }
     const text = await renderTeacherReply(agents, context, teacherVerdict.move)
@@ -1935,15 +1942,27 @@ async function researchForTurn(agents: Agents, context: TeacherContext, placemen
   if (!search || !studentMessage.trim()) return null
   if (researchDecision(move, placement.module.id, studentMessage) !== 'standard') return null
   const config = { ...defaultResearchConfig, ...options?.retrieval }
+  const moduleIds = context.roadmap.filter(module => module.state !== 'closed').map(module => module.id)
+  const adaptive: AdaptiveResearchOptions | undefined = options?.agenticResearch ? {
+    moduleIds,
+    modules: placement.course.studyModules.filter(module => moduleIds.includes(module.id)).map(module => ({
+      id: module.id, title: nameOfModule(placement.course, module.id), text: materialsText(module.materials),
+    })),
+    learning: context.learning.learningPattern.weakSpots.map(spot => ({ moduleId: spot.moduleId, unresolved: spot.count })),
+    assess: agents.assessResearch ?? (async () => null),
+    limits: options.agenticResearch.limits,
+  } : undefined
   try {
-    return await researchOperation(
+    const result = await researchOperation(
       { courseId: placement.course.id, moduleName: nameOfModule(placement.course, placement.module.id) },
       studentMessage,
       context.conversation,
       search,
       config,
       agents.rewriteQuery,
+      adaptive,
     )
+    return result.adaptive?.failureStage === 'search' ? { ...result, passages: [], moduleContents: [], searchFailed: true } : result
   }
   catch (cause) {
     // A search that fails leaves the Teacher answering as before, from no
@@ -1960,6 +1979,7 @@ async function researchForTurn(agents: Agents, context: TeacherContext, placemen
 // The Teacher's reading suggestion for a reply from passages, part of its Response package.
 // The VerifyShield rules it with the reply.
 async function readingSuggestionFor(agents: Agents, context: TeacherContext, retrieval: ResearchResult, reply: string): Promise<{ passageId: string } | null> {
+  if (retrieval.adaptive && retrieval.adaptive.stopReason !== 'sufficient') return null
   if (!retrieval.passages.length || !agents.teacher.suggestReading) return null
   try {
     const suggestion = await agents.teacher.suggestReading(context, reply)
@@ -1986,6 +2006,7 @@ async function recordRetrieval(
   const decisions = options?.decisions
   if (!decisions) return
   const record: RetrievalRecord = {
+    ...(retrieval.adaptive ? { adaptive: retrieval.adaptive } : {}),
     classification: retrieval.classification,
     rounds: retrieval.rounds.map(round => ({ query: round.query, passages: round.passages.map(passage => ({ ...passage })) })),
     handed: retrieval.passages.map(passage => passage.id),

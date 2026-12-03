@@ -45,19 +45,8 @@ export interface ResearchLimits {
   assessments: number
   milliseconds: number
 }
-export type ResearchStopReason = 'sufficient' | 'insufficient' | 'conflicting' | 'budget' | 'timeout' | 'invalid' | 'failed'
-export interface AdaptiveResearchTrace {
-  route: 'standard' | 'agentic'
-  stopReason: ResearchStopReason
-  coverage: ResearchAssessment['coverage']
-  rounds: number
-  searchQueries: number
-  toolCalls: number
-  assessments: number
-  steps: ({ kind: 'search', round: number, query: string, passageIds: string[] }
-    | { kind: 'module', round: number, moduleId: string }
-    | { kind: 'assessment', round: number, coverage: ResearchAssessment['coverage'], supportingPassageIds: string[], conflictingPassageIds: string[], supportingModuleIds: string[], next: ResearchAssessment['next']['type'] })[]
-}
+export type { ResearchStopReason } from '../../shared/research'
+export type AdaptiveResearchTrace = import('../../shared/research').ResearchTrace
 
 const ceilings: ResearchLimits = { rounds: 3, queries: 4, tools: 8, assessments: 3, milliseconds: 10_000 }
 
@@ -89,6 +78,7 @@ export async function adaptiveResearch(
   const modules = new Map<string, ResearchModuleContent>()
   const tried = new Set<string>()
   let supportedPassages: Passage[] = [], supportedModules: ResearchModuleContent[] = []
+  let failureStage: 'search' | 'assessment' = 'search'
   const active = (signal: AbortSignal) => { if (signal.aborted) throw new Error('Research stopped.') }
 
   async function retrieve(queries: string[], signal: AbortSignal) {
@@ -102,6 +92,7 @@ export async function adaptiveResearch(
     for (const query of pending) tried.add(query)
     const steps = pending.map(query => ({ kind: 'search' as const, round: trace.rounds, query, passageIds: [] as string[] }))
     trace.steps.push(...steps)
+    failureStage = 'search'
     const results = await Promise.all(pending.map(query => search.search(query, Math.min(5, config.k))))
     active(signal)
     for (const [index, found] of results.entries()) {
@@ -132,6 +123,7 @@ export async function adaptiveResearch(
         remaining: { rounds: limits.rounds - trace.rounds, queries: limits.queries - trace.searchQueries, tools: limits.tools - trace.toolCalls, assessments: limits.assessments - trace.assessments - 1 },
       }
       trace.assessments++
+      failureStage = 'assessment'
       const parsed = researchAssessmentSchema.safeParse(await options.assess(structuredClone(input), signal))
       active(signal)
       if (!parsed.success) { trace.stopReason = 'invalid'; return }
@@ -176,7 +168,7 @@ export async function adaptiveResearch(
     trace.stopReason = 'budget'
   })
   if (result.status === 'timeout') trace.stopReason = 'timeout'
-  if (result.status === 'failed') trace.stopReason = 'failed'
+  if (result.status === 'failed') { trace.stopReason = 'failed'; trace.failureStage = failureStage }
   // Snapshot before returning: a non-cancellable local search may finish after
   // the deadline, but can neither change the released result nor start another call.
   return structuredClone({

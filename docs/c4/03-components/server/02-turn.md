@@ -116,3 +116,5 @@ Chat containing Python code or a proposed answer schedules `analyseMessage` afte
   `stateVersion` from the Learning context the Teacher saw, including introductory replies, plans, step-cap
   decisions and research (including `search_failed`). It does not recompute the version after the Teacher or Co-learner writes records.
 - If a model call fails, the student sees a fixed fallback message and the server logs the cause with `console.error`.
+
+- Optional server `agenticResearch` enables bounded, authorized Teacher research after an approved concept move. The turn derives readable modules from the server roadmap and projects only public materials and weak-spot counts. Direct moves remain unchanged. Only assessed sources enter the render context; incomplete research is explicit and cannot produce reading cards or passage-grounded plan findings. The existing final Response package gate still checks text and handed citation ids before release.
