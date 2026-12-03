@@ -21,6 +21,13 @@ function set(key: keyof StudentFilterValues, value: string) {
   filters.value = { ...filters.value, [key]: value }
 }
 
+// "Starting (1–29%)" splits into its name and its range, so a phone can show the name alone and
+// keep the range for screen readers, and the chips fit two rows instead of one each.
+function chipText(label: string) {
+  const at = label.indexOf(' (')
+  return at < 0 ? { name: label, range: '' } : { name: label.slice(0, at), range: label.slice(at) }
+}
+
 function toggleGroup(key: ProgressGroupKey) {
   set('group', filters.value.group === key ? '' : key)
 }
@@ -54,7 +61,7 @@ const selectClass = 'min-h-11 w-full min-w-0 rounded-md border border-default bg
       </select>
       <button
         type="button"
-        class="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-md px-3 text-sm font-medium text-ink-700 hover:bg-ink-50 hover:text-highlighted disabled:invisible max-lg:sm:col-span-2 md:min-h-9"
+        class="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-md px-3 text-sm font-medium text-ink-700 hover:bg-ink-50 hover:text-highlighted disabled:invisible max-lg:disabled:hidden max-lg:sm:col-span-2 md:min-h-9"
         :disabled="!filtering"
         @click="filters = { ...noFilters }"
       >
@@ -64,7 +71,7 @@ const selectClass = 'min-h-11 w-full min-w-0 rounded-md border border-default bg
     </div>
 
     <div class="flex flex-wrap items-center gap-2" role="group" aria-label="Course progress">
-      <span class="mr-1 text-xs font-medium tracking-wide text-ink-500 uppercase">Progress</span>
+      <span class="mr-1 text-xs font-medium tracking-wide text-ink-500 uppercase max-sm:basis-full">Progress</span>
       <button
         type="button"
         class="inline-flex min-h-11 items-center gap-2 rounded-full border px-3 text-sm transition-colors md:min-h-8"
@@ -83,7 +90,7 @@ const selectClass = 'min-h-11 w-full min-w-0 rounded-md border border-default bg
         :aria-pressed="filters.group === group.key"
         @click="toggleGroup(group.key)"
       >
-        {{ group.label }}
+        <span>{{ chipText(group.label).name }}<span class="max-sm:sr-only">{{ chipText(group.label).range }}</span></span>
         <span
           class="min-w-6 rounded-full px-1.5 text-center text-xs font-semibold tabular-nums"
           :class="filters.group === group.key ? 'bg-brand-100 text-brand-800' : 'bg-ink-100 text-ink-700'"
