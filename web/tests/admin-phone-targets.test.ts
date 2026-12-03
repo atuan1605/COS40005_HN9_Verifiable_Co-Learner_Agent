@@ -82,3 +82,14 @@ describe('Settings fields on a phone keyboard', () => {
     expect(field).toMatch(/\sspellcheck="false"/)
   })
 })
+
+describe('Admin phone menu', () => {
+  // The header is 3.75rem tall plus the phone-safe-top padding, max(1rem, the safe-area inset).
+  // The menu opens right under it, so it never covers the bottom of the header.
+  it('opens below the whole header, padding included', () => {
+    const header = source('components/admin/AdminHeader.vue')
+    expect(header).toMatch(/<header\s+class="phone-safe-top /)
+    const menuClass = header.match(/id="admin-menu"[\s\S]*?class="([^"]*)"/)?.[1]
+    expect(hasClass(menuClass, 'top-[calc(3.75rem+max(1rem,env(safe-area-inset-top)))]')).toBe(true)
+  })
+})

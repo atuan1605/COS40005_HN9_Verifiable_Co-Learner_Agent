@@ -189,7 +189,7 @@ const signOut = useSignOut()
         v-if="menuOpen"
         id="admin-menu"
         ref="menu"
-        class="fixed inset-x-0 top-[calc(3.75rem+env(safe-area-inset-top))] bottom-0 flex flex-col overflow-y-auto border-t border-feature-line bg-feature px-4 pt-3 pb-[max(1.5rem,env(safe-area-inset-bottom))] lg:hidden"
+        class="fixed inset-x-0 top-[calc(3.75rem+max(1rem,env(safe-area-inset-top)))] bottom-0 flex flex-col overflow-y-auto border-t border-feature-line bg-feature px-4 pt-3 pb-[max(1.5rem,env(safe-area-inset-bottom))] lg:hidden"
       >
         <nav
           aria-label="Administrator"
