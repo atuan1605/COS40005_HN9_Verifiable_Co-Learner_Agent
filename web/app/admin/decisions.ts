@@ -229,6 +229,23 @@ export function studentNumberText(decision: Pick<DecisionView, 'studentNumber'>)
   return decision.studentNumber ?? 'Deleted student'
 }
 
+type MasteryPick = Pick<DecisionView, 'masteries' | 'unlockedModuleIds'>
+
+// The average mastery across the modules a decision read, to two places; a dash when it read none.
+export function averageMasteryText(decision: Pick<DecisionView, 'masteries'>): string {
+  if (!decision.masteries.length) return '—'
+  const sum = decision.masteries.reduce((total, item) => total + item.mastery, 0)
+  return (sum / decision.masteries.length).toFixed(2)
+}
+
+// What the mastery strip shows, in one sentence for a screen reader.
+export function masterySentence(decision: MasteryPick): string {
+  const total = decision.masteries.length
+  if (!total) return 'No module mastery recorded.'
+  const unit = total === 1 ? 'module' : 'modules'
+  return `${decision.unlockedModuleIds.length} of ${total} ${unit} unlocked, average mastery ${averageMasteryText(decision)}.`
+}
+
 // The commit recorded on a decision. One from before code versions were kept reads as not recorded.
 export function codeVersionText(version: string | null | undefined): string {
   return version ? version : 'not recorded'

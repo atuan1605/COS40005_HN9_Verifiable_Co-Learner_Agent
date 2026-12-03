@@ -1,6 +1,7 @@
 <script setup lang="ts">
-// Copies a full id the table shows shortened, and says so for a moment.
-const props = defineProps<{ value: string, label: string }>()
+// Copies a full id the table shows shortened, and says so for a moment. With text it is a
+// labelled button, whose words turn to "Copied" and are announced.
+const props = defineProps<{ value: string, label: string, text?: string }>()
 const copied = ref(false)
 let timer: ReturnType<typeof setTimeout> | null = null
 
@@ -21,8 +22,9 @@ onBeforeUnmount(() => { if (timer) clearTimeout(timer) })
 <template>
   <button
     type="button"
-    class="inline-flex size-6 shrink-0 items-center justify-center rounded-md text-ink-500 transition-colors hover:bg-ink-100 hover:text-ink-800"
-    :aria-label="copied ? `${label} copied` : `Copy ${label}`"
+    class="shrink-0"
+    :class="text ? 'admin-button secondary' : 'inline-flex size-6 items-center justify-center rounded-md text-ink-500 transition-colors hover:bg-ink-100 hover:text-ink-800'"
+    :aria-label="text ? undefined : copied ? `${label} copied` : `Copy ${label}`"
     :title="copied ? 'Copied' : value"
     @click.stop="copy"
   >
@@ -59,5 +61,9 @@ onBeforeUnmount(() => { if (timer) clearTimeout(timer) })
     >
       <path d="M20 6 9 17l-5-5" />
     </svg>
+    <span
+      v-if="text"
+      aria-live="polite"
+    >{{ copied ? 'Copied' : text }}</span>
   </button>
 </template>

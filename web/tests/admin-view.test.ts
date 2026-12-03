@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { clockText, dayText } from '../app/admin/time'
 import { rateText } from '../app/admin/rate'
-import { chainBreakDetail, chainBreakTitle, filterDecisions, studentNumberText } from '../app/admin/decisions'
+import { averageMasteryText, chainBreakDetail, chainBreakTitle, filterDecisions, masterySentence, studentNumberText } from '../app/admin/decisions'
 import { explainChainBreak } from '../server/storage/decision-log'
 import { shieldBanner } from '../app/admin/verify-shield'
 
@@ -35,6 +35,29 @@ describe('decision student', () => {
 
   it('names nothing for a decision read without its Student number', () => {
     expect(studentNumberText({})).toBeNull()
+  })
+})
+
+describe('decision mastery', () => {
+  const decision = {
+    masteries: [
+      { moduleId: 'm1', mastery: 0.9 },
+      { moduleId: 'm2', mastery: 0.4 },
+      { moduleId: 'm3', mastery: 0.2 },
+    ],
+    unlockedModuleIds: ['m1', 'm2'],
+  }
+
+  it('averages the mastery to two places, or a dash when there is none', () => {
+    expect(averageMasteryText(decision)).toBe('0.50')
+    expect(averageMasteryText({ masteries: [], unlockedModuleIds: [] })).toBe('—')
+  })
+
+  it('says in words what the mastery strip shows, for a screen reader', () => {
+    expect(masterySentence(decision)).toBe('2 of 3 modules unlocked, average mastery 0.50.')
+    expect(masterySentence({ masteries: [{ moduleId: 'm1', mastery: 0.3 }], unlockedModuleIds: ['m1'] }))
+      .toBe('1 of 1 module unlocked, average mastery 0.30.')
+    expect(masterySentence({ masteries: [], unlockedModuleIds: [] })).toBe('No module mastery recorded.')
   })
 })
 
