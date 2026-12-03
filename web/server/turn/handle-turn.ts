@@ -40,6 +40,7 @@ import type { LearningPattern, MistakeTarget } from '../learning-pattern'
 import { weakSpotFor } from '../learning-pattern'
 import { chooseStudyStep, studySuggestionKey, visibleStudySuggestion, type StudyStep } from '../study-suggestion'
 import type { StudySuggestionStore } from '../storage/study-suggestion-store'
+import type { ProfileStore } from '../storage/profile-store'
 import type { CheckedChatAnalysis, MistakeAnalysisStore } from '../storage/mistake-analysis-store'
 import type { TeacherRun, TeacherRunStore } from '../storage/teacher-run-log'
 import type { LearningStateSourceStore } from '../storage/learning-state-source-store'
@@ -123,6 +124,12 @@ export interface TurnOptions {
   courseId?: string
   // Append-only activity. Absent in tests that are not about the log.
   activity?: ActivityRecorder
+  // The student's profile, read for their editor observation choice (ADR 0022).
+  // Without it observation counts as off.
+  profile?: ProfileStore
+  // Whether the server accepts Editor snapshots at all. Absent means on; the
+  // route turns it off from configuration for a rollback without a deploy.
+  editorSnapshotsOn?: boolean
   // One proposing turn per student per calendar day. Absent in tests that are not about the limit,
   // which then does not apply. The day is the Hanoi calendar day of `now`.
   dailyTurns?: DailyTurnAllowance
@@ -267,6 +274,32 @@ async function* turnBody(
   let placement = settled.placement
   const openedPoint = settled.point
   let standing = standingFor(estimate, placement.module.id)
+
+  if (isEditorSnapshotRequest(body)) {
+    const moduleId = typeof body.moduleId === 'string' ? canonicalModuleId(body.moduleId) : ''
+    const exerciseId = typeof body.exerciseId === 'string' ? body.exerciseId : ''
+    const hash = typeof body.hash === 'string' ? body.hash : ''
+    const named = typeof body.studentId === 'string' ? body.studentId : null
+    const module = studyModule(course, moduleId)
+    const exercise = module?.exercises.find(item => item.id === exerciseId)
+    // The flag, ownership, the unlocked module and the hash shape are refused before the
+    // profile is read. Nothing about a refused snapshot is kept and no model is called.
+    const canRecord = options?.editorSnapshotsOn !== false
+      && (named === null || named === studentId)
+      && module !== undefined && standing.unlockedModuleIds.includes(module.id)
+      && exercise !== undefined
+      && /^[0-9a-f]{8}$/.test(hash)
+    if (canRecord && exercise && await editorObservationFor(options?.profile, studentId)) {
+      await recordDiagnosticActivity(options?.activity, {
+        studentId,
+        courseId: course.id,
+        type: 'editor_snapshot',
+        payload: { exerciseId: exercise.id, hash },
+      })
+    }
+    yield { type: 'state', state: await redraw(studentId, placement, standing, store, quizStore, null, options) }
+    return
+  }
 
   if (isOpenEvent(body)) {
     const existing = await store.messages(studentId, placement.module.id)
@@ -2553,6 +2586,30 @@ function isOpenEvent(input: unknown): input is { event: 'open' } {
     && input !== null
     && 'event' in input
     && input.event === 'open'
+}
+
+function isEditorSnapshotRequest(input: unknown): input is { event: 'editor_snapshot' } & Record<string, unknown> {
+  return typeof input === 'object'
+    && input !== null
+    && 'event' in input
+    && input.event === 'editor_snapshot'
+}
+
+async function editorObservationFor(profile: ProfileStore | undefined, studentId: string): Promise<boolean> {
+  if (!profile) return false
+  try {
+    return (await profile.read(studentId)).editorObservation === true
+  }
+  catch {
+    return false
+  }
+}
+
+// Editor snapshot ingestion is on unless the environment says off, so a rollback
+// is a configuration change rather than a deploy.
+export function editorSnapshotsEnabled(envValue: string | null | undefined): boolean {
+  const value = (envValue ?? '').trim().toLowerCase()
+  return value !== 'off' && value !== 'false' && value !== '0'
 }
 
 function isSelectModule(input: unknown): input is { event: 'select_module', moduleId: string } {

@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import type { FinishedRun, LearningPlanView, PracticeTestResult, QuizSelection, RunOutput, WorkingAreaView } from '#shared/turn'
+import type { EditorSnapshot } from '~/drafts/editor-snapshot'
 import LearningPlanPanel from './LearningPlanPanel.vue'
 import LoadingShapes from '../LoadingShapes.vue'
 import MaterialBlocks from './MaterialBlocks.vue'
@@ -22,6 +23,8 @@ const props = defineProps<{
   answering?: { questionId: string, choice: number } | null
   // The exercise being opened, if any.
   selectingExerciseId?: string
+  // The student's editor observation choice (ADR 0022).
+  editorObservation: boolean
   floating?: boolean
   expanded?: boolean
   // False while a phone shows another panel in its place.
@@ -31,6 +34,7 @@ const props = defineProps<{
 const emit = defineEmits<{
   selectExercise: [exerciseId: string]
   draft: [code: string]
+  snapshot: [snapshot: EditorSnapshot]
   run: [result: RunOutput | null]
   runFinished: [run: FinishedRun]
   pasted: [characters: number]
@@ -252,8 +256,10 @@ watch(() => props.mode, (mode) => {
               :selecting-exercise-id="selectingExerciseId"
               :select-error="selectError"
               :submitting="submitting"
+              :editor-observation="editorObservation"
               @select-exercise="emit('selectExercise', $event)"
               @draft="emit('draft', $event)"
+              @snapshot="emit('snapshot', $event)"
               @run="emit('run', $event)"
               @run-finished="emit('runFinished', $event)"
               @pasted="emit('pasted', $event)"
