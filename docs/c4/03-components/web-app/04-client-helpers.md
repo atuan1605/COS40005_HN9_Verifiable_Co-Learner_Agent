@@ -49,6 +49,8 @@ flowchart LR
     courseInsights["<b>lecturer/course-insights.ts</b><br/>Insights figures"]:::comp
     studentFilters["<b>lecturer/student-filters.ts</b><br/>Tab filters"]:::comp
     courseOverview["<b>lecturer/course-overview.ts</b><br/>Overview figures and pie shapes"]:::comp
+    secRun["<b>composables/useSecurityRun.ts</b><br/>Shared live run and streaming"]:::comp
+    secState["<b>security/run-state.ts</b><br/>reduceSecurityRun"]:::comp
   end
 
   index -->|"createDraftStore"| drafts
@@ -63,8 +65,11 @@ flowchart LR
   reviewParts -->|"timeText"| timeTextH
   reviewParts -->|"runStatusText, runSourceText,<br/>runFailed, tokensText"| runText
   runLogPage["<b>pages/admin/agents.vue</b>"]:::near
+  securityPage["<b>pages/admin/security.vue</b>"]:::near
   runLogPage -->|"timeText"| timeTextH
   runLogPage -->|"runStatusText, runSourceText,<br/>runFailed, tokensText"| runText
+  securityPage -->|"useSecurityRun (auto-import)"| secRun
+  secRun -->|"initialSecurityRunState,<br/>reduceSecurityRun"| secState
   activityTableC -->|"timeText"| timeTextH
   activityTableC -->|"activityPage, pageOfEvent"| paging
   overviewParts -->|"classSummary, progressGroups,<br/>ringSegment"| courseOverview
@@ -109,12 +114,14 @@ flowchart LR
 | `lecturer/course-insights.ts` | Pure derivation of the Insights figures from the lecturer response: the course path (who is working on each module, who has none open), the stops a student can stand at and the busiest, a page of 10 students and the page numbers to offer, the students furthest behind, the student count in words, and one module's common mistakes (`moduleMistakes`: its Mistake record counts by error kind, most common first, kinds with none left out, on the module with the most records until one is chosen). | None. |
 | `sign-in/intro.ts` | Decides whether the sign-in intro plays (once per device, never with reduced motion) and computes the starting transform; exports an inline head script. | `localStorage` key `colearner-sign-in-intro`. |
 | `activity/record.ts` | Posts one client report to `POST /api/student`: `signed_in`, `module_opened`, `mode_switched`, `layout_switched`, `code_run`, `run_finished`, `pasted`, `went_idle`, or `returned`. A failure does not undo the action. A finished run reports the exercise id, and separately its outcome and error name. A paste reports the character count. The workspace reports going quiet and coming back. | None. The server keeps the activity log, and no page lists it. |
+| `security/run-state.ts` | The live security run as one immutable state, folded by `reduceSecurityRun` from the `start`, `case` and `done` events plus the `tick`, `cancel` and `finish` actions; an event after done or cancel is ignored. Imported by `composables/useSecurityRun.ts` and `tests/security-run-state.test.ts`. | None. |
+| `composables/useSecurityRun.ts` | The app-level live security run: `useState('admin-security-run')`, the client-only fetch of `/api/admin/security-run`, its AbortController and 500 ms ticker, and the flat refs the page binds to. Starting while a run is active is a no-op. Leaving the page never aborts the run; a reload clears it. Auto-imported and used by `pages/admin/security.vue`. | Nuxt shared state `admin-security-run`; the controller and ticker live in module scope. |
 
 ## Verified imports
 
-- Imports from this repo: type-only, `mindmap/arrangement.ts` (`RoadmapModule` from `shared/turn`) and `lecturer/course-insights.ts` (`errorKinds` from `shared/error-kind` at runtime; `shared/campus`, `shared/lecturer`, `moduleStateOf` from `lecturer/course-overview.ts` and `currentModule` from `lecturer/student-filters.ts`, which also uses `progressGroupOf`, which imports `shared/lecturer` and `shared/turn`). The other files import nothing from this repo. `activity/record.ts` calls `$fetch`, which Nuxt provides.
-- Importers: `drafts/store` by `pages/index.vue`, `PracticePanel.vue`, `draft-store.test.ts`; `mindmap/arrangement` by `MindmapCanvas.vue`, `mindmap-arrangement.test.ts`; `workspace/layout` by `pages/index.vue`, `middleware/workspace-layout.ts`; `workspace/message-style` and `workspace/conversation-dates` by `ConversationPanel.vue` and `pages/review/conversation.vue`; `workspace/chat-markdown` by `ChatMarkdown.vue` and `ChatInline.vue` (type), `chat-markdown.test.ts`; `sign-in/intro` by `pages/sign-in.vue`, `sign-in-intro.test.ts`; `activity/record` by `pages/index.vue`, `pages/sign-in.vue` and `pages/sign-up.vue`; `staff/time-text` by `pages/review/[studentNumber].vue`, `pages/admin/agents.vue`, `ConversationList.vue`, `LearningPlanCard.vue`, `LatestActivityTable.vue` and `CoLearnerRunsTable.vue`; `staff/co-learner-run-text` by `CoLearnerRunsTable.vue`, `pages/admin/agents.vue`, `co-learner-run-text.test.ts`; `review/activity-pages` by `LatestActivityTable.vue`, `activity-pages.test.ts`; `lecturer/course-insights` by `CourseInsightsPanel.vue`, `CoursePath.vue`, `CommonMistakes.vue`, `PagePicker.vue`, `pages/lecturer.vue`, `course-insights.test.ts`.
-- Each file here has a unit test under `web/tests/` except `workspace/layout.ts`, `workspace/message-style.ts`, `staff/time-text.ts` and `activity/record.ts`. What the server stores for a report is covered by `student-handler.test.ts`.
+- Imports from this repo: type-only, `mindmap/arrangement.ts` (`RoadmapModule` from `shared/turn`), `security/run-state.ts` (`InjectionCaseEvent`, `InjectionRunEvent` and `InjectionRunProvider` from `shared/injection-suite`) and `lecturer/course-insights.ts` (`errorKinds` from `shared/error-kind` at runtime; `shared/campus`, `shared/lecturer`, `moduleStateOf` from `lecturer/course-overview.ts` and `currentModule` from `lecturer/student-filters.ts`, which also uses `progressGroupOf`, which imports `shared/lecturer` and `shared/turn`). `composables/useSecurityRun.ts` imports the reducer from `security/run-state` and `InjectionRunEvent` from `shared/injection-suite` (type). The other files import nothing from this repo. `activity/record.ts` calls `$fetch`, which Nuxt provides.
+- Importers: `drafts/store` by `pages/index.vue`, `PracticePanel.vue`, `draft-store.test.ts`; `mindmap/arrangement` by `MindmapCanvas.vue`, `mindmap-arrangement.test.ts`; `workspace/layout` by `pages/index.vue`, `middleware/workspace-layout.ts`; `workspace/message-style` and `workspace/conversation-dates` by `ConversationPanel.vue` and `pages/review/conversation.vue`; `workspace/chat-markdown` by `ChatMarkdown.vue` and `ChatInline.vue` (type), `chat-markdown.test.ts`; `sign-in/intro` by `pages/sign-in.vue`, `sign-in-intro.test.ts`; `activity/record` by `pages/index.vue`, `pages/sign-in.vue` and `pages/sign-up.vue`; `staff/time-text` by `pages/review/[studentNumber].vue`, `pages/admin/agents.vue`, `ConversationList.vue`, `LearningPlanCard.vue`, `LatestActivityTable.vue` and `CoLearnerRunsTable.vue`; `staff/co-learner-run-text` by `CoLearnerRunsTable.vue`, `pages/admin/agents.vue`, `co-learner-run-text.test.ts`; `review/activity-pages` by `LatestActivityTable.vue`, `activity-pages.test.ts`; `lecturer/course-insights` by `CourseInsightsPanel.vue`, `CoursePath.vue`, `CommonMistakes.vue`, `PagePicker.vue`, `pages/lecturer.vue`, `course-insights.test.ts`; `security/run-state` by `composables/useSecurityRun.ts` and `security-run-state.test.ts`. `composables/useSecurityRun` is auto-imported by Nuxt and used by `pages/admin/security.vue`.
+- Each file here has a unit test under `web/tests/` except `workspace/layout.ts`, `workspace/message-style.ts`, `staff/time-text.ts`, `activity/record.ts` and `composables/useSecurityRun.ts`. What the server stores for a report is covered by `student-handler.test.ts`.
 
 ## Notes
 
