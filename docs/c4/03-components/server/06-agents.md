@@ -106,6 +106,31 @@ The Planning brief moved with the Co-learner, and `TeacherContext.learning` now 
 
 Version 2 is the **Response package** (ADR 0023): the move, the reply and any reading suggestion, typed as `ResponsePackage` in `verify-shield` and ruled by its one entry point `ruleResponsePackage`; the type is pinned by `web/tests/response-package-contract.test-d.ts`. The Teacher's outputs are documented here, not changed by this shape: the proposal schema in `moves.ts` is the one shape every reply parses against; the role table says which of its moves the Teacher may propose, and the VerifyShield rules every proposal against it; an approved teaching move is one rendered message for the student; a reading suggestion is at most one passage id from those handed on the turn; and a plan is a proposal or revision of one to five steps, each with a kind, a ref, optionally a reason naming a Planning brief or research finding, and optionally a reading naming one research-finding passage. The Teacher's inputs are the nested `learning: LearningContext` plus its own current-turn evidence and course content, pinned by `web/tests/teacher-context-contract.test-d.ts`, which fails typecheck if a flat cross-event field or a raw history field returns.
 
+## Bounded adaptive research
+
+`researchOperation` accepts optional adaptive options, leaving its existing Standard search and rewrite behavior
+unchanged when absent. Only `research.ts` creates the server-bound authorized passage capability. The internal
+`adaptive-research.ts` workflow receives that read-only capability, public module content and an injected assessor;
+it imports passage types only and cannot reach a raw store, another course or private student history.
+
+The initial authorized Standard search is assessed for relevance, coverage and contradictions. A sufficient result
+stops as Standard research. Otherwise the assessor may request additional queries (independent ones run together)
+or public content of an allowed module. Only source ids actually shown/read may support the answer. Contradictory
+passages are removed, invented ids and unauthorized actions are refused, and only evidence accepted by a valid
+assessment is handed back. All requested action ids are validated before accepting support or stopping early.
+Accepted evidence keeps the text that was assessed, even if re-ingestion replaces the same stable passage id
+between rounds. Learning summaries are reduced to allowed module ids and bounded unresolved counts.
+
+Hard ceilings are three evidence rounds, four queries, eight read-tool calls, three assessments and a ten-second
+phase deadline; overrides can only reduce them. Counts are reserved before parallel work begins. Question/query,
+source excerpts and descriptor lists are bounded. Timeout or failure returns an explicit stop reason and a detached
+trace, so late non-cancellable local work cannot alter a returned result or start another action. The trace keeps
+actions, ids, coverage and counters, never private model reasoning. `adaptive-research.test.ts` drives the public
+research operation with a scripted assessor and the existing in-memory search.
+
+Issue #508 adds the operation only. Provider assessment, output-token limits, Teacher accounting and production
+rollout are connected in later children of Spec #506; no production route or existing Teacher prompt changes here.
+
 ## Verified imports
 
 The runtime import permissions are enforced by `web/tests/component-imports.test.ts` in the normal

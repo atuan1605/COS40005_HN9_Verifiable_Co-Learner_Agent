@@ -1,5 +1,5 @@
 // Runs a promise against a deadline, aborting it on timeout. Shared by the Co-learner's model call and
-// the turn's diagnostic activity write.
+// the turn's diagnostic activity write and the Teacher's adaptive research phase.
 export type BoundedResult<T> = { status: 'ok', value: T } | { status: 'timeout' } | { status: 'failed' }
 
 export async function callWithin<T>(milliseconds: number, run: (signal: AbortSignal) => Promise<T>): Promise<BoundedResult<T>> {

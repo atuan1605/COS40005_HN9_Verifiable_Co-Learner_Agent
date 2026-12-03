@@ -1,4 +1,5 @@
-import type { Passage, PassageSearch } from '../passage-search'
+import { createAuthorizedPassageSearch, type Passage, type PassageSearch } from '../passage-search'
+import { adaptiveResearch, type AdaptiveResearchOptions, type AdaptiveResearchTrace, type ResearchModuleContent } from './adaptive-research'
 import type { ReadingSuggestion, ResearchFindings } from '../../shared/turn'
 import { passageFindingId, passageFindingText, passageRecord } from '../../shared/turn'
 import type { Move } from './moves'
@@ -30,6 +31,8 @@ export interface ResearchRound {
 }
 
 export interface ResearchResult {
+  adaptive?: AdaptiveResearchTrace
+  moduleContents?: ResearchModuleContent[]
   classification: ResearchClassification
   rounds: ResearchRound[]
   // The passages above the threshold handed to the Teacher, best first.
@@ -110,7 +113,10 @@ export async function researchOperation(
   search: PassageSearch,
   config: ResearchConfig = defaultResearchConfig,
   rewrite?: QueryRewriter,
+  adaptive?: AdaptiveResearchOptions,
 ): Promise<ResearchResult> {
+  if (adaptive) return adaptiveResearch(question, scope.moduleName,
+    createAuthorizedPassageSearch(search, { courseId: scope.courseId, moduleIds: adaptive.moduleIds }), config, adaptive)
   const rounds: ResearchRound[] = []
   const tried = new Set<string>()
   const pending = [question.trim()]
