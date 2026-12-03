@@ -1732,6 +1732,7 @@ async function recordRetrieval(
     // Not a ruling: there was nothing to rule on.
     await decisions.append({
       ...turnFields('teacher', studentId, turnId, placement, standing, learningPattern, options),
+      ...(stateVersion ? { stateVersion } : {}),
       outcome: 'search_failed',
       proposedMove: retrievalProposal,
       verdict: null,

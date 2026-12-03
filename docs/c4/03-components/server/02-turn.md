@@ -111,5 +111,5 @@ Chat containing Python code or a proposed answer schedules `analyseMessage` afte
 - Render text is streamed straight from the model to the student. In this file there is no check of the rendered text, only of the proposed move. See the note in [server/03-verify-shield.md](03-verify-shield.md).
 - The route supplies the read-only Learning-state source store. Each new Teacher decision copies the
   `stateVersion` from the Learning context the Teacher saw, including introductory replies, plans, step-cap
-  decisions and research. It does not recompute the version after the Teacher or Co-learner writes records.
+  decisions and research (including `search_failed`). It does not recompute the version after the Teacher or Co-learner writes records.
 - If a model call fails, the student sees a fixed fallback message and the server logs the cause with `console.error`.

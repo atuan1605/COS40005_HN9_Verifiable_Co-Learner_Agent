@@ -213,7 +213,7 @@ describe('a passage search that fails', () => {
     const team = agents({ type: 'explain_concept', scope: 'getting_started' }, { passageId: 'anything' })
     const state = await handleTurn({ sessionStudentId: student, body: { event: 'message', text: 'Explain the zen banner again please' } },
       createMemoryConversationStore({ [student]: 'An' }), team,
-      { decisions, passageSearch: failingAfter(await corpus(), completed), retrieval, teacherRuns })
+      { decisions, passageSearch: failingAfter(await corpus(), completed), retrieval, teacherRuns, stateVersions: { async read() { return { decisions: [] } } } })
     const reply = state.conversation.at(-1)!
     expect(reply).toMatchObject({ author: 'teacher', text: 'Print shows a value.' })
     expect(reply.readingSuggestion).toBeUndefined()
@@ -226,6 +226,9 @@ describe('a passage search that fails', () => {
     expect(records[0]!.ruleChecks).toBeUndefined()
     expect(records[0]!.retrieval!.rounds).toHaveLength(completed)
     expect(records[0]!.retrieval).toMatchObject({ handed: [], suggestion: null })
+    const seen = team.exchanges.find(exchange => exchange.phase === 'propose')!.context.learning.stateVersion
+    expect(seen).toMatch(/^[0-9a-f]{64}$/)
+    expect(records[0]!.stateVersion).toBe(seen)
     expect(teacherRuns.runs).toMatchObject([{ phase: 'turn', outcome: 'ok' }])
   })
 
