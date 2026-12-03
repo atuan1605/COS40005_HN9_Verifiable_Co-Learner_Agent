@@ -3,7 +3,7 @@ import { createMemoryActivityLog } from '../server/activity-recorder'
 import { createFakeAgents } from './fake-agents'
 import { createMemoryConversationStore } from '../server/storage/conversation-store'
 import { createMemoryProfileStore } from '../server/storage/profile-store'
-import { editorSnapshotsEnabled, handleTurn, type TurnOptions } from '../server/turn/handle-turn'
+import { flagOnUnlessOff, handleTurn, type TurnOptions } from '../server/turn/handle-turn'
 
 const student = '6f1b0c1e-1111-4111-8111-111111111111'
 const otherStudent = '6f1b0c1e-2222-4222-8222-222222222222'
@@ -105,10 +105,10 @@ describe('an editor snapshot on the turn route', () => {
 
 describe('the editor snapshot server flag', () => {
   it('is on unless the environment says off', () => {
-    expect(editorSnapshotsEnabled(undefined)).toBe(true)
-    expect(editorSnapshotsEnabled('on')).toBe(true)
-    expect(editorSnapshotsEnabled('off')).toBe(false)
-    expect(editorSnapshotsEnabled('false')).toBe(false)
-    expect(editorSnapshotsEnabled('0')).toBe(false)
+    expect(flagOnUnlessOff(undefined)).toBe(true)
+    expect(flagOnUnlessOff('on')).toBe(true)
+    expect(flagOnUnlessOff('off')).toBe(false)
+    expect(flagOnUnlessOff('false')).toBe(false)
+    expect(flagOnUnlessOff('0')).toBe(false)
   })
 })

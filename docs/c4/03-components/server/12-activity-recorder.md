@@ -56,7 +56,7 @@ flowchart LR
 | `message_sent` | Turn, on a student message | Module, and whether the message quoted something. Never the text, the draft or a run |
 | `note_created`, `note_changed`, `note_linked`, `note_unlinked`, `note_deleted` | Student handler | Ids only, never the note text |
 | `mindmap_moved` | Student handler | The kind and id, `{ imported: true }` for a one-time import, or `{ reset: true }` when clearing saved positions |
-| `profile_changed` | Student handler | Whether the name, the picture or editor observation changed, and the new editor observation setting; never the picture |
+| `profile_changed` | Student handler | Whether the name, the picture, editor observation or Teacher check-ins changed, and the new setting; never the picture |
 | `editor_snapshot` | Turn handler, from the workspace while editor observation is on | `{ exerciseId, hash }`: the exercise and an eight character code hash, never the code. One hash is recorded once per student, course and exercise. A refused snapshot writes nothing. |
 | `approach_written` | Turn handler | `{ moduleId, exerciseId }`: the student's message while the agreed plan's approach step was current. Never the words |
 | `plan_agreed` | Turn handler | `{ moduleId }`: the student pressed Start |

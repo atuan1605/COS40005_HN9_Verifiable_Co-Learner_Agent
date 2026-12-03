@@ -134,6 +134,9 @@ export interface TurnOptions {
   // Whether the server accepts Editor snapshots at all. Absent means on; the
   // route turns it off from configuration for a rollback without a deploy.
   editorSnapshotsOn?: boolean
+  // Whether students' Teacher check-ins switch is honoured. Absent means on; off restores
+  // the plan-only check-in for every student, for a rollback without a deploy (Spec 06).
+  teacherCheckInsOn?: boolean
   // One proposing turn per student per calendar day. Absent in tests that are not about the limit,
   // which then does not apply. The day is the Hanoi calendar day of `now`.
   dailyTurns?: DailyTurnAllowance
@@ -614,8 +617,8 @@ async function* turnBody(
 
   if (isIdle(body)) {
     // The browser reports three quiet minutes in Practice mode. The Teacher checks in
-    // once per quiet period, and only on a plan there is.
-    if (agents && await quietPeriodOpen(studentId, options) && await planStateFor(studentId, placement, quizStore, options)) {
+    // once per quiet period, only on a plan there is, and only if the student allows it.
+    if (agents && await teacherCheckInsFor(options, studentId) && await quietPeriodOpen(studentId, options) && await planStateFor(studentId, placement, quizStore, options)) {
       await options?.activity?.record({
         studentId,
         courseId: options?.courseId ?? defaultCourseId,
@@ -2781,6 +2784,19 @@ function isEditorSnapshotRequest(input: unknown): input is { event: 'editor_snap
     && input.event === 'editor_snapshot'
 }
 
+// A student who switched Teacher check-ins off is never spoken to unasked, unless the
+// server flag is off. Without a profile store the default (on) holds; an unreadable profile
+// counts as off, so a failed read never overrides a student's "off".
+async function teacherCheckInsFor(options: TurnOptions | undefined, studentId: string): Promise<boolean> {
+  if (options?.teacherCheckInsOn === false || !options?.profile) return true
+  try {
+    return (await options.profile.read(studentId)).teacherCheckIns !== false
+  }
+  catch {
+    return false
+  }
+}
+
 async function editorObservationFor(profile: ProfileStore | undefined, studentId: string): Promise<boolean> {
   if (!profile) return false
   try {
@@ -2793,7 +2809,8 @@ async function editorObservationFor(profile: ProfileStore | undefined, studentId
 
 // Editor snapshot ingestion is on unless the environment says off, so a rollback
 // is a configuration change rather than a deploy.
-export function editorSnapshotsEnabled(envValue: string | null | undefined): boolean {
+// A runtime flag that is on unless set to off, false or 0.
+export function flagOnUnlessOff(envValue: string | null | undefined): boolean {
   const value = (envValue ?? '').trim().toLowerCase()
   return value !== 'off' && value !== 'false' && value !== '0'
 }

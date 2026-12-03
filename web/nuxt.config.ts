@@ -17,6 +17,8 @@ export default defineNuxtConfig({
     verifyShield: 'on',
     // on unless set to off, false, or 0. Turns Editor snapshot ingestion off for a rollback (ADR 0022).
     editorSnapshots: 'on',
+    // on unless set to off, false, or 0. Off ignores students' Teacher check-ins switch (Spec 06).
+    teacherCheckIns: 'on',
     agenticResearch: 'off',
     // Blank runs the local image. The deployed server names the Lambda function in Sydney.
     sandboxFunction: '',
