@@ -2,7 +2,7 @@
 
 ### Issue tracker
 
-Issues and specs live in GitHub Issues on `Bill2926/COS40005_HN9_Verifiable_Co-Learner_Agent`, managed with the `gh` CLI. See `docs/agents/issue-tracker.md`.
+Issues and specs live in GitHub Issues on `atuan1605/COS40005_HN9_Verifiable_Co-Learner_Agent` (moved from `Bill2926/…`, which still redirects there), managed with the `gh` CLI. See `docs/agents/issue-tracker.md`.
 
 ### Triage labels
 

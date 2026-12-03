@@ -34,6 +34,30 @@ watch(loaded, (value) => {
 
 useHead({ title: 'Profile' })
 
+// Save stays off until there is a different, non-empty name to send.
+const nameChanged = computed(() => {
+  const next = displayName.value.trim()
+  return next.length > 0 && next !== profile.value?.displayName
+})
+
+// A new edit makes the last "Saved." stale.
+watch(displayName, () => {
+  if (messageFor.value === 'name') saved.value = ''
+})
+
+const endSession = useSignOut()
+const signingOut = ref(false)
+
+async function signOut() {
+  signingOut.value = true
+  try {
+    await endSession()
+  }
+  finally {
+    signingOut.value = false
+  }
+}
+
 async function saveName() {
   busy.value = true
   messageFor.value = 'name'
@@ -143,133 +167,162 @@ async function sendPicture(file: File) {
 </script>
 <template>
   <div class="flex min-h-dvh flex-col bg-muted">
-    <main class="phone-safe mx-auto flex w-full max-w-3xl flex-1 flex-col gap-6 md:px-8 md:py-10">
-      <div>
-        <UButton
-          to="/"
-          icon="i-lucide-arrow-left"
-          class="min-h-11 rounded-sm border border-ink-300 bg-paper px-4 py-2.5 text-sm font-medium text-ink-900 shadow-xs hover:bg-ink-50 active:bg-ink-100 md:min-h-0"
-        >
-          Back to Study
-        </UButton>
-      </div>
+    <main class="phone-safe mx-auto flex w-full max-w-2xl flex-1 flex-col gap-8 md:px-8 md:py-10">
+      <NuxtLink
+        to="/"
+        class="-ml-2 inline-flex min-h-11 w-fit items-center gap-1 rounded-md px-2 text-sm font-medium text-ink-600 hover:bg-ink-100 hover:text-ink-900 md:min-h-8"
+      >
+        <UIcon name="i-lucide-arrow-left" class="size-4" aria-hidden="true" />
+        Back to Study
+      </NuxtLink>
       <p v-if="loadError && !profile" role="alert" class="text-sm text-default">
         Your profile could not be opened right now.
       </p>
       <PageLoading v-else-if="!profile" label="Opening your profile" />
       <template v-else>
-        <div class="page-enter flex flex-col gap-1">
-          <h1 class="text-2xl font-semibold tracking-tight text-highlighted">
-            Profile
-          </h1>
-          <p class="max-w-prose text-sm text-muted">
-            Your name and picture show in the workspace navbar.
-          </p>
-        </div>
-
-        <section
-          aria-labelledby="profile-picture-heading"
-          class="page-enter flex flex-col gap-5 rounded-xl border border-default bg-default p-4 shadow-xs sm:flex-row sm:items-center md:p-6"
-        >
-          <div class="relative size-24 shrink-0">
+        <!-- Who you are, and the picture that shows in the navbar. -->
+        <section aria-labelledby="profile-heading" class="page-enter flex flex-col items-center gap-4 text-center sm:flex-row sm:gap-6 sm:text-left">
+          <!-- The picture itself is a second way to the same file input. -->
+          <label
+            for="profile-picture-input"
+            class="group relative size-24 shrink-0 cursor-pointer rounded-full focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-brand-600"
+            :class="busy ? 'pointer-events-none' : ''"
+          >
+            <span class="sr-only">Change picture</span>
             <img
               :src="profile.pictureUrl ?? '/portraits/student.png'"
               alt=""
-              class="size-24 rounded-lg border border-ink-200 object-cover transition-opacity"
+              class="size-24 rounded-full object-cover shadow-sm ring-4 ring-paper transition-opacity"
               :class="uploading ? 'opacity-50' : ''"
               data-profile-picture
             >
-            <div
+            <span
               v-if="uploading"
-              class="absolute inset-0 grid place-items-center rounded-lg text-ink-700"
+              class="absolute inset-0 grid place-items-center rounded-full text-ink-700"
               data-picture-uploading
             >
               <BusySpinner class="size-6" />
-            </div>
-          </div>
-          <div class="flex min-w-0 flex-1 flex-col gap-3">
-            <div class="flex min-w-0 flex-col gap-0.5">
-              <h2 id="profile-picture-heading" class="truncate text-lg font-semibold tracking-tight text-highlighted">
+            </span>
+            <span
+              v-else
+              class="absolute inset-0 grid place-items-center rounded-full bg-ink-900/50 text-paper opacity-0 transition-opacity group-hover:opacity-100"
+              aria-hidden="true"
+            >
+              <UIcon name="i-lucide-camera" class="size-6" />
+            </span>
+          </label>
+          <div class="flex w-full min-w-0 flex-1 flex-col items-center gap-3 sm:items-start">
+            <div class="flex w-full min-w-0 flex-col gap-1">
+              <h1 id="profile-heading" class="truncate text-2xl font-semibold tracking-tight text-ink-900">
                 {{ profile.displayName }}
-              </h2>
-              <p class="truncate text-sm text-muted">{{ profile.email }}</p>
+              </h1>
+              <p class="truncate text-sm text-ink-500">{{ profile.email }}</p>
             </div>
-            <div class="flex flex-wrap items-center gap-x-4 gap-y-2">
+            <div class="flex flex-col items-center gap-2 sm:flex-row sm:flex-wrap sm:gap-x-4">
               <!-- The browser's own file button is drawn in the browser's language, so the
                    input is hidden and this label is the visible English button. -->
               <label
-                class="inline-flex min-h-11 w-fit cursor-pointer items-center gap-2 rounded-sm border border-ink-300 bg-paper px-4 text-sm font-medium text-ink-900 shadow-xs transition-colors focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-brand-600 active:translate-y-px md:min-h-9"
+                class="inline-flex min-h-11 w-fit cursor-pointer items-center gap-2 rounded-md border border-ink-300 bg-paper px-3 text-sm font-medium text-ink-900 shadow-xs transition-colors focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-brand-600 active:translate-y-px md:min-h-9"
                 :class="busy ? 'pointer-events-none opacity-60' : 'hover:bg-ink-50'"
               >
                 <BusySpinner v-if="uploading" />
-                <UIcon v-else name="i-lucide-image-up" class="size-4 text-ink-500" />
-                {{ uploading ? 'Uploading…' : 'Upload picture' }}
-                <input ref="pictureInput" type="file" accept="image/jpeg,image/png,image/webp" class="sr-only" :disabled="busy" @change="onPicture">
+                <UIcon v-else name="i-lucide-image-up" class="size-4 text-ink-500" aria-hidden="true" />
+                {{ uploading ? 'Uploading…' : 'Change picture' }}
+                <input id="profile-picture-input" ref="pictureInput" type="file" accept="image/jpeg,image/png,image/webp" class="sr-only" :disabled="busy" @change="onPicture">
               </label>
-              <p class="text-xs leading-4 text-muted">
-                JPEG, PNG or WebP, 2 MB or smaller. Cropped to a square.
+              <p class="text-xs text-ink-500">
+                JPEG, PNG or WebP, up to 2 MB. Cropped to a square.
               </p>
             </div>
             <p v-if="uploading" role="status" class="sr-only">Uploading your picture</p>
-            <p v-if="messageFor === 'picture' && saved" role="status" class="text-sm text-emerald-700">{{ saved }}</p>
+            <p v-if="messageFor === 'picture' && saved" role="status" class="flex items-center gap-1 text-sm text-emerald-700">
+              <UIcon name="i-lucide-check" class="size-4" aria-hidden="true" />{{ saved }}
+            </p>
             <p v-if="messageFor === 'picture' && errorMessage" role="alert" class="text-sm text-rose-700">{{ errorMessage }}</p>
           </div>
         </section>
 
-        <div class="page-enter grid divide-y divide-default overflow-hidden rounded-xl border border-default bg-default shadow-xs md:grid-cols-2 md:divide-x md:divide-y-0">
-          <form class="flex flex-col gap-4 p-4 md:p-6" @submit.prevent="saveName">
-            <h2 class="text-lg font-semibold tracking-tight text-highlighted">
-              Display name
-            </h2>
-            <label class="flex flex-col gap-1.5 text-xs font-medium leading-4 text-default">
-              <span>Name</span>
-              <input
-                v-model="displayName"
-                name="displayName"
-                required
-                autocomplete="name"
-                class="min-h-11 rounded-sm border border-ink-300 bg-paper px-3 text-sm font-normal text-ink-900 hover:border-ink-400 md:min-h-9"
-              >
-            </label>
-            <div class="flex flex-wrap items-center gap-3">
-              <button
-                type="submit"
-                class="inline-flex min-h-11 items-center gap-2 rounded-sm bg-accent px-4 text-sm font-medium text-on-accent shadow-xs hover:bg-accent-hover disabled:opacity-60 md:min-h-9"
-                :disabled="busy"
-              >
-                <BusySpinner v-if="busy && !uploading" />
-                Save name
-              </button>
-              <p v-if="messageFor === 'name' && saved" role="status" class="text-sm text-emerald-700">{{ saved }}</p>
+        <div class="page-enter flex flex-col divide-y divide-ink-200 overflow-hidden rounded-xl border border-ink-200 bg-paper shadow-xs">
+          <form class="grid gap-4 p-4 md:grid-cols-[12rem_1fr] md:gap-8 md:p-6" @submit.prevent="saveName">
+            <div class="flex flex-col gap-1">
+              <h2 class="text-base font-semibold text-ink-900">
+                <label for="profile-display-name">Display name</label>
+              </h2>
+              <p class="text-xs leading-4 text-ink-500">Shown in the workspace navbar.</p>
             </div>
-            <p v-if="messageFor === 'name' && errorMessage" role="alert" class="text-sm text-rose-700">{{ errorMessage }}</p>
+            <div class="flex min-w-0 flex-col gap-2">
+              <div class="flex flex-col gap-2 sm:flex-row">
+                <input
+                  id="profile-display-name"
+                  v-model="displayName"
+                  name="displayName"
+                  required
+                  autocomplete="name"
+                  class="min-h-11 min-w-0 flex-1 rounded-md border border-ink-300 bg-paper px-3 text-sm text-ink-900 hover:border-ink-400 focus:outline-2 focus:outline-offset-0 focus:outline-brand-500 md:min-h-9"
+                >
+                <button
+                  type="submit"
+                  class="inline-flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-md bg-accent px-4 text-sm font-medium text-on-accent shadow-xs hover:bg-accent-hover disabled:cursor-not-allowed disabled:opacity-50 md:min-h-9"
+                  :disabled="busy || !nameChanged"
+                >
+                  <BusySpinner v-if="busy && !uploading" />
+                  Save
+                </button>
+              </div>
+              <p v-if="messageFor === 'name' && saved" role="status" class="flex items-center gap-1 text-sm text-emerald-700">
+                <UIcon name="i-lucide-check" class="size-4" aria-hidden="true" />{{ saved }}
+              </p>
+              <p v-if="messageFor === 'name' && errorMessage" role="alert" class="text-sm text-rose-700">{{ errorMessage }}</p>
+            </div>
           </form>
 
-          <section aria-labelledby="profile-account-heading" class="flex flex-col gap-4 p-4 md:p-6">
+          <section aria-labelledby="profile-account-heading" class="grid gap-4 p-4 md:grid-cols-[12rem_1fr] md:gap-8 md:p-6">
             <div class="flex flex-col gap-1">
-              <h2 id="profile-account-heading" class="text-lg font-semibold tracking-tight text-highlighted">
+              <h2 id="profile-account-heading" class="text-base font-semibold text-ink-900">
                 Account
               </h2>
-              <p class="text-xs leading-4 text-muted">
-                These come from your sign-up and cannot be changed here.
+              <p class="text-xs leading-4 text-ink-500">
+                Set at sign-up. These can't be changed here.
               </p>
             </div>
-            <dl class="flex flex-col divide-y divide-default text-sm">
-              <div class="flex items-baseline justify-between gap-4 py-2.5 first:pt-0">
-                <dt class="text-muted">Email</dt>
-                <dd class="min-w-0 truncate text-ink-900">{{ profile.email }}</dd>
+            <dl class="flex min-w-0 flex-col gap-4 text-sm">
+              <div class="flex min-w-0 flex-col gap-1">
+                <dt class="text-xs font-medium text-ink-500">Email</dt>
+                <dd class="truncate text-ink-900">{{ profile.email }}</dd>
               </div>
-              <div class="flex items-baseline justify-between gap-4 py-2.5">
-                <dt class="text-muted">Student number</dt>
+              <div class="flex flex-col gap-1">
+                <dt class="text-xs font-medium text-ink-500">Student number</dt>
                 <dd class="font-mono text-ink-900">{{ profile.studentNumber }}</dd>
               </div>
-              <div class="flex items-baseline justify-between gap-4 py-2.5 last:pb-0">
-                <dt class="text-muted">Campus</dt>
-                <dd class="text-ink-900" data-profile-campus>{{ profile.campus ?? 'Not chosen yet' }}</dd>
+              <div class="flex flex-col gap-1">
+                <dt class="text-xs font-medium text-ink-500">Campus</dt>
+                <dd :class="profile.campus ? 'text-ink-900' : 'text-ink-500 italic'" data-profile-campus>{{ profile.campus ?? 'Not chosen yet' }}</dd>
               </div>
             </dl>
           </section>
         </div>
+
+        <section aria-labelledby="profile-sign-out-heading" class="page-enter flex flex-col gap-4 rounded-xl border border-ink-200 bg-paper p-4 shadow-xs sm:flex-row sm:items-center sm:justify-between md:p-6">
+          <div class="flex flex-col gap-1">
+            <h2 id="profile-sign-out-heading" class="text-base font-semibold text-ink-900">
+              Sign out
+            </h2>
+            <p class="text-xs leading-4 text-ink-500">
+              End your session on this device. Your progress stays saved.
+            </p>
+          </div>
+          <button
+            type="button"
+            class="inline-flex min-h-11 w-fit shrink-0 items-center gap-2 rounded-md border border-ink-300 bg-paper px-4 text-sm font-medium text-ink-900 shadow-xs hover:bg-ink-50 active:translate-y-px disabled:opacity-60 md:min-h-9"
+            :disabled="signingOut"
+            data-profile-sign-out
+            @click="signOut"
+          >
+            <BusySpinner v-if="signingOut" />
+            <UIcon v-else name="i-lucide-log-out" class="size-4 text-ink-500" aria-hidden="true" />
+            Sign out
+          </button>
+        </section>
       </template>
     </main>
   </div>

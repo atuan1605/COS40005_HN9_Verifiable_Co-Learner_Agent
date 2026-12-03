@@ -2,7 +2,7 @@
 import PageLoading from '~/components/PageLoading.vue'
 import type { StaffConversation } from '#shared/staff-review'
 import ChatMarkdown from '~/components/workspace/ChatMarkdown.vue'
-import { bubbleClass, eventClass, nameClass, portraitClass, portraitSrc } from '~/workspace/message-style'
+import { bubbleClass, eventClass, metaClass, nameClass, portraitClass, portraitSrc } from '~/workspace/message-style'
 import { dateMessages } from '~/workspace/conversation-dates'
 
 // The path is set here, not by the file name: a `[studentNumber]/` folder beside
@@ -71,7 +71,7 @@ const rows = computed(() => {
           <template v-for="row in rows" :key="row.id">
             <li v-if="row.day" class="flex w-full items-center gap-3" data-day-separator>
               <span class="h-px flex-1 bg-ink-200" aria-hidden="true" />
-              <span class="text-[11px] leading-4 font-medium text-ink-500">{{ row.day }}</span>
+              <span class="text-xs font-medium text-ink-500">{{ row.day }}</span>
               <span class="h-px flex-1 bg-ink-200" aria-hidden="true" />
             </li>
             <li
@@ -85,15 +85,15 @@ const rows = computed(() => {
                   · <time :datetime="row.sentAt">{{ row.time }}</time></template>
               </p>
               <div v-else class="flex max-w-[96%] items-start gap-3" :class="row.author === 'student' ? 'flex-row-reverse' : 'flex-row'">
-                <span class="mt-0.5 size-11 shrink-0 overflow-hidden rounded-[4px] border" :class="portraitClass[row.author]" aria-hidden="true">
+                <span class="mt-0.5 size-10 shrink-0 overflow-hidden rounded border" :class="portraitClass[row.author]" aria-hidden="true">
                   <img :src="portraitSrc[row.author]" alt="" class="size-full object-cover [image-rendering:pixelated]">
                 </span>
-                <article class="w-fit max-w-full min-w-0 text-[13px] leading-5 break-words" :class="bubbleClass[row.author]">
-                  <p class="mb-0.5 flex items-baseline gap-1.5">
-                    <span class="text-[12px] leading-4 font-semibold" :class="nameClass[row.author]">
+                <article class="w-fit max-w-full min-w-0 text-sm/6 break-words" :class="bubbleClass[row.author]">
+                  <p class="mb-1 flex items-baseline gap-2">
+                    <span class="text-xs font-semibold" :class="nameClass[row.author]">
                       {{ row.author === 'student' ? data.student.displayName : 'Teacher' }}
                     </span>
-                    <time v-if="row.sentAt" :datetime="row.sentAt" class="ml-auto pl-2 font-mono text-[10px] leading-4 opacity-60">{{ row.time }}</time>
+                    <time v-if="row.sentAt" :datetime="row.sentAt" class="ml-auto pl-2 text-xs tabular-nums" :class="metaClass[row.author]">{{ row.time }}</time>
                   </p>
                   <p v-if="row.author === 'student'" class="whitespace-pre-wrap">
                     {{ row.text }}

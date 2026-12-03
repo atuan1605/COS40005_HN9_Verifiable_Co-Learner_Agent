@@ -63,7 +63,7 @@ function choose(next: 'learn' | 'practice') {
 // The white thumb behind the selected mode is one element that slides between
 // the two equal-width cells, so the buttons only change their text colour.
 function modeClass(selected: boolean): string {
-  const shape = 'relative rounded-[4px] px-[14px] py-1.5 text-xs leading-4 font-medium transition-colors duration-200 max-md:inline-flex max-md:min-h-11 max-md:min-w-11 max-md:items-center max-md:justify-center'
+  const shape = 'relative rounded px-4 py-1.5 text-sm/5 font-medium transition-colors duration-200 max-md:inline-flex max-md:min-h-11 max-md:min-w-11 max-md:items-center max-md:justify-center'
   return selected
     ? `${shape} text-ink-900`
     : `${shape} text-ink-500 hover:text-ink-700`
@@ -121,20 +121,23 @@ watch(() => props.mode, (mode) => {
             class="hidden rounded-[4px] bg-ink-100 px-1.5 py-0.5 font-sans text-[10px] leading-[15px] font-medium tracking-[0.25px] text-ink-600 lg:inline"
           >ACTIVE</span>
         </p>
-        <h1 class="text-[18px] leading-6 font-semibold tracking-[-0.4px] text-balance text-ink-900">
-          {{ pendingName || area.moduleName }}
+        <h1
+          class="text-lg font-semibold tracking-tight text-ink-900"
+          :title="pendingName || area.moduleName"
+        >
+          <span class="block" :class="floating ? '' : 'md:truncate'">{{ pendingName || area.moduleName }}</span>
         </h1>
       </div>
       <div class="flex shrink-0 items-center gap-2">
         <div
           v-if="!floating"
-          class="relative grid grid-cols-2 rounded-[6px] border border-ink-200/80 bg-ink-100 p-[5px]"
+          class="relative grid grid-cols-2 rounded-md bg-ink-100 p-1"
           role="group"
           aria-label="Working area mode"
         >
           <span
             aria-hidden="true"
-            class="pointer-events-none absolute inset-y-[5px] left-[5px] w-[calc(50%-5px)] rounded-[4px] bg-paper shadow-[0px_1px_1px_rgba(0,0,0,0.05)] transition-transform duration-200 ease-out"
+            class="pointer-events-none absolute inset-y-1 left-1 w-[calc(50%-0.25rem)] rounded bg-paper shadow-[0_1px_2px_rgba(15,23,42,0.08),0_0_0_1px_rgba(15,23,42,0.04)] transition-transform duration-200 ease-out"
             :class="shownMode === 'practice' ? 'translate-x-full' : 'translate-x-0'"
           />
           <button

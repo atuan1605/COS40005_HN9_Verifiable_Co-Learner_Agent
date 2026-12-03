@@ -2,8 +2,8 @@
 // staff conversation page, so staff read a conversation as the student saw it.
 
 export const bubbleClass = {
-  student: 'rounded-tl-2xl rounded-tr-[2px] rounded-br-2xl rounded-bl-2xl bg-self px-[14px] py-[10px] text-on-self shadow-[0px_1px_1px_rgba(0,0,0,0.05)]',
-  teacher: 'rounded-tl-[2px] rounded-tr-2xl rounded-br-2xl rounded-bl-2xl border border-brand-200/80 bg-brand-50 px-[15px] py-[11px] text-brand-950',
+  student: 'rounded-2xl rounded-tr-sm bg-self px-4 py-3 text-on-self',
+  teacher: 'rounded-2xl rounded-tl-sm border border-ink-200 bg-paper px-4 py-3 text-ink-900 shadow-xs',
 } as const
 
 export const portraitSrc = {
@@ -18,8 +18,14 @@ export const portraitClass = {
 
 export const nameClass = {
   student: 'text-on-self',
-  teacher: 'text-brand-900',
+  teacher: 'text-ink-900',
+} as const
+
+// The role and time beside the name: quiet, but still readable on each bubble.
+export const metaClass = {
+  student: 'text-on-self/75',
+  teacher: 'text-ink-500',
 } as const
 
 // A system message: a centred pill, not a bubble.
-export const eventClass = 'rounded-full bg-ink-100 px-2.5 py-0.5 text-center font-mono text-[10px] leading-[15px] text-ink-500'
+export const eventClass = 'rounded-full bg-ink-100 px-3 py-1 text-center text-xs text-ink-600'
