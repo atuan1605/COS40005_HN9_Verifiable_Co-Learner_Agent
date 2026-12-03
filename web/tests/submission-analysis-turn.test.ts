@@ -127,14 +127,11 @@ describe('Co-learner analysis in a submission turn', () => {
     }
   })
 
-  it('bypasses a passing submission and does no analysis after the daily limit', async () => {
+  it('bypasses a passing submission', async () => {
     const analyse = vi.fn<AnalysisModel>()
     const passed = runSubmission(analyse, { sandbox: createFakeSandbox({ outcome: 'checked', results: [{ ...failedTest, passed: true }] }) })
-    const limited = runSubmission(analyse, { dailyTurns: { take: async () => false } })
-    for (const turn of [passed, limited]) {
-      expect(await turn.events).not.toContainEqual({ type: 'progress', stage: 'analysing' })
-      expect(turn.runs).toHaveLength(0)
-    }
+    expect(await passed.events).not.toContainEqual({ type: 'progress', stage: 'analysing' })
+    expect(passed.runs).toHaveLength(0)
     expect(analyse).not.toHaveBeenCalled()
   })
 

@@ -112,6 +112,9 @@ async function run(
     tokens, outcome, verdict: verdict?.decision ?? null, analysis: verdict?.analysis ?? null,
     rawOutput: model.status === 'ok' ? rawOutputOf(model.value) : null,
   }
+  const write = await callWithin(storageTimeoutMs, signal => deps.analysisRuns.record(record, signal))
+  // The evidence already has a run. Keep this verdict for the caller and write no second decision.
+  if (write.status === 'ok' && write.value === 'duplicate') return verdict?.analysis ?? null
   if (verdict && request.recordDecision) {
     try {
       await request.recordDecision(verdict)
@@ -120,7 +123,6 @@ async function run(
       console.error('Could not store the Co-learner decision.')
     }
   }
-  const write = await callWithin(storageTimeoutMs, signal => deps.analysisRuns.record(record, signal))
   if (write.status !== 'ok') {
     console.error('Could not store the Co-learner run.')
     return null

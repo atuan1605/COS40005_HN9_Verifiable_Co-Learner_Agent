@@ -5,7 +5,7 @@ import { agentsAndCoLearnerForTurn, type Agents } from '../agents'
 import { defaultCourseId } from '../course'
 import { createSupabaseCourseStore } from '../storage/supabase-course-store'
 import { createSupabaseConversationStore } from '../storage/supabase-conversation-store'
-import { createSupabaseDailyTurnAllowance } from '../storage/supabase-daily-turn-allowance'
+import { createSupabaseCoLearnerAllowance, createSupabaseDailyTurnAllowance } from '../storage/supabase-daily-turn-allowance'
 import { createSupabaseDecisionLogStore } from '../storage/supabase-decision-log'
 import { createSupabaseLearningPlanStore } from '../storage/supabase-learning-plan-store'
 import { createSupabaseStudySuggestionStore } from '../storage/supabase-study-suggestion-store'
@@ -51,8 +51,9 @@ export default defineEventHandler(async (event) => {
   const options: TurnOptions = {
     verifyShieldOn: true,
     decisions: createSupabaseDecisionLogStore(studentData),
-    // The 60 proposing turns are the student's for the Hanoi day, in every course.
+    // The 60 proposing turns, and the Co-learner's own calls, are the student's for the Hanoi day, in every course.
     dailyTurns: createSupabaseDailyTurnAllowance(connection),
+    coLearnerAllowance: createSupabaseCoLearnerAllowance(connection),
     evidence: createSupabaseEvidenceStore(studentData),
     quizAnswers: createSupabaseQuizAnswerStore(studentData),
     unlocks: createSupabaseUnlockStore(studentData),
