@@ -28,6 +28,10 @@ Reuse existing BKT, mastery, learning pattern, weak spot and evidence services. 
 
 This is an example data contract, not the existing database schema. The actual fields, provenance model, versioning, and read/write boundaries must be agreed during design review.
 
+## Cross-spec note from Spec 02
+
+Spec 02 (Teacher Standard RAG) bumps the Learning context contract version from 1 to 2. Its only change is that the Planning brief no longer holds passage findings; those become Teacher-side research findings. It changes no other Learning context field and takes on no responsibility of this spec. Whichever of the two specs lands second takes the next version number (see `00-index.md`).
+
 ## Out of scope
 
 No editor snapshot ingestion, proactive delivery or AWS migration yet. Keep existing valid evidence and audit semantics.

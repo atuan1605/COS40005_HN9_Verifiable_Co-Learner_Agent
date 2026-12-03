@@ -26,6 +26,10 @@ Spec 01 establishes shared contracts; Spec 03 should be stable before proactive 
 
 Run `/grill-with-doc` using one brief and this index; after approval use `/to-spec` for that brief only, then `/to-ticket`. Implement approved tickets separately with `/implement` or `/implement-with-superpower`. Do not reopen decisions from prior approved specs unless a real conflict appears; record cross-spec dependencies and changes explicitly.
 
+## Cross-spec coordination
+
+- **Learning context contract version.** `learningContextVersion` is 1 on `main` (Spec 01, #420). Spec 02 bumps it to **2**, because the Planning brief inside it stops carrying passages, which move to the Teacher's research findings. No other Learning context field changes. A spec that also changes the Learning context (Spec 04 in particular) takes the next free number when it lands. If it lands before Spec 02, Spec 02 takes the number after it. Neither spec changes the other's fields.
+
 ## Common boundaries
 
 - Keep provisional drafts/browser Run separate from verified evidence and mastery; no raw keystrokes; privacy controls before collection.

@@ -73,6 +73,10 @@ _Avoid_: materials, reference, reading, attachment
 One short piece of a supplementary document, with the document's title and the section and page it comes from. It is the only thing retrieval returns.
 _Avoid_: chunk, snippet, excerpt
 
+**Research**:
+The Teacher's finding out what the course's supplementary documents say about a student's question. For each question fixed rules choose **direct** (the Teacher answers from the module alone and nothing is searched) or **standard** (one search of the course's documents, with the question rewritten when nothing matches). Only a question about the student's current module is researched; a locked-module or out-of-course question is redirected first. Research writes no evidence and changes no mastery. Each standard research is a decision of the Teacher's in the Decision log; a search that fails is recorded as a failed search, not as a retrieval, and hands the Teacher nothing, so it answers directly. Until the Standard RAG migration the search and its rewrites still run on the Co-learner's side and are logged as the Co-learner's (ADR 0020).
+_Avoid_: RAG (to students), lookup, Co-learner retrieval
+
 **Reading suggestion**:
 The Teacher's pointer to a passage it answered from, such as "read §3.2 of *Think Python*, p. 41". It names a passage retrieved for that turn, with retrieval remaining on the Co-learner's side until the Standard RAG migration (ADR 0020).
 _Avoid_: citation, reference, source
@@ -270,6 +274,10 @@ _Avoid_: prompt context, model input
 **Planning brief**:
 The Co-learner's findings from the student's verified records in unlocked modules, used by the Teacher to propose or revise a learning plan, with each finding naming its source. It also carries passage findings until the Standard RAG migration (ADR 0020).
 _Avoid_: student brief, profile, mistake analysis
+
+**Research findings**:
+The passages a learning plan may rest on, held on the Teacher's side and apart from the Planning brief: those handed to the Teacher for this turn's question, or, when the plan is revised, the readings of the plan in force. Each names its passage. A plan step's reason may name a research finding as it names a brief finding, and a materials step's reading may name only a research finding. The server, not a model, decides which passages they hold. From the Standard RAG migration they replace the passage findings the Planning brief carries today.
+_Avoid_: passage findings, citations, sources
 
 **Learning plan**:
 The Teacher's suggestion, for one module, of what the student should do there and in what order: one to five steps, each with a short reason drawn from the Planning brief. A module has no plan until its first sign: a failed verified submission, a wrong quiz answer, or a concept question the Co-learner searched the supplementary documents for; or until the student asks for one. A module the student passes cleanly never gets one. The student agrees to it with Start, and from then on it is in progress, with one step current. A plan is kept as revisions, each a new record rather than an edit, and the newest revision is the one in force. A step is done only when the student's verified records show it: a sandbox result, a quiz answer, a run, or time on the materials. The Teacher may revise a plan only after something new: the same exercise failed three times (the course spec may say otherwise), a wrong quiz answer, a finished step, or the module becoming a weak spot that the current revision does not review; a revision with nothing new behind it becomes a check-in. Each revision records what brought it about and the decision-log entry that ruled on it. It never changes mastery or opens a module.
