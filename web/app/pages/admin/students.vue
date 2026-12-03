@@ -147,12 +147,7 @@ async function confirmDelete() {
       <AdminPageTitle
         title="Students"
         description="Every student account: open their work, change their campus or number, or delete them."
-      >
-        <p class="text-sm text-muted">
-          <strong class="text-highlighted tabular-nums">{{ data.students.length }}</strong>
-          {{ data.students.length === 1 ? 'student' : 'students' }}
-        </p>
-      </AdminPageTitle>
+      />
       <p
         v-if="notice"
         role="status"
@@ -220,7 +215,7 @@ async function confirmDelete() {
         </p>
         <table
           v-else
-          class="admin-table stack"
+          class="admin-table stack middle"
         >
           <caption class="sr-only">
             Every student
@@ -270,7 +265,7 @@ async function confirmDelete() {
                 >{{ student.campus }}</span>
                 <span
                   v-else
-                  class="admin-badge plain bg-amber-50 text-amber-800"
+                  class="text-amber-800"
                 >No campus yet</span>
               </td>
               <td
