@@ -188,6 +188,9 @@ function checkText(label: string, check: ConnectionCheck): string {
               name="baseUrl"
               required
               autocomplete="off"
+              autocapitalize="none"
+              autocorrect="off"
+              spellcheck="false"
               color="neutral"
               fixed
               class="w-full"
@@ -230,6 +233,9 @@ function checkText(label: string, check: ConnectionCheck): string {
               name="modelName"
               required
               autocomplete="off"
+              autocapitalize="none"
+              autocorrect="off"
+              spellcheck="false"
               color="neutral"
               fixed
               class="w-full"
@@ -247,6 +253,9 @@ function checkText(label: string, check: ConnectionCheck): string {
                 name="teacherModelName"
                 required
                 autocomplete="off"
+                autocapitalize="none"
+                autocorrect="off"
+                spellcheck="false"
                 color="neutral"
                 fixed
                 class="w-full"
@@ -260,6 +269,9 @@ function checkText(label: string, check: ConnectionCheck): string {
                 name="coLearnerModelName"
                 required
                 autocomplete="off"
+                autocapitalize="none"
+                autocorrect="off"
+                spellcheck="false"
                 color="neutral"
                 fixed
                 class="w-full"
