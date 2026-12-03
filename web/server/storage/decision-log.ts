@@ -1,4 +1,4 @@
-import type { DecisionAgent, DecisionVerdict, RetrievalRecord, RuleCheck, ToolCallRecord } from '../../shared/turn'
+import type { DecisionAgent, DecisionVerdict, ResearchFindings, RetrievalRecord, RuleCheck, ToolCallRecord } from '../../shared/turn'
 import type { PlanningBrief } from '../co-learner'
 import type { LearningPattern } from '../learning-pattern'
 
@@ -50,6 +50,9 @@ export interface DecisionRecord {
   brief?: PlanningBrief
   // What a Teacher retrieval read and handed on. Absent on every other decision.
   retrieval?: RetrievalRecord
+  // The research a Teacher plan or revision decision was built beside. Absent
+  // when the plan had no passage behind it and on every other decision.
+  research?: ResearchFindings
 }
 
 export interface DecisionQuery {

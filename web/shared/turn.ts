@@ -151,6 +151,42 @@ export interface ReadingSuggestion {
   page: number | null
 }
 
+// The record a passage finding names. The Planning brief and a plan decision's
+// research both word it this way.
+export function passageRecord(passageId: string): string {
+  return `passage:${passageId}`
+}
+
+// The id a passage finding carries, naming its module, so the Planning brief
+// and a plan decision's research build it the same way.
+export function passageFindingId(moduleId: string, record: string): string {
+  return `passage:${moduleId}:${record}`
+}
+
+// The one sentence a passage finding states, so the Planning brief and a plan
+// decision's research word it the same way.
+export function passageFindingText(moduleName: string, passage: ReadingSuggestion): string {
+  return `A concept question in ${moduleName} was answered from §${passage.section} of ${passage.documentTitle}${passage.page === null ? '' : `, p. ${passage.page}`}.`
+}
+
+// One research finding a plan decision keeps: the Planning brief's passage
+// finding, plus where the passage is.
+export interface ResearchFinding {
+  id: string
+  record: string
+  moduleId: string
+  text: string
+  documentTitle: string
+  section: string
+  page: number | null
+}
+
+// The research a plan or revision decision was built beside. Absent when the
+// plan had no passage behind it.
+export interface ResearchFindings {
+  findings: readonly ResearchFinding[]
+}
+
 // What a Teacher retrieval decision keeps: the classification, the query and
 // the passages of each round, the passages handed to the Teacher, and the
 // VerifyShield's verdict on the Teacher's reading suggestion, if it made one.

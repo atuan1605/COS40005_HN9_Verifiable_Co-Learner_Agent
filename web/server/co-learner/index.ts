@@ -21,7 +21,6 @@ export type { AnalysisModel, CoLearnerContext } from './analysis-request'
 export {
   briefPassageIds,
   buildPlanningBrief,
-  passageRecord,
   planningBrief,
   planningBriefMove,
 } from './planning-brief'

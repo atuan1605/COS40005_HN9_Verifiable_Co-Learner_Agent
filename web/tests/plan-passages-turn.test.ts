@@ -57,6 +57,23 @@ describe('passages in the Planning brief and reading steps in the plan', () => {
     expect(brief.records).toContain(`passage:${passage.id}`)
   })
 
+  it('stores the research beside the first plan, a finding per passage with where it sits', async () => {
+    const { passage, decisions } = await ask(question, readingPlan)
+    const planned = decisions.find(decision => decision.proposedMove === 'propose_plan')!
+    expect(planned.research).toEqual({
+      findings: [{
+        id: `passage:getting_started:passage:${passage.id}`,
+        record: `passage:${passage.id}`,
+        moduleId: 'getting_started',
+        text: 'A concept question in Getting Started with Programming and Python was answered from §1.3 The first program of Think Python, p. 4.',
+        documentTitle: 'Think Python',
+        section: '1.3 The first program',
+        page: 4,
+      }],
+    })
+    expect(decisions.find(decision => decision.proposedMove === 'planning_brief')).not.toHaveProperty('research')
+  })
+
   it('shows the reading suggestion on the materials step in the plan panel', async () => {
     const { state, passage } = await ask(question, readingPlan)
     expect(state.learningPlan!.steps[0]!.reading).toEqual({ passageId: passage.id, documentTitle: 'Think Python', section: '1.3 The first program', page: 4 })

@@ -7,6 +7,7 @@
 // materials step can suggest reading it.
 
 import type { ReadingSuggestion } from '../../shared/turn'
+import { passageFindingId, passageFindingText, passageRecord } from '../../shared/turn'
 import type { CoLearnerScope } from './scope'
 
 // One finding: what the records show, in one short sentence.
@@ -27,11 +28,6 @@ export interface PlanningBrief {
   // The passages the brief's passage findings name, for the reading a
   // materials step may suggest.
   passages: readonly ReadingSuggestion[]
-}
-
-// The record a passage finding names.
-export function passageRecord(passageId: string): string {
-  return `passage:${passageId}`
 }
 
 // The passage ids the brief's findings name: the only passages a plan step may
@@ -160,10 +156,10 @@ export function buildPlanningBrief(input: PlanningBriefInput): PlanningBrief {
     const record = passageRecord(passage.passageId)
     if (!passages.has(passage.passageId)) passages.set(passage.passageId, { ...passage })
     add({
-      id: `passage:${moduleId}:${record}`,
+      id: passageFindingId(moduleId, record),
       record,
       moduleId,
-      text: `A concept question in ${module.name} was answered from §${passage.section} of ${passage.documentTitle}${passage.page === null ? '' : `, p. ${passage.page}`}.`,
+      text: passageFindingText(module.name, passage),
     })
   }
 
