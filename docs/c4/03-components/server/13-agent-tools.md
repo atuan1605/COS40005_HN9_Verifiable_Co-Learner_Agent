@@ -18,6 +18,7 @@ flowchart LR
   agents["<b>agents/create-agents.ts</b>"]:::near
   lm["<b>language-model/index.ts</b>"]:::near
   shared["<b>shared/turn.ts</b>"]:::near
+  coLearner["<b>co-learner/index.ts</b><br/>readMastery"]:::near
 
   subgraph tools["agent-tools"]
     direction TB
@@ -26,6 +27,7 @@ flowchart LR
   end
 
   turn -->|"createAgentTools"| index
+  turn -->|"bind mastery read"| coLearner
   agents -->|"type: TurnTools"| index
   index --> impl
   impl -.->|"type: ModelTool"| lm
@@ -43,6 +45,7 @@ flowchart LR
 
 ## Notes
 
-- No tool takes a student id from the model: the turn handler binds `readMastery` to the turn's student standing and course.
+- No tool takes a student id from the model. The turn handler binds `readMastery` through the Co-learner interface to the turn's student, course and stored standing. The Co-learner checks the snapshot's owner and course and returns only that course's modules. Its pure operation also works when analysis is unavailable.
+- The Co-learner reads the same snapshot the student model prepared for the turn. The tool adds no store reads, recomputations or writes and keeps its empty input, output and trace summary.
 - The turn handler records the trace on the Teacher's decisions (`tool_trace` column), and the administrator's verdict drawer lists it.
 - Tests: `mastery-tool-turn.test.ts` drives turns with the fake language model scripted to call the tool; `tool-trace-migration.test.ts` checks the column.

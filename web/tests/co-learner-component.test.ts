@@ -14,6 +14,7 @@ import {
 import type { CheckedChatAnalysis, MistakeAnalysisRun, MistakeAnalysisStore } from '../server/storage/mistake-analysis-store'
 import { createMemoryQuizAnswerStore } from '../server/storage/quiz-answer-store'
 import { createMemorySubmissionStore, type SubmissionStore } from '../server/storage/submission-store'
+import { createMemoryMasteryStore, standingFor, storedCourseEstimate } from '../server/student-model'
 
 const studentId = '6f1b0c1e-1111-4111-8111-111111111111'
 const courseId = 'intro_python'
@@ -27,6 +28,54 @@ if (!content) throw new Error('Missing module fixture')
 const exercise = content.exercises[0]
 const question = content.quiz[0]
 const scope: CoLearnerScope = { studentId, courseId, moduleId, exercise }
+
+describe('the Co-learner mastery read', () => {
+  it('reads a server-bound stored snapshot without a Teacher, model call or write', async () => {
+    const mastery = createMemoryMasteryStore()
+    const rows = pythonCourse.modules.map(module => ({
+      moduleId: module.id, mastery: 0.42, passedExercise: false, everMastered: false,
+    }))
+    await mastery.save(studentId, rows)
+    await mastery.save('another-student', rows.map(row => ({ ...row, mastery: 0.91 })))
+    const input = {
+      studentId,
+      course: pythonCourse,
+      standing: standingFor(storedCourseEstimate(pythonCourse, await mastery.forStudent(studentId)), moduleId),
+    }
+    const { coLearner, analyse, runs } = setup()
+    const result = await coLearner.readMastery(scope, input)
+    expect(result).toEqual({
+      modules: pythonCourse.modules.map((module, index) => ({
+        id: module.id, name: module.name, state: index === 0 ? 'open' : 'closed', mastery: 0.42,
+      })),
+      masteryThreshold: pythonCourse.masteryThreshold,
+      maximum: 1,
+    })
+    expect(analyse).not.toHaveBeenCalled()
+    expect(runs).toEqual([])
+    expect(await mastery.forStudent(studentId)).toEqual(rows)
+    await expect(coLearner.readMastery({ ...scope, studentId: 'another-student' }, input)).rejects.toThrow()
+    await expect(coLearner.readMastery({ ...scope, courseId: 'another-course' }, input)).rejects.toThrow()
+  })
+
+  it('returns only modules in the bound course, including when other course modules are in the snapshot', async () => {
+    const course = { ...pythonCourse, id: 'short-course', modules: pythonCourse.modules.slice(0, 1), masteryThreshold: 0.8 }
+    const { coLearner } = setup()
+    const result = await coLearner.readMastery({ ...scope, courseId: course.id }, {
+      studentId, course,
+      standing: {
+        currentModuleId: moduleId,
+        masteries: [{ moduleId, mastery: 0.87 }, { moduleId: 'another-course-module', mastery: 0.99 }],
+        unlockedModuleIds: [moduleId, 'another-course-module'],
+        passedExerciseModuleIds: [moduleId],
+      },
+    })
+    expect(result).toEqual({
+      modules: [{ id: moduleId, name: pythonCourse.modules[0]!.name, state: 'mastered', mastery: 0.87 }],
+      masteryThreshold: 0.8, maximum: 1,
+    })
+  })
+})
 
 function model(output?: unknown): AnalysisModel {
   return vi.fn<AnalysisModel>(async context => ({
