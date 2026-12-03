@@ -18,7 +18,6 @@ flowchart LR
   linkStyle default stroke:#8b949e,stroke-width:1.5px
 
   turn["<b>turn/handle-turn.ts</b>"]:::near
-  contexts["<b>agents/contexts.ts</b>"]:::near
   decisionLog["<b>storage/decision-log.ts</b>"]:::near
   supabaseDecisionLog["<b>storage/supabase-decision-log.ts</b>"]:::near
   analysisStore["<b>storage/mistake-analysis-store.ts</b>"]:::near
@@ -31,7 +30,7 @@ flowchart LR
   coLearner -->|"gatherLearningPattern"| gather
   gather -->|"learningPattern"| pattern
   gather -->|"readCheckedChat"| analysisStore
-  contexts -.->|"type: LearningPattern"| pattern
+  coLearner -.->|"type: LearningPattern"| pattern
   decisionLog -.->|"type: LearningPattern"| pattern
   supabaseDecisionLog -.->|"type: LearningPattern"| pattern
 ```
@@ -99,8 +98,9 @@ to it. A store the turn was not given contributes nothing.
 
 ## Verified imports
 
-- Runtime importers: `turn/handle-turn.ts` (`learningPattern`).
-- Type-only importers: `agents/contexts.ts` (`LearningPattern` on `TeacherContext`),
+- Runtime importers of `gatherLearningPattern`: `turn/handle-turn.ts` for redraws and
+  `co-learner/learning-context.ts` for the Teacher's nested Learning context.
+- Type-only importers include `co-learner/learning-context.ts` (`LearningPattern` on `LearningContext`),
   `storage/decision-log.ts` and `storage/supabase-decision-log.ts` (the snapshot on `DecisionRecord`).
 - Tests: `learning-pattern.test.ts` (the pure function: determinism under reordered input, the
   mistake sources, duplicates, the threshold, same-target resolution, no decay,
