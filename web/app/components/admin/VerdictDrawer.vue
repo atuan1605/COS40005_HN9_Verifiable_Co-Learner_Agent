@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { clockText, dayText } from '~/admin/time'
-import { agentText, codeVersionText, courseHistoryText, drawerChecks, researchFindingsView, toolCallsView, type DecisionView } from '~/admin/decisions'
+import { agentText, codeVersionText, courseHistoryText, drawerChecks, researchFindingsView, searchFailedText, toolCallsView, type DecisionView } from '~/admin/decisions'
 
 // How the VerifyShield reached one verdict. It reads only the decision already
 // loaded in the table, so opening it makes no request. A native modal dialog
@@ -40,7 +40,11 @@ function onClick(event: MouseEvent) {
 }
 
 function moveText(move: string | null, scope: string | null): string {
-  if (!move) return props.decision?.outcome === 'step_cap' ? 'nothing (step cap)' : 'nothing (blocked)'
+  if (!move) {
+    if (props.decision?.outcome === 'step_cap') return 'nothing (step cap)'
+    if (props.decision?.outcome === 'search_failed') return 'nothing (search failed)'
+    return 'nothing (blocked)'
+  }
   return scope ? `${move} · ${scope}` : move
 }
 </script>
@@ -64,7 +68,7 @@ function moveText(move: string | null, scope: string | null): string {
             id="verdict-drawer-title"
             class="text-lg font-semibold tracking-tight text-highlighted"
           >
-            {{ decision.outcome === 'step_cap' ? 'Outcome: step cap' : `Verdict: ${decision.verdict}` }}
+            {{ decision.outcome === 'step_cap' ? 'Outcome: step cap' : decision.outcome === 'search_failed' ? `Outcome: ${searchFailedText}` : `Verdict: ${decision.verdict}` }}
           </h2>
           <p class="text-xs leading-4 text-muted">
             {{ agentText(decision.agent) }} ·

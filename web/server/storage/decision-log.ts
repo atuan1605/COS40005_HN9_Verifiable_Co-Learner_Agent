@@ -7,9 +7,9 @@ export interface DecisionMastery {
   mastery: number
 }
 
-// How a decision ended: the VerifyShield ruled on a proposed move, or the agent reached its step
-// cap before proposing one, so there was nothing to rule on.
-export type DecisionOutcome = 'ruled' | 'step_cap'
+// How a decision ended: the VerifyShield ruled on a proposed move, the agent reached its step
+// cap before proposing one, or a Teacher's passage search failed. Only the first is a ruling.
+export type DecisionOutcome = 'ruled' | 'step_cap' | 'search_failed'
 
 export interface DecisionRecord {
   time: string
@@ -19,7 +19,8 @@ export interface DecisionRecord {
   proposedMove: string
   proposedScope: string | null
   outcome: DecisionOutcome
-  // The VerifyShield's ruling: null, with no rule or reason, when the outcome is a step cap.
+  // The VerifyShield's ruling: null, with no rule, when the outcome is not `ruled`. A step cap
+  // has no reason code; a failed search has SEARCH_FAILED.
   // `trim` is only a Co-learner analysis's.
   verdict: DecisionVerdict | null
   ruledMove: string | null
@@ -40,6 +41,8 @@ export interface DecisionRecord {
   // Absent on a decision recorded before they were kept.
   codeVersion?: string | null
   courseHistoryId?: number | null
+  // The Learning context fingerprint the Teacher saw. Absent on older rows.
+  stateVersion?: string
   // The module the decision's turn was placed on. Absent on a row from before it was recorded.
   moduleId?: string
   // The learning pattern the Teacher saw this turn, a snapshot for audit. Absent

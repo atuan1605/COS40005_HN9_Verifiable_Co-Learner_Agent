@@ -7,7 +7,7 @@ import type { ReadingSuggestion, ResearchFindings, RetrievalRecord, RuleCheck, T
 const studentIdPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
 // Every column the administrator's view of a decision reads, for the list and for a broken row alike.
-const decisionColumns = 'recorded_at, student_id, turn_id, agent, proposed_move, proposed_scope, outcome, verdict, ruled_move, ruled_scope, rule_id, reason_code, masteries, unlocked_module_ids, verify_shield_on, mastery_threshold, rule_checks, tool_trace, code_version, course_history_id, module_id, learning_pattern, brief, retrieval, research'
+const decisionColumns = 'recorded_at, student_id, turn_id, agent, proposed_move, proposed_scope, outcome, verdict, ruled_move, ruled_scope, rule_id, reason_code, masteries, unlocked_module_ids, verify_shield_on, mastery_threshold, rule_checks, tool_trace, code_version, course_history_id, module_id, learning_pattern, brief, retrieval, research, state_version'
 
 // Scoped to one course: it reads and writes only that course's rows, except that the hash
 // chain runs across every course, so the broken row it names may belong to another.
@@ -52,6 +52,7 @@ export function createSupabaseDecisionLogStore(options: {
         ...(record.brief ? { brief: record.brief } : {}),
         ...(record.retrieval ? { retrieval: record.retrieval } : {}),
         ...(record.research ? { research: record.research } : {}),
+        ...(record.stateVersion ? { state_version: record.stateVersion } : {}),
       })
       if (result.error) throw new Error(result.error.message)
     },
@@ -140,13 +141,14 @@ interface DecisionRow {
   brief: unknown
   retrieval?: unknown
   research?: unknown
+  state_version?: string | null
 }
 
 function presentDecision(row: DecisionRow): DecisionRecord {
   if (row.agent !== 'teacher' && row.agent !== 'co_learner' && row.agent !== 'deskmate') {
     throw new Error('A decision row has an unexpected agent.')
   }
-  if (row.outcome !== 'ruled' && row.outcome !== 'step_cap') {
+  if (row.outcome !== 'ruled' && row.outcome !== 'step_cap' && row.outcome !== 'search_failed') {
     throw new Error('A decision row has an unexpected outcome.')
   }
   if (row.verdict !== null && row.verdict !== 'allow' && row.verdict !== 'block' && row.verdict !== 'downgrade' && row.verdict !== 'trim') {
@@ -181,6 +183,7 @@ function presentDecision(row: DecisionRow): DecisionRecord {
     ...(row.brief == null ? {} : { brief: briefFrom(row.brief) }),
     ...(row.retrieval == null ? {} : { retrieval: row.retrieval as RetrievalRecord }),
     ...(row.research == null ? {} : { research: researchFrom(row.research) }),
+    ...(row.state_version == null ? {} : { stateVersion: row.state_version }),
   }
 }
 
