@@ -277,7 +277,7 @@ async function confirmDelete() {
                 class="wide md:w-px"
                 data-label="Actions"
               >
-                <div class="flex items-center gap-1 md:justify-end">
+                <div class="flex items-center gap-2 md:justify-end">
                   <NuxtLink
                     :to="`/review/${student.studentNumber}`"
                     class="admin-button secondary"
