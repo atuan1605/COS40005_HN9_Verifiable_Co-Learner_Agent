@@ -17,6 +17,9 @@ const busy = ref(false)
 const uploading = ref(false)
 // Which part of the page the last message belongs to, so it shows under it.
 const messageFor = ref<'picture' | 'name'>('name')
+const editorObservation = ref(false)
+const observationBusy = ref(false)
+const observationError = ref('')
 
 const navbarPicture = useState<string | null>('student-picture-url', () => null)
 
@@ -30,6 +33,7 @@ watch(loaded, (value) => {
   if (!value) return
   profile.value = value.profile
   displayName.value = value.profile.displayName
+  editorObservation.value = value.profile.editorObservation
 }, { immediate: true })
 
 useHead({ title: 'Profile' })
@@ -76,6 +80,28 @@ async function saveName() {
   }
   finally {
     busy.value = false
+  }
+}
+
+// The switch moves only once the server has saved the new setting.
+async function toggleObservation() {
+  if (observationBusy.value) return
+  const next = !editorObservation.value
+  observationBusy.value = true
+  observationError.value = ''
+  try {
+    const updated = await $fetch<StudentResponse>('/api/student', {
+      method: 'POST',
+      body: { event: 'profile_changed', editorObservation: next },
+    })
+    profile.value = updated.profile
+    editorObservation.value = updated.profile.editorObservation
+  }
+  catch (error) {
+    observationError.value = messageOf(error)
+  }
+  finally {
+    observationBusy.value = false
   }
 }
 
@@ -275,6 +301,46 @@ async function sendPicture(file: File) {
               <p v-if="messageFor === 'name' && errorMessage" role="alert" class="text-sm text-rose-700">{{ errorMessage }}</p>
             </div>
           </form>
+
+          <section aria-labelledby="profile-observation-heading" class="grid gap-4 p-4 md:grid-cols-[12rem_1fr] md:gap-8 md:p-6">
+            <div class="flex flex-col gap-1">
+              <h2 id="profile-observation-heading" class="text-base font-semibold text-ink-900">
+                Editor observation
+              </h2>
+              <p class="text-xs leading-4 text-ink-500">
+                Let the Co-learner see your work while you code.
+              </p>
+            </div>
+            <div class="flex min-w-0 flex-col gap-2">
+              <div class="flex min-h-11 items-center gap-3">
+                <button
+                  type="button"
+                  role="switch"
+                  :aria-checked="editorObservation"
+                  :aria-busy="observationBusy"
+                  :disabled="observationBusy"
+                  aria-label="Editor observation"
+                  class="relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-500 disabled:cursor-not-allowed disabled:opacity-60"
+                  :class="editorObservation ? 'bg-emerald-600' : 'bg-ink-300'"
+                  @click="toggleObservation"
+                >
+                  <span
+                    class="inline-block size-5 rounded-full bg-paper shadow-sm transition-transform"
+                    :class="editorObservation ? 'translate-x-5.5' : 'translate-x-0.5'"
+                  />
+                </button>
+                <span class="flex items-center gap-2 text-sm">
+                  <span class="font-medium text-ink-900">{{ editorObservation ? 'On' : 'Off' }}</span>
+                  <BusySpinner v-if="observationBusy" class="text-brand-600" />
+                </span>
+              </div>
+              <p class="text-xs leading-4 text-ink-500">
+                While this is on, your draft code is sent after a pause in typing and analysed by DeepSeek.
+                It is never kept and never changes your mastery.
+              </p>
+              <p v-if="observationError" role="alert" class="text-sm text-rose-700">{{ observationError }}</p>
+            </div>
+          </section>
 
           <section aria-labelledby="profile-account-heading" class="grid gap-4 p-4 md:grid-cols-[12rem_1fr] md:gap-8 md:p-6">
             <div class="flex flex-col gap-1">

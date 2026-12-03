@@ -8,7 +8,7 @@ export function createSupabaseProfileStore(options: { url: string, secretKey: st
 
   async function readRow(studentId: string): Promise<StoredProfile> {
     const result = await supabase.from('students')
-      .select('display_name, student_number, campus, picture_path')
+      .select('display_name, student_number, campus, picture_path, editor_observation')
       .eq('id', studentId)
       .maybeSingle()
     if (result.error) throw new Error(result.error.message)
@@ -18,6 +18,7 @@ export function createSupabaseProfileStore(options: { url: string, secretKey: st
       studentNumber: result.data.student_number,
       campus: result.data.campus,
       picturePath: result.data.picture_path,
+      editorObservation: result.data.editor_observation,
     }
   }
 
@@ -29,9 +30,10 @@ export function createSupabaseProfileStore(options: { url: string, secretKey: st
       return result.data === 'chosen' ? 'chosen' : 'already-chosen'
     },
     async save(studentId, change) {
-      const patch: { display_name?: string, picture_path?: string | null } = {}
+      const patch: { display_name?: string, picture_path?: string | null, editor_observation?: boolean } = {}
       if (change.displayName !== undefined) patch.display_name = change.displayName
       if (change.picturePath !== undefined) patch.picture_path = change.picturePath
+      if (change.editorObservation !== undefined) patch.editor_observation = change.editorObservation
       const result = await supabase.from('students').update(patch).eq('id', studentId)
       if (result.error) throw new Error(result.error.message)
       return readRow(studentId)
