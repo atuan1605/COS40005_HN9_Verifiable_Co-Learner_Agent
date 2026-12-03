@@ -275,7 +275,8 @@ function onStop() {
       </div>
     </div>
 
-    <div class="flex gap-2">
+    <!-- On phones Run and Submit stay pinned to the bottom while the student scrolls. -->
+    <div class="flex gap-2 max-md:sticky max-md:bottom-0 max-md:z-10 max-md:-mx-4 max-md:border-t max-md:border-ink-200 max-md:bg-paper/95 max-md:px-4 max-md:py-2 max-md:backdrop-blur max-md:[&>*]:flex-1 max-md:[&>*]:justify-center">
       <UButton
         label="Run"
         color="neutral"

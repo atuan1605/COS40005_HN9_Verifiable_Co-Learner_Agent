@@ -81,7 +81,7 @@ watch(() => props.mode, (mode) => {
   >
     <header
       class="shrink-0 overflow-hidden border-b border-ink-200 bg-paper px-4 py-3 [scrollbar-gutter:stable_both-edges] md:px-8"
-      :class="floating ? 'md:py-4' : 'md:flex md:min-h-14 md:items-center md:py-0'"
+      :class="floating ? 'md:py-4' : 'max-md:sr-only md:flex md:min-h-14 md:items-center md:py-0'"
     >
       <div class="mx-auto flex w-full max-w-[656px] flex-wrap items-center justify-between gap-3 md:gap-4">
       <div class="flex min-w-0 flex-1 flex-col gap-0.5 max-md:basis-full">

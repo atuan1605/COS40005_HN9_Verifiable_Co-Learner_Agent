@@ -86,6 +86,55 @@ interface Gesture {
 let gesture: Gesture | null = null
 let swallowClick = false
 
+// On a phone the map is a fixed path: the course runs top to bottom at full size,
+// cards cannot be dragged, and the view opens on the current module. The student
+// pans and pinches to look around; their saved desktop arrangement is untouched.
+const isPhone = ref(false)
+let phoneQuery: MediaQueryList | undefined
+let centred = false
+const phonePath = { top: 76, gap: 36, edge: 16, swing: 56 }
+
+function onPhoneChange() {
+  isPhone.value = phoneQuery?.matches ?? false
+  centred = false
+  cancelGesture()
+  cancelNoteGesture()
+  resetView()
+}
+
+// Notes hang under their module, so each step leaves room for them.
+function phoneBoxes(canvas: Size): Record<string, Box> {
+  const notesPerModule = new Map<string, number>()
+  for (const note of props.notes ?? []) notesPerModule.set(note.moduleId, (notesPerModule.get(note.moduleId) ?? 0) + 1)
+  const placedBoxes: Record<string, Box> = {}
+  let top = phonePath.top
+  props.modules.forEach(({ id }, index) => {
+    const size = cardSizes.value[id]
+    if (!size) return
+    // A gentle zig-zag around the centre line, kept on screen at zoom 1.
+    const centre = (canvas.width - size.width) / 2
+    const swing = Math.min(phonePath.swing, Math.max(0, centre - phonePath.edge))
+    const x = centre + (index % 2 === 0 ? -swing : swing)
+    placedBoxes[id] = { x, y: top, width: size.width, height: size.height }
+    const notes = notesPerModule.get(id) ?? 0
+    top += size.height + phonePath.gap + (notes > 0 ? 20 + notes * (noteCard.height + 16) - 16 : 0)
+  })
+  return placedBoxes
+}
+
+// Puts the current module (or the first one) a little above the middle of the canvas.
+function centreOnCurrent() {
+  const canvas = canvasSize.value
+  const target = props.modules.find(module => module.current) ?? props.modules[0]
+  const box = target ? settledBoxes.value[target.id] : undefined
+  if (!canvas || !box) return
+  zoom.value = 1
+  pan.value = {
+    x: Math.round(canvas.width / 2 - (box.x + box.width / 2)),
+    y: Math.round(canvas.height * 0.4 - (box.y + box.height / 2)),
+  }
+}
+
 const stroke = {
   mastered: 'var(--color-roadmap-line)',
   current: 'var(--color-roadmap-line)',
@@ -97,6 +146,7 @@ const stroke = {
 const settledBoxes = computed(() => {
   const canvas = canvasSize.value
   if (!canvas) return {}
+  if (isPhone.value) return phoneBoxes(canvas)
 
   const defaults = defaultArrangement(props.modules.map(module => module.id), canvas)
   const points = mergeArrangement(defaults, savedArrangement.value)
@@ -173,7 +223,7 @@ const noteBoxes = computed(() => {
   const beside = new Map<string, number>()
   for (const note of props.notes ?? []) {
     let point: Point
-    if (boardPoint(note)) {
+    if (boardPoint(note) && !isPhone.value) {
       point = { x: note.x, y: note.y }
     }
     else {
@@ -224,9 +274,16 @@ function notePlacement(id: string) {
   }
 }
 const placed = computed(() => props.modules.every(module => boxes.value[module.id]))
+
+watch(placed, (ready) => {
+  if (!ready || !isPhone.value || centred) return
+  centred = true
+  centreOnCurrent()
+}, { flush: 'post' })
+
 const cardScale = computed(() => {
   const canvas = canvasSize.value
-  if (!canvas) return 1
+  if (!canvas || isPhone.value) return 1
   return arrangementScale(canvas, props.modules.length)
 })
 
@@ -342,7 +399,7 @@ function announcement(module: RoadmapModule): string {
   // The same reason a sighted student reads on the open card, so assistive tech
   // learns a passed exercise is still needed.
   const reason = module.state !== 'closed' && module.masteryReason ? `, ${module.masteryReason}` : ''
-  return `${module.name}, ${current}${state}${mastery}${reason}. Drag to move.`
+  return `${module.name}, ${current}${state}${mastery}${reason}.${isPhone.value ? '' : ' Drag to move.'}`
 }
 
 const thresholdPercent = computed(() => Math.round(props.masteryThreshold * 100))
@@ -362,6 +419,7 @@ function dragging(id: string): boolean {
 }
 
 function onPointerDown(event: PointerEvent, id: string) {
+  if (isPhone.value) return
   if (event.button !== 0 || !event.isPrimary || pinch || gesture) return
   const element = canvasEl.value
   const box = boxes.value[id]
@@ -446,6 +504,7 @@ function onKeyDown(event: KeyboardEvent, id: string) {
     emit('clearSelection')
     return
   }
+  if (isPhone.value) return
   const step = event.shiftKey ? nudgeLeap : nudgeStep
   const vectors: Record<string, [number, number]> = {
     ArrowLeft: [-step, 0],
@@ -635,7 +694,10 @@ function endPinch(event: TouchEvent) {
 function onCanvasPointerDown(event: PointerEvent) {
   if (event.button !== 0 || !event.isPrimary || pinch || gesture || panGesture) return
   const target = event.target
-  if (!(target instanceof Element) || target.closest('button, h2, p')) return
+  if (!(target instanceof Element)) return
+  const onCard = target.closest('ul[aria-label="Modules"] button')
+  if (target.closest('button, h2, p') && !(isPhone.value && onCard)) return
+  swallowClick = false
   panGesture = { pointerId: event.pointerId, startX: event.clientX, startY: event.clientY, originX: pan.value.x, originY: pan.value.y }
   window.addEventListener('pointermove', onPanMove, true)
   window.addEventListener('pointerup', endPan, true)
@@ -646,6 +708,8 @@ function onPanMove(event: PointerEvent) {
   const active = panGesture
   if (!active || event.pointerId !== active.pointerId) return
   pan.value = { x: active.originX + event.clientX - active.startX, y: active.originY + event.clientY - active.startY }
+  // A finger wobbles more than a mouse, so a phone tap allows a little drift.
+  if (Math.hypot(event.clientX - active.startX, event.clientY - active.startY) >= (isPhone.value ? 10 : clickSlop)) swallowClick = true
 }
 
 interface NoteGesture {
@@ -695,6 +759,7 @@ function onNotePointerMove(event: PointerEvent) {
   const element = canvasEl.value
   const limits = canvasSize.value
   if (!active || !element || !limits || event.pointerId !== active.pointerId) return
+  if (isPhone.value) return
   if (!active.dragged && Math.hypot(event.clientX - active.startX, event.clientY - active.startY) < clickSlop) return
   active.dragged = true
   const rect = element.getBoundingClientRect()
@@ -766,6 +831,9 @@ watch(() => {
 })
 
 onMounted(() => {
+  phoneQuery = window.matchMedia('(width < 48rem)')
+  isPhone.value = phoneQuery.matches
+  phoneQuery.addEventListener('change', onPhoneChange)
   observer = new ResizeObserver(() => measure())
   if (canvasEl.value) observer.observe(canvasEl.value)
   for (const element of cardEls.values()) observer.observe(element)
@@ -774,6 +842,7 @@ onMounted(() => {
 })
 
 onUnmounted(() => {
+  phoneQuery?.removeEventListener('change', onPhoneChange)
   observer?.disconnect()
   cancelGesture()
   cancelNoteGesture()
@@ -804,7 +873,7 @@ onUnmounted(() => {
 
     <div
       ref="labelEl"
-      class="absolute top-[18px] right-4 left-4 z-[2] flex flex-wrap items-center gap-x-6 gap-y-1 lg:right-auto lg:left-6"
+      class="absolute top-[18px] right-4 left-4 z-[2] flex max-md:hidden flex-wrap items-center gap-x-6 gap-y-1 lg:right-auto lg:left-6"
     >
       <h2 class="flex items-center gap-2 text-sm leading-[21px] font-medium tracking-[-0.35px] whitespace-nowrap text-ink-600">
         <span
@@ -998,6 +1067,16 @@ onUnmounted(() => {
       aria-label="Canvas controls"
     >
       <button
+        v-if="isPhone"
+        type="button"
+        class="flex min-h-11 shrink-0 cursor-pointer items-center gap-2 rounded-lg bg-accent px-4 text-sm font-medium whitespace-nowrap text-on-accent shadow-md hover:bg-accent-hover active:translate-y-px focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink-900"
+        @click="centreOnCurrent"
+      >
+        <svg viewBox="0 0 24 24" class="size-4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="3.5" /><path d="M12 2v3M12 19v3M2 12h3M19 12h3" /></svg>
+        {{ modules.some(module => module.current) ? 'Current module' : 'First module' }}
+      </button>
+      <button
+        v-else
         type="button"
         class="min-h-11 shrink-0 cursor-pointer rounded-lg border border-ink-200/80 bg-paper/90 px-4 text-sm font-medium whitespace-nowrap text-ink-700 shadow-[0px_1px_2px_0px_rgba(0,0,0,0.05)] backdrop-blur-[4px] transition-[background-color,color,translate] duration-150 hover:bg-paper hover:text-ink-900 active:translate-y-px focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink-900"
         :disabled="!positions"
