@@ -150,6 +150,10 @@ The shield-off reason code is `VERIFYSHIELD_OFF`. Set `NUXT_VERIFYSHELD` to conf
 
 ## Verified imports
 
+`web/tests/component-imports.test.ts` enforces the runtime boundary in the normal test command and CI.
+VerifyShield may not import stores across component boundaries. Its existing type-only store dependencies
+are erased and are permitted. Its own configuration interface remains internal to the component.
+
 - Imports: types only from `agents` (`Move`, `RoleTable`), and one runtime import from
   [`learning-plan`](17-learning-plan.md) (`planStepLimit`). It has no I/O and no clock.
 - `check-mistake-analysis.ts` imports the shared analysis schema and the stored Submission type. `co-learner/analyse.ts` calls the check through `index.ts`.

@@ -166,6 +166,10 @@ input; it does not search.
 
 ## Verified imports
 
+`web/tests/component-imports.test.ts` enforces the runtime boundary in the normal test command and CI.
+The Co-learner may not import Teacher prompts, move contract internals or passage search at runtime.
+Type-only dependencies are permitted, matching the dashed arrows in this view.
+
 - Runtime: `verify-shield` (`checkMistakeAnalysis`), `agents` (`submissionCheckForResult`, `asData` and `dataRule`
   through `index.ts`), `learning-pattern/gather` (`gatherLearningPattern`), `storage/mistake-analysis-store`
   (`readCheckedChat`), `course` (`roadmapForStanding`), and `server/bounded-call.ts` (`callWithin`).
