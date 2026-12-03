@@ -107,6 +107,11 @@ The Teacher's outputs are documented here, not changed by this shape: the propos
 
 ## Verified imports
 
+The runtime import permissions are enforced by `web/tests/component-imports.test.ts` in the normal
+test command and CI. Teacher code may not import stores, the student model or Co-learner internals.
+Type-only imports are erased and are permitted. The named `agents/retrieval.ts` import of the passage-search
+interface is the sole temporary retrieval exception under ADR 0019, removed by the Standard RAG migration.
+
 - Runtime: as in the diagram. `agents.ts`, `contexts.ts` have only type imports; `prompts.ts` also imports `weakSpotFor` from `learning-pattern` so the plan instructions can offer a `review_mistakes` step.
 - Runtime importers, through `index.ts`: `routes/turn.post.ts` (`agentsForTurn`, `agentsAndCoLearnerForTurn`), `turn/handle-turn.ts` (`moveKey`, `roleTable`, `submissionCheckForResult`), `co-learner/analyse.ts` (`submissionCheckForResult`), `decide.test.ts` (`roleTable`).
 - Type-only importers: `turn/handle-turn.ts`, `verify-shield/decide.ts` (`Move`, `RoleTable`); `agents/contexts.ts` (`LearningContext` from `co-learner`). `language-model` imports nothing from here.
