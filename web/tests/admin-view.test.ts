@@ -4,6 +4,7 @@ import { rateText } from '../app/admin/rate'
 import { averageMasteryText, chainBreakDetail, chainBreakTitle, filterDecisions, masterySentence, studentNumberText } from '../app/admin/decisions'
 import { explainChainBreak } from '../server/storage/decision-log'
 import { shieldBanner } from '../app/admin/verify-shield'
+import { trappedFocus } from '../app/admin/menu-focus'
 
 // Every administrator page shows times in UTC, whatever the browser's zone.
 describe('admin times', () => {
@@ -154,5 +155,30 @@ describe('the VerifyShield banner', () => {
 
   it('leaves a refused reader to the page, which already says so', () => {
     expect(shieldBanner({ on: undefined, failed: true, refused: true })).toBeNull()
+  })
+})
+
+// The phone menu keeps Tab and Shift+Tab inside itself while it is open.
+describe('the phone menu focus trap', () => {
+  it('sends Tab from the last control back to the first', () => {
+    expect(trappedFocus({ count: 8, current: 7, backwards: false })).toBe(0)
+  })
+
+  it('sends Shift+Tab from the first control to the last', () => {
+    expect(trappedFocus({ count: 8, current: 0, backwards: true })).toBe(7)
+  })
+
+  it('leaves Tab between inner controls to the browser', () => {
+    expect(trappedFocus({ count: 8, current: 3, backwards: false })).toBeNull()
+    expect(trappedFocus({ count: 8, current: 3, backwards: true })).toBeNull()
+  })
+
+  it('pulls focus that has left the menu back inside it', () => {
+    expect(trappedFocus({ count: 8, current: -1, backwards: false })).toBe(0)
+    expect(trappedFocus({ count: 8, current: -1, backwards: true })).toBe(7)
+  })
+
+  it('has nowhere to send focus in an empty menu', () => {
+    expect(trappedFocus({ count: 0, current: -1, backwards: false })).toBeNull()
   })
 })
