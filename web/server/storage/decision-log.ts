@@ -1,5 +1,5 @@
 import type { DecisionAgent, DecisionVerdict, RetrievalRecord, RuleCheck, ToolCallRecord } from '../../shared/turn'
-import type { PlanningBrief } from '../agents'
+import type { PlanningBrief } from '../co-learner'
 import type { LearningPattern } from '../learning-pattern'
 
 export interface DecisionMastery {

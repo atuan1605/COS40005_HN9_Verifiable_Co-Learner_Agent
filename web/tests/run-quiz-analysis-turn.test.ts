@@ -1,7 +1,8 @@
 import { expect, it, vi } from 'vitest'
 import { createFakeAgents } from './fake-agents'
 import { createMemoryActivityLog } from '../server/activity-recorder'
-import { type CoLearner, type Move } from '../server/agents'
+import type { Move } from '../server/agents'
+import { createCoLearner, type AnalysisModel } from '../server/co-learner'
 import { courseFromSpec, pythonCourseSpec } from '../server/course'
 import { createMemoryConversationStore } from '../server/storage/conversation-store'
 import { createMemoryCourseStore } from '../server/storage/course-store'
@@ -19,23 +20,22 @@ const failedRun = { event: 'run_finished', moduleId, exerciseId, outcome: 'error
 const firstQuiz = { event: 'quiz_answer', firstAnswer: true, moduleId, questionId: 'print-text' }
 
 function setup(proposal: Move | null = { type: 'answer_question', scope: moduleId }) {
-  const analysis = vi.fn<CoLearner['analyse']>(async input => ({
+  const analysis = vi.fn<AnalysisModel>(async input => ({
     output: {
       mistakes: [{ evidenceRef: input.evidenceRef, errorKind: 'concept', observation: 'Check how the expression treats the given input.', confidence: 'medium' }],
       pattern: 'new', suggestedFocus: 'concept',
     },
     tokens: { input: 25, output: 12 },
   }))
-  const agents = {
-    ...createFakeAgents({ proposal, text: 'Look at the result again.' }),
-    coLearner: { analyse: analysis },
-  }
+  const agents = createFakeAgents({ proposal, text: 'Look at the result again.' })
   const activity = createMemoryActivityLog()
   const quizAnswers = createMemoryQuizAnswerStore()
   const evidence = createMemoryEvidenceStore(quizAnswers.observationsForStudent)
   const conversation = createMemoryConversationStore({ [studentId]: 'An' })
   const runs: MistakeAnalysisRun[] = []
   const take = vi.fn(async () => true)
+  const analysisRuns = { record: async (run: MistakeAnalysisRun) => { runs.push(run) } }
+  const coLearner = createCoLearner({ analyse: analysis, analysisRuns })
   const spec = structuredClone(pythonCourseSpec)
   const question = spec.modules[0]?.content?.quiz[0]
   if (!question) throw new Error('Missing quiz fixture')
@@ -43,7 +43,7 @@ function setup(proposal: Move | null = { type: 'answer_question', scope: moduleI
   const courses = createMemoryCourseStore([courseFromSpec(spec)])
   const send = (body: unknown) => Array.fromAsync(streamTurn({ sessionStudentId: studentId, body }, conversation, agents, {
     activity, courses, quizAnswers, evidence, dailyTurns: { take },
-    analysisRuns: { record: async run => { runs.push(run) } },
+    analysisRuns, coLearner,
   }))
   return { send, analysis, agents, runs, take, evidence, activity }
 }

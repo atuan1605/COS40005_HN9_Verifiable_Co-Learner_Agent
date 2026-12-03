@@ -2,7 +2,7 @@ import type { ExerciseCheck, ModuleMaterials, ModuleState, PracticeTestResult, R
 import type { MistakeAnalysis } from '../../shared/mistake-analysis'
 import type { LearningPattern } from '../learning-pattern'
 import type { PlanStepKind, PlanTrigger } from '../learning-plan'
-import type { PlanningBrief } from './planning-brief'
+import type { PlanningBrief } from '../co-learner'
 
 export interface SubmissionCheck {
   code: string

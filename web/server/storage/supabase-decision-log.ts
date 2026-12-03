@@ -1,6 +1,6 @@
 import { createClient } from '@supabase/supabase-js'
 import type { DecisionChain, DecisionLogStore, DecisionMastery, DecisionQuery, DecisionRecord } from './decision-log'
-import type { PlanningBrief } from '../agents'
+import type { PlanningBrief } from '../co-learner'
 import type { LearningPattern } from '../learning-pattern'
 import type { ReadingSuggestion, RetrievalRecord, RuleCheck, ToolCallRecord } from '../../shared/turn'
 

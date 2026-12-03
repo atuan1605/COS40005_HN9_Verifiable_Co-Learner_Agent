@@ -1,7 +1,8 @@
 import { describe, expect, it, vi } from 'vitest'
 import { createFakeAgents } from './fake-agents'
 
-import type { CoLearner, Move } from '../server/agents'
+import type { Move } from '../server/agents'
+import { createCoLearner, type AnalysisModel } from '../server/co-learner'
 import { createFakeSandbox } from '../server/sandbox'
 import { createMemoryConversationStore } from '../server/storage/conversation-store'
 import { createMemorySubmissionStore } from '../server/storage/submission-store'
@@ -21,30 +22,34 @@ function diagnosis(evidenceRef: string, observation = safeObservation) {
   return { evidenceRef, errorKind: 'logic', observation, confidence: 'high' }
 }
 
-function runSubmission(analyse: CoLearner['analyse'], overrides: Parameters<typeof streamTurn>[3] = {}, proposal: Move | null = { type: 'explain_mistake', scope: 'getting_started' }) {
+function runSubmission(analyse: AnalysisModel, overrides: Parameters<typeof streamTurn>[3] = {}, proposal: Move | null = { type: 'explain_mistake', scope: 'getting_started' }) {
   const runs: MistakeAnalysisRun[] = []
   const record = vi.fn(async (run: MistakeAnalysisRun) => { runs.push(run) })
   const take = vi.fn(async () => true)
-  const agents = { ...createFakeAgents({ proposal, text: 'Check the beginning of the greeting.' }), coLearner: { analyse } }
+  const agents = createFakeAgents({ proposal, text: 'Check the beginning of the greeting.' })
+  const submissions = createMemorySubmissionStore()
+  const analysisRuns: MistakeAnalysisStore = { record }
   const spec = structuredClone(pythonCourseSpec)
   const exercise = spec.modules[0]?.content?.exercises[0]
   if (!exercise) throw new Error('Missing fixture exercise')
   exercise.tests[0].feedback = feedback
   exercise.tests[1].feedback = 'Feedback for a different check.'
+  const options = {
+    sandbox: createFakeSandbox({ outcome: 'checked', results: [failedTest] }),
+    submissions,
+    courses: createMemoryCourseStore([courseFromSpec(spec)]),
+    analysisRuns, dailyTurns: { take }, ...overrides,
+  }
+  const coLearner = createCoLearner({ analyse, analysisRuns: options.analysisRuns!, submissions: options.submissions })
   const events = Array.fromAsync(streamTurn({ sessionStudentId: studentId, body: {
     event: 'submission', code: 'def hello(name):\n    return name', results: [failedTest],
-  } }, createMemoryConversationStore({ [studentId]: 'An' }), agents, {
-    sandbox: createFakeSandbox({ outcome: 'checked', results: [failedTest] }),
-    submissions: createMemorySubmissionStore(),
-    courses: createMemoryCourseStore([courseFromSpec(spec)]),
-    analysisRuns: { record }, dailyTurns: { take }, ...overrides,
-  }))
+  } }, createMemoryConversationStore({ [studentId]: 'An' }), agents, { ...options, coLearner }))
   return { events, agents, runs, record, take }
 }
 
 describe('Co-learner analysis in a submission turn', () => {
   it('streams checking and analysing, passes a checked observation to the Teacher, and charges once', async () => {
-    const analyse = vi.fn<CoLearner['analyse']>(async ({ evidenceRef }) => ({
+    const analyse = vi.fn<AnalysisModel>(async ({ evidenceRef }) => ({
       output: { mistakes: [diagnosis(evidenceRef)], pattern: 'new', suggestedFocus: 'concept' },
       tokens: { input: 100, output: 23 },
     }))
@@ -101,7 +106,7 @@ describe('Co-learner analysis in a submission turn', () => {
   it('aborts after five seconds and continues with the Teacher', async () => {
     vi.useFakeTimers()
     try {
-      const analyse = vi.fn<CoLearner['analyse']>(() => new Promise(() => {}))
+      const analyse = vi.fn<AnalysisModel>(() => new Promise(() => {}))
       const turn = runSubmission(analyse)
       await vi.advanceTimersByTimeAsync(4_999)
       expect(analyse.mock.calls[0]?.[1].aborted).toBe(false)
@@ -119,7 +124,7 @@ describe('Co-learner analysis in a submission turn', () => {
   })
 
   it('bypasses a passing submission and does no analysis after the daily limit', async () => {
-    const analyse = vi.fn<CoLearner['analyse']>()
+    const analyse = vi.fn<AnalysisModel>()
     const passed = runSubmission(analyse, { sandbox: createFakeSandbox({ outcome: 'checked', results: [{ ...failedTest, passed: true }] }) })
     const limited = runSubmission(analyse, { dailyTurns: { take: async () => false } })
     for (const turn of [passed, limited]) {

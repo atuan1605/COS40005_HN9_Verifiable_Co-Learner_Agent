@@ -1,6 +1,5 @@
 import type { LanguageModel } from '../language-model'
 import type { Agents } from './agents'
-import { createCoLearner } from './co-learner'
 import { proposalSchema, queryRewriteSchema, readingSuggestionSchema } from './moves'
 import {
   queryRewriteInstructions,
@@ -14,14 +13,13 @@ import {
   teacherRenderInstructions,
 } from './prompts'
 
-// The Teacher proposes and renders. The Co-learner may use a separate model for
-// structured analysis, and defaults to the Teacher's model in shared mode.
-export function createAgents(languageModel: LanguageModel, analysisModel = languageModel): Agents {
+// The Teacher proposes and renders. The Co-learner's model needs no Teacher, so it
+// is built by its own component.
+export function createAgents(languageModel: LanguageModel, rewriteModel = languageModel): Agents {
   return {
-    ...(analysisModel.analyse ? { coLearner: createCoLearner(analysisModel.analyse.bind(analysisModel)) } : {}),
     // The Co-learner's model rewrites, as retrieval is the Co-learner's work.
     async rewriteQuery(message, moduleName, conversation) {
-      const proposal = await analysisModel.proposeMove(queryRewriteInstructions, queryRewritePrompt(message, moduleName, conversation), queryRewriteSchema)
+      const proposal = await rewriteModel.proposeMove(queryRewriteInstructions, queryRewritePrompt(message, moduleName, conversation), queryRewriteSchema)
       return proposal?.queries ?? []
     },
     teacher: {
