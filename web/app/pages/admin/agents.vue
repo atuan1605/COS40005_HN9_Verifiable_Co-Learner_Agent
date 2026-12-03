@@ -33,7 +33,7 @@ const teacherRuns = computed(() => (data.value?.teacherRuns.runs ?? []).filter(r
 const teacherPager = reactive(usePager(teacherRuns, { resetOn: [teacherModule, teacherPhase, teacherOutcome] }))
 
 const coLearnerModule = ref('')
-const coLearnerSource = ref<'' | 'submission' | 'run' | 'quiz_answer' | 'student_message'>('')
+const coLearnerSource = ref<'' | 'submission' | 'run' | 'quiz_answer' | 'student_message' | 'snapshot'>('')
 const coLearnerOutcome = ref<'' | 'ok' | 'timeout' | 'blocked'>('')
 const coLearnerRuns = computed(() => (data.value?.coLearnerRuns.runs ?? []).filter(run =>
   (!coLearnerModule.value || run.moduleName === coLearnerModule.value)
@@ -47,7 +47,7 @@ function moduleNames(runs: readonly { moduleName: string }[]): string[] {
 }
 const teacherModules = computed(() => moduleNames(data.value?.teacherRuns.runs ?? []))
 const coLearnerModules = computed(() => moduleNames(data.value?.coLearnerRuns.runs ?? []))
-const coLearnerSources = ['submission', 'run', 'quiz_answer', 'student_message'] as const
+const coLearnerSources = ['submission', 'run', 'quiz_answer', 'student_message', 'snapshot'] as const
 
 const refused = computed(() => error.value?.statusCode === 403)
 

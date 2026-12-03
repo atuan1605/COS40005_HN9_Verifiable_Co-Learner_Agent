@@ -25,8 +25,15 @@ export interface ChatAnalysis {
   text: string
 }
 
+// An accepted Editor snapshot: its activity event and the draft it carried, which is used for this
+// call only and never stored.
+export interface SnapshotAnalysis {
+  proof: Extract<DiagnosticActivity, { source: 'snapshot' }>
+  code: string
+}
+
 // What evidence to analyse this turn.
-export type EvidenceAnalysis = { source: 'submission', evidenceRef: string } | ActivityAnalysis
+export type EvidenceAnalysis = { source: 'submission', evidenceRef: string } | ActivityAnalysis | SnapshotAnalysis
 
 export interface AnalysisRequest {
   turnId: string
@@ -176,14 +183,22 @@ async function submissionEvidence(submissions: SubmissionStore | undefined, evid
 }
 
 // Only the turn can create this proof, once the owned activity row was inserted.
-function activityEvidence(input: ActivityAnalysis, target: AnalysisTarget): PreparedAnalysis | null {
+function activityEvidence(input: ActivityAnalysis | SnapshotAnalysis, target: AnalysisTarget): PreparedAnalysis | null {
   const { proof } = input
   if (proof.studentId !== target.studentId || proof.courseId !== target.courseId || proof.moduleId !== target.moduleId) return null
   const shared = { evidenceRef: proof.id, weakSpotCount: target.weakSpotCount }
+  if ('code' in input) {
+    if (input.proof.exerciseId !== target.exercise.id) return null
+    return {
+      evidence: input.proof,
+      prompt: { ...shared, source: 'snapshot', exercise: target.exercise.statement, code: input.code.slice(0, 16_384) },
+      target: { source: 'snapshot', exerciseId: input.proof.exerciseId },
+    }
+  }
   if ('error' in input) {
     if (input.proof.exerciseId !== target.exercise.id) return null
     return {
-      evidence: proof,
+      evidence: input.proof,
       prompt: { ...shared, source: 'run', exercise: target.exercise.statement, error: input.error },
       target: { source: 'run', exerciseId: input.proof.exerciseId },
     }
@@ -194,7 +209,7 @@ function activityEvidence(input: ActivityAnalysis, target: AnalysisTarget): Prep
   if (question.id !== questionId || choice === question.correctIndex || answer === undefined) return null
   const feedback = question.choiceFeedback?.[choice as 0 | 1 | 2 | 3]
   return {
-    evidence: proof,
+    evidence: input.proof,
     prompt: { ...shared, source: 'quiz_answer', quiz: { questionId, prompt: question.prompt, choice, answer, feedback } },
     target: { source: 'quiz_answer', exerciseId: null, questionId },
     quizAnswer: { text: question.choices[question.correctIndex], index: question.correctIndex },

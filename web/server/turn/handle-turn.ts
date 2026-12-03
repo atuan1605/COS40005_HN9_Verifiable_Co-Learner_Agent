@@ -33,7 +33,7 @@ import type { DecisionLogStore, DecisionRecord } from '../storage/decision-log'
 import type { LearningPlanStore, NewLearningPlan } from '../storage/learning-plan-store'
 import type { NewSubmission, SubmissionStore } from '../storage/submission-store'
 import { couldNotCheck, type Sandbox, type SandboxReport } from '../sandbox'
-import { type MistakeAnalysisVerdict, type Proposal, type TurnSnapshot, type Verdict } from '../verify-shield'
+import { type DiagnosticActivity, type MistakeAnalysisVerdict, type Proposal, type TurnSnapshot, type Verdict } from '../verify-shield'
 import { planProgress, planStepTitle, planTriggers, planView, type LearningPlan, type PlanProgress, type PlanRecords, type PlanStep } from '../learning-plan'
 import { gatherLearningPattern } from '../learning-pattern/gather'
 import type { LearningPattern, MistakeTarget } from '../learning-pattern'
@@ -292,13 +292,25 @@ async function* turnBody(
       && module !== undefined && standing.unlockedModuleIds.includes(module.id)
       && exercise !== undefined
       && /^[0-9a-f]{8}$/.test(hash)
-    if (canRecord && exercise && await editorObservationFor(options?.profile, studentId)) {
-      await recordDiagnosticActivity(options?.activity, {
+    if (canRecord && module && exercise && await editorObservationFor(options?.profile, studentId)) {
+      const eventId = crypto.randomUUID()
+      const saved = await recordDiagnosticActivity(options?.activity, {
         studentId,
         courseId: course.id,
         type: 'editor_snapshot',
-        payload: { exerciseId: exercise.id, hash },
+        payload: { eventId, exerciseId: exercise.id, hash },
       })
+      const code = typeof body.code === 'string' ? body.code : ''
+      if (saved === 'stored' && code.trim() && options?.coLearner) {
+        scheduleSnapshotAnalysis(
+          studentId,
+          { course, module, exercise },
+          standingFor(estimate, module.id),
+          code,
+          { source: 'snapshot', id: eventId, studentId, courseId: course.id, moduleId: module.id, exerciseId: exercise.id },
+          store, quizStore, options,
+        )
+      }
     }
     yield { type: 'state', state: await redraw(studentId, placement, standing, store, quizStore, null, options) }
     return
@@ -743,6 +755,29 @@ async function scheduleAnalysisAfterNotice(
       const chatTurnId = evidence ? crypto.randomUUID() : turnId
       await coLearner.analyseMessage(scope, chat, coLearnerRequest(studentId, chatTurnId, placement, standing, context, options))
     }
+  })
+}
+
+// An accepted snapshot is recorded first, then its draft is analysed after the response under the
+// Co-learner's own allowance. The draft lives only in this call and is never stored (ADR 0022).
+function scheduleSnapshotAnalysis(
+  studentId: string,
+  placement: Placement,
+  standing: CourseStanding,
+  code: string,
+  proof: Extract<DiagnosticActivity, { source: 'snapshot' }>,
+  store: ConversationStore,
+  quizStore: QuizAnswerStore,
+  options?: TurnOptions,
+): void {
+  options?.deferAfterReply?.(async () => {
+    if (!(await coLearnerCallAllowed(studentId, options))) return
+    const context = await teacherContext(studentId, placement, standing, store, quizStore, noSeenWork(), options)
+    await options?.coLearner?.analyseEvidence(
+      { studentId, courseId: placement.course.id, moduleId: placement.module.id, exercise: placement.exercise },
+      { proof, code },
+      coLearnerRequest(studentId, crypto.randomUUID(), placement, standing, context, options),
+    )
   })
 }
 
