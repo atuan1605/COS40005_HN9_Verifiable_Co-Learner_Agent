@@ -1,6 +1,6 @@
 # Testing: the #420 regression checklist
 
-Every ticket in spec #420 runs this checklist before it commits. Run all commands from `web/`, and prefix `pnpm`, `nuxt` and `vitest` commands with `export COMSPEC='C:\Windows\System32\cmd.exe'` on Windows.
+Every ticket in spec #420 and in the Co-learner Student Learning State spec (Spec 04) runs this checklist before it commits. In Spec 04, only the ticket that renders Recurring mistakes and provenance in the Teacher prompt may update the prompt snapshots. Run all commands from `web/`, and prefix `pnpm`, `nuxt` and `vitest` commands with `export COMSPEC='C:\Windows\System32\cmd.exe'` on Windows.
 
 ## Full suite and typecheck
 

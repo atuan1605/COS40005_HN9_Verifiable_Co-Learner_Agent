@@ -27,7 +27,7 @@ The agent that speaks to the student and owns teaching, course-material research
 _Avoid_: tutor, assistant, bot, instructor
 
 **Co-learner agent**:
-The student-intelligence side that prepares the Learning context and Planning brief, analyses the student's work and reads mastery for the Teacher (ADR 0020). Its Mistake analysis passes VerifyShield before reaching the Teacher or storage, and research remains a temporary responsibility until the Standard RAG migration.
+The student-intelligence side that prepares the Learning context and Planning brief, analyses the student's work and reads mastery for the Teacher (ADR 0020). Its Mistake analysis passes VerifyShield before reaching the Teacher or storage. It analyses the student's work under its own daily allowance, even on a turn where the Teacher does not reply. Research remains a temporary responsibility until the Standard RAG migration.
 _Avoid_: diagnostic step, deskmate, classmate
 
 **Administrator**:
@@ -122,7 +122,7 @@ The lecturer's optional note in the course spec on one Test of an exercise, or o
 _Avoid_: misconception, misconception response, hint
 
 **Weak spot**:
-A module in which two or more failures remain unresolved. A failed Run, failed Submission, wrong Quiz answer or student message with a checked Mistake analysis counts once on its exercise or question. A passing Submission or right Quiz answer clears earlier failures on the same target. The student and the Teacher both see the module, the count and the targets; the student sees them in plain words in the progress panel and on the **Weak spots layout**. The count is independent of mastery and unlocks.
+A module in which two or more failures remain unresolved. A failed Run, failed Submission, wrong Quiz answer or student message with a checked Mistake analysis counts once on its exercise or question. A passing Submission or right Quiz answer clears earlier failures on the same target. Each counted failure is marked verified (a Submission or Quiz answer) or provisional (a Run or a message), so the Teacher can tell them apart; both count the same. The student and the Teacher both see the module, the count and the targets; the student sees them in plain words in the progress panel and on the **Weak spots layout**. The count is independent of mastery and unlocks.
 _Avoid_: weakness, gap
 
 **Weak spots layout**:
@@ -134,6 +134,14 @@ Up to three brief, evidence-linked observations for the Teacher, with an optiona
 
 **Mistake record**:
 One accepted observation linked to its original Submission, activity event or student message, with a kind and confidence. Several observations can describe the same failure. The failure still counts once toward a weak spot.
+
+**Recurring mistake**:
+One kind of Mistake record (syntax, runtime, logic, concept, strategy or slip) seen two or more times in one module, with the exercises and quiz questions it spans and the records behind it. Fixed rules, not a model, decide its standing: verified when at least one record comes from a Submission or Quiz answer, otherwise provisional; resolved once every target it spans has a later pass or right answer. It never changes mastery, weak spots or unlocks.
+_Avoid_: misconception, repeated error, recurring error
+
+**State version**:
+A fingerprint of the student's records in one course that the Learning context was built from: the same records give the same version, and any new record gives a different one. It is compared only for equality, never ordered. Each Teacher decision keeps the state version it saw.
+_Avoid_: revision, snapshot id
 
 **Co-learner run log**:
 One entry per Co-learner run: its source and target, how long the model call and the VerifyShield check took, the tokens used, whether it ended `ok`, timed out or was blocked, the checked analysis, and the raw output: what the model returned before the VerifyShield screened it, which may quote code or an answer the check removed. It keeps no prompt or student message. Staff (the owning lecturer and the administrator) read one student's runs, raw output included, on the **Staff review**, which writes the **Staff access log**; the administrator also sees the latest runs of every student, with their raw output, on the **Agents page**, with no student named and no checked analysis.
@@ -264,7 +272,7 @@ What a student sees of their own progress, under the course roadmap: each module
 _Avoid_: dashboard, report card
 
 **Learning context**:
-What the Co-learner hands the Teacher about one student for one turn: the learning pattern for the whole course, up to three recent checked analyses of the student's messages on the exercise, the module's earlier answered quiz questions in the Teacher's shape, and, when the turn produced them, this turn's Mistake analysis or its unavailable marker and the Planning brief. It is built from the records at the start of each turn, with no cache, and it carries a contract version. Adding an optional field keeps the version; removing or renaming a field, or changing its meaning, bumps it and needs an adapter.
+What the Co-learner hands the Teacher about one student for one turn: the learning pattern for the whole course, up to three recent checked analyses of the student's messages on the exercise, the module's earlier answered quiz questions in the Teacher's shape, and, when the turn produced them, this turn's Mistake analysis or its unavailable marker and the Planning brief; it also carries the course's **Recurring mistakes** (or their unavailable marker) and its **State version**. It is built from the records at the start of each turn, with no cache, and it carries a contract version. Adding an optional field keeps the version; removing or renaming a field, or changing its meaning, bumps it and needs an adapter.
 _Avoid_: student profile
 
 **Teacher context**:
