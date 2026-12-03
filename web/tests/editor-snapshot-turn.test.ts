@@ -38,7 +38,7 @@ describe('an editor snapshot on the turn route', () => {
       studentId: student,
       courseId: 'intro_python',
       type: 'editor_snapshot',
-      payload: { exerciseId: 'say_hello', hash: '9b2f7c41' },
+      payload: { eventId: expect.stringMatching(/^[0-9a-f-]{36}$/), exerciseId: 'say_hello', hash: '9b2f7c41' },
     }])
     expect(agents.exchanges).toEqual([])
   })

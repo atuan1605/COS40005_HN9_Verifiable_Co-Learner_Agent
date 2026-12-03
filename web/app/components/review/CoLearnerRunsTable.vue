@@ -88,6 +88,12 @@ function target(run: ReviewCoLearnerRun): string {
                 class="font-medium text-brand-700 underline underline-offset-4"
                 @click.exact.prevent="emit('showEvent', run.evidence.eventId)"
               >Open</a>
+              <a
+                v-else-if="run.evidence?.kind === 'snapshot'"
+                :href="`#event-${run.evidence.eventId}`"
+                class="font-medium text-brand-700 underline underline-offset-4"
+                @click.exact.prevent="emit('showEvent', run.evidence.eventId)"
+              >Open (code not kept)</a>
               <NuxtLink
                 v-else-if="run.evidence?.kind === 'message'"
                 :to="`/review/${studentNumber}/conversations/${run.evidence.moduleId}#message-${run.evidence.messageId}`"

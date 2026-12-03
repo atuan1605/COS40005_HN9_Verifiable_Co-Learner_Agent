@@ -25,6 +25,7 @@ export type DiagnosticActivity = {
 } & (
   | { source: 'run', exerciseId: string, outcome: 'error' | 'failed' }
   | { source: 'quiz_answer', questionId: string, choice: number, correct: false }
+  | { source: 'snapshot', exerciseId: string }
 )
 
 export interface DiagnosticMessage {

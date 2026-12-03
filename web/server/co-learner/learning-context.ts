@@ -211,8 +211,8 @@ function seenTime(record: MistakeRecordRow, patternRecords: LearningPatternRecor
     const message = patternRecords.chatMistakes?.find(item => item.evidenceRef === record.evidenceRef)
     if (message) return message.time
   }
-  if (record.source === 'run' || record.source === 'quiz_answer') {
-    const eventType = record.source === 'run' ? 'run_finished' : 'quiz_answered'
+  if (record.source === 'run' || record.source === 'quiz_answer' || record.source === 'snapshot') {
+    const eventType = record.source === 'run' ? 'run_finished' : record.source === 'quiz_answer' ? 'quiz_answered' : 'editor_snapshot'
     const event = patternRecords.activity.find(item => item.type === eventType && item.payload.eventId === record.evidenceRef)
     if (event) return event.time
   }

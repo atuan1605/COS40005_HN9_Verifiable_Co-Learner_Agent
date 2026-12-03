@@ -76,6 +76,7 @@ const mistakeSources: Record<ReviewMistakeRecord['source'], { name: string, link
   run: { name: 'Run', link: 'Open the run' },
   quiz_answer: { name: 'Quiz answer', link: 'Open the answer' },
   student_message: { name: 'Chat message', link: 'Open the message' },
+  snapshot: { name: 'Editor snapshot', link: 'Open the snapshot (code not kept)' },
 }
 
 function mistakeTarget(record: ReviewMistakeRecord): string {
@@ -289,6 +290,12 @@ const activityTable = useTemplateRef<InstanceType<typeof LatestActivityTable>>('
                     >{{ mistakeSources[record.source].link }}</a>
                     <a
                       v-else-if="record.evidence?.kind === 'event'"
+                      :href="`#event-${record.evidence.eventId}`"
+                      @click.exact.prevent="activityTable?.show(record.evidence.eventId)"
+                      class="font-medium text-brand-700 underline underline-offset-4"
+                    >{{ mistakeSources[record.source].link }}</a>
+                    <a
+                      v-else-if="record.evidence?.kind === 'snapshot'"
                       :href="`#event-${record.evidence.eventId}`"
                       @click.exact.prevent="activityTable?.show(record.evidence.eventId)"
                       class="font-medium text-brand-700 underline underline-offset-4"

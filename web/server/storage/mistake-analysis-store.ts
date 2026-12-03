@@ -3,7 +3,7 @@ import type { MistakeAnalysis } from '../../shared/mistake-analysis'
 import type { ModelTokenUsage } from '../language-model'
 import type { MistakeAnalysisVerdict } from '../verify-shield'
 
-export const mistakeRecordSources = ['submission', 'run', 'quiz_answer', 'student_message'] as const
+export const mistakeRecordSources = ['submission', 'run', 'quiz_answer', 'student_message', 'snapshot'] as const
 export type MistakeRecordSource = (typeof mistakeRecordSources)[number]
 
 // One accepted Mistake record of a student in a course, reduced to what Recurring mistakes group.
@@ -23,7 +23,7 @@ export interface MistakeRecordRow {
 }
 
 export type MistakeAnalysisTarget =
-  | { source: 'submission' | 'run', exerciseId: string, questionId?: never }
+  | { source: 'submission' | 'run' | 'snapshot', exerciseId: string, questionId?: never }
   | { source: 'quiz_answer', exerciseId: null, questionId: string }
   | { source: 'student_message', exerciseId: string, questionId?: never, evidenceAt: string }
 

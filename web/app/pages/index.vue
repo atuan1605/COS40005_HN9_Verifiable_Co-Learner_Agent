@@ -1192,11 +1192,12 @@ function onDraft(code: string) {
 }
 
 // Sent only after the editor's own pause and throttle rules (ADR 0022). It carries
-// the hash, never the code, and a refused snapshot changes nothing in the workspace.
+// the hash and the live draft for the Co-learner's in-memory analysis; the server
+// keeps only the hash, and a refused snapshot changes nothing in the workspace.
 function onSnapshot(snapshot: EditorSnapshot) {
   void $fetch('/api/turn', {
     method: 'POST',
-    body: { event: 'editor_snapshot', ...snapshot },
+    body: { event: 'editor_snapshot', ...snapshot, code: liveDraft.value ?? '' },
   }).catch(() => {})
 }
 

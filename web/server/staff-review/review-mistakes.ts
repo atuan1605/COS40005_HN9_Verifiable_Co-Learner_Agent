@@ -45,6 +45,11 @@ export function evidenceOf(record: EvidenceReference, work: ReviewedWork): Revie
       .find(candidate => candidate.id === record.evidenceRef && candidate.author === 'student' && candidate.exerciseId === record.exerciseId)
     return message ? { kind: 'message', moduleId: record.moduleId, messageId: message.id } : null
   }
+  if (record.source === 'snapshot') {
+    const event = work.events.find(candidate => candidate.type === 'editor_snapshot'
+      && candidate.payload.eventId === record.evidenceRef && candidate.payload.exerciseId === record.exerciseId)
+    return event ? { kind: 'snapshot', eventId: event.id } : null
+  }
   const event = work.events.find(candidate => candidate.payload.eventId === record.evidenceRef
     && candidate.payload.moduleId === record.moduleId
     && (record.source === 'run'

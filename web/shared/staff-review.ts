@@ -132,17 +132,19 @@ export interface ReviewMastery {
 }
 
 // Where a Mistake record's evidence sits on the review: a Submission on the page, an activity
-// event of the Run or Quiz answer, or the student's message in a module's conversation.
+// event of the Run or Quiz answer, the student's message in a module's conversation, or an Editor
+// snapshot's activity event, whose code was never kept.
 export type ReviewMistakeEvidence =
   | { kind: 'submission', submissionId: string }
   | { kind: 'event', eventId: number }
   | { kind: 'message', moduleId: string, messageId: string }
+  | { kind: 'snapshot', eventId: number }
 
 // One checked Mistake record (ADR 0014) as staff read it. It is the Co-learner's observation,
 // not a verdict, and never changes mastery.
 export interface ReviewMistakeRecord {
   id: string
-  source: 'submission' | 'run' | 'quiz_answer' | 'student_message'
+  source: 'submission' | 'run' | 'quiz_answer' | 'student_message' | 'snapshot'
   moduleId: string
   // The module's name; its id when the course no longer has it.
   moduleName: string
