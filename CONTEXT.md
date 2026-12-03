@@ -325,8 +325,12 @@ A typed pedagogical action an agent proposes from a closed set; the agent writes
 _Avoid_: action, intent, response
 
 **VerifyShield**:
-The deterministic checks around the Teacher and Co-learner. The move check allows, blocks or downgrades a proposed move before the Teacher writes. It can be switched off for every student. A separate check allows, trims or blocks Mistake analysis and always runs before the analysis reaches the Teacher or storage. The Teacher renders the approved move's words.
+The deterministic checks around the Teacher and Co-learner. The move check allows, blocks or downgrades a proposed move before the Teacher writes. It can be switched off for every student. The Teacher renders the approved move's words, and the VerifyShield then rules the whole **Response package** once, before anything reaches the student. A separate check allows, trims or blocks Mistake analysis and always runs before the analysis reaches the Teacher or storage; it is the Co-learner's internal validation, not the final gate.
 _Avoid_: shield, guard, filter, harness
+
+**Response package**:
+The Teacher's complete proposed output for one turn: the move, the reply and any reading suggestion. It is released only when the VerifyShield approves it whole; a blocked package is replaced by a fixed message and never rewritten.
+_Avoid_: draft reply, candidate response
 
 **Redirect**:
 The move the VerifyShield puts in place of a teacher move about a closed module or something out of course: the teacher names where that belongs and brings the student back to the current module.
