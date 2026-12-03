@@ -95,6 +95,12 @@ const signalPage = ref(1)
 const signalPageCount = computed(() => Math.max(1, Math.ceil((data.value?.signals.length ?? 0) / signalsPerPage)))
 const pagedSignals = computed(() => (data.value?.signals ?? []).slice((signalPage.value - 1) * signalsPerPage, signalPage.value * signalsPerPage))
 
+const checkInCount = computed(() => {
+  const checkIns = data.value?.checkIns
+  return checkIns ? checkIns.delivered + checkIns.silent + checkIns.stale : 0
+})
+const usefulnessText = computed(() => `${Math.round((data.value?.checkIns.usefulnessRate ?? 0) * 100)}%`)
+
 // A signal's event link turns the activity table to the page holding the event.
 const activityTable = useTemplateRef<InstanceType<typeof LatestActivityTable>>('activityTable')
 </script>
@@ -244,6 +250,40 @@ const activityTable = useTemplateRef<InstanceType<typeof LatestActivityTable>>('
               </ul>
             </div>
           </div>
+        </section>
+
+        <section aria-labelledby="check-ins-heading" class="flex flex-col gap-3" data-testid="review-check-ins">
+          <h2 id="check-ins-heading" class="text-base font-semibold text-highlighted">
+            Teacher check-ins
+          </h2>
+          <p class="max-w-prose text-sm text-muted">
+            Counted from the Activity log when this page opens. A check-in is useful when the student runs, submits or sends a message within ten minutes of a delivered one; it is never stored.
+          </p>
+          <p v-if="!checkInCount" class="text-sm text-muted">
+            No check-ins yet.
+          </p>
+          <dl v-else class="grid grid-cols-2 gap-3 text-sm md:grid-cols-5">
+            <div class="rounded-lg border border-default bg-default p-3 shadow-xs">
+              <dt class="text-xs font-semibold tracking-wide text-muted uppercase">Delivered</dt>
+              <dd class="mt-1 text-highlighted">{{ data.checkIns.delivered }}</dd>
+            </div>
+            <div class="rounded-lg border border-default bg-default p-3 shadow-xs">
+              <dt class="text-xs font-semibold tracking-wide text-muted uppercase">Silent</dt>
+              <dd class="mt-1 text-highlighted">{{ data.checkIns.silent }}</dd>
+            </div>
+            <div class="rounded-lg border border-default bg-default p-3 shadow-xs">
+              <dt class="text-xs font-semibold tracking-wide text-muted uppercase">Stale</dt>
+              <dd class="mt-1 text-highlighted">{{ data.checkIns.stale }}</dd>
+            </div>
+            <div class="rounded-lg border border-default bg-default p-3 shadow-xs">
+              <dt class="text-xs font-semibold tracking-wide text-muted uppercase">Useful</dt>
+              <dd class="mt-1 text-highlighted">{{ data.checkIns.useful }}</dd>
+            </div>
+            <div class="rounded-lg border border-default bg-default p-3 shadow-xs">
+              <dt class="text-xs font-semibold tracking-wide text-muted uppercase">Usefulness</dt>
+              <dd class="mt-1 text-highlighted">{{ usefulnessText }}</dd>
+            </div>
+          </dl>
         </section>
 
         <section aria-labelledby="mistakes-heading" class="flex flex-col gap-3" data-testid="review-mistakes">
