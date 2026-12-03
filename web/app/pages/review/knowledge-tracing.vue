@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { carriedFrom } from '~/lecturer/place'
 import PageLoading from '~/components/PageLoading.vue'
 import TraceActivity from '~/components/review/TraceActivity.vue'
 import type { KnowledgeTrace, KnowledgeTraceStep } from '#shared/staff-review'
@@ -8,6 +9,8 @@ import type { KnowledgeTrace, KnowledgeTraceStep } from '#shared/staff-review'
 definePageMeta({ path: '/review/:studentNumber/tracing/:moduleId', middleware: 'signed-in' })
 
 const route = useRoute()
+// The lecturer's place on the lecturer page, kept on the links back to the review.
+const fromQuery = carriedFrom(route.query.from)
 const studentNumber = String(route.params.studentNumber)
 const moduleId = String(route.params.moduleId)
 useHead({ title: `Knowledge Tracing ${studentNumber}` })
@@ -25,7 +28,7 @@ const refused = computed(() => error.value?.statusCode === 403 || error.value?.s
 const missing = computed(() => error.value?.statusCode === 404)
 const unavailable = computed(() => Boolean(error.value) && !refused.value && !missing.value)
 
-const conversationLink = `/review/${studentNumber}/conversations/${moduleId}`
+const conversationLink = { path: `/review/${studentNumber}/conversations/${moduleId}`, query: fromQuery }
 
 const percent = (value: number) => `${Math.round(value * 100)}%`
 // Times are in UTC, as on the review page, so the server and the browser draw the same text.
@@ -54,7 +57,7 @@ const lookOf = (step: KnowledgeTraceStep) => stepLook[step.reason ?? step.tag]
   <div class="flex min-h-dvh flex-col bg-muted">
     <header class="phone-safe-top shrink-0 border-b border-default/80 bg-default px-4 py-3 md:px-8">
       <div class="mx-auto flex w-full max-w-3xl items-center justify-between gap-4">
-        <NuxtLink :to="`/review/${studentNumber}`" class="inline-flex min-h-11 items-center text-sm font-medium text-brand-700 underline underline-offset-4 md:min-h-0">
+        <NuxtLink :to="{ path: `/review/${studentNumber}`, query: fromQuery }" class="inline-flex min-h-11 items-center text-sm font-medium text-brand-700 underline underline-offset-4 md:min-h-0">
           Back to the review
         </NuxtLink>
       </div>

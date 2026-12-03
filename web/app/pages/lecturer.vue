@@ -8,7 +8,7 @@ import CoursePreviewPanel from '~/components/lecturer/CoursePreviewPanel.vue'
 import LecturerHeader from '~/components/lecturer/LecturerHeader.vue'
 import StudentFilters from '~/components/lecturer/StudentFilters.vue'
 import StudentRoster from '~/components/lecturer/StudentRoster.vue'
-import { lecturerPlaceQuery, readLecturerPlace, type LecturerPlace } from '~/lecturer/place'
+import { lecturerPlaceQuery, readLecturerPlace, reviewFrom, type LecturerPlace } from '~/lecturer/place'
 import { filterStudents } from '~/lecturer/student-filters'
 import { lecturerTabs } from '~/lecturer/tabs'
 
@@ -61,6 +61,19 @@ watch([filters, stop, page], ([now], [before]) => {
   else write()
 })
 onBeforeUnmount(() => clearTimeout(searchTimer))
+
+// A Staff review link carries the place on screen, search typed in the last moment included.
+const from = computed(() => reviewFrom(shownPlace()))
+
+// Leaving before the search's pause would lose it from this history entry, so Back would return
+// without it. The navigation is already under way, so the entry is rewritten in place: a router
+// replace now would cancel it. The router copies `current` from the entry when it pushes.
+onBeforeRouteLeave(() => {
+  if (placeKey(shownPlace()) === placeKey(urlPlace.value)) return
+  clearTimeout(searchTimer)
+  const href = router.resolve({ query: lecturerPlaceQuery(shownPlace()) })
+  window.history.replaceState({ ...window.history.state, current: href.fullPath }, '', href.href)
+})
 const studentViews = computed(() => courses.value.map(course => ({
   course,
   students: filterStudents(course.modules, course.students, filters.value),
@@ -166,7 +179,7 @@ const dateTime = new Intl.DateTimeFormat('en', {
           >
             <h2 class="text-lg font-semibold tracking-tight text-highlighted">{{ course.title }}</h2>
             <ClassOverview :course="course" :students="students" />
-            <StudentRoster :course="course" :students="students" />
+            <StudentRoster :course="course" :students="students" :from="from" />
           </section>
         </template>
 
@@ -176,6 +189,7 @@ const dateTime = new Intl.DateTimeFormat('en', {
           v-model:stop="stop"
           v-model:page="page"
           :courses="courses"
+          :from="from"
         />
 
         <template v-else>

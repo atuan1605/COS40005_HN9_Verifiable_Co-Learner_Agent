@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { carriedFrom } from '~/lecturer/place'
 import PageLoading from '~/components/PageLoading.vue'
 import type { StaffConversation } from '#shared/staff-review'
 import ChatMarkdown from '~/components/workspace/ChatMarkdown.vue'
@@ -10,6 +11,8 @@ import { dateMessages } from '~/workspace/conversation-dates'
 definePageMeta({ path: '/review/:studentNumber/conversations/:moduleId', middleware: 'signed-in' })
 
 const route = useRoute()
+// The lecturer's place on the lecturer page, kept on the links back to the review.
+const fromQuery = carriedFrom(route.query.from)
 const studentNumber = String(route.params.studentNumber)
 const moduleId = String(route.params.moduleId)
 useHead({ title: `Conversation ${studentNumber}` })
@@ -39,7 +42,7 @@ const rows = computed(() => {
   <div class="flex min-h-dvh flex-col bg-muted">
     <header class="phone-safe-top shrink-0 border-b border-default/80 bg-default px-4 py-3 md:px-8">
       <div class="mx-auto flex w-full max-w-3xl items-center justify-between gap-4">
-        <NuxtLink :to="`/review/${studentNumber}`" class="inline-flex min-h-11 items-center text-sm font-medium text-brand-700 underline underline-offset-4 md:min-h-0">
+        <NuxtLink :to="{ path: `/review/${studentNumber}`, query: fromQuery }" class="inline-flex min-h-11 items-center text-sm font-medium text-brand-700 underline underline-offset-4 md:min-h-0">
           Back to the review
         </NuxtLink>
       </div>

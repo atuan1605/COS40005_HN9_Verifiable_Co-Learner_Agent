@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { carriedFrom } from '~/lecturer/place'
 import type { ReviewCoLearnerRun } from '#shared/staff-review'
 import { runFailed, runSourceText, runStatusText, tokensText } from '~/staff/co-learner-run-text'
 import { timeText } from '~/staff/time-text'
@@ -7,6 +8,8 @@ import { timeText } from '~/staff/time-text'
 // how it ended, the analysis as checked and the model's raw output before the check. It holds no
 // prompt or student message.
 defineProps<{ runs: readonly ReviewCoLearnerRun[], studentNumber: string }>()
+// Links to the review's other pages keep the lecturer's place.
+const fromQuery = carriedFrom(useRoute().query.from)
 const emit = defineEmits<{ showEvent: [eventId: number] }>()
 
 function target(run: ReviewCoLearnerRun): string {
@@ -96,7 +99,7 @@ function target(run: ReviewCoLearnerRun): string {
               >Open (code not kept)</a>
               <NuxtLink
                 v-else-if="run.evidence?.kind === 'message'"
-                :to="`/review/${studentNumber}/conversations/${run.evidence.moduleId}#message-${run.evidence.messageId}`"
+                :to="{ path: `/review/${studentNumber}/conversations/${run.evidence.moduleId}`, query: fromQuery, hash: `#message-${run.evidence.messageId}` }"
                 class="inline-flex items-center font-medium text-brand-700 underline underline-offset-4 max-md:min-h-11"
               >Open</NuxtLink>
               <span v-else class="text-muted">Not available</span>

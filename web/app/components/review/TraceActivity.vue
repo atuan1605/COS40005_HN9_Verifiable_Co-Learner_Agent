@@ -1,9 +1,10 @@
 <script setup lang="ts">
+import type { RouteLocationRaw } from 'vue-router'
 import type { KnowledgeTraceActivity } from '#shared/staff-review'
 
 // The student's activity between two Knowledge Tracing steps. It is drawn as a dashed well, not a
 // row, so it is never read as evidence that moved mastery. Messages are only counted and linked.
-const props = defineProps<{ activity: KnowledgeTraceActivity, label: string, conversationLink: string }>()
+const props = defineProps<{ activity: KnowledgeTraceActivity, label: string, conversationLink: RouteLocationRaw }>()
 
 const lines = computed(() => {
   const { runs, hintRungs, materialsSeconds, largePastes, mistakes } = props.activity

@@ -2,12 +2,14 @@
 import type { LecturerCourse, LecturerStudent } from '#shared/lecturer'
 import PagePicker from '~/components/lecturer/PagePicker.vue'
 import StudentPortrait from '~/components/lecturer/StudentPortrait.vue'
+import { carriedFrom } from '~/lecturer/place'
 import { busiestStop, coursePath, pathStops, studentCountText, studentPage } from '~/lecturer/course-insights'
 
 // The course as a strip with a bar per module for how many students are working on it. The chosen
 // module's students are listed below, a page at a time. The chosen module and page are the
 // lecturer's place, kept in the URL by the page.
-const props = defineProps<{ modules: LecturerCourse['modules'], students: LecturerStudent[] }>()
+// from is the lecturer's place, carried to the Staff review so its Back link returns here.
+const props = defineProps<{ modules: LecturerCourse['modules'], students: LecturerStudent[], from: string }>()
 // A stop id, or '' for none picked.
 const chosen = defineModel<string>('stop', { required: true })
 const page = defineModel<number>('page', { required: true })
@@ -67,7 +69,7 @@ watch(() => props.students, () => {
     <ul v-else class="mt-2 divide-y divide-default border-y border-default">
       <li v-for="student in shown.students" :key="student.studentNumber">
         <NuxtLink
-          :to="`/review/${student.studentNumber}`"
+          :to="{ path: `/review/${student.studentNumber}`, query: carriedFrom(from) }"
           class="flex min-h-12 items-center gap-3 py-1.5 hover:bg-ink-50 focus-visible:outline-2 focus-visible:outline-brand-600"
           :aria-label="`Review ${student.displayName}'s work`"
         >
