@@ -1,7 +1,7 @@
 import { canonicalModuleId } from '../course'
 import type { ActivityEventType, ActivityRecorder } from '../activity-recorder'
 import type { MindmapRecord, MindmapStore } from '../storage/mindmap-store'
-import type { ProfileStore } from '../storage/profile-store'
+import type { ProfileChange, ProfileStore } from '../storage/profile-store'
 import type { StudentFileStore } from '../storage/student-file-store'
 import { isNoteColour, type NoteColour } from '../../shared/mindmap'
 import { campusRule, isCampus, type Campus } from '../../shared/campus'
@@ -58,6 +58,8 @@ export interface StudentProfileView {
   campus: Campus | null
   // Only the events that can change the picture, and a fresh open, sign it.
   pictureUrl?: string | null
+  // The student's consent for the Co-learner to receive their draft code.
+  editorObservation: boolean
 }
 
 export interface StudentNoteView {
@@ -247,6 +249,7 @@ async function present(request: StudentHandlerRequest, studentId: string, signPi
       email: request.email ?? '',
       studentNumber: profile.studentNumber,
       campus: profile.campus,
+      editorObservation: profile.editorObservation,
       ...(pictureUrl === undefined ? {} : { pictureUrl }),
     },
     mindmap: { positions: record.positions, notes, links: record.links },
@@ -266,15 +269,22 @@ async function recordActivity(
 async function changeProfile(request: StudentHandlerRequest, studentId: string, body: Record<string, unknown>): Promise<void> {
   const hasName = 'displayName' in body && body.displayName !== undefined
   const hasPicture = 'picture' in body && body.picture !== undefined
+  const hasObservation = 'editorObservation' in body
   if ('campus' in body) throw new StudentRequestError('The campus cannot be changed here. Ask the administrator.')
-  if (!hasName && !hasPicture) {
+  if (!hasName && !hasPicture && !hasObservation) {
     throw new StudentRequestError(
       'studentNumber' in body
         ? 'The student number cannot be changed.'
         : 'There is nothing to change on the profile.',
     )
   }
-  const change: { displayName?: string, picturePath?: string | null } = {}
+  const change: ProfileChange = {}
+  if (hasObservation) {
+    if (typeof body.editorObservation !== 'boolean') {
+      throw new StudentRequestError('Choose whether editor observation is on or off.')
+    }
+    change.editorObservation = body.editorObservation
+  }
   if (hasName) {
     if (typeof body.displayName !== 'string' || body.displayName.trim() === '') {
       throw new StudentRequestError('The display name is missing.')
@@ -290,6 +300,7 @@ async function changeProfile(request: StudentHandlerRequest, studentId: string, 
   await recordActivity(request, studentId, 'profile_changed', {
     displayName: hasName,
     picture: hasPicture,
+    ...(hasObservation ? { editorObservation: change.editorObservation } : {}),
   }, request.courseId)
 }
 

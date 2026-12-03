@@ -245,6 +245,10 @@ _Avoid_: save, autosave
 A student's draft sent to the server after a pause in typing, only when the student has switched editor observation on. The Co-learner may analyse it into provisional observations; the code itself is never kept, and a snapshot never changes mastery.
 _Avoid_: keystroke log, telemetry, autosave
 
+**Editor observation**:
+The student's choice in their profile, off by default, to let the Co-learner receive their **Draft** as **Editor snapshots**. Nothing is collected while it is off, and each change is recorded in the **Activity log**.
+_Avoid_: editor tracking, live coding monitor
+
 **Staff review**:
 The read-only page where a lecturer, for a student enrolled in a course they own, or an administrator, for any student, looks at that student's latest activity, submissions with their code and test results, learning plans, **Course progress** with each module's mastery and whether it is unlocked or closed, and a list of their conversations, beside the **Review signals**. Each conversation, the student's messages included, opens on a page of its own. A student never sees it, and opening it or one of its conversation pages is recorded in the **Staff access log**.
 _Avoid_: monitoring, surveillance, audit
