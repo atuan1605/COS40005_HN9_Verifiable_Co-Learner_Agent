@@ -1306,7 +1306,7 @@ async function* answerMessage(
         exerciseId: placement.exercise.id,
       })
       teacherReplied = true
-      reading = retrieval ? await readingSuggestionFor(agents, context, retrieval, text) : null
+      reading = retrieval && !retrieval.searchFailed ? await readingSuggestionFor(agents, context, retrieval, text) : null
       if (reading?.card) await store.attachReadingSuggestion(studentId, placement.module.id, saved.id, reading.card)
     }
     // The retrieval is recorded even when the reply failed, with no suggestion.
@@ -1668,7 +1668,10 @@ async function researchForTurn(agents: Agents, context: TeacherContext, placemen
   catch (cause) {
     // A search that fails leaves the Teacher answering as before, from no
     // passages, and is recorded as search_failed, never as a retrieval.
-    if (!(cause instanceof ResearchSearchFailed)) throw cause
+    if (!(cause instanceof ResearchSearchFailed)) {
+      console.error(`Research failed: ${cause instanceof Error ? cause.message : String(cause)}`)
+      return null
+    }
     console.error(cause.message)
     return { classification: 'needs_reading', rounds: cause.rounds, passages: [], searchFailed: true }
   }

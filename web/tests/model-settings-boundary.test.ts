@@ -44,7 +44,7 @@ describe('model settings boundary', () => {
     const previous = await store.read()
     try {
       await store.save({
-        provider: 'fake',
+        provider: 'real',
         apiKey: boundaryKey,
         baseUrl: 'https://example.test',
         modelName: 'boundary-model',
@@ -71,7 +71,7 @@ describe('model settings boundary', () => {
       expect(updated.data ?? []).toEqual([])
 
       expect(await store.read()).toEqual({
-        provider: 'fake',
+        provider: 'real',
         apiKey: boundaryKey,
         baseUrl: 'https://example.test',
         modelName: 'boundary-model',

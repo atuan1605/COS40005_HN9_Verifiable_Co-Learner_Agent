@@ -4,7 +4,7 @@ import AdminHeader from '~/components/admin/AdminHeader.vue'
 import AdminPageTitle from '~/components/admin/AdminPageTitle.vue'
 import TablePager from '~/components/admin/TablePager.vue'
 import VerdictDrawer from '~/components/admin/VerdictDrawer.vue'
-import { agentText, type AdminPayload, type DecisionView } from '~/admin/decisions'
+import { agentText, searchFailedText, type AdminPayload, type DecisionView } from '~/admin/decisions'
 import { usePager } from '~/admin/pager'
 import type { DecisionAgent } from '#shared/turn'
 
@@ -131,7 +131,8 @@ function verdictKey(decision: DecisionView): keyof typeof verdictTones {
   return decision.outcome === 'step_cap' || !decision.verdict ? 'stepCap' : decision.verdict
 }
 
-const verdictLabels = { allow: 'Allow', block: 'Block', downgrade: 'Downgrade', trim: 'Trim', stepCap: 'Step cap', searchFailed: 'Search failed — nothing handed to the Teacher' } as const
+const searchFailedLabel = searchFailedText.charAt(0).toUpperCase() + searchFailedText.slice(1)
+const verdictLabels = { allow: 'Allow', block: 'Block', downgrade: 'Downgrade', trim: 'Trim', stepCap: 'Step cap', searchFailed: searchFailedLabel } as const
 
 // Where a downgrade sent the move: "→ redirect_to_module · out_of_course".
 function downgradeText(decision: DecisionView): string | null {
