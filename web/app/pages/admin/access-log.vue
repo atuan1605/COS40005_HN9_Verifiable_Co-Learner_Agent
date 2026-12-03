@@ -20,10 +20,12 @@ const { data, error, refresh } = useAsyncData(
 
 const refused = computed(() => error.value?.statusCode === 403)
 
-function openedText(entry: StaffAccessEntry): string {
-  return entry.opened === 'student_conversation' ? `Opened conversation: ${entry.moduleName}` : "A student's work"
+// What was opened, named the same in the table and in its filter.
+const openedLabels: Record<StaffAccessEntry['opened'], string> = {
+  student_review: 'Their work',
+  student_conversation: 'A conversation',
 }
-const roleLabels: Record<string, string> = { administrator: 'Administrator', lecturer: 'Lecturer' }
+const roleLabels: Record<StaffAccessEntry['actorRole'], string> = { administrator: 'Administrator', lecturer: 'Lecturer' }
 
 // The filters narrow the entries already read, as they change.
 const search = ref('')
@@ -97,11 +99,12 @@ const { page, pageSize, total, pageCount, pageRows: pageEntries } = usePager(ent
             <option value="">
               Anything
             </option>
-            <option value="student_review">
-              A student's work
-            </option>
-            <option value="student_conversation">
-              A conversation
+            <option
+              v-for="(label, value) in openedLabels"
+              :key="value"
+              :value="value"
+            >
+              {{ label }}
             </option>
           </select>
         </label>
@@ -163,20 +166,20 @@ const { page, pageSize, total, pageCount, pageRows: pageEntries } = usePager(ent
                 </time>
               </td>
               <td
-                class="wide [overflow-wrap:anywhere] max-md:order-1"
+                class="wide max-md:order-1"
                 data-label="Who"
               >
-                {{ entry.actorEmail }}
-                <span class="admin-badge plain ml-1 bg-ink-100 text-ink-600">{{ roleLabels[entry.actorRole] }}</span>
+                <span class="block text-highlighted [overflow-wrap:anywhere]">{{ entry.actorEmail }}</span>
+                <span class="block text-xs text-muted">{{ roleLabels[entry.actorRole] }}</span>
               </td>
               <td
-                class="lead end num whitespace-nowrap"
+                class="lead end whitespace-nowrap"
                 data-label="Student"
               >
                 <NuxtLink
                   v-if="entry.studentNumber"
                   :to="`/review/${entry.studentNumber}`"
-                  class="text-brand-700 underline decoration-brand-200 underline-offset-4 hover:decoration-current"
+                  class="num text-brand-700 underline decoration-brand-200 underline-offset-4 hover:decoration-current"
                   :aria-label="`Review the work of ${entry.studentNumber}`"
                 >
                   {{ entry.studentNumber }}
@@ -190,7 +193,11 @@ const { page, pageSize, total, pageCount, pageRows: pageEntries } = usePager(ent
                 class="wide max-md:order-2"
                 data-label="Opened"
               >
-                {{ openedText(entry) }}
+                <span class="block text-highlighted">{{ openedLabels[entry.opened] }}</span>
+                <span
+                  v-if="entry.moduleName"
+                  class="block text-xs text-muted [overflow-wrap:anywhere]"
+                >{{ entry.moduleName }}</span>
               </td>
             </tr>
           </tbody>
