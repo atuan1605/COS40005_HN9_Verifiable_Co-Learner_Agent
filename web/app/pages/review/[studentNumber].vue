@@ -8,6 +8,7 @@ import ConversationList from '~/components/review/ConversationList.vue'
 import CourseProgressSection from '~/components/review/CourseProgressSection.vue'
 import LatestActivityTable from '~/components/review/LatestActivityTable.vue'
 import LearningPlanCard from '~/components/review/LearningPlanCard.vue'
+import { carriedFrom, lecturerBack } from '~/lecturer/place'
 import { reviewSections, sectionInView } from '~/review/review-navigation'
 import { isProductOwner } from '~/staff/landing'
 import { timeText } from '~/staff/time-text'
@@ -36,7 +37,12 @@ onMounted(async () => {
   const role = (url: string) => $fetch(url as '/api/staff-role')
   administrator.value = await isProductOwner(role)
 })
-const backTo = computed(() => administrator.value ? '/admin/students' : '/lecturer')
+// A lecturer goes back to the place on the lecturer page the review was opened from; the links to
+// this review's other pages keep that place, so Back from them returns here and then there.
+const fromQuery = computed(() => carriedFrom(route.query.from))
+const back = computed(() => administrator.value
+  ? { to: '/admin/students', label: 'Back to students' }
+  : lecturerBack(route.query.from))
 
 // The submissions start collapsed. A link to one of them (from a Mistake record or a Co-learner
 // run) opens the section first, so the browser can scroll to it.
@@ -170,8 +176,8 @@ function backToRecord() {
   <div class="review-page flex min-h-dvh flex-col bg-muted" @click="rememberRecord">
     <header class="review-header phone-safe-top shrink-0 border-b border-default/80 bg-default px-4 py-3 md:px-8">
       <div class="mx-auto flex w-full max-w-[90rem] items-center justify-between gap-4">
-        <NuxtLink :to="backTo" class="inline-flex min-h-11 items-center text-sm font-medium text-brand-700 underline underline-offset-4 md:min-h-0">
-          Back to students
+        <NuxtLink :to="back.to" class="inline-flex min-h-11 items-center text-sm font-medium text-brand-700 underline underline-offset-4 md:min-h-0">
+          {{ back.label }}
         </NuxtLink>
       </div>
     </header>
@@ -388,7 +394,7 @@ function backToRecord() {
                     >{{ mistakeSources[record.source].link }}</a>
                     <NuxtLink
                       v-else-if="record.evidence?.kind === 'message'"
-                      :to="`/review/${studentNumber}/conversations/${record.evidence.moduleId}#message-${record.evidence.messageId}`"
+                      :to="{ path: `/review/${studentNumber}/conversations/${record.evidence.moduleId}`, query: fromQuery, hash: `#message-${record.evidence.messageId}` }"
                       class="inline-flex items-center font-medium text-brand-700 underline underline-offset-4 max-md:min-h-11"
                     >{{ mistakeSources[record.source].link }}</NuxtLink>
                     <span v-else class="text-muted">Not available</span>

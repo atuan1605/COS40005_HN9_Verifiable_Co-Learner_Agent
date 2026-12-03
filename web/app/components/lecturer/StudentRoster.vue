@@ -2,6 +2,7 @@
 import type { LecturerCourse, LecturerStudent } from '#shared/lecturer'
 import ModuleRing from '~/components/lecturer/ModuleRing.vue'
 import StudentPortrait from '~/components/lecturer/StudentPortrait.vue'
+import { carriedFrom } from '~/lecturer/place'
 import { currentModule } from '~/lecturer/student-filters'
 
 // A course's enrolled students, sorted on the page.
@@ -9,6 +10,8 @@ const props = defineProps<{
   course: LecturerCourse
   // The enrolled students the tab's filters leave.
   students: LecturerStudent[]
+  // The lecturer's place, carried to the Staff review so its Back link returns here.
+  from: string
 }>()
 
 const enrolledDate = new Intl.DateTimeFormat('en', {
@@ -152,7 +155,7 @@ const sortButton = 'inline-flex min-h-11 items-center gap-1 rounded-sm hover:tex
           </td>
           <td class="px-4 py-3 text-right whitespace-nowrap max-md:col-span-2 max-md:p-0 max-md:pt-2 max-md:text-left md:pr-5">
             <NuxtLink
-              :to="`/review/${student.studentNumber}`"
+              :to="{ path: `/review/${student.studentNumber}`, query: carriedFrom(from) }"
               class="inline-flex min-h-11 items-center gap-1 rounded-md border border-default px-3 text-sm font-medium text-highlighted hover:border-brand-300 hover:bg-brand-50 md:min-h-8"
               :aria-label="`Review ${student.displayName}'s work`"
             >
