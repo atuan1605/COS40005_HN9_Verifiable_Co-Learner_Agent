@@ -60,7 +60,7 @@ flowchart LR
 | `editor_snapshot` | Turn handler, from the workspace while editor observation is on | `{ exerciseId, hash }`: the exercise and an eight character code hash, never the code. One hash is recorded once per student, course and exercise. A refused snapshot writes nothing. |
 | `approach_written` | Turn handler | `{ moduleId, exerciseId }`: the student's message while the agreed plan's approach step was current. Never the words |
 | `plan_agreed` | Turn handler | `{ moduleId }`: the student pressed Start |
-| `idle_check_in` | Turn handler | `{ moduleId, exerciseId }`: the Teacher was asked to check in after a quiet period; any later activity other than going quiet ends that period |
+| `idle_check_in` | Turn handler | `{ moduleId, exerciseId, sign, outcome }`: the Teacher was asked to check in after a quiet period, on the Support sign `sign` (`plan`, or `failure_run` with its exercise or question), and `outcome` is `delivered` or `silent`; a recorded failure sign is used. Any later activity other than going quiet ends that period |
 
 A turn that opens or selects a module appends nothing. The workspace reports `module_opened` once that open has succeeded. A preview request on the student handler writes nothing. A rejected report writes nothing. A client report the handler does not recognise, or whose JSON is larger than 1024 characters, is refused and writes nothing. An exercise id on a run, a paste or a quiet-period report is an id of at most 80 letters, digits, underscores or hyphens.
 

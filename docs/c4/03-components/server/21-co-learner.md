@@ -44,9 +44,10 @@ flowchart LR
     version["<b>state-version.ts</b><br/>equality-only State version"]:::comp
     scope["<b>scope.ts</b><br/>CoLearnerScope"]:::comp
     mastery["<b>read-mastery.ts</b><br/>Read-only mastery snapshot"]:::comp
+    sign["<b>support-sign.ts</b><br/>Support sign: fixed rules,<br/>no model call"]:::comp
   end
 
-  handleTurn -->|"learningContext, planningBrief,<br/>planningBriefMove, readMastery"| index
+  handleTurn -->|"learningContext, planningBrief,<br/>planningBriefMove, readMastery,<br/>supportSign"| index
   configured -->|"createCoLearner, analysisRequest"| index
   index --> learner
   index --> analyse
@@ -54,6 +55,7 @@ flowchart LR
   index --> brief
   index --> learning
   index --> mastery
+  index --> sign
   learner --> mastery
   mastery -->|"roadmapForStanding"| course
   index -.-> scope

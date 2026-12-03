@@ -7,7 +7,7 @@ import type { PassageSearch } from '../passage-search'
 import { readingSuggestionRuleId, ruleResponsePackage, type ResponsePackageGate, type ResponsePackageVerdict, type RuleCheck } from '../verify-shield'
 import { passageRecord, type ReadingSuggestion, type ResearchFindings, type RetrievalRecord } from '../../shared/turn'
 import { moveKey, roleTable, submissionCheckForResult, type Agents, type AnsweredQuizResult, type Move, type ReadingPassage, type SubmissionCheck, type TeacherContext } from '../agents'
-import { learningContext, planningBrief, planningBriefMove, readMastery, type ActivityAnalysis, type BriefModule, type ChatAnalysis, type CoLearner, type EvidenceAnalysis, type PlanningBrief } from '../co-learner'
+import { learningContext, planningBrief, planningBriefMove, readMastery, type ActivityAnalysis, type BriefModule, type ChatAnalysis, type CoLearner, type EvidenceAnalysis, type PlanningBrief, recordedSign, supportSign, type RecordedSign, type SupportSign } from '../co-learner'
 import { canonicalModuleId, defaultCourseId, presentedRoadmap, redirectText, roadmapForStanding, studyModule, type Course, type Exercise, type StudyModule } from '../course'
 import { createMemoryCourseStore, type CourseStore } from '../storage/course-store'
 import type { ConversationStore, ResumePoint, StoredMessage } from '../storage/conversation-store'
@@ -617,15 +617,27 @@ async function* turnBody(
 
   if (isIdle(body)) {
     // The browser reports three quiet minutes in Practice mode. The Teacher checks in
-    // once per quiet period, only on a plan there is, and only if the student allows it.
-    if (agents && await teacherCheckInsFor(options, studentId) && await quietPeriodOpen(studentId, options) && await planStateFor(studentId, placement, quizStore, options)) {
-      await options?.activity?.record({
-        studentId,
-        courseId: options?.courseId ?? defaultCourseId,
-        type: 'idle_check_in',
-        payload: { moduleId: placement.module.id, exerciseId: placement.exercise.id },
-      })
-      yield* answerMessage(studentId, placement, standing, noSeenWork(), store, quizStore, agents, '', flags, options)
+    // once per quiet period, only on a Support sign, and only if the student allows it.
+    // With the server flag off the sign is the plan alone, as before Spec 06.
+    const sign = agents && await teacherCheckInsFor(options, studentId) && await quietPeriodOpen(studentId, options)
+      ? await supportSignFor(studentId, placement, quizStore, options)
+      : null
+    if (agents && sign) {
+      const before = (await store.messages(studentId, placement.module.id)).length
+      try {
+        yield* answerMessage(studentId, placement, standing, { ...noSeenWork(), supportSign: sign }, store, quizStore, agents, '', flags, options)
+      }
+      finally {
+        // Recorded after the Teacher's choice, even when the stream closes early, so the sign
+        // is used once whether it spoke or not. A fixed fallback message counts as delivered.
+        const spoke = (await store.messages(studentId, placement.module.id)).length > before
+        await options?.activity?.record({
+          studentId,
+          courseId: options?.courseId ?? defaultCourseId,
+          type: 'idle_check_in',
+          payload: { moduleId: placement.module.id, exerciseId: placement.exercise.id, sign: recordedSign(sign), outcome: spoke ? 'delivered' : 'silent' },
+        })
+      }
       return
     }
     yield { type: 'state', state: await redraw(studentId, placement, standing, store, quizStore, null, options) }
@@ -692,6 +704,28 @@ async function* turnBody(
   }
 
   throw new Error('The turn endpoint does not accept that event.')
+}
+
+// The Co-learner's Support sign for the current module, from its verified records and the
+// signs earlier check-ins used. With the rollback flag off only the plan counts.
+async function supportSignFor(studentId: string, placement: Placement, quizStore: QuizAnswerStore, options?: TurnOptions): Promise<SupportSign | null> {
+  const plan = await planStateFor(studentId, placement, quizStore, options)
+  if (options?.teacherCheckInsOn === false) return plan ? { kind: 'plan' } : null
+  const records = await planRecordsFor(studentId, placement, quizStore, options)
+  const used = records.activity
+    .filter(event => event.type === 'idle_check_in' && isRecordedSign(event.payload.sign))
+    .map(event => ({ sign: event.payload.sign as RecordedSign, time: event.time }))
+  return supportSign({
+    planInForce: plan !== null,
+    submissions: records.submissions,
+    quizAnswers: records.quizAnswers,
+    failureLimit: placement.course.failuresBeforeRevision,
+    used,
+  })
+}
+
+function isRecordedSign(value: unknown): value is RecordedSign {
+  return typeof value === 'object' && value !== null && 'kind' in value
 }
 
 // Whether the student has been quiet since the Teacher last checked in: the last
@@ -1291,6 +1325,7 @@ function turnSnapshot(
       questionIds: placement.module.quiz.map(question => question.id),
     },
     planInForce: context.plan !== null,
+    supportSign: seen.supportSign !== undefined,
     planTriggers: context.plan?.triggers ?? [],
     moduleWeakSpot: weakSpotFor(context.learning.learningPattern, placement.module.id),
     approachAwaitingTry: context.plan?.approachAwaitingTry ?? false,
@@ -2186,6 +2221,7 @@ async function teacherContext(
       .then(step => step ? { sentence: step.sentence, moduleId: step.moduleId } : null),
     passages: [],
     researchFindings: { findings: [] },
+    ...(seen.supportSign ? { supportSign: { ...seen.supportSign } } : {}),
   }
 }
 
@@ -2532,6 +2568,8 @@ function presentExercise(exercise: Exercise): CurrentExercise {
 }
 
 interface SeenWork {
+  // The Co-learner's Support sign, only on a check-in after a Quiet period.
+  supportSign?: SupportSign
   draft: string | null
   runOutput: RunOutput | null
   submission: SubmissionCheck | null

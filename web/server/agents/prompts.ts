@@ -362,6 +362,23 @@ function planLines(context: TeacherContext, move?: Move): string[] {
   ]
 }
 
+// Shown only on a check-in after a Quiet period, so no other prompt changes.
+function supportSignLines(context: TeacherContext): string[] {
+  const sign = context.supportSign
+  if (!sign) return []
+  const reason = sign.kind === 'plan'
+    ? 'A learning plan is in force.'
+    : 'exerciseId' in sign
+      ? `The student's last ${sign.failures} submissions of exercise ${sign.exerciseId} failed.`
+      : `The student's last ${sign.failures} answers to quiz question ${sign.questionId} were wrong.`
+  return [
+    '',
+    'Support sign',
+    `The student has been quiet for three minutes and has not asked for anything. ${reason}`,
+    'Propose continue_plan to offer help in one or two sentences, or proposal null to stay quiet. Give no hint and no correction unasked.',
+  ]
+}
+
 // The step the student was shown, in the words they see. Absent when the rules choose none.
 function studySuggestionLines(context: TeacherContext): string[] {
   return context.studySuggestion ? ['', 'Study suggestion', context.studySuggestion.sentence] : []
@@ -397,6 +414,7 @@ export function teacherPrompt(context: TeacherContext, move?: Move): string {
     ...researchFindingsLines(context),
     ...planLines(context, move),
     ...studySuggestionLines(context),
+    ...supportSignLines(context),
     ...researchLines(context),
     ...passageLines(context),
     '',
