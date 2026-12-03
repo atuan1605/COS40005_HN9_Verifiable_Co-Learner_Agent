@@ -1,11 +1,14 @@
 // The Co-learner component's interface. Code outside this folder imports from here only.
-// Three operations: analyse this turn's evidence, analyse a chat message after the reply, and
-// build the Planning brief. Each takes the turn scope the server binds; no model chooses it.
+// Four operations: build the Learning context for a turn, analyse this turn's evidence, analyse a
+// chat message after the reply, and build the Planning brief. Each takes the turn scope the server
+// binds; no model chooses it.
 // The prompts, the bounded model call, the analysis check, the run log and the decision stay
 // behind this file, so the Co-learner can be driven with no Teacher and no turn handler.
 export { createCoLearner } from './co-learner'
 export type { CoLearner } from './co-learner'
 export { analyseEvidence, analyseMessage } from './analyse'
+export { learningContext, learningContextVersion } from './learning-context'
+export type { LearningContext, LearningContextInput } from './learning-context'
 export type {
   ActivityAnalysis,
   AnalysisDependencies,

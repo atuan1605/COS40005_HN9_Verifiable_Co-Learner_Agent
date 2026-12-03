@@ -150,6 +150,14 @@ describe('Co-learner analysis in a submission turn', () => {
     }
   })
 
+  it('fails the turn when the learning pattern cannot be read', async () => {
+    const broken = createMemorySubmissionStore()
+    broken.forStudent = async () => { throw new Error('learning records unavailable') }
+    const turn = runSubmission(async () => ({ output: null, tokens: { input: null, output: null } }), { submissions: broken })
+
+    await expect(turn.events).rejects.toThrow('learning records unavailable')
+  })
+
   it('streams checked feedback when analysis is blocked and the Teacher proposes no move', async () => {
     const turn = runSubmission(async () => ({ output: null, tokens: { input: null, output: null } }), {}, null)
     const events = await turn.events
