@@ -6,8 +6,8 @@ import { createMemorySubmissionStore } from '../server/storage/submission-store'
 import { createMemoryStaffAccessLog } from '../server/storage/staff-access-log'
 import { createMemoryStaffReviewStore, type MemoryStaffReviewData, type StaffReviewStudent, type StoredCoLearnerRun, type StoredMistakeRecord } from '../server/storage/staff-review-store'
 import { pythonCourse } from '../server/course'
-import { createMemoryEvidenceStore, learningParameters } from '../server/student-model'
-import { handleStaffConversation, handleStaffReview } from '../server/staff-review'
+import { createMemoryEvidenceStore, learningParameters, type EvidenceStore, type TimedObservation } from '../server/student-model'
+import { handleKnowledgeTracing, handleStaffConversation, handleStaffReview } from '../server/staff-review'
 import type { LearningPlan } from '../server/learning-plan'
 import type { ReviewEvent, ReviewMessage } from '../shared/staff-review'
 
@@ -720,5 +720,122 @@ describe('reading the staff access log', () => {
     })
 
     expect(answer.staffAccess).toEqual([])
+  })
+})
+
+describe('one module\'s Knowledge Tracing', () => {
+  const exercise = pythonCourse.modules[0]!.exerciseIds[0]!
+  // A threshold one passed exercise reaches (0.1 -> 0.433), so the first-mastered step is easy to see.
+  const course = { ...pythonCourse, masteryThreshold: 0.4 }
+  const anEvidence: TimedObservation[] = [
+    { moduleId: 'getting_started', kind: 'submission', exerciseId: exercise, allPassed: true, time: '2026-11-19T08:00:00Z' },
+    { moduleId: 'variables', kind: 'submission', exerciseId: 'elsewhere', allPassed: true, time: '2026-11-19T08:00:30Z' },
+    { moduleId: 'getting_started', kind: 'quiz_answer', questionId: 'q1', allPassed: false, time: '2026-11-19T08:01:00Z' },
+    { moduleId: 'getting_started', kind: 'submission', exerciseId: exercise, allPassed: true, time: '2026-11-19T08:03:00Z' },
+    { moduleId: 'getting_started', kind: 'quiz_answer', questionId: 'q1', allPassed: true, time: '2026-11-19T08:04:00Z' },
+    { moduleId: 'getting_started', kind: 'quiz_answer', questionId: 'q1', allPassed: true, time: '2026-11-19T08:05:00Z' },
+    { moduleId: 'gone_module', kind: 'submission', exerciseId: 'old', allPassed: false, time: '2026-11-19T08:06:00Z' },
+  ]
+
+  function tracing(email: string | null, moduleId: string) {
+    const parts = setup({
+      courseHistory: {
+        intro_python: [{ action: 'mastery_threshold_changed', actorEmail: 'lecturer@example.com', time: '2026-11-19T08:02:00Z', previousThreshold: 0.6, masteryThreshold: 0.4 }],
+        other_course: [{ action: 'mastery_threshold_changed', actorEmail: 'other@example.com', time: '2026-11-19T09:00:00Z', previousThreshold: 0.4, masteryThreshold: 0.9 }],
+      },
+    })
+    const reads: string[] = []
+    const appended: unknown[] = []
+    const evidence = (courseId: string): EvidenceStore => ({
+      async append(row) {
+        appended.push(row)
+        throw new Error('nothing is written')
+      },
+      async forStudent(studentId) {
+        reads.push(`${courseId} ${studentId} after ${parts.accessLog.rows.length} log rows`)
+        const stray: TimedObservation = { moduleId: 'getting_started', kind: 'submission', exerciseId: exercise, allPassed: false, time: '2026-11-19T07:00:00Z' }
+        return courseId === 'intro_python' && studentId === 'an-id' ? anEvidence : [stray]
+      },
+    })
+    const result = handleKnowledgeTracing({
+      email, adminEmails, lecturerEmails, studentNumber: 'SWB0001', moduleId,
+      store: parts.store, accessLog: parts.accessLog, courses: createMemoryCourseStore([course]), evidence,
+    })
+    return { parts, reads, appended, result }
+  }
+
+  it('shows the course\'s lecturer each step oldest first, with its tag, reason and the first-mastered mark', async () => {
+    const trace = await tracing('lecturer@example.com', 'getting_started').result
+
+    expect(trace.student.studentNumber).toBe('SWB0001')
+    expect(trace).toMatchObject({ moduleId: 'getting_started', moduleName: pythonCourse.modules[0]!.name, prior: 0.1, threshold: 0.4 })
+    expect(trace.steps.map(step => [step.evidence.kind, step.time, step.tag, step.reason, step.firstMastered])).toEqual([
+      ['submission', '2026-11-19T08:00:00Z', 'raised', null, true],
+      ['quiz_answer', '2026-11-19T08:01:00Z', 'held', null, false],
+      ['submission', '2026-11-19T08:03:00Z', 'did_not_count', 'exercise_already_passed', false],
+      ['quiz_answer', '2026-11-19T08:04:00Z', 'raised', null, false],
+      ['quiz_answer', '2026-11-19T08:05:00Z', 'did_not_count', 'question_already_answered_right', false],
+    ])
+    expect(trace.steps[0]).toMatchObject({ before: 0.1, evidence: { kind: 'submission', exerciseId: exercise, passed: true } })
+    expect(trace.steps[0]!.after).toBeCloseTo(0.433, 3)
+    expect(trace.steps[1]).toMatchObject({ evidence: { kind: 'quiz_answer', questionId: 'q1', passed: false } })
+    expect(trace.steps[1]!.after).toBe(trace.steps[1]!.before)
+  })
+
+  it('marks the steps taken under a threshold other than today\'s, from the Course history', async () => {
+    const trace = await tracing('lecturer@example.com', 'getting_started').result
+    expect(trace.steps.map(step => step.thresholdChanged)).toEqual([true, true, false, false, false])
+  })
+
+  it('shows only the prior for a module with no evidence', async () => {
+    const trace = await tracing('lecturer@example.com', 'strings').result
+    expect(trace).toMatchObject({ moduleId: 'strings', prior: 0.1, steps: [] })
+  })
+
+  it('still traces a module the course no longer lists when it has evidence', async () => {
+    const trace = await tracing('lecturer@example.com', 'gone_module').result
+    expect(trace.moduleName).toBe('gone_module')
+    expect(trace.steps.map(step => step.evidence.kind)).toEqual(['submission'])
+  })
+
+  it('answers 404 for a module neither listed nor with evidence', async () => {
+    await expect(tracing('lecturer@example.com', 'no_such').result).rejects.toMatchObject({ statusCode: 404 })
+  })
+
+  it.each([
+    { case: 'another lecturer', email: 'other@example.com', status: 403 },
+    { case: 'an administrator who does not own the course', email: 'owner@example.com', status: 403 },
+    { case: 'a student', email: 'an@example.com', status: 403 },
+    { case: 'no session', email: null, status: 401 },
+  ])('refuses $case, and logs and reads nothing', async ({ email, status }) => {
+    const { result, parts, reads } = tracing(email, 'getting_started')
+    await expect(result).rejects.toMatchObject({ statusCode: status })
+    expect(parts.accessLog.rows).toEqual([])
+    expect(reads).toEqual([])
+  })
+
+  it('writes the log with the module before it reads any evidence, and writes nothing else', async () => {
+    const { result, parts, reads, appended } = tracing('lecturer@example.com', 'getting_started')
+    await result
+    expect(parts.accessLog.rows).toMatchObject([{ actorEmail: 'lecturer@example.com', actorRole: 'lecturer', studentId: 'an-id', courseId: 'intro_python', opened: 'knowledge_tracing', moduleId: 'getting_started' }])
+    expect(reads).toEqual(['intro_python an-id after 1 log rows'])
+    expect(appended).toEqual([])
+  })
+
+  it('hands over nothing when the log cannot be written', async () => {
+    const { parts } = tracing('lecturer@example.com', 'getting_started')
+    const failing = handleKnowledgeTracing({
+      email: 'lecturer@example.com', adminEmails, lecturerEmails, studentNumber: 'SWB0001', moduleId: 'getting_started',
+      store: parts.store, courses: createMemoryCourseStore([course]),
+      accessLog: { ...parts.accessLog, record: async () => { throw new Error('log down') } },
+      evidence: () => { throw new Error('read before log') },
+    })
+    await expect(failing).rejects.toThrow('log down')
+  })
+
+  it('never shows another student\'s or another course\'s evidence', async () => {
+    const trace = await tracing('lecturer@example.com', 'getting_started').result
+    expect(trace.steps.map(step => step.time)).not.toContain('2026-11-19T07:00:00Z')
+    expect(trace.steps).toHaveLength(5)
   })
 })

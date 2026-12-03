@@ -94,6 +94,16 @@ export function createSupabaseStaffReviewStore({ url, secretKey }: { url: string
       if (result.error) throw new Error(result.error.message)
       return result.data.map(row => ({ moduleId: row.module_id, mastery: row.mastery, passedExercise: row.passed_exercise, everMastered: row.ever_mastered }))
     },
+    async thresholdChanges(courseId) {
+      const result = await supabase.from('course_history')
+        .select('recorded_at, previous_threshold, mastery_threshold')
+        .eq('course_id', courseId).eq('action', 'mastery_threshold_changed')
+        .order('recorded_at').order('id')
+      if (result.error) throw new Error(result.error.message)
+      return result.data.flatMap(row => row.previous_threshold === null || row.mastery_threshold === null
+        ? []
+        : [{ time: row.recorded_at, previousThreshold: row.previous_threshold, masteryThreshold: row.mastery_threshold }])
+    },
     async unlocks(studentId, courseId) {
       const result = await supabase.from('module_unlocks').select('module_id')
         .eq('student_id', studentId).eq('course_id', courseId)

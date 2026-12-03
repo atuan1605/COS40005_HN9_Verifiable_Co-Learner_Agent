@@ -2,8 +2,9 @@
 import type { ReviewMastery } from '#shared/staff-review'
 
 // The student's Course progress on the staff review: the x/total figure, then
-// each module with its mastery and whether the student can open it.
-defineProps<{ mastery: ReviewMastery }>()
+// each module with its mastery and whether the student can open it. Each
+// mastery opens that module's Knowledge Tracing.
+defineProps<{ mastery: ReviewMastery, studentNumber: string }>()
 
 const percent = (share: number) => Math.round(share * 100)
 </script>
@@ -44,7 +45,13 @@ const percent = (share: number) => Math.round(share * 100)
           >
             <div class="h-full rounded-full" :class="module.state === 'mastered' ? 'bg-emerald-500' : 'bg-brand-500'" :style="{ width: `${percent(module.mastery)}%` }" />
           </div>
-          <span class="w-10 text-right font-mono text-xs text-ink-700">{{ percent(module.mastery) }}%</span>
+          <NuxtLink
+            :to="`/review/${studentNumber}/tracing/${module.moduleId}`"
+            class="w-10 text-right font-mono text-xs text-brand-700 underline underline-offset-4"
+            :aria-label="`How ${module.name} mastery got to ${percent(module.mastery)}%`"
+          >
+            {{ percent(module.mastery) }}%
+          </NuxtLink>
           <span
             class="w-20 rounded-full py-0.5 text-center text-xs font-medium"
             :class="module.state === 'closed' ? 'bg-rose-50 text-rose-700' : 'bg-emerald-50 text-emerald-700'"

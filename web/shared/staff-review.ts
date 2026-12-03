@@ -203,6 +203,39 @@ export interface StaffReview {
   mastery?: ReviewMastery
 }
 
+// One item of Evidence replayed through the BKT estimate, as the owning lecturer reads it.
+// `raised` moved mastery up; `held` is a mistake, which never lowers it (ADR 0018);
+// `did_not_count` was not an observation, for the reason given (ADR 0019).
+export interface KnowledgeTraceStep {
+  evidence:
+    | { kind: 'submission', exerciseId: string, passed: boolean }
+    | { kind: 'quiz_answer', questionId: string, passed: boolean }
+  time: string
+  before: number
+  after: number
+  tag: 'raised' | 'held' | 'did_not_count'
+  reason: 'exercise_already_passed' | 'question_already_answered_right' | null
+  // This step first made the module mastered: the threshold reached with a passed exercise.
+  firstMastered: boolean
+  // The course's mastery threshold in force at this step's time differs from today's (Course history).
+  thresholdChanged: boolean
+}
+
+// Knowledge Tracing: how one module's mastery got where it is, worked out on opening from the
+// evidence under today's mastery rules. It is never stored and changes nothing.
+export interface KnowledgeTrace {
+  student: ReviewedStudent
+  moduleId: string
+  // The module's name; its id when the course no longer has it.
+  moduleName: string
+  // Today's threshold, which the whole trace is worked out with.
+  threshold: number
+  // Mastery before any evidence.
+  prior: number
+  // Oldest first; the last step's `after` is the module's mastery from evidence.
+  steps: KnowledgeTraceStep[]
+}
+
 export interface StaffAccessEntry {
   id: number
   time: string
@@ -210,9 +243,9 @@ export interface StaffAccessEntry {
   actorRole: 'administrator' | 'lecturer'
   studentId: string
   studentNumber: string | null
-  opened: 'student_review' | 'student_conversation'
+  opened: 'student_review' | 'student_conversation' | 'knowledge_tracing'
   courseId: string | null
-  // The module whose conversation was opened; null for a review.
+  // The module whose conversation or Knowledge Tracing was opened; null for a review.
   moduleId: string | null
   // That module's name, filled in for the administrator's page.
   moduleName: string | null

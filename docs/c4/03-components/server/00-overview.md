@@ -64,7 +64,7 @@ flowchart LR
   cyber -->|"injectionCategoryIds,<br/>injectionCategoryLabels"| shared
   cyber -.->|"type: Agents"| agents
   routes -->|"GET /api/lecturer · handleLecturer"| lecturer
-  routes -->|"GET /api/staff/review · handleStaffReview<br/>GET /api/staff/conversation · handleStaffConversation"| staffReview
+  routes -->|"GET /api/staff/review · handleStaffReview<br/>GET /api/staff/conversation · handleStaffConversation<br/>GET /api/staff/knowledge-tracing · handleKnowledgeTracing"| staffReview
   staffReview -->|"defaultCourseId, moduleName"| course
   staffReview -->|"courseProgress"| shared
   admin -->|"moduleName"| course
