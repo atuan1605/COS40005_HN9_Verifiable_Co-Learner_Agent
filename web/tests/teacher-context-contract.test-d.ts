@@ -73,6 +73,7 @@ describe('Teacher context contract', () => {
   it('gives the Learning context only the fields the Co-learner shapes', () => {
     expectTypeOf<LearningContext>().toEqualTypeOf<{
       contractVersion: 1
+      stateVersion?: string
       learningPattern: LearningPattern
       weakSpotFailures?: readonly WeakSpotFailure[]
       earlierMessageAnalyses: readonly MistakeAnalysis[]

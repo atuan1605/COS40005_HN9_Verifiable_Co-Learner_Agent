@@ -7,7 +7,7 @@ import type { ReadingSuggestion, RetrievalRecord, RuleCheck, ToolCallRecord } fr
 const studentIdPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
 // Every column the administrator's view of a decision reads, for the list and for a broken row alike.
-const decisionColumns = 'recorded_at, student_id, turn_id, agent, proposed_move, proposed_scope, outcome, verdict, ruled_move, ruled_scope, rule_id, reason_code, masteries, unlocked_module_ids, verify_shield_on, mastery_threshold, rule_checks, tool_trace, code_version, course_history_id, module_id, learning_pattern, brief, retrieval'
+const decisionColumns = 'recorded_at, student_id, turn_id, agent, proposed_move, proposed_scope, outcome, verdict, ruled_move, ruled_scope, rule_id, reason_code, masteries, unlocked_module_ids, verify_shield_on, mastery_threshold, rule_checks, tool_trace, code_version, course_history_id, module_id, learning_pattern, brief, retrieval, state_version'
 
 // Scoped to one course: it reads and writes only that course's rows, except that the hash
 // chain runs across every course, so the broken row it names may belong to another.
@@ -51,6 +51,7 @@ export function createSupabaseDecisionLogStore(options: {
         ...(record.learningPattern ? { learning_pattern: record.learningPattern } : {}),
         ...(record.brief ? { brief: record.brief } : {}),
         ...(record.retrieval ? { retrieval: record.retrieval } : {}),
+        ...(record.stateVersion ? { state_version: record.stateVersion } : {}),
       })
       if (result.error) throw new Error(result.error.message)
     },
@@ -138,6 +139,7 @@ interface DecisionRow {
   learning_pattern: unknown
   brief: unknown
   retrieval?: unknown
+  state_version?: string | null
 }
 
 function presentDecision(row: DecisionRow): DecisionRecord {
@@ -178,6 +180,7 @@ function presentDecision(row: DecisionRow): DecisionRecord {
     ...(row.learning_pattern == null ? {} : { learningPattern: patternFrom(row.learning_pattern) }),
     ...(row.brief == null ? {} : { brief: briefFrom(row.brief) }),
     ...(row.retrieval == null ? {} : { retrieval: row.retrieval as RetrievalRecord }),
+    ...(row.state_version == null ? {} : { stateVersion: row.state_version }),
   }
 }
 

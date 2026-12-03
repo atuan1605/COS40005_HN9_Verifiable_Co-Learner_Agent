@@ -2,6 +2,10 @@
 
 > [C4 index](../../README.md) / Level 3: Components / Turn and admin server
 
+Teacher decisions carry the equality-only `stateVersion` copied from their Learning context. Storage includes
+that optional value in the decision's content hash. Legacy rows keep a null column and their original hash input;
+the additive migration does not rewrite the chain. The version is audit metadata, never an input to a ruling.
+
 `web/server/verify-shield/`, the VerifyShield. It rules on each proposed move (allow, block, or downgrade to a
 redirect, a lower hint rung, or a plain answer) and owns the on/off switch that turns that ruling off for every student. Everything outside the folder
 goes through `index.ts`. Part of [server/00-overview.md](00-overview.md).
