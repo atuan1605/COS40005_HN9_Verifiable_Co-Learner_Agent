@@ -87,7 +87,9 @@ export interface AdminRequest {
 export interface AdminResponse {
   model: ModelSettingsView
   verifyShieldOn: boolean
-  decisions: DecisionRecord[]
+  decisions: AdminDecision[]
+  // Why the student filter found nothing, when it named a Student number nobody has; otherwise null.
+  decisionFilterMessage: string | null
   // The hash chain: verified, or the first decision that no longer matches, so the page can name it.
   chain: DecisionChain
   students: AdminStudent[]
@@ -97,6 +99,11 @@ export interface AdminResponse {
   coLearnerRuns: CoLearnerRunOverview
   teacherRuns: TeacherRunOverview
 }
+
+// A decision as the administrator reads it: the logged row as stored, with the Student number of
+// its student looked up at read time, or null once that student is deleted. The log itself never
+// holds the number, so its rows and hash chain stay as they were.
+export type AdminDecision = DecisionRecord & { studentNumber: string | null }
 
 // The answer to a role check: reaching it at all means the caller is an administrator.
 export interface AdminRoleResponse {
@@ -182,13 +189,18 @@ export async function handleAdmin(request: AdminRequest): Promise<AdminResponse>
     if (result === 'not-found') throw new AdminNotFoundError()
   }
 
+  const decisionRead = request.decisions
+    ? await readDecisions(request.decisions, request.students, decisionQuery(request.body))
+    : { decisions: [], message: null }
+
   return {
     model: await present(request.store, request.env),
     verifyShieldOn: verifyShieldEnabled(
       request.verifyShieldEnv ?? 'on',
       request.verifyShield ? await request.verifyShield.read() : null,
     ),
-    decisions: request.decisions ? await request.decisions.list(decisionQuery(request.body)) : [],
+    decisions: decisionRead.decisions,
+    decisionFilterMessage: decisionRead.message,
     chain: request.decisions ? await request.decisions.chain() : { status: 'verified' },
     // Only the page that shows each list asks for it; every other call pays no query.
     students: asksFor(request.body, 'students', 'studentNumber', 'campus', 'deleteStudent') && request.students
@@ -203,6 +215,30 @@ export async function handleAdmin(request: AdminRequest): Promise<AdminResponse>
     teacherRuns: asksFor(request.body, 'agentRuns') && request.teacherRuns
       ? await runOverview(request.teacherRuns, request.courses, (request.now ?? (() => new Date()))())
       : { runs: [], totals: { allTime: noTeacherRuns, lastThirtyDays: noTeacherRuns } },
+  }
+}
+
+// The decisions the filters ask for, each with its student's Student number. A student filter in
+// the Student number format is turned into that student's account ID first; one that matches
+// nobody reads nothing and says so. Anything else is taken as an account ID.
+async function readDecisions(
+  log: DecisionLogStore,
+  students: StudentDirectoryStore | undefined,
+  query: DecisionQuery,
+): Promise<{ decisions: AdminDecision[], message: string | null }> {
+  const asNumber = query.studentId?.toUpperCase()
+  if (asNumber !== undefined && isStudentNumber(asNumber)) {
+    const studentId = students ? await students.idOfNumber(asNumber) : null
+    if (studentId === null) return { decisions: [], message: `No student has the Student number ${asNumber}.` }
+    query = { ...query, studentId }
+  }
+  const rows = await log.list(query)
+  const numbers = students && rows.length > 0
+    ? await students.numbersOf([...new Set(rows.map(row => row.studentId))])
+    : new Map<string, string>()
+  return {
+    decisions: rows.map(row => ({ ...row, studentNumber: numbers.get(row.studentId) ?? null })),
+    message: null,
   }
 }
 
