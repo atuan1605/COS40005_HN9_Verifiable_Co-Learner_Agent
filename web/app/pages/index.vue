@@ -1610,6 +1610,19 @@ function initialsOf(name: string): string {
         </button>
       </div>
     </div>
+    <!-- On phones the Study suggestion sits in the flow under the top bar and panel tabs;
+         on a computer it floats at the bottom right. -->
+    <Transition name="toast" mode="out-in">
+      <StudySuggestionToast
+        v-if="workspace.studySuggestion && campus !== null"
+        :key="workspace.studySuggestion.key"
+        :suggestion="workspace.studySuggestion"
+        :busy="suggestionBusy"
+        :error="suggestionError"
+        @close="closeSuggestion(false)"
+        @follow="closeSuggestion(true)"
+      />
+    </Transition>
     <WeakSpotsBoard
       v-if="layout === 'weak-spots'"
       class="min-h-0 min-w-0 flex-1"
@@ -1817,17 +1830,6 @@ function initialsOf(name: string): string {
         Notes
       </UButton>
     </div>
-    <Transition name="toast" mode="out-in">
-      <StudySuggestionToast
-        v-if="workspace.studySuggestion && campus !== null"
-        :key="workspace.studySuggestion.key"
-        :suggestion="workspace.studySuggestion"
-        :busy="suggestionBusy"
-        :error="suggestionError"
-        @close="closeSuggestion(false)"
-        @follow="closeSuggestion(true)"
-      />
-    </Transition>
     <!-- Ask about a Quote. A pointer press (mouse, touch or pen) asks before the
          tap can clear the selection; a click covers the keyboard. On a phone it
          is a bar above the bottom safe area, clear of the native selection menu. -->
