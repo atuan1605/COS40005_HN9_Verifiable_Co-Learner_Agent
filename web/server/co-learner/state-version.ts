@@ -20,9 +20,3 @@ function canonical(value: unknown): string {
   }
   return JSON.stringify(value) ?? 'null'
 }
-
-// Legacy/in-memory callers can derive identity from the records they already
-// hold. Production supplies all-source watermarks from one database snapshot.
-export function unorderedRecords(rows: readonly unknown[]): string[] {
-  return rows.map(canonical).sort()
-}

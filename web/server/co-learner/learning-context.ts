@@ -11,7 +11,7 @@ import type { QuizAnswerRow } from '../storage/quiz-answer-store'
 import type { LearningStateSourceStore } from '../storage/learning-state-source-store'
 import type { PlanningBrief } from './planning-brief'
 import type { CoLearnerScope } from './scope'
-import { stateVersion, unorderedRecords } from './state-version'
+import { stateVersion } from './state-version'
 
 // How long the Recurring mistakes read may take before the turn goes on without them.
 const recurringMistakesReadMs = 1_000
@@ -88,31 +88,39 @@ export interface LearningContextInput {
 // after their one-second read limit. A failed or slow Recurring-mistakes read falls back to none
 // with an unavailable marker and does not fail the turn.
 export async function learningContext(scope: CoLearnerScope, input: LearningContextInput): Promise<LearningContext> {
+  // Independent store requests need a stable bracket: a concurrent append must
+  // never label newly read records with the earlier watermark. Fail rather than
+  // claim a consistent version after three continuously changing reads.
+  for (let attempt = 0; attempt < 3; attempt++) {
+    const before = await input.sources.stateVersions?.read(scope.studentId, scope.courseId)
+    const context = await readLearningContext(scope, input)
+    if (!input.sources.stateVersions) return context
+    const after = await input.sources.stateVersions.read(scope.studentId, scope.courseId)
+    if (stateVersion(scope, before) !== stateVersion(scope, after)) continue
+    return {
+      ...context,
+      stateVersion: stateVersion(scope, {
+        course: input.course,
+        courseHistoryId: input.courseHistoryId ?? null,
+        sources: before,
+      }),
+    }
+  }
+  throw new Error('Learning state changed during the read. Please try again.')
+}
+
+async function readLearningContext(scope: CoLearnerScope, input: LearningContextInput): Promise<LearningContext> {
   const checkedChat = readCheckedChat(input.sources.analysisRuns, scope.studentId, scope.courseId)
   const mistakeRead = readMistakeRecords(input.sources.analysisRuns, scope.studentId, scope.courseId)
-  const [records, chats, quizRows, mistakes, sourceVersions] = await Promise.all([
+  const [records, chats, quizRows, mistakes] = await Promise.all([
     gatherLearningRecords(input.sources, scope.studentId, input.course, checkedChat),
     checkedChat,
     quizRowsFor(scope, input.sources),
     mistakeRead,
-    input.sources.stateVersions?.read(scope.studentId, scope.courseId),
   ])
   const module = input.course.studyModules.find(item => item.id === scope.moduleId)
   return {
     contractVersion: learningContextVersion,
-    stateVersion: stateVersion(scope, {
-      course: input.course,
-      courseHistoryId: input.courseHistoryId ?? null,
-      sources: sourceVersions ?? {
-        evidence: unorderedRecords(records.evidence),
-        submissions: unorderedRecords(records.submissions),
-        quizAnswers: unorderedRecords(records.quizAnswers),
-        activity: unorderedRecords(records.activity),
-        decisions: unorderedRecords(records.decisions),
-        checkedChat: unorderedRecords(chats),
-        mistakes: mistakes.unavailable ? null : unorderedRecords(mistakes.records),
-      },
-    }),
     learningPattern: patternOf(records),
     weakSpotFailures: failuresOf(records),
     earlierMessageAnalyses: earlierAnalyses(scope, chats, input.excludeMessageId),

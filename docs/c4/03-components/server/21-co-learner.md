@@ -225,8 +225,10 @@ Type-only dependencies are permitted, matching the dashed arrows in this view.
   The Co-learner hashes canonical source metadata with the server's student and course, course definition,
   threshold and supplied course-history id. Storage's read-only `LearningStateSourceStore` supplies the newest
   record identity, time and count of every source, including Quiz retries and blocked or timed-out Co-learner runs,
-  plus the published course history and spec fingerprint. A failed metadata read fails the turn. In-memory callers
-  without that store fingerprint the records available through their supplied stores instead. No version is cached,
+  plus the published course history and spec fingerprint. Reads are bracketed by metadata snapshots: a changed
+  watermark retries the whole read, at most three times, then fails rather than mislabelling the records. A failed
+  metadata read fails the turn. Legacy callers without the all-source store leave the optional version absent;
+  in-memory callers supply the same read contract. No version is cached,
   interpreted as an ordering, or rendered in the Teacher prompt. `learning-state-version.test.ts` and
   `learning-state-version-migration.test.ts` cover deterministic versions, source changes, scope and persistence.
 - The turn builds the Learning context before this turn's analysis, because the analysis's weak-spot count reads the
