@@ -1,7 +1,9 @@
 <script setup lang="ts">
 import { carriedFrom } from '~/lecturer/place'
 import PageLoading from '~/components/PageLoading.vue'
+import UnavailableNotice from '~/components/UnavailableNotice.vue'
 import TraceActivity from '~/components/review/TraceActivity.vue'
+import { stampText, zoneText } from '~/staff/local-time'
 import type { KnowledgeTrace, KnowledgeTraceStep } from '#shared/staff-review'
 
 // The path is set here, not by the file name: a `[studentNumber]/` folder beside
@@ -16,8 +18,8 @@ const moduleId = String(route.params.moduleId)
 useHead({ title: `Knowledge Tracing ${studentNumber}` })
 
 // Opening the page is what writes the staff access log, so it is read once on
-// the server and not again from the browser.
-const { data, error } = useFetch<KnowledgeTrace>('/api/staff/knowledge-tracing', {
+// the server, and again from the browser only when the reader asks to try again.
+const { data, error, status, refresh } = useFetch<KnowledgeTrace>('/api/staff/knowledge-tracing', {
   key: `staff-knowledge-tracing-${studentNumber}-${moduleId}`,
   query: { studentNumber, moduleId },
   getCachedData: () => undefined,
@@ -31,8 +33,10 @@ const unavailable = computed(() => Boolean(error.value) && !refused.value && !mi
 const conversationLink = { path: `/review/${studentNumber}/conversations/${moduleId}`, query: fromQuery }
 
 const percent = (value: number) => `${Math.round(value * 100)}%`
-// Times are in UTC, as on the review page, so the server and the browser draw the same text.
-const when = (time: string) => time.replace('T', ' ').slice(0, 16)
+// Times are in the viewer's zone. It is UTC until the page mounts, so the server and the browser's
+// first render draw the same text.
+const timeZone = useViewerTimeZone()
+const when = (time: string) => stampText(time, timeZone.value)
 
 function evidenceText(step: KnowledgeTraceStep): string {
   return step.evidence.kind === 'submission'
@@ -69,16 +73,16 @@ const lookOf = (step: KnowledgeTraceStep) => stepLook[step.reason ?? step.tag]
       <p v-else-if="missing" role="alert" class="max-w-sm text-sm text-default">
         There is no such module.
       </p>
-      <p v-else-if="unavailable" role="alert" class="max-w-sm text-sm text-default">
+      <UnavailableNotice v-else-if="unavailable" :pending="status === 'pending'" @retry="refresh()">
         This page is unavailable right now.
-      </p>
+      </UnavailableNotice>
       <template v-else-if="data">
         <section class="page-enter flex flex-col gap-1">
           <h1 class="text-xl font-semibold tracking-tight text-highlighted [overflow-wrap:anywhere]">
             Knowledge Tracing · {{ data.moduleName }}
           </h1>
           <p class="text-sm text-muted [overflow-wrap:anywhere]">
-            {{ data.student.displayName }} · <span class="font-mono">{{ data.student.studentNumber }}</span> · times in UTC
+            {{ data.student.displayName }} · <span class="font-mono">{{ data.student.studentNumber }}</span> · times in {{ zoneText(timeZone) }}
           </p>
         </section>
 
