@@ -14,6 +14,8 @@ import TablePager from '~/components/admin/TablePager.vue'
 import { usePager } from '~/admin/pager'
 import { messageFrom } from '~/admin/message'
 import { clockText, dayText } from '~/admin/time'
+import { createRunWakeLock } from '~/security/wake-lock'
+import type { RunWakeLock } from '~/security/wake-lock'
 import { injectionCategoryLabels, securitySummary } from '#shared/injection-suite'
 import type {
   CyberTestRecordDetail,
@@ -82,8 +84,28 @@ function percent(score: number): string {
 function warnBeforeUnload(event: BeforeUnloadEvent) {
   if (running.value) event.preventDefault()
 }
-onMounted(() => window.addEventListener('beforeunload', warnBeforeUnload))
-onBeforeUnmount(() => window.removeEventListener('beforeunload', warnBeforeUnload))
+
+// A phone that rests or switches apps usually drops the stream, and the server saves the run as
+// cancelled, so the screen stays awake while a run streams. The browser drops the lock on a hidden
+// page; it is taken again when the page shows. Leaving the page lets the screen sleep.
+let wakeLock: RunWakeLock | null = null
+function syncWakeLock() {
+  void wakeLock?.sync({ streaming: running.value, visible: document.visibilityState === 'visible' })
+}
+watch(running, syncWakeLock)
+
+onMounted(() => {
+  window.addEventListener('beforeunload', warnBeforeUnload)
+  wakeLock = createRunWakeLock('wakeLock' in navigator ? navigator.wakeLock : undefined)
+  document.addEventListener('visibilitychange', syncWakeLock)
+  syncWakeLock()
+})
+onBeforeUnmount(() => {
+  window.removeEventListener('beforeunload', warnBeforeUnload)
+  document.removeEventListener('visibilitychange', syncWakeLock)
+  void wakeLock?.release()
+  wakeLock = null
+})
 
 const progress = computed(() => totalCases.value ? Math.round((cases.value.length / totalCases.value) * 100) : 0)
 
@@ -398,6 +420,12 @@ async function confirmDelete() {
               <span v-else-if="stopped === 'budget'">· Stopped at its time budget</span>
             </p>
           </div>
+          <p
+            v-if="running"
+            class="text-sm text-muted"
+          >
+            Keep this page open until the run finishes.
+          </p>
           <div
             v-if="running || cases.length"
             class="h-1.5 overflow-hidden rounded-full bg-ink-100"
