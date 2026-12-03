@@ -25,6 +25,8 @@ Teacher generates one complete proposed response package before VerifyShield. Pr
 
 The above is illustrative. Preserve existing teaching-move semantics, hint progression, course boundaries, student choice and learning-plan rules unless explicitly changed and approved. Teacher can answer ordinary knowledge questions using available course context when Co-Learner is delayed or unavailable, but must not invent student-specific diagnoses or silently bypass required current evidence.
 
+**Carried in from Spec 02:** the decision hash chain does not cover the `brief`, `retrieval` and `research` payload columns (see "Unhashed decision payloads" in `00-index.md`). Decide here whether the final gate's audit guarantee extends to them, without breaking verification of historical rows.
+
 ## 6. VerifyShield — Single final output gate
 
 Replace the multiple VerifyShield stages described in the current workflow with one logical validation invocation for each proposed student-facing response/action package, before output is released or side effects execute. This does not require every internal check to use an LLM, nor remove normal authorization or integrity checks.

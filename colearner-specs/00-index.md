@@ -29,6 +29,7 @@ Run `/grill-with-doc` using one brief and this index; after approval use `/to-sp
 ## Cross-spec coordination
 
 - **Learning context contract version.** `learningContextVersion` is 1 on `main` (Spec 01, #420). Spec 02 bumps it to **2**, because the Planning brief inside it stops carrying passages, which move to the Teacher's research findings. No other Learning context field changes. A spec that also changes the Learning context (Spec 04 in particular) takes the next free number when it lands. If it lands before Spec 02, Spec 02 takes the number after it. Neither spec changes the other's fields.
+- **Unhashed decision payloads (open; Spec 03 first, else Spec 09).** `private.decision_content_hash` covers a fixed set of decision columns, including `rule_checks`, so each VerifyShield check's pass or fail is tamper-evident. The optional payload columns are not covered: `brief` (Planning brief), `retrieval` (rounds, handed passages, suggestion verdict) and, from Spec 02, `research` (research findings on plan decisions). They were left out on purpose, so historical hashes still verify. As a result, an edit to what a plan or reading rested on cannot be detected. Spec 02 keeps this as it is. Spec 03, which consolidates the gate's audit guarantees, should decide whether to cover these payloads, for example with a second, versioned hash that leaves the existing chain verifiable. If it doesn't, Spec 09 records it as a known limitation in its evidence-integrity results.
 
 ## Common boundaries
 

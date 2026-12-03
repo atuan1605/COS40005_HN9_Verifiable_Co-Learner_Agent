@@ -59,7 +59,7 @@ Hash-chain compatibility:
 - `private.decision_content_hash` is not changed. The new `research` column, like `brief` and `retrieval`, is not named by it.
 - Rows from before Spec 02 keep their `agent: 'co_learner'` retrieval decisions, their briefs holding passages, and their hashes, and still read through `briefFrom` and show in the admin drawer as stored.
 - New rows are hashed by the unchanged function. The `search_failed` outcome is new rows only.
-- Whether VerifyShield checks pass or fail stays tamper-evident through the hashed `rule_checks`. The `brief`, `retrieval` and `research` payloads are not hash-covered; that was already true of `brief` and `retrieval`, and is left to Spec 03 or 09.
+- Whether VerifyShield checks pass or fail stays tamper-evident through the hashed `rule_checks`. The `brief`, `retrieval` and `research` payloads are not hash-covered; that was already true of `brief` and `retrieval`. It is recorded as an open item for Spec 03, falling back to Spec 09 (`00-index.md`, "Unhashed decision payloads").
 
 Acceptance evidence to add:
 - The benchmark gives the same verdicts before and after.

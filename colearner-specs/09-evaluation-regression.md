@@ -14,7 +14,7 @@ Measure whether redesigned architecture improves quality and scalability without
 | Standard vs Agentic RAG | Compare on the same simple and multi-concept questions: retrieval relevance/coverage, supported citations, teaching quality, token use, p50/p95 latency |
 | Genuine agency | Trace a case where the next research action changes according to retrieved evidence, and a case where sufficient evidence stops retrieval early |
 | Proactive support | Compare observation-only and intervention cases; measure detection accuracy, false interventions and usefulness, not just number of messages |
-| Evidence integrity | Drafts/browser Run do not alter verified mastery; duplicate verified events update state once; stale observations do not overwrite newer state |
+| Evidence integrity | Drafts/browser Run do not alter verified mastery; duplicate verified events update state once; stale observations do not overwrite newer state; report whether the `brief`, `retrieval` and `research` decision payloads are hash-covered (an open item from Spec 02, see `00-index.md`) |
 | VerifyShield | One logical final gate per proposed response; no unverified content/side effects; blocked, timeout, citation and leakage tests |
 | Privacy/security | Cross-student/course access tests, opt-out, retention, locked-module and restricted-answer cases |
 | Scalability | Concurrent student/event load, queue depth/age, worker throughput, retry/DLQ behaviour, response latency and cost |
