@@ -1,12 +1,16 @@
 <script setup lang="ts">
 import SignOutButton from '~/components/SignOutButton.vue'
 import { isProductOwner } from '~/staff/landing'
+import { lecturerHome, lecturerPlaceQuery } from '~/lecturer/place'
+import type { StudentFilterValues } from '~/lecturer/student-filters'
 import { lecturerTabs, type LecturerTab } from '~/lecturer/tabs'
 
 // The lecturer page's header: the tabs between its sections, the switch to the administrator
 // page for a product owner, and sign out as an icon. The open tab lives in the URL, so the back
-// button and a shared link land on it.
-defineProps<{ tab: LecturerTab }>()
+// button and a shared link land on it. Each tab link pushes a history entry and carries the
+// student filters to the tabs that use them.
+const props = defineProps<{ tab: LecturerTab, filters: StudentFilterValues }>()
+const tabQuery = (tab: LecturerTab) => lecturerPlaceQuery({ ...lecturerHome, tab, filters: props.filters })
 
 const productOwner = ref(false)
 onMounted(async () => {
@@ -40,7 +44,7 @@ onMounted(async () => {
         <NuxtLink
           v-for="item in lecturerTabs"
           :key="item.key"
-          :to="{ query: item.key === lecturerTabs[0].key ? {} : { tab: item.key } }"
+          :to="{ query: tabQuery(item.key) }"
           class="relative inline-flex shrink-0 items-center px-3 text-sm font-medium whitespace-nowrap transition-colors after:absolute after:inset-x-3 after:bottom-0 after:h-0.5 after:rounded-t-full after:transition-colors focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-feature-accent"
           :class="tab === item.key ? 'text-on-feature after:bg-feature-accent' : 'text-feature-muted after:bg-transparent hover:text-on-feature hover:after:bg-feature-line'"
           :aria-current="tab === item.key ? 'page' : undefined"

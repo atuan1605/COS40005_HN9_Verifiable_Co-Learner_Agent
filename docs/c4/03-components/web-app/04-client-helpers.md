@@ -54,6 +54,7 @@ flowchart LR
     courseInsights["<b>lecturer/course-insights.ts</b><br/>Insights figures"]:::comp
     studentFilters["<b>lecturer/student-filters.ts</b><br/>Tab filters"]:::comp
     lecturerTabs["<b>lecturer/tabs.ts</b><br/>Lecturer page tabs"]:::comp
+    lecturerPlace["<b>lecturer/place.ts</b><br/>Lecturer place codec"]:::comp
     courseEditorH["<b>lecturer/course-editor.ts</b><br/>Course editor steps and counts"]:::comp
     courseOverview["<b>lecturer/course-overview.ts</b><br/>Overview figures and pie shapes"]:::comp
     secRun["<b>composables/useSecurityRun.ts</b><br/>Shared live run and streaming"]:::comp
@@ -86,7 +87,10 @@ flowchart LR
   activityTableC -->|"timeText"| timeTextH
   activityTableC -->|"activityPage, pageOfEvent"| paging
   overviewParts -->|"classSummary, progressGroups,<br/>progressGroupOf, ringSegment"| courseOverview
-  filterParts -->|"lecturerTabs,<br/>lecturerTabOf"| lecturerTabs
+  filterParts -->|"lecturerTabs"| lecturerTabs
+  filterParts -->|"readLecturerPlace,<br/>lecturerPlaceQuery, lecturerHome"| lecturerPlace
+  lecturerPlace -->|"lecturerTabOf"| lecturerTabs
+  lecturerPlace -->|"readStudentFilters,<br/>studentFiltersQuery"| studentFilters
   editorParts["<b>components/lecturer/</b><br/>CourseEditor"]:::near
   editorParts -->|"editorSteps, moveItem, newBlock,<br/>renamePart, stepGaps, totalGaps"| courseEditorH
   courseInsights -->|"moduleStateOf"| courseOverview
@@ -132,8 +136,9 @@ flowchart LR
 | `staff/teacher-run-text.ts` | A Teacher run in words for the Agents page: `teacherRunStatusText` (replied, downgraded, blocked, quiet, step cap, failed), `teacherRunFailed` (failed or step cap) and `teacherPhaseText` (Turn or Plan). Used by `pages/admin/agents.vue`. | None. |
 | `review/activity-pages.ts` | Pure paging of the staff review's Latest activity, 20 rows a page, finding an event by its place in the list. | None. |
 | `lecturer/course-overview.ts` | Pure derivation for the lecturer Students and Insights tabs: class totals, the Course progress groups, a student's state for one module, module states totalled by state, and the SVG path of a pie slice or ring segment. Imported by `ClassOverview.vue`, `StudentFilters.vue`, `ProgressGroupsPie.vue`, `PieChart.vue`, `ModuleRing.vue`, `CourseInsightsPanel.vue`, `lecturer/course-insights.ts` and `tests/course-overview.test.ts`. |
-| `lecturer/student-filters.ts` | The filters the Students and Insights tabs share: search, campus, Course progress group and current module (the first module open to a student, or none), applied together on the page, and the students the progress pie counts (every filter but Course progress). Imported by `StudentFilters.vue`, `StudentRoster.vue`, `CourseInsightsPanel.vue`, `pages/lecturer.vue`, `lecturer/course-insights.ts` and `tests/student-filters.test.ts`. | None. |
-| `lecturer/tabs.ts` | The lecturer page's five tabs in header order (Students, Insights, Course editor, Preview, Settings) and `lecturerTabOf`, which reads the `?tab=` query and falls back to Students. Imported by `pages/lecturer.vue`, `LecturerHeader.vue` and `tests/lecturer-tabs.test.ts`. | None. |
+| `lecturer/student-filters.ts` | The filters the Students and Insights tabs share: search, campus, Course progress group and current module (the first module open to a student, or none), applied together on the page, and the students the progress pie counts (every filter but Course progress). `readStudentFilters` and `studentFiltersQuery` convert the filters to and from the URL query (`search`, `campus`, `group`, `module`); an unknown or repeated value turns that one filter off. Imported by `lecturer/place.ts`, `StudentFilters.vue`, `StudentRoster.vue`, `CourseInsightsPanel.vue`, `pages/lecturer.vue`, `lecturer/course-insights.ts` and `tests/student-filters.test.ts`. | None. |
+| `lecturer/tabs.ts` | The lecturer page's five tabs in header order (Students, Insights, Course editor, Preview, Settings) and `lecturerTabOf`, which reads the `?tab=` query and falls back to Students. Imported by `pages/lecturer.vue`, `LecturerHeader.vue`, `lecturer/place.ts` and `tests/lecturer-tabs.test.ts`. | None. |
+| `lecturer/place.ts` | The **lecturer place codec**: `readLecturerPlace(query, moduleIds)` and `lecturerPlaceQuery(place)` convert between the URL query and the lecturer's place, the tab, the student filters (Students and Insights only) and, on Insights, the module chosen in "Where each student is now" (`stop`) and its `page`. Reading tolerates anything: an unknown tab opens Students, and an unknown Campus, group or module, a malformed page or a repeated value turns only that part off. Writing leaves defaults out, so an unfiltered Students tab is a bare `/lecturer`. Imported by `pages/lecturer.vue`, `LecturerHeader.vue` and `tests/lecturer-place.test.ts`. | None. |
 | `lecturer/course-editor.ts` | The pure parts of the Course editor: its five steps, moving an item up or down a list, renaming a part along with the modules filed under it, the starter values of a new materials block (saving a draft refuses an empty block field), and the empty fields each step of a module leaves, counting a block still holding its starter text. The counts only guide the lecturer; the server's validation decides. Imported by `CourseEditor.vue` and `tests/course-editor.test.ts`. | None. |
 | `lecturer/course-insights.ts` | Pure derivation of the Insights figures from the lecturer response: the course path (who is working on each module, who has none open), the stops a student can stand at and the busiest, a page of 10 students and the page numbers to offer, the students furthest behind, the student count in words, and one module's common mistakes (`moduleMistakes`: its Mistake record counts by error kind, most common first, kinds with none left out, on the module with the most records until one is chosen). | None. |
 | `sign-in/intro.ts` | Decides whether the sign-in intro plays (once per device, never with reduced motion) and computes the starting transform; exports an inline head script. | `localStorage` key `colearner-sign-in-intro`. |

@@ -1,6 +1,6 @@
-import type { Campus } from '#shared/campus'
+import { isCampus, type Campus } from '#shared/campus'
 import type { LecturerCourse, LecturerStudent } from '#shared/lecturer'
-import { moduleStateOf, progressGroupOf, type ProgressGroupKey } from './course-overview'
+import { moduleStateOf, progressGroupOf, progressGroupRanges, type ProgressGroupKey } from './course-overview'
 
 // The filters the lecturer's Overview and Insights tabs share. They run on the page.
 
@@ -48,4 +48,36 @@ export function progressPieStudents(
   filters: StudentFilterValues,
 ): LecturerStudent[] {
   return filterStudents(modules, students, { ...filters, group: '' })
+}
+
+// A URL query: Vue Router gives a string, null or an array for each key.
+export type PlaceQuery = Record<string, unknown>
+
+// One query value as text, or '' for a missing, empty or repeated one.
+export function queryText(value: unknown): string {
+  return typeof value === 'string' ? value : ''
+}
+
+// The filters a URL query names. A value the page does not know, or a repeated one, leaves that one
+// filter off; moduleIds are the modules the lecturer's courses list.
+export function readStudentFilters(query: PlaceQuery, moduleIds: readonly string[]): StudentFilterValues {
+  const campus = queryText(query.campus)
+  const group = queryText(query.group)
+  const moduleId = queryText(query.module)
+  return {
+    search: queryText(query.search),
+    campus: isCampus(campus) ? campus : '',
+    group: progressGroupRanges.find(range => range.key === group)?.key ?? '',
+    moduleId: moduleId === noModuleOpen || moduleIds.includes(moduleId) ? moduleId : '',
+  }
+}
+
+// The query for a set of filters, leaving out those that are off.
+export function studentFiltersQuery({ search, campus, group, moduleId }: StudentFilterValues): Record<string, string> {
+  const query: Record<string, string> = {}
+  if (search !== '') query.search = search
+  if (campus !== '') query.campus = campus
+  if (group !== '') query.group = group
+  if (moduleId !== '') query.module = moduleId
+  return query
 }
