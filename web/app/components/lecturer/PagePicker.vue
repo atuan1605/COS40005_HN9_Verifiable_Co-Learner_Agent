@@ -13,7 +13,7 @@ const lists = computed(() => [
 ])
 // A page change holds the picker still for a moment, so a double tap on the arrow, or a tap that
 // lands as the numbers shift, doesn't skip a page. Clicks in that moment do nothing.
-const settleMs = 300
+const settleMs = 150
 let settling: ReturnType<typeof setTimeout> | undefined
 function go(next: number) {
   if (settling || next < 1 || next > props.pageCount || next === page.value) return
