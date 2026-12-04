@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import PageLoading from '~/components/PageLoading.vue'
+import ReviewNavbar from '~/components/review/ReviewNavbar.vue'
 import UnavailableNotice from '~/components/UnavailableNotice.vue'
 import TraceActivity from '~/components/review/TraceActivity.vue'
 import { stampText, zoneText } from '~/staff/local-time'
@@ -12,6 +13,8 @@ definePageMeta({ path: '/review/:studentNumber/tracing/:moduleId', middleware: '
 const route = useRoute()
 // The lecturer's place on the lecturer page, kept on the links back to the review.
 const fromQuery = useCarriedFrom()
+// While the navbar's phone menu is open, the page under it is inert.
+const menuOpen = ref(false)
 const studentNumber = String(route.params.studentNumber)
 const moduleId = String(route.params.moduleId)
 useHead({ title: `Knowledge Tracing ${studentNumber}` })
@@ -57,15 +60,13 @@ const lookOf = (step: KnowledgeTraceStep) => stepLook[step.reason ?? step.tag]
 </script>
 
 <template>
-  <div class="flex min-h-dvh flex-col bg-muted">
-    <header class="phone-safe-top shrink-0 border-b border-default/80 bg-default px-4 py-3 md:px-8">
-      <div class="mx-auto flex w-full max-w-3xl items-center justify-between gap-4">
-        <NuxtLink :to="{ path: `/review/${studentNumber}`, query: fromQuery }" class="inline-flex min-h-11 items-center text-sm font-medium text-brand-700 underline underline-offset-4 md:min-h-0">
-          Back to the review
-        </NuxtLink>
-      </div>
-    </header>
-    <main class="phone-safe-bottom mx-auto flex w-full max-w-3xl flex-1 flex-col gap-4 p-4 md:p-8">
+  <div class="review-subpage flex min-h-dvh flex-col bg-muted">
+    <ReviewNavbar @menu="menuOpen = $event" />
+    <main :inert="menuOpen" class="phone-safe-bottom mx-auto flex w-full max-w-3xl flex-1 flex-col gap-4 p-4 md:p-8">
+      <NuxtLink :to="{ path: `/review/${studentNumber}`, query: fromQuery }" class="inline-flex min-h-11 items-center gap-1.5 self-start rounded-md text-sm font-medium text-brand-700 hover:text-brand-800 md:min-h-8">
+        <UIcon name="i-lucide-arrow-left" class="size-4" aria-hidden="true" />
+        Back to the review
+      </NuxtLink>
       <p v-if="refused" role="alert" class="max-w-sm text-sm text-default">
         Only the lecturer of the student's course can see Knowledge Tracing.
       </p>

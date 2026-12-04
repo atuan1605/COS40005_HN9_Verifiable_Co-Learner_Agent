@@ -60,8 +60,9 @@ export function reviewFrom(place: LecturerPlace): string {
 const moduleIdShape = /^[\w-]{1,64}$/
 
 // The place a `from` value names. Only a Students or Insights place leads to a Staff review, so
-// anything else, a missing value or a malformed one, is the lecturer page's home.
-function readReviewFrom(from: unknown): LecturerPlace {
+// anything else, a missing value or a malformed one, is the lecturer page's home. The Staff review
+// pages' navbar opens its tabs from this place.
+export function reviewOrigin(from: unknown): LecturerPlace {
   if (typeof from !== 'string') return lecturerHome
   const query: Record<string, string | string[]> = {}
   for (const [key, value] of new URLSearchParams(from)) {
@@ -80,7 +81,7 @@ export interface LecturerBack {
 
 // The Staff review's Back link: always inside /lecturer, named after the tab it opens.
 export function lecturerBack(from: unknown): LecturerBack {
-  const place = readReviewFrom(from)
+  const place = reviewOrigin(from)
   return {
     to: { path: '/lecturer', query: lecturerPlaceQuery(place) },
     label: place.tab === 'insights' ? 'Back to insights' : 'Back to students',
@@ -90,6 +91,6 @@ export function lecturerBack(from: unknown): LecturerBack {
 // The query that keeps `from` on a link between Staff review pages (the review, its Knowledge
 // Tracing and its conversations), cleaned to the parts it knows; none for the lecturer's home.
 export function carriedFrom(from: unknown): { from?: string } {
-  const clean = reviewFrom(readReviewFrom(from))
+  const clean = reviewFrom(reviewOrigin(from))
   return clean === '' ? {} : { from: clean }
 }

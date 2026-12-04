@@ -440,21 +440,17 @@ input:-webkit-autofill:focus {
   --review-section-links-height: calc(2.75rem + 1px);
 }
 
-/* The Staff review's header. Phones: safe-area top (at least 1rem) + a 44px row
-   + 0.75rem + the 1px border. From 48rem: 0.75rem + a 1.25rem row + 0.75rem + the border. */
-.review-page { --pinned-header-height: calc(2.75rem + 1px); }
-@media (width < 48rem) {
-  .review-page { --pinned-header-height: calc(max(1rem, env(safe-area-inset-top)) + 3.5rem + 1px); }
-}
 
-/* The lecturer header. Below lg it is one 3.75rem row, the brand and the burger button that
-   opens its menu; phones add the safe-area top (at least 1rem). From lg it is one 3.5rem row. */
-.lecturer-page { --pinned-header-height: 3.75rem; }
+/* The navy staff navbar: the lecturer header on the lecturer page and, through ReviewNavbar, the
+   lecturer's or the administrator's header on the Staff review pages (both are the same size).
+   Below lg it is one 3.75rem row, the brand and the burger button that opens its menu; phones
+   add the safe-area top (at least 1rem). From lg it is one 3.5rem row. */
+.lecturer-page, .review-page, .review-subpage { --pinned-header-height: 3.75rem; }
 @media (width < 48rem) {
-  .lecturer-page { --pinned-header-height: calc(max(1rem, env(safe-area-inset-top)) + 3.75rem); }
+  .lecturer-page, .review-page, .review-subpage { --pinned-header-height: calc(max(1rem, env(safe-area-inset-top)) + 3.75rem); }
 }
 @media (width >= 64rem) {
-  .lecturer-page { --pinned-header-height: 3.5rem; }
+  .lecturer-page, .review-page, .review-subpage { --pinned-header-height: 3.5rem; }
 }
 .lecturer-header { height: var(--pinned-header-height); }
 
@@ -496,7 +492,6 @@ input:-webkit-autofill:focus {
 
 /* The Staff review's header stays pinned, its row of section links under it, and
    a jump to a heading, a submission or an event lands clear of both. */
-.review-header { position: sticky; top: 0; z-index: 20; height: var(--pinned-header-height); }
 .review-section-links { position: sticky; top: var(--pinned-header-height); z-index: 19; height: var(--review-section-links-height); }
 .review-page :is(h2[id], [id^='submission-'], [id^='event-']) {
   scroll-margin-top: calc(var(--pinned-header-height) + var(--review-section-links-height) + 0.75rem);

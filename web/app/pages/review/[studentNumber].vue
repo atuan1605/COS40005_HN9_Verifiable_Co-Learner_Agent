@@ -7,10 +7,10 @@ import ConversationList from '~/components/review/ConversationList.vue'
 import CourseProgressSection from '~/components/review/CourseProgressSection.vue'
 import LatestActivityTable from '~/components/review/LatestActivityTable.vue'
 import LearningPlanCard from '~/components/review/LearningPlanCard.vue'
+import ReviewNavbar from '~/components/review/ReviewNavbar.vue'
 import { lecturerBack } from '~/lecturer/place'
 import { hintUseText } from '~/review/pattern-text'
 import { reviewSections, sectionInView } from '~/review/review-navigation'
-import { isProductOwner } from '~/staff/landing'
 import { timeText } from '~/staff/time-text'
 
 definePageMeta({ middleware: 'signed-in' })
@@ -32,11 +32,9 @@ const refused = computed(() => error.value?.statusCode === 403 || error.value?.s
 const missing = computed(() => error.value?.statusCode === 404)
 const unavailable = computed(() => Boolean(error.value) && !refused.value && !missing.value)
 
-const administrator = ref(false)
-onMounted(async () => {
-  const role = (url: string) => $fetch(url as '/api/staff-role')
-  administrator.value = await isProductOwner(role)
-})
+const administrator = useProductOwner()
+// While the navbar's phone menu is open, the page under it is inert.
+const menuOpen = ref(false)
 // A lecturer goes back to the place on the lecturer page the review was opened from; the links to
 // this review's other pages keep that place, so Back from them returns here and then there.
 const fromQuery = useCarriedFrom()
@@ -180,16 +178,11 @@ function backToRecord() {
 
 <template>
   <div class="review-page flex min-h-dvh flex-col bg-muted" @click="rememberRecord">
-    <header class="review-header phone-safe-top shrink-0 border-b border-default/80 bg-default px-4 py-3 md:px-8">
-      <div class="mx-auto flex w-full max-w-[90rem] items-center justify-between gap-4">
-        <NuxtLink :to="back.to" class="inline-flex min-h-11 items-center text-sm font-medium text-brand-700 underline underline-offset-4 md:min-h-0">
-          {{ back.label }}
-        </NuxtLink>
-      </div>
-    </header>
+    <ReviewNavbar @menu="menuOpen = $event" />
     <nav
       v-if="data && !error"
       ref="sectionLinks"
+      :inert="menuOpen"
       aria-label="Sections"
       class="review-section-links shrink-0 overflow-x-auto border-b border-default/80 bg-default"
     >
@@ -205,7 +198,11 @@ function backToRecord() {
         </li>
       </ul>
     </nav>
-    <main class="phone-safe-bottom mx-auto flex w-full max-w-[90rem] flex-1 flex-col gap-6 p-4 md:p-8">
+    <main :inert="menuOpen" class="phone-safe-bottom mx-auto flex w-full max-w-[90rem] flex-1 flex-col gap-6 p-4 md:p-8">
+      <NuxtLink :to="back.to" class="-mb-2 inline-flex min-h-11 items-center gap-1.5 self-start rounded-md text-sm font-medium text-brand-700 hover:text-brand-800 md:min-h-8">
+        <UIcon name="i-lucide-arrow-left" class="size-4" aria-hidden="true" />
+        {{ back.label }}
+      </NuxtLink>
       <p v-if="refused" role="alert" class="max-w-sm text-sm text-default">
         You can only review students enrolled in a course you own.
       </p>
@@ -495,7 +492,7 @@ function backToRecord() {
       <PageLoading v-else label="Opening this student’s work" />
     </main>
     <button
-      v-if="recordRow"
+      v-if="recordRow && !menuOpen"
       type="button"
       class="fixed right-4 bottom-[max(1rem,env(safe-area-inset-bottom))] z-30 inline-flex min-h-11 items-center gap-2 rounded-full bg-accent px-4 text-sm font-medium text-on-accent shadow-lg hover:bg-accent-hover md:right-8"
       @click="backToRecord"

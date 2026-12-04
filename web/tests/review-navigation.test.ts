@@ -66,10 +66,10 @@ describe('the Staff review section links', () => {
     expect(nav).toMatch(/min-h-11/)
   })
 
-  it('stay pinned under the review header, whose height is one shared value', () => {
-    expect(css).toMatch(/--pinned-header-height:/)
+  it('stay pinned under the staff navbar, whose height is one shared value', () => {
+    expect(css).toMatch(/\.review-page, \.review-subpage \{ --pinned-header-height:/)
     expect(css).toMatch(/\.review-section-links \{[^}]*position: sticky[^}]*top: var\(--pinned-header-height\)/)
-    expect(page).toMatch(/<header[^>]*class="[^"]*\breview-header\b/)
+    expect(page).toMatch(/<ReviewNavbar @menu="menuOpen = \$event" \/>/)
     expect(page).toMatch(/<nav[^>]*class="[^"]*\breview-section-links\b/)
   })
 

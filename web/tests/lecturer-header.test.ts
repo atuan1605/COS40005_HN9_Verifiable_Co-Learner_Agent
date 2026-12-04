@@ -30,7 +30,7 @@ const rule = (selector: string, source = css) => {
 describe('the pinned header height', () => {
   it('is set by the lecturer page for its own header, phone safe-area padding included', () => {
     expect(classOf(page, 'div', withClass('lecturer-page'))).not.toBe('')
-    const values = rule('.lecturer-page').join('\n')
+    const values = rule('.lecturer-page, .review-page, .review-subpage').join('\n')
     expect(values).toMatch(/--pinned-header-height: calc\(max\(1rem, env\(safe-area-inset-top\)\) \+ 3\.75rem\)/)
     expect(values).toMatch(/--pinned-header-height: 3\.75rem/)
     expect(values).toMatch(/--pinned-header-height: 3\.5rem/)

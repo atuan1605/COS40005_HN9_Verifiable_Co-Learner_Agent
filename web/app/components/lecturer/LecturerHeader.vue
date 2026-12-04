@@ -1,6 +1,5 @@
 <script setup lang="ts">
 import SignOutButton from '~/components/SignOutButton.vue'
-import { isProductOwner } from '~/staff/landing'
 import { lecturerHome, lecturerPlaceQuery } from '~/lecturer/place'
 import type { StudentFilterValues } from '~/lecturer/student-filters'
 import { lecturerTabs, type LecturerTab } from '~/lecturer/tabs'
@@ -12,15 +11,13 @@ import { lecturerTabs, type LecturerTab } from '~/lecturer/tabs'
 // the tabs, the Administrator page link and Sign out fold into a full-screen menu, as on the
 // administrator's header. Its height is the page's --pinned-header-height, which whatever pins
 // below it clears, and the menu opens right under it.
-const props = defineProps<{ tab: LecturerTab, filters: StudentFilterValues }>()
+// within: the page is inside the open tab rather than the tab itself (a Staff review opened from
+// it), so the tab is marked as the section the reader is in, not as the current page.
+const props = defineProps<{ tab: LecturerTab, filters: StudentFilterValues, within?: boolean }>()
+const tabCurrent = (key: LecturerTab) => props.tab === key ? (props.within ? 'true' : 'page') : undefined
 const tabQuery = (tab: LecturerTab) => lecturerPlaceQuery({ ...lecturerHome, tab, filters: props.filters })
 
-const productOwner = ref(false)
-onMounted(async () => {
-  // Naming the one route this call uses keeps TypeScript's route comparison small.
-  const role = (url: string) => $fetch(url as '/api/staff-role')
-  productOwner.value = await isProductOwner(role)
-})
+const productOwner = useProductOwner()
 
 // The header says when the menu opens and closes; the page makes what is under it inert.
 const emit = defineEmits<{ menu: [open: boolean] }>()
@@ -50,7 +47,7 @@ const signOut = useSignOut()
           :to="{ query: tabQuery(item.key) }"
           class="relative inline-flex shrink-0 items-center px-3 text-sm font-medium whitespace-nowrap transition-colors after:absolute after:inset-x-3 after:bottom-0 after:h-0.5 after:rounded-t-full after:transition-colors focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-feature-accent"
           :class="tab === item.key ? 'text-on-feature after:bg-feature-accent' : 'text-feature-muted after:bg-transparent hover:text-on-feature hover:after:bg-feature-line'"
-          :aria-current="tab === item.key ? 'page' : undefined"
+          :aria-current="tabCurrent(item.key)"
         >
           {{ item.label }}
         </NuxtLink>
@@ -99,7 +96,7 @@ const signOut = useSignOut()
             class="admin-menu-item flex min-h-14 items-center justify-between border-b border-feature-line px-2 text-lg font-medium transition-colors"
             :class="tab === item.key ? 'text-on-feature' : 'text-feature-muted hover:text-on-feature'"
             :style="{ '--i': index }"
-            :aria-current="tab === item.key ? 'page' : undefined"
+            :aria-current="tabCurrent(item.key)"
           >
             {{ item.label }}
             <span v-if="tab === item.key" class="size-2 rounded-full bg-feature-accent" aria-hidden="true" />
