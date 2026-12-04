@@ -3,12 +3,12 @@ import type { ConversationStore } from '../storage/conversation-store'
 import { analyseLearningEvent, type TurnOptions } from './handle-turn'
 
 // One queued message: its queue id and its body as sent.
-export interface QueuedLearningEvent {
+interface QueuedLearningEvent {
   messageId: string
   body: unknown
 }
 
-export interface LearningEventDependencies {
+interface LearningEventDependencies {
   store: ConversationStore
   options: TurnOptions
   // The Co-learner for one student, built on the saved model settings. Absent, `options.coLearner`

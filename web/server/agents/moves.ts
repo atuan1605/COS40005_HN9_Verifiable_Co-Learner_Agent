@@ -10,7 +10,7 @@ const scope = z.string().min(1)
 // at, and the quiz question or exercise id (empty for the materials and review
 // steps). The VerifyShield drops a step the module or the learning pattern does
 // not support.
-export const planStepSchema = z.object({
+const planStepSchema = z.object({
   kind: z.enum(['materials', 'quiz', 'exercise', 'approach', 'try', 'review_mistakes']),
   ref: z.string(),
   // Why the step is there, naming a Planning brief or research finding. The
@@ -28,7 +28,7 @@ export const planStepSchema = z.object({
 
 // Every move an agent may propose. Which agent may make which is not a matter for the schema: the
 // VerifyShield rules on that against the role table (ADR 0003).
-export const agentMoveSchema = z.discriminatedUnion('type', [
+const agentMoveSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('explain_concept'), scope }),
   z.object({ type: z.literal('answer_question'), scope }),
   z.object({ type: z.literal('hint_level_N'), level: z.int().min(1).max(3), scope }),
@@ -53,7 +53,7 @@ export const proposalSchema = z.object({
 export type AgentMove = z.infer<typeof agentMoveSchema>
 
 // The VerifyShield's own move, never proposed by an agent.
-export type RedirectMove = { type: 'redirect_to_module', scope: string }
+type RedirectMove = { type: 'redirect_to_module', scope: string }
 
 export type Move = AgentMove | RedirectMove
 

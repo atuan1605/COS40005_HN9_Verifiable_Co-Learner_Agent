@@ -1,9 +1,9 @@
 import { describe, expect, it, vi } from 'vitest'
 import { pythonCourse, pythonCourseSpec } from '../server/course'
 import {
+  buildPlanningBrief,
   createCoLearner,
   learningContext,
-  planningBrief,
   type AnalysisModel,
   type AnalysisRequest,
   type CoLearnerScope,
@@ -236,7 +236,7 @@ describe('Co-learner component', () => {
       approaches: [{ moduleId, exerciseId: exercise.id }],
     }
 
-    const brief = planningBrief(input)
+    const brief = buildPlanningBrief(input)
     expect(brief.findings.map(finding => finding.id)).toEqual([
       `mistake:${moduleId}:exercise:${exercise.id}`,
       `quiz:${moduleId}:question:${question.id}`,
@@ -288,7 +288,7 @@ function mistakeRow(id: string, overrides: Partial<MistakeRecordRow> = {}): Mist
 }
 
 function briefFor(): PlanningBrief {
-  return planningBrief({
+  return buildPlanningBrief({
     modules: [{ id: moduleId, name: 'Hello Python', exercises: [{ id: exercise.id, title: exercise.title }], quiz: [{ id: question.id, prompt: question.prompt }] }],
     weakSpots: [{ moduleId, targets: [{ kind: 'exercise', id: exercise.id }] }],
     quizAnswers: [],
@@ -313,7 +313,7 @@ describe('Co-learner Learning context', () => {
     const analysis = { mistakes: [{ evidenceRef: 'this-turn', errorKind: 'logic' as const, observation, confidence: 'high' as const }], pattern: 'new' as const, suggestedFocus: 'concept' as const }
     const brief = briefFor()
 
-    const context = await setup().coLearner.learningContext(scope, {
+    const context = await learningContext(scope, {
       course: pythonCourse,
       sources: { submissions, quizAnswers, analysisRuns: analysisRunsWith(chats) },
       mistakeAnalysis: analysis,

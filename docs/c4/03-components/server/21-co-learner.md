@@ -53,7 +53,7 @@ flowchart LR
   sqsSdk["<b>@aws-sdk/client-sqs</b>"]:::near
   cwSdk["<b>@aws-sdk/client-cloudwatch</b>"]:::near
 
-  handleTurn -->|"learningContext, planningBrief,<br/>planningBriefMove, readMastery,<br/>supportSign, recordedSign"| index
+  handleTurn -->|"learningContext, buildPlanningBrief,<br/>planningBriefMove, readMastery,<br/>supportSign, recordedSign"| index
   staffReview -->|"checkInReport"| index
   configured -->|"createCoLearner, analysisRequest"| index
   index --> learner
@@ -101,29 +101,25 @@ flowchart LR
 | Export | Kind | What it is for |
 |---|---|---|
 | `createCoLearner({ analyse, analysisRuns, submissions? })` | function | Builds the component. `analyse` is the model call, `analysisRuns` the run log, `submissions` the store the Submission evidence is read from. |
-| `CoLearner` | type | `learningContext(scope, input)`, `readMastery(scope, input)`, `analyseEvidence(scope, evidence, request)` and `analyseMessage(scope, message, request)`. |
+| `CoLearner` | type | `readMastery(scope, input)`, `analyseEvidence(scope, evidence, request)` and `analyseMessage(scope, message, request)`. |
 | `readMastery(scope, input)` | function | Reads the server-bound student's mastery snapshot in the turn's course. Also available without an analysis model. |
 | `MasteryReadInput`, `MasteryRead` | types | Server-bound owner, course and standing, and the modules, threshold and maximum returned to the Teacher's tool. |
 | `learningContext(scope, input)` | function | The Learning context for a turn, built from the student's records each time it is called. |
-| `learningContextVersion` | constant | The contract version the Teacher's side reads; 1 today. |
 | `LearningContext`, `LearningContextInput` | types | The version 1 fields, and the course, stores and this-turn records they join. |
 | `RecurringMistake`, `RecurringMistakeStanding` | types | One kind of Mistake record seen at least twice in a module, and its verified, provisional or resolved standing. |
-| `analyseEvidence`, `analyseMessage` | functions | The same two analysis operations, unbound, for callers that hold the dependencies themselves. |
 | `AnalysisModel` | type | `(context, signal) => Promise<StructuredModelResult>`. A real model is wired to it by `analysisRequest`; tests script it. |
 | `analysisRequest(context)` | function | The instructions, prompt and schema for one context: the mistake schema, or the chat schema for a student message or an Editor snapshot. |
 | `CoLearnerContext` | type | What the model reads: the evidence reference, the module's weak-spot count, and the Submission, Run, Quiz answer, student message or Editor snapshot. |
 | `CoLearnerScope` | type | `{ studentId, courseId, moduleId, exercise }`, bound by the server once a turn. No model chooses it. |
 | `EvidenceAnalysis` | type | A failed Submission (by id), or the failed Run, wrong Quiz answer or accepted Editor snapshot the turn stored as diagnostic activity. |
-| `SnapshotAnalysis` | type | An accepted Editor snapshot's activity event and the draft code, which is used for this call only and never stored. |
 | `ChatAnalysis` | type | The student's own message, its evidence and the time it was written. |
 | `AnalysisDependencies`, `AnalysisRequest`, `ActivityAnalysis` | types | Wiring and the per-call turn id, weak-spot count and decision recorder. |
-| `planningBrief(input)` | function | The brief for the unlocked modules, built from the student's verified records. Pure. |
-| `buildPlanningBrief(input)` | function | The same builder for any set of unlocked modules. Pure. |
-| `PlanningBrief`, `BriefFinding`, `BriefModule`, `PlanningBriefInput` | types | The brief and what it is built from. |
+| `buildPlanningBrief(input)` | function | The brief for the unlocked modules, built from the student's verified records. Pure. |
+| `PlanningBrief`, `BriefModule`, `PlanningBriefInput` | types | The brief and what it is built from. |
 | `planningBriefMove` | constant | The move name the decision log records for a brief. |
 | `supportSign(input)` | function | The Support sign for an idle check-in: a failure run, else an unused verified Recurring mistake, else a plan in force. Pure. |
 | `recordedSign(sign)` | function | The stored form of a sign for the `idle_check_in` activity payload. Pure. |
-| `SupportSign`, `SupportSignInput`, `RecurringSignal` | types | The sign kinds and what the choice is made from: the student's runs, the plan in force and the verified Recurring mistakes in the current module. |
+| `SupportSign` | type | The sign kinds: a failure run, a verified Recurring mistake or a plan in force. |
 | `LearningEvent`, `learningEventSchemaVersion`, `parseLearningEvent(body)` | type, constant, function | The Learning event envelope (ADR 0025): `id`, `kind` (`evidence` or `message`), student, course, module and exercise ids, `evidenceRef`, `turnId`, `stateVersion`, `schemaVersion` 1, `createdAt`. References only, never message, code or editor content. `parseLearningEvent` returns null for a body it cannot read, an unknown schema version included. |
 | `EventQueue`, `LearningEventQueueStats` | types | The port: `send(event)`, `stats()` (depth, oldest age, dead letters) and `redrive()`. |
 | `createMemoryEventQueue()`, `createSqsEventQueue(config)` | functions | The in-memory adapter for tests, and the SQS adapter for the deployed server. |
@@ -286,7 +282,7 @@ Type-only dependencies are permitted, matching the dashed arrows in this view.
   (`QuizAnswerRow`, `SubmissionStore`, `MistakeAnalysisStore`, `MistakeAnalysisRun`, `MistakeRecordRow`, `LearningStateSourceStore`), `verify-shield`
   (`DiagnosticActivity`, `DiagnosticMessage`, `MistakeAnalysisVerdict`), `shared` (`MistakeAnalysis`, the analysis
   schemas, `ReadingSuggestion`, `MistakeTarget`, `ErrorKind`).
-- Runtime importers: `turn/handle-turn.ts` (`learningContext`, `planningBrief`, `planningBriefMove`, `readMastery`, `supportSign`, `recordedSign`),
+- Runtime importers: `turn/handle-turn.ts` (`learningContext`, `buildPlanningBrief`, `planningBriefMove`, `readMastery`, `supportSign`, `recordedSign`),
   `agents/configured-agents.ts` (`createCoLearner`, `analysisRequest`), `staff-review/handle-staff-review.ts` (`checkInReport`). Type-only: `agents/contexts.ts`,
   `storage/decision-log.ts`, `storage/supabase-decision-log.ts`, `turn/handle-turn.ts`.
 - Tests: `co-learner-component.test.ts` drives the interface with in-memory stores and a scripted model: the three

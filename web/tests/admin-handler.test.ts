@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { createFakeAgents } from './fake-agents'
 import { checkAdminRole, handleAdmin, handleConnectionTest, isConnectionTest } from '../server/admin/handle-admin'
 import { lecturerAccount, productOwnerAccount } from '../server/auth/demo-accounts'
-import { agentsAndCoLearnerForTurn, agentsForTurn } from '../server/agents'
+import { agentsAndCoLearnerForTurn } from '../server/agents'
 import type { ModelSettings } from '../server/language-model'
 import { createMemoryConversationStore } from '../server/storage/conversation-store'
 import { createMemoryDecisionLogStore, type DecisionRecord } from '../server/storage/decision-log'
@@ -120,7 +120,7 @@ describe('admin handler', () => {
       body: { event: 'message', text: 'Where does the total live?' },
     }, createMemoryConversationStore({
       [signedInStudent]: 'An',
-    }), await agentsForTurn(store, otherEnv))
+    }), (await agentsAndCoLearnerForTurn(store, otherEnv)).agents)
 
     expect(calls.length).toBeGreaterThan(0)
     expect(calls.every(call => call.url === 'https://api.deepseek.com/chat/completions')).toBe(true)
@@ -204,7 +204,7 @@ describe('admin handler', () => {
       body: { event: 'message', text: 'Where does the total live?' },
     }, createMemoryConversationStore({
       [signedInStudent]: 'An',
-    }), await agentsForTurn(store, otherEnv))
+    }), (await agentsAndCoLearnerForTurn(store, otherEnv)).agents)
 
     expect(updated.model.apiKeyMask).toBe('sk-…a1b2')
     expect(JSON.stringify(updated)).not.toContain(savedKey)
@@ -239,7 +239,7 @@ describe('admin handler', () => {
       modelName: 'deepseek-chat',
     })
 
-    await expect(agentsForTurn(store, realEnv, { production: true })).rejects.toThrow(/https:\/\/api\.deepseek\.com/)
+    await expect(agentsAndCoLearnerForTurn(store, realEnv, { production: true })).rejects.toThrow(/https:\/\/api\.deepseek\.com/)
   })
 
   it('refuses to save a real model with a blank model name', async () => {
@@ -293,7 +293,7 @@ describe('admin handler', () => {
       body: { event: 'message', text: 'Where does the total live?' },
     }, createMemoryConversationStore({
       [signedInStudent]: 'An',
-    }), await agentsForTurn(store, realEnv))
+    }), (await agentsAndCoLearnerForTurn(store, realEnv)).agents)
 
     expect(calls.every(url => url === 'https://env.example/chat/completions')).toBe(true)
     expect(state.conversation.find(message => message.author === 'teacher')?.text).toBe('From the environment.')

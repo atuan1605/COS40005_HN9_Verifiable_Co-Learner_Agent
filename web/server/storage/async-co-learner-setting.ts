@@ -4,11 +4,3 @@ export interface AsyncCoLearnerSetting {
   read: () => Promise<boolean | null>
   save: (enabled: boolean) => Promise<void>
 }
-
-export function createMemoryAsyncCoLearnerSetting(initial: boolean | null = null): AsyncCoLearnerSetting {
-  let enabled = initial
-  return {
-    async read() { return enabled },
-    async save(value) { enabled = value },
-  }
-}

@@ -72,11 +72,3 @@ export async function agentsAndCoLearnerForTurn(
     : undefined
   return { agents, ...(coLearner ? { coLearner } : {}) }
 }
-
-export async function agentsForTurn(
-  store: ModelSettingsStore,
-  env: ModelSettings,
-  options?: { production?: boolean, studentId?: string },
-): Promise<Agents> {
-  return (await agentsAndCoLearnerForTurn(store, env, options)).agents
-}

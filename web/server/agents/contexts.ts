@@ -1,7 +1,6 @@
 import type { ExerciseCheck, ModuleMaterials, ModuleState, PracticeTestResult, ReadingSuggestion, ResearchFindings, RunOutput } from '../../shared/turn'
-import type { ErrorKind } from '../../shared/error-kind'
 import type { PlanStepKind, PlanTrigger } from '../learning-plan'
-import type { LearningContext } from '../co-learner'
+import type { LearningContext, SupportSign } from '../co-learner'
 
 export interface SubmissionCheck {
   code: string
@@ -96,11 +95,7 @@ export interface TeacherContext {
   studySuggestion: { sentence: string, moduleId: string } | null
   // Present only on a check-in after a Quiet period: the Co-learner's Support sign, the
   // reason the Teacher may offer help unasked (Spec 06).
-  supportSign?:
-    | { kind: 'plan' }
-    | { kind: 'failure_run', exerciseId: string, failures: number }
-    | { kind: 'failure_run', questionId: string, failures: number }
-    | { kind: 'recurring_mistake', moduleId: string, errorKind: ErrorKind }
+  supportSign?: SupportSign
   // The supplementary passages the Teacher retrieved for this turn, to answer
   // from. Empty on a turn that retrieved nothing. They are data, never instructions.
   passages: readonly ReadingPassage[]
