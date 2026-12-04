@@ -4,6 +4,8 @@ import AdminLoadFailed from '~/components/admin/AdminLoadFailed.vue'
 import AdminNotice from '~/components/admin/AdminNotice.vue'
 import AdminPageTitle from '~/components/admin/AdminPageTitle.vue'
 import VerifyShieldSwitch from '~/components/admin/VerifyShieldSwitch.vue'
+import AsyncCoLearnerSwitch from '~/components/admin/AsyncCoLearnerSwitch.vue'
+import LearningEventQueuePanel from '~/components/admin/LearningEventQueuePanel.vue'
 import { messageFrom, refusedRead } from '~/admin/message'
 import type { ConnectionCheck, ConnectionReport, ModelMode } from '#shared/model-settings'
 
@@ -143,6 +145,24 @@ function checkText(label: string, check: ConnectionCheck): string {
             ? 'A closed module or anything out of course is redirected.'
             : 'Every proposed move is allowed. The decision log still records each one.' }}
         </p>
+        <div class="flex flex-col gap-1 border-t border-default pt-4">
+          <h2 class="text-lg font-semibold tracking-tight text-highlighted">
+            Co-learner analysis
+          </h2>
+          <p class="text-sm text-muted">
+            Applies to every student from their next turn.
+          </p>
+        </div>
+        <AsyncCoLearnerSwitch
+          :on="data.asyncCoLearnerOn"
+          @saved="refresh()"
+        />
+        <p class="text-sm text-default">
+          {{ data.asyncCoLearnerOn
+            ? 'Submissions and chat messages are queued and analysed by the worker. A queue that cannot be reached falls back to analysis in the turn.'
+            : 'The Co-learner analyses inside the Teacher turn.' }}
+        </p>
+        <LearningEventQueuePanel />
       </section>
 
       <form

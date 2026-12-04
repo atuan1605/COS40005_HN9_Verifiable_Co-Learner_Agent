@@ -24,6 +24,11 @@ export default defineNuxtConfig({
     sandboxFunction: '',
     sandboxRegion: 'ap-southeast-2',
     sandboxImage: 'colearner-sandbox',
+    // The Learning event queue and its dead-letter queue (ADR 0025). Blank means no queue, so the
+    // Asynchronous Co-learner switch has nothing to send to and analysis stays in the turn.
+    learningEventQueueUrl: '',
+    learningEventDeadLetterQueueUrl: '',
+    learningEventDeadLetterQueueArn: '',
     public: {
       supabaseUrl: '',
       supabasePublishableKey: '',

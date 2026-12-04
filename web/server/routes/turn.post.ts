@@ -23,6 +23,8 @@ import { createSupabaseTeacherRunLog } from '../storage/supabase-teacher-run-log
 import { createSupabaseMistakeAnalysisStore } from '../storage/supabase-mistake-analysis-store'
 import { createSupabaseLearningStateSourceStore } from '../storage/supabase-learning-state-source-store'
 import { createSubmissionSandbox } from '../sandbox'
+import { learningEventQueueFor } from '../turn/learning-event-queue'
+import { createSupabaseAsyncCoLearnerSetting } from '../storage/supabase-async-co-learner-setting'
 import { currentCodeVersion } from '../code-version'
 import { afterResponse } from '../turn/after-response'
 import { createLocalPassageSearch } from '../passage-search'
@@ -95,7 +97,7 @@ export default defineEventHandler(async (event) => {
   // The Teacher and the Co-learner are built from one read of the model settings row.
   let agents: Agents | undefined
   if (!navigation) {
-    const [built, verifyShieldOn] = await Promise.all([
+    const [built, verifyShieldOn, learningEvents] = await Promise.all([
       agentsAndCoLearnerForTurn(createSupabaseModelSettingsStore(connection), {
         provider: config.model,
         apiKey: config.modelApiKey,
@@ -110,10 +112,12 @@ export default defineEventHandler(async (event) => {
         createSupabaseVerifyShieldStore(connection),
         config.verifyShield,
       ),
+      learningEventQueueFor(createSupabaseAsyncCoLearnerSetting(connection), config),
     ])
     agents = built.agents
     options.coLearner = built.coLearner
     options.verifyShieldOn = verifyShieldOn
+    options.learningEvents = learningEvents
   }
 
   try {

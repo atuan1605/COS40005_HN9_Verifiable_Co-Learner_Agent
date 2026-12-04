@@ -7,7 +7,7 @@ import type { PassageSearch } from '../passage-search'
 import { readingSuggestionRuleId, ruleResponsePackage, type ResponsePackageGate, type ResponsePackageVerdict, type RuleCheck } from '../verify-shield'
 import { passageRecord, type ReadingSuggestion, type ResearchFindings, type RetrievalRecord } from '../../shared/turn'
 import { moveKey, roleTable, submissionCheckForResult, type Agents, type AnsweredQuizResult, type Move, type ReadingPassage, type SubmissionCheck, type TeacherContext } from '../agents'
-import { learningContext, planningBrief, planningBriefMove, readMastery, type ActivityAnalysis, type BriefModule, type ChatAnalysis, type CoLearner, type EvidenceAnalysis, type PlanningBrief, recordedSign, supportSign, type RecordedSign, type SupportSign } from '../co-learner'
+import { learningContext, planningBrief, planningBriefMove, readMastery, type ActivityAnalysis, type BriefModule, type ChatAnalysis, type CoLearner, type EventQueue, type EvidenceAnalysis, type LearningEvent, learningEventSchemaVersion, type PlanningBrief, recordedSign, supportSign, type RecordedSign, type SupportSign } from '../co-learner'
 import { canonicalModuleId, defaultCourseId, presentedRoadmap, redirectText, roadmapForStanding, studyModule, type Course, type Exercise, type StudyModule } from '../course'
 import { createMemoryCourseStore, type CourseStore } from '../storage/course-store'
 import type { ConversationStore, ResumePoint, StoredMessage } from '../storage/conversation-store'
@@ -111,6 +111,10 @@ export interface TurnOptions {
   // The Co-learner, built on the same settings row as the Teacher. Without it no evidence or chat
   // message is analysed.
   coLearner?: CoLearner
+  // The Learning event queue, given only while the administrator's Asynchronous Co-learner switch
+  // is on (ADR 0025). Then a failed Submission and a chat message are sent to it for the worker
+  // instead of analysed here; a send that fails is analysed here as before.
+  learningEvents?: EventQueue
   // One row per Teacher call: its cost and how it ended. Absent in tests that are not about it.
   teacherRuns?: TeacherRunStore
   deferAfterReply?: (work: () => Promise<void>) => void
@@ -839,12 +843,15 @@ async function scheduleAnalysisAfterNotice(
   options?.deferAfterReply?.(async () => {
     const context = await teacherContext(studentId, placement, standing, store, quizStore, seen, options)
     const scope = { studentId, courseId: placement.course.id, moduleId: placement.module.id, exercise: placement.exercise }
-    if (evidence && await coLearnerCallAllowed(studentId, options)) {
+    if (evidence && await coLearnerCallAllowed(studentId, options)
+      && !(await queuedLearningEvent('evidence', studentId, placement, evidence, turnId, context.learning.stateVersion, options))) {
       await coLearner.analyseEvidence(scope, evidence, coLearnerRequest(studentId, turnId, placement, standing, context, options))
     }
     if (chat && await coLearnerCallAllowed(studentId, options)) {
       const chatTurnId = evidence ? crypto.randomUUID() : turnId
-      await coLearner.analyseMessage(scope, chat, coLearnerRequest(studentId, chatTurnId, placement, standing, context, options))
+      if (!(await queuedLearningEvent('message', studentId, placement, chat, chatTurnId, context.learning.stateVersion, options))) {
+        await coLearner.analyseMessage(scope, chat, coLearnerRequest(studentId, chatTurnId, placement, standing, context, options))
+      }
     }
   })
 }
@@ -888,12 +895,89 @@ async function scheduleChatAnalysis(
   if (!coLearner || !chat) return
   options?.deferAfterReply?.(async () => {
     if (!(await coLearnerCallAllowed(studentId, options))) return
+    if (await queuedLearningEvent('message', studentId, placement, chat, turnId, context.learning.stateVersion, options)) return
     await coLearner.analyseMessage(
       { studentId, courseId: placement.course.id, moduleId: context.moduleId, exercise: placement.exercise },
       chat,
       coLearnerRequest(studentId, turnId, placement, standing, context, options),
     )
   })
+}
+
+// Sends a Learning event when the Asynchronous Co-learner is on. Only a failed Submission and a
+// chat message are queued: both are named by an id the worker can read back. Run, Quiz answer and
+// snapshot evidence carries what it analyses with it, so it stays in the turn. False when the
+// switch is off, the evidence is not queueable, or the send failed, and the caller analyses here.
+async function queuedLearningEvent(
+  kind: LearningEvent['kind'],
+  studentId: string,
+  placement: Placement,
+  work: EvidenceAnalysis | ChatAnalysis,
+  turnId: string,
+  stateVersion: string | undefined,
+  options?: TurnOptions,
+): Promise<boolean> {
+  const queue = options?.learningEvents
+  if (!queue) return false
+  const evidenceRef = 'message' in work ? work.message.id : 'source' in work ? work.evidenceRef : null
+  if (!evidenceRef) return false
+  try {
+    await queue.send({
+      id: crypto.randomUUID(),
+      kind,
+      studentId,
+      courseId: placement.course.id,
+      moduleId: placement.module.id,
+      exerciseId: placement.exercise.id,
+      evidenceRef,
+      turnId,
+      stateVersion: stateVersion ?? null,
+      schemaVersion: learningEventSchemaVersion,
+      createdAt: (options?.now?.() ?? new Date()).toISOString(),
+    })
+    return true
+  }
+  catch (cause) {
+    const message = cause instanceof Error ? cause.message : String(cause)
+    console.error(`Could not send the Learning event, so it is analysed in the turn: ${message}`)
+    return false
+  }
+}
+
+// The worker's analysis of one Learning event: the placement, standing and Learning context are
+// read back from the records, and the same Co-learner call as the turn's writes the same run and
+// decision. A read that fails throws, so the queue delivers the event again.
+export async function analyseLearningEvent(event: LearningEvent, store: ConversationStore, options: TurnOptions): Promise<void> {
+  const coLearner = options.coLearner
+  if (!coLearner) throw new Error('The Co-learner is unavailable.')
+  const { studentId } = event
+  // The stores are bound to one course; an event for another cannot be read through them.
+  if (options.courseId && event.courseId !== options.courseId) throw new Error('The Learning event names a course this worker does not serve.')
+  const course = await (options.courses ?? createMemoryCourseStore()).course(event.courseId)
+  const module = studyModule(course, event.moduleId)
+  const exercise = module?.exercises.find(item => item.id === event.exerciseId)
+  if (!module || !exercise) throw new UnknownExerciseError()
+  const placement: Placement = { course, module, exercise }
+  const quizStore = options.quizAnswers ?? createMemoryQuizAnswerStore()
+  const rows = await (options.evidence ?? createMemoryEvidenceStore(quizStore.observationsForStudent)).forStudent(studentId)
+  const unlocked = [...(await options.unlocks?.forStudent(studentId) ?? []), ...legacyUnlocksFor(course, rows)]
+  const standing = standingFor(estimateCourse(course, rows, unlocked), module.id)
+  const scope = { studentId, courseId: course.id, moduleId: module.id, exercise }
+  if (event.kind === 'evidence') {
+    const context = await teacherContext(studentId, placement, standing, store, quizStore, noSeenWork(), options)
+    await coLearner.analyseEvidence(scope, { source: 'submission', evidenceRef: event.evidenceRef },
+      { ...coLearnerRequest(studentId, event.turnId, placement, standing, context, options), throwOnStorageFailure: true })
+    return
+  }
+  const message = (await store.messages(studentId, module.id)).find(item => item.id === event.evidenceRef)
+  if (!message?.createdAt) throw new Error('The Learning event names a message that is not stored.')
+  const chat: ChatAnalysis = {
+    message: { source: 'student_message', id: message.id, studentId, courseId: course.id, moduleId: module.id, exerciseId: exercise.id },
+    time: message.createdAt,
+    text: message.text.slice(0, 4_096),
+  }
+  const context = await teacherContext(studentId, placement, standing, store, quizStore, { ...noSeenWork(), chatAnalysis: chat }, options)
+  await coLearner.analyseMessage(scope, chat, { ...coLearnerRequest(studentId, event.turnId, placement, standing, context, options), throwOnStorageFailure: true })
 }
 
 function coLearnerRequest(
@@ -1574,6 +1658,9 @@ async function* answerMessage(
     const evidence = evidenceForAnalysis(seen, options)
     analysisUnavailable = seen.quizAnswer?.correct === false && !evidence
     if (evidence && !(await coLearnerCallAllowed(studentId, options))) analysisUnavailable = true
+    else if (evidence && await queuedLearningEvent('evidence', studentId, placement, evidence, turnId, context.learning.stateVersion, options)) {
+      // The worker analyses it; this turn answers from the Learning context as it stands.
+    }
     else if (evidence) {
       yield { type: 'progress', stage: 'analysing' }
       const analysis = await coLearner.analyseEvidence(

@@ -41,6 +41,10 @@ export interface AnalysisRequest {
   // Writes the VerifyShield's ruling on this analysis to the decision log. Not called when the model
   // timed out or failed, since there was nothing to rule on.
   recordDecision?: (verdict: MistakeAnalysisVerdict) => Promise<void>
+  // Set by the Learning event worker (ADR 0025): a Submission that cannot be read or a run that
+  // cannot be stored throws, before any decision is written, so the queue delivers the event
+  // again. In the turn they return null, as the analysis being unavailable.
+  throwOnStorageFailure?: boolean
 }
 
 export interface AnalysisDependencies {
@@ -73,7 +77,7 @@ export async function analyseEvidence(
   request: AnalysisRequest,
 ): Promise<MistakeAnalysis | null> {
   const target = analysisTarget(scope, request)
-  return run(deps, scope, await prepare(deps, evidence, target), request)
+  return run(deps, scope, await prepare(deps, evidence, target, request.throwOnStorageFailure === true), request)
 }
 
 export async function analyseMessage(
@@ -86,9 +90,9 @@ export async function analyseMessage(
   return run(deps, scope, chatEvidence(message, target), request)
 }
 
-async function prepare(deps: AnalysisDependencies, evidence: EvidenceAnalysis, target: AnalysisTarget): Promise<PreparedAnalysis | null> {
+async function prepare(deps: AnalysisDependencies, evidence: EvidenceAnalysis, target: AnalysisTarget, throwOnStorageFailure: boolean): Promise<PreparedAnalysis | null> {
   return 'source' in evidence
-    ? submissionEvidence(deps.submissions, evidence.evidenceRef, target)
+    ? submissionEvidence(deps.submissions, evidence.evidenceRef, target, throwOnStorageFailure)
     : activityEvidence(evidence, target)
 }
 
@@ -120,6 +124,7 @@ async function run(
     rawOutput: model.status === 'ok' ? rawOutputOf(model.value) : null,
   }
   const write = await callWithin(storageTimeoutMs, signal => deps.analysisRuns.record(record, signal))
+  if (write.status !== 'ok' && request.throwOnStorageFailure) throw new Error('Could not store the Co-learner run.')
   // The evidence already has a run. Keep this verdict for the caller and write no second decision.
   if (write.status === 'ok' && write.value === 'duplicate') return verdict?.analysis ?? null
   if (verdict && request.recordDecision) {
@@ -162,10 +167,11 @@ function chatEvidence(input: ChatAnalysis, target: AnalysisTarget): PreparedAnal
   }
 }
 
-async function submissionEvidence(submissions: SubmissionStore | undefined, evidenceRef: string, target: AnalysisTarget): Promise<PreparedAnalysis | null> {
+async function submissionEvidence(submissions: SubmissionStore | undefined, evidenceRef: string, target: AnalysisTarget, throwOnStorageFailure: boolean): Promise<PreparedAnalysis | null> {
   if (!submissions) return null
   const { studentId, moduleId, exercise, weakSpotCount } = target
   const read = await callWithin(storageTimeoutMs, () => submissions.read(studentId, evidenceRef))
+  if (read.status !== 'ok' && throwOnStorageFailure) throw new Error('Could not read the Submission.')
   const evidence = read.status === 'ok' ? read.value : null
   if (!evidence || evidence.id !== evidenceRef || evidence.studentId !== studentId
     || evidence.moduleId !== moduleId || evidence.exerciseId !== exercise.id || evidence.outcome !== 'failed') return null
