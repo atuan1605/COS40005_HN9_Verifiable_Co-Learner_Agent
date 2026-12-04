@@ -38,7 +38,30 @@ function clearFilters() {
   searchInput.value?.focus()
 }
 
-const selectClass = 'min-h-11 w-full min-w-0 rounded-md border border-default bg-default pr-8 pl-3 text-base/6 text-default md:min-h-9 md:text-sm/5'
+// Campus and current module are Nuxt UI selects, so the open list matches the field's width in
+// every browser and long module names wrap inside it. A select's option can't have an empty value,
+// so "any" stands in for the filters' '' on the select alone.
+const anyValue = 'any'
+function selectModel(key: 'campus' | 'moduleId') {
+  return computed({
+    get: () => filters.value[key] || anyValue,
+    set: (value: string) => set(key, value === anyValue ? '' : value),
+  })
+}
+const campusModel = selectModel('campus')
+const moduleModel = selectModel('moduleId')
+const campusItems = computed(() => [{ label: 'All campuses', value: anyValue }, ...campuses.map(item => ({ label: item, value: item }))])
+const moduleItems = computed(() => [
+  { label: 'Any current module', value: anyValue },
+  ...modules.value.map(module => ({ label: module.name, value: module.id })),
+  { label: 'No module open', value: noModuleOpen },
+])
+const selectUi = {
+  base: 'min-h-11 w-full min-w-0 rounded-md border border-default bg-default ps-3 pe-8 text-base/6 text-default ring-0 md:min-h-9 md:text-sm/5',
+  content: 'max-h-[min(20rem,var(--reka-select-content-available-height,20rem))]',
+  item: 'min-h-11 items-center text-base md:min-h-9 md:text-sm',
+  itemLabel: 'whitespace-normal [overflow-wrap:anywhere]',
+}
 </script>
 
 <template>
@@ -72,15 +95,8 @@ const selectClass = 'min-h-11 w-full min-w-0 rounded-md border border-default bg
       </div>
       <!-- On a phone these fold behind the Filters button; from sm they are grid cells like the search. -->
       <div :id="foldedId" class="contents" :class="unfolded ? '' : 'max-sm:hidden'">
-        <select :value="filters.campus" aria-label="Campus" :class="selectClass" @change="set('campus', ($event.target as HTMLSelectElement).value)">
-          <option value="">All campuses</option>
-          <option v-for="item in campuses" :key="item" :value="item">{{ item }}</option>
-        </select>
-        <select :value="filters.moduleId" aria-label="Current module" :class="selectClass" @change="set('moduleId', ($event.target as HTMLSelectElement).value)">
-          <option value="">Any current module</option>
-          <option v-for="module in modules" :key="module.id" :value="module.id">{{ module.name }}</option>
-          <option :value="noModuleOpen">No module open</option>
-        </select>
+        <USelect v-model="campusModel" :items="campusItems" aria-label="Campus" color="neutral" :ui="selectUi" />
+        <USelect v-model="moduleModel" :items="moduleItems" aria-label="Current module" color="neutral" :ui="selectUi" />
       </div>
     </div>
 
