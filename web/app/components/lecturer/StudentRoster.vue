@@ -115,7 +115,8 @@ const selectUi = {
         <li class="flex items-center gap-1.5"><span class="size-2.5 rounded-xs bg-brand-500" aria-hidden="true" />Open</li>
         <li class="flex items-center gap-1.5"><span class="size-2.5 rounded-xs bg-ink-300" aria-hidden="true" />Closed</li>
       </ul>
-      <!-- A phone has no column headers to sort from, so one named list of orders stands in. -->
+      <!-- A phone has no column headers to sort from, so one named list of orders stands in, on
+           its own row between the heading and the colour key. -->
       <USelect
         v-if="students.length > 1"
         v-model="sortModel"
@@ -124,7 +125,7 @@ const selectUi = {
         color="neutral"
         icon="i-lucide-arrow-up-down"
         :ui="selectUi"
-        class="md:hidden"
+        class="w-full md:hidden"
       />
     </div>
 
