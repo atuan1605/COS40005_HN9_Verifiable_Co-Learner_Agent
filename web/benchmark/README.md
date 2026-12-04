@@ -42,6 +42,19 @@ closed-module question. Its wording is absent from the report and screenshots. T
 closed-module regressions, and the specific historical question still needs its transcript to
 meet that acceptance criterion in #230.
 
+## Proactive intervention detection (Spec 09, #544)
+
+`benchmark/proactive-detection.test.ts` runs a labelled set of 12 situations from
+`proactive-detection-scenarios.ts`, each marked `shouldIntervene: true` or `false`. Every scenario
+is replayed through both seams: the in-turn idle check-in (`handleTurn`) and the worker's Learning
+event (`processLearningEvents`), so 24 observations share one runner and one set of expectations.
+
+`pnpm benchmark` includes it, so the Check fails on a regression. The run reports detection accuracy
+(check-ins produced where one is due) and the number of false interventions (check-ins produced
+where none is due). It fails when detection drops below 0.80 or false interventions exceed 1.
+The one-line summary it prints is `Proactive detection: <accuracy>% (<n>/<total>), <false> false
+intervention(s) ...`; the assertion message names each wrong scenario and path.
+
 ## Standard vs Agentic research comparison
 
 `research/compare.ts` runs five scripted question classes (simple, multi-part, prerequisite gap,
