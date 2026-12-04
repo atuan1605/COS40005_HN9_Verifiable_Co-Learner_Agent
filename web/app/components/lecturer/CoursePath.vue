@@ -1,17 +1,24 @@
 <script setup lang="ts">
-import type { LecturerCourse, LecturerStudent } from '#shared/lecturer'
+import type { LecturerCourse, LecturerStudent, ModuleMistakeKinds } from '#shared/lecturer'
 import PagePicker from '~/components/lecturer/PagePicker.vue'
 import StudentPortrait from '~/components/lecturer/StudentPortrait.vue'
 import { carriedFrom } from '~/lecturer/place'
-import { busiestStop, coursePath, listedStops, noStopChosen, pathStops, studentCountText, studentPage, type ChosenStop } from '~/lecturer/course-insights'
+import { busiestStop, coursePath, listedStops, moduleMistakes, noStopChosen, pathStops, studentCountText, studentPage, type ChosenStop } from '~/lecturer/course-insights'
 
 // The course as a list in course order, top to bottom, with a bar per module for how many students
 // are working on it. Only the modules someone is on are listed until the lecturer asks for the
 // empty ones too, so a course of a hundred modules stays short. The chosen module's students are
-// listed beside it (under it on a phone), a page at a time. The chosen module and page are the
-// lecturer's place, kept in the URL by the page.
+// listed beside it (under it on a phone), a page at a time, then the module's common mistakes: its
+// Mistake records by error kind over every enrolled student, which the filters can't narrow (the
+// counts come with no student attached). The chosen module and page are the lecturer's place,
+// kept in the URL by the page.
 // from is the lecturer's place, carried to the Staff review so its Back link returns here.
-const props = defineProps<{ modules: LecturerCourse['modules'], students: LecturerStudent[], from: string }>()
+const props = defineProps<{
+  modules: LecturerCourse['modules']
+  students: LecturerStudent[]
+  mistakeKinds: ModuleMistakeKinds[]
+  from: string
+}>()
 const chosen = defineModel<ChosenStop>('stop', { required: true })
 const page = defineModel<number>('page', { required: true })
 
@@ -24,6 +31,9 @@ const current = computed(() => stops.value.find(stop => stop.id === chosen.value
 
 const shown = computed(() => studentPage(current.value.here, page.value))
 const listing = computed(() => listedStops(stops.value, showEmpty.value, current.value.id))
+// The chosen module's common mistakes; the stop for no module open has none.
+const mistakes = computed(() => current.value.number ? moduleMistakes(props.modules, props.mistakeKinds, current.value.id) : null)
+const largestMistake = computed(() => Math.max(1, ...(mistakes.value?.kinds.map(item => item.count) ?? [])))
 
 function choose(id: ChosenStop) {
   chosen.value = id
@@ -113,6 +123,24 @@ watch(() => props.students, () => {
           <p class="text-xs text-muted" aria-live="polite">Showing {{ shown.from }}–{{ shown.to }} of {{ current.here.length }}</p>
           <PagePicker :model-value="shown.page" :page-count="shown.pageCount" label="Pages of students" @update:model-value="page = $event" />
         </div>
+
+        <section v-if="mistakes" class="mt-6 border-t border-default pt-6" data-testid="common-mistakes" aria-labelledby="common-mistakes-heading">
+          <div class="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+            <h5 id="common-mistakes-heading" class="text-sm font-semibold text-highlighted">Common mistakes</h5>
+            <p class="text-xs text-muted tabular-nums">{{ mistakes.total }} {{ mistakes.total === 1 ? 'record' : 'records' }}</p>
+          </div>
+          <p class="mt-1 text-xs text-muted">By kind, across every enrolled student: the filters don't narrow them.</p>
+          <p v-if="!mistakes.total" class="mt-3 text-sm text-muted" role="status">No mistakes recorded in this module.</p>
+          <ul v-else class="mt-3 flex flex-col gap-2" :aria-label="`Mistake kinds in ${current.name}`">
+            <li v-for="item in mistakes.kinds" :key="item.kind" class="grid grid-cols-[5rem_minmax(0,1fr)_2rem] items-center gap-3">
+              <span class="text-sm text-default">{{ item.label }}</span>
+              <span class="h-1.5 rounded-full bg-ink-100" aria-hidden="true">
+                <span class="block h-full rounded-full bg-brand-500" :style="{ width: `${(item.count / largestMistake) * 100}%` }" />
+              </span>
+              <span class="text-right text-sm font-semibold tabular-nums text-highlighted">{{ item.count }}</span>
+            </li>
+          </ul>
+        </section>
       </div>
     </div>
   </section>

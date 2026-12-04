@@ -102,11 +102,4 @@ describe('fields on a phone', () => {
     expect(codeClass).not.toMatch(/(?:^| )text-(?:xs|sm)/)
     expect(editor).toMatch(/const field = '[^']*(?:^| )text-base\/6 [^']*md:text-sm\/5/)
   })
-
-  it('gives the Common mistakes module picker 16px text below md', () => {
-    const picker = read('../app/components/lecturer/CommonMistakes.vue').match(/<select[^>]*class="([^"]*)"/)?.[1] ?? ''
-    expect(picker.split(' ')).toContain('text-base')
-    expect(picker.split(' ')).toContain('md:text-sm')
-    expect(picker.split(' ')).not.toContain('text-sm')
-  })
 })

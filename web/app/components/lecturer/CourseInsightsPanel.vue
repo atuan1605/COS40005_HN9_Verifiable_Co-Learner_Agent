@@ -1,6 +1,5 @@
 <script setup lang="ts">
 import type { LecturerCourse } from '#shared/lecturer'
-import CommonMistakes from '~/components/lecturer/CommonMistakes.vue'
 import CoursePath from '~/components/lecturer/CoursePath.vue'
 import ProgressGroupsPie from '~/components/lecturer/ProgressGroupsPie.vue'
 import StudentFilters from '~/components/lecturer/StudentFilters.vue'
@@ -52,7 +51,7 @@ const views = computed(() => props.courses.map((course) => {
       </div>
 
       <div v-if="students.length" class="grid grid-cols-[minmax(0,1fr)] items-start gap-6 lg:grid-cols-[minmax(0,1fr)_22rem]">
-        <CoursePath v-model:stop="stop" v-model:page="page" :modules="course.modules" :students="students" :from="from" />
+        <CoursePath v-model:stop="stop" v-model:page="page" :modules="course.modules" :students="students" :mistake-kinds="course.mistakeKinds" :from="from" />
         <div class="flex flex-col gap-6">
           <section class="rounded-xl border border-default bg-default p-4 shadow-xs md:p-6" data-testid="progress-pie">
             <h3 class="text-base font-semibold text-highlighted">Course progress</h3>
@@ -82,7 +81,6 @@ const views = computed(() => props.courses.map((course) => {
           </section>
         </div>
       </div>
-      <CommonMistakes v-if="course.students.length" :course="course" />
     </article>
   </section>
 </template>
