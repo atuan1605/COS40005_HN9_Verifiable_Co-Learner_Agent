@@ -25,7 +25,11 @@ export interface ReviewEvent {
 export interface ReviewSubmission {
   id: string
   moduleId: string
+  // The module's name; its id when the course no longer has it.
+  moduleName: string
   exerciseId: string
+  // The exercise's title; its id when the course no longer has it.
+  exerciseTitle: string
   code: string
   results: PracticeTestResult[]
   outcome: 'passed' | 'failed' | 'refused'
@@ -97,23 +101,33 @@ export interface ReviewPlan {
   revisions: ReviewPlanRevision[]
 }
 
+// An exercise or quiz question with the words staff read it by: the exercise's title, or
+// "Quiz question 2" by its place in the module's quiz; its id when the course no longer has it.
+export interface ReviewNamedTarget extends MistakeTarget {
+  title: string
+}
+
 // A module where two or more mistakes are unresolved, with the exercise or
 // question each sits on, sorted by kind then id.
 export interface ReviewWeakSpot {
   moduleId: string
+  // The module's name; its id when the course no longer has it.
+  moduleName: string
   count: number
-  targets: readonly MistakeTarget[]
+  targets: readonly ReviewNamedTarget[]
   lastSeen: string
 }
 
 // The whole learning pattern, including the habits the student never sees: the
-// student sees only the weak spots, in plain words.
+// student sees only the weak spots, in plain words. Each item keeps its ids for
+// linking and carries the names read from the course the student is enrolled in.
 export interface ReviewLearningPattern {
   weakSpots: readonly ReviewWeakSpot[]
   recurringErrors: readonly { kind: string, count: number }[]
-  exerciseAttempts: readonly { exerciseId: string, attempts: number, passed: boolean }[]
-  hintRungs: readonly { moduleId: string, rungs: readonly number[] }[]
-  materialsSeconds: readonly { moduleId: string, seconds: number }[]
+  exerciseAttempts: readonly { exerciseId: string, title: string, attempts: number, passed: boolean }[]
+  // The hint levels (1 to 3) the VerifyShield approved in each module.
+  hintRungs: readonly { moduleId: string, moduleName: string, rungs: readonly number[] }[]
+  materialsSeconds: readonly { moduleId: string, moduleName: string, seconds: number }[]
 }
 
 // One module's stored mastery (ADR 0008) as the owning lecturer sees it (ADR 0013).

@@ -1,5 +1,6 @@
+import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
-import { moveItem, newBlock, placeholderImageUrl, renamePart, stepGaps, totalGaps, type EditableModule } from '../app/lecturer/course-editor'
+import { moveItem, panelOutOfView, newBlock, placeholderImageUrl, renamePart, stepGaps, totalGaps, type EditableModule } from '../app/lecturer/course-editor'
 
 describe('moveItem', () => {
   it('moves an item up or down by one', () => {
@@ -63,5 +64,42 @@ describe('stepGaps', () => {
   it('asks for at least one material, and only details of a module with no content', () => {
     expect(stepGaps({ ...complete, content: { ...complete.content!, materials: [] } }, ['Basics']).materials).toBe(1)
     expect(totalGaps({ name: 'Later', part: 'Basics', summary: '' }, ['Basics'])).toBe(1)
+  })
+})
+
+describe('panelOutOfView', () => {
+  // A 640px-tall phone screen whose pinned header and save bar end 200px down.
+  const clearance = 200
+  const viewport = 640
+
+  it('scrolls when the panel top is hidden under the header and save bar', () => {
+    expect(panelOutOfView(150, clearance, viewport)).toBe(true)
+    expect(panelOutOfView(-900, clearance, viewport)).toBe(true)
+  })
+
+  it('scrolls when the panel top is below the screen, as under the outline on a phone', () => {
+    expect(panelOutOfView(1800, clearance, viewport)).toBe(true)
+  })
+
+  it('scrolls when the panel heading would be cut off at the bottom', () => {
+    expect(panelOutOfView(600, clearance, viewport)).toBe(true)
+  })
+
+  it('stays put when the panel top is already in view', () => {
+    expect(panelOutOfView(200, clearance, viewport)).toBe(false)
+    expect(panelOutOfView(400, clearance, viewport)).toBe(false)
+  })
+})
+
+describe('fields on a phone', () => {
+  // iOS zooms into any field under 16px when it takes focus; below md every field is 16px.
+  const read = (path: string) => readFileSync(new URL(path, import.meta.url), 'utf8')
+
+  it('gives code fields 16px text below md', () => {
+    const editor = read('../app/components/lecturer/CourseEditor.vue')
+    const codeClass = editor.match(/const codeClass = `([^`]*)`/)?.[1] ?? ''
+    expect(codeClass).toContain('${field}')
+    expect(codeClass).not.toMatch(/(?:^| )text-(?:xs|sm)/)
+    expect(editor).toMatch(/const field = '[^']*(?:^| )text-base\/6 [^']*md:text-sm\/5/)
   })
 })

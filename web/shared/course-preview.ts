@@ -1,8 +1,10 @@
-import type { CoursePreview, CoursePreviewModule } from '../../shared/lecturer'
-import type { CourseSpec } from '../course'
+import type { CourseSpec } from '../server/course'
+import type { CoursePreview, CoursePreviewModule } from './lecturer'
 
 // The lecturer's view of a spec. Exercises can be run from the tests included
-// here. Reference solutions stay out. Nothing is stored.
+// here. Reference solutions stay out. Nothing is stored. Shared, so the server's preview
+// endpoint and the Course editor's Preview (which shows the draft being edited, unsaved changes
+// included) build it the same way.
 export function coursePreview(spec: CourseSpec, draft: boolean): CoursePreview {
   return {
     courseId: spec.courseId,

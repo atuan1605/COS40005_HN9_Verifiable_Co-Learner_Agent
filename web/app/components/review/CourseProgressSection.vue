@@ -3,8 +3,10 @@ import type { ReviewMastery } from '#shared/staff-review'
 
 // The student's Course progress on the staff review: the x/total figure, then
 // each module with its mastery and whether the student can open it. Each
-// mastery opens that module's Knowledge Tracing.
+// module's row is the link to its Knowledge Tracing.
 defineProps<{ mastery: ReviewMastery, studentNumber: string }>()
+// Links to the review's other pages keep the lecturer's place.
+const fromQuery = useCarriedFrom()
 
 const percent = (share: number) => Math.round(share * 100)
 </script>
@@ -32,30 +34,23 @@ const percent = (share: number) => Math.round(share * 100)
         </div>
       </div>
       <ul class="flex flex-col divide-y divide-default">
-        <li v-for="module in mastery.modules" :key="module.moduleId" class="flex flex-wrap items-center gap-x-3 gap-y-1 px-3 py-2">
-          <span class="min-w-0 flex-1 text-default [overflow-wrap:anywhere]">{{ module.name }}</span>
-          <div
-            class="h-1.5 w-24 overflow-hidden rounded-full bg-ink-100"
-            role="progressbar"
-            :aria-label="`${module.name} mastery`"
-            :aria-valuenow="percent(module.mastery)"
-            :aria-valuetext="module.state === 'mastered' ? `${percent(module.mastery)}%, mastered` : `${percent(module.mastery)}%`"
-            aria-valuemin="0"
-            aria-valuemax="100"
-          >
-            <div class="h-full rounded-full" :class="module.state === 'mastered' ? 'bg-emerald-500' : 'bg-brand-500'" :style="{ width: `${percent(module.mastery)}%` }" />
-          </div>
+        <li v-for="module in mastery.modules" :key="module.moduleId">
           <NuxtLink
-            :to="`/review/${studentNumber}/tracing/${module.moduleId}`"
-            class="w-10 text-right font-mono text-xs text-brand-700 underline underline-offset-4"
-            :aria-label="`How ${module.name} mastery got to ${percent(module.mastery)}%`"
+            :to="{ path: `/review/${studentNumber}/tracing/${module.moduleId}`, query: fromQuery }"
+            class="flex min-h-11 flex-wrap items-center gap-x-3 gap-y-1 px-3 py-2 hover:bg-ink-50 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand-500"
+            :aria-label="`${module.name}, ${percent(module.mastery)}% mastery${module.state === 'mastered' ? ', mastered' : ''}, ${module.state === 'closed' ? 'closed' : 'unlocked'}. How mastery got here`"
           >
-            {{ percent(module.mastery) }}%
+            <span class="min-w-0 flex-1 text-default [overflow-wrap:anywhere]">{{ module.name }}</span>
+            <span class="h-1.5 w-24 overflow-hidden rounded-full bg-ink-100" aria-hidden="true">
+              <span class="block h-full rounded-full" :class="module.state === 'mastered' ? 'bg-emerald-500' : 'bg-brand-500'" :style="{ width: `${percent(module.mastery)}%` }" />
+            </span>
+            <span class="w-10 text-right font-mono text-xs text-ink-700">{{ percent(module.mastery) }}%</span>
+            <span
+              class="w-20 rounded-full py-0.5 text-center text-xs font-medium"
+              :class="module.state === 'closed' ? 'bg-rose-50 text-rose-700' : 'bg-emerald-50 text-emerald-700'"
+            >{{ module.state === 'closed' ? 'Closed' : 'Unlocked' }}</span>
+            <span class="text-xs font-medium text-brand-700 underline underline-offset-4">How mastery got here</span>
           </NuxtLink>
-          <span
-            class="w-20 rounded-full py-0.5 text-center text-xs font-medium"
-            :class="module.state === 'closed' ? 'bg-rose-50 text-rose-700' : 'bg-emerald-50 text-emerald-700'"
-          >{{ module.state === 'closed' ? 'Closed' : 'Unlocked' }}</span>
         </li>
       </ul>
     </div>

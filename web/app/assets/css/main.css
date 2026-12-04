@@ -410,3 +410,88 @@ input:-webkit-autofill:focus {
   .admin-table.stack tbody td.end { justify-self: end; text-align: right; }
   .admin-table.stack tbody td.mobile-hidden { display: none; }
 }
+
+/* On phones a Staff review table (class review-table) lays each row out as a card, like the
+   lecturer's student list: the `.lead` cells (the summary or observation) first,
+   then the `.evidence` cell, then the other cells as a wrapping line of meta, each
+   named from its data-label. `.wide` cells (a run's folded raw output) close the
+   card on a line of their own. The header row stays for screen readers only. From
+   48rem up the table is unchanged. */
+@media (width < 48rem) {
+  .review-table, .review-table tbody { display: block; }
+  .review-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .review-table tbody tr { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.25rem 1rem; padding: 0.75rem 1rem; }
+  .review-table tbody td { display: block; order: 3; min-width: 0; max-width: 100%; padding: 0; white-space: normal; overflow-wrap: anywhere; }
+  .review-table tbody td.lead { order: 1; flex-basis: 100%; }
+  .review-table tbody td.evidence { order: 2; flex-basis: 100%; }
+  .review-table tbody td.wide { order: 4; flex-basis: 100%; }
+  .review-table tbody td[data-label]::before { content: attr(data-label) " "; font-family: var(--font-sans); font-weight: 500; color: var(--color-ink-500); }
+}
+
+/* ---- Pinned header ----
+   --pinned-header-height is the height of the page's pinned header, the phone's
+   safe-area padding included. The page sets it for its own header, and the header
+   takes its height from it, so the two cannot drift apart. Anything pinned below
+   the header (the course editor's save bar, the Staff review's section links), and
+   every scroll margin that must clear it, takes its offset from this one value;
+   nothing is measured in script. A page with no pinned header leaves it at 0. */
+:root {
+  --pinned-header-height: 0px;
+  --review-section-links-height: calc(2.75rem + 1px);
+}
+
+
+/* The navy staff navbar: the lecturer header on the lecturer page and, through ReviewNavbar, the
+   lecturer's or the administrator's header on the Staff review pages (both are the same size).
+   Below lg it is one 3.75rem row, the brand and the burger button that opens its menu; phones
+   add the safe-area top (at least 1rem). From lg it is one 3.5rem row. */
+.lecturer-page, .review-page, .review-subpage { --pinned-header-height: 3.75rem; }
+@media (width < 48rem) {
+  .lecturer-page, .review-page, .review-subpage { --pinned-header-height: calc(max(1rem, env(safe-area-inset-top)) + 3.75rem); }
+}
+@media (width >= 64rem) {
+  .lecturer-page, .review-page, .review-subpage { --pinned-header-height: 3.5rem; }
+}
+.lecturer-header { height: var(--pinned-header-height); }
+
+/* The Course progress chips: one row that scrolls sideways with no scrollbar. The right edge
+   fades, so a chip cut by the edge reads as "more this way", and the row ends in padding as wide
+   as the fade, so the last chip is clear once scrolled to the end. */
+.chip-scroll {
+  scrollbar-width: none;
+  padding-right: 2rem;
+  mask-image: linear-gradient(to right, currentColor calc(100% - 2rem), transparent);
+}
+.chip-scroll::-webkit-scrollbar { display: none; }
+
+/* Lists that scroll inside a fixed panel ("Where each student is now": its modules and the chosen
+   module's students). The bottom edge fades, so a row cut by it reads as "more below", and the
+   list ends in padding as tall as the fade, so the last row is clear once scrolled to the end. */
+.fade-scroll {
+  /* A thin scrollbar in a strip of its own, so it never sits over the rows' right-hand figures. */
+  scrollbar-width: thin;
+  scrollbar-gutter: stable;
+  padding-bottom: 1.5rem;
+  mask-image: linear-gradient(to bottom, currentColor calc(100% - 1.5rem), transparent);
+}
+
+
+/* The course editor's save bar, pinned under the lecturer header. Its height is fixed so the
+   edit panel can scroll clear of header and bar: two rows below 48rem (title and status, then
+   the 2.75rem buttons), one row of 2.25rem buttons from 48rem, each with 0.75rem padding and
+   a 1px border. */
+.course-editor { --save-bar-height: calc(3.75rem + 1px); }
+@media (width < 48rem) {
+  .course-editor { --save-bar-height: calc(6.25rem + 1px); }
+}
+.course-editor-save-bar { height: var(--save-bar-height); }
+.course-editor-panel { scroll-margin-top: calc(var(--pinned-header-height) + var(--save-bar-height) + 1rem); }
+
+/* The Staff review's header stays pinned, its row of section links under it, and
+   a jump to a heading, a submission or an event lands clear of both. */
+.review-section-links { position: sticky; top: var(--pinned-header-height); z-index: 19; height: var(--review-section-links-height); }
+.review-page :is(h2[id], [id^='submission-'], [id^='event-']) {
+  scroll-margin-top: calc(var(--pinned-header-height) + var(--review-section-links-height) + 0.75rem);
+}
+/* A row that "Back to the record" or an event link lands on shows where focus went. */
+.review-page tbody tr[tabindex]:focus { outline: 2px solid var(--color-brand-500); outline-offset: -2px; }

@@ -7,7 +7,7 @@ import type { CourseImageStore } from '../storage/course-image-store'
 import { moduleStandings, needsEvidence, type EvidenceStore, type MasteryRecalculator } from '../student-model'
 import { createMemoryCourseStore, type CourseStore } from '../storage/course-store'
 import type { LecturerCourseRecord, LecturerStore, StoredMistakeKind } from '../storage/lecturer-store'
-import { coursePreview } from './preview-course'
+import { coursePreview } from '../../shared/course-preview'
 
 interface LecturerIdentity {
   email: string | null

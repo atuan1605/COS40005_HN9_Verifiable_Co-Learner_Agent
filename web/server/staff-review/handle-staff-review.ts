@@ -12,6 +12,7 @@ import { conversationSummaries } from './conversation-summaries'
 import { reviewAccess, type ReviewAccessRequest } from './review-access'
 import { reviewCoLearnerRuns } from './review-co-learner-runs'
 import { linkedEventIds, reviewMistakes } from './review-mistakes'
+import { namedLearningPattern, namedSubmission } from './review-names'
 import { reviewSignals } from './review-signals'
 
 // The most recent activity the page lists. The signals are worked out from all of it.
@@ -53,11 +54,11 @@ export async function handleStaffReview(request: StaffReviewRequest): Promise<St
     student: { displayName: student.displayName, studentNumber: student.studentNumber, campus: student.campus, email: student.email },
     courseId,
     activity: listedActivity(events, [...signals.flatMap(signal => signal.eventIds), ...linkedEventIds([...mistakeRecords, ...coLearnerRuns])]),
-    submissions,
+    submissions: submissions.map(submission => namedSubmission(submission, course)),
     conversations: conversationSummaries(conversations, course),
     signals,
     plans: reviewPlans(plans, course),
-    learningPattern,
+    learningPattern: namedLearningPattern(learningPattern, course),
     checkIns: checkInReport(events),
     mistakeRecords,
     coLearnerRuns,

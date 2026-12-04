@@ -3,8 +3,8 @@ import type { LecturerCourse, LecturerStudent } from '#shared/lecturer'
 import { classSummary, progressGroupOf } from '~/lecturer/course-overview'
 
 // The top of a course on the Students tab: a strip of class figures over the students the
-// filters leave. Enrollment is always of the whole class. The Course progress groups are counted
-// on the filter chips, and drawn as pies on the Insights tab.
+// filters leave. Enrollment is always of the whole class. The Course progress groups are drawn as
+// pies on the Insights tab.
 const props = defineProps<{
   course: LecturerCourse
   students: LecturerStudent[]

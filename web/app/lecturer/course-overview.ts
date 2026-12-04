@@ -13,22 +13,33 @@ export function classSummary(students: readonly LecturerStudent[]) {
 }
 
 export const progressGroupRanges = [
-  { key: 'not-started', label: 'Not started (0%)', from: 0, to: 0 },
-  { key: 'starting', label: 'Starting (1–29%)', from: 1, to: 29 },
-  { key: 'part-way', label: 'Part way (30–69%)', from: 30, to: 69 },
-  { key: 'nearly-there', label: 'Nearly there (70–100%)', from: 70, to: 100 },
+  { key: 'not-started', name: 'Not started', range: '0%', from: 0, to: 0 },
+  { key: 'starting', name: 'Starting', range: '1–29%', from: 1, to: 29 },
+  { key: 'part-way', name: 'Part way', range: '30–69%', from: 30, to: 69 },
+  { key: 'nearly-there', name: 'Nearly there', range: '70–100%', from: 70, to: 100 },
 ] as const
 
 export type ProgressGroupKey = typeof progressGroupRanges[number]['key']
+
+// Each group's colour, shared by the Course progress pie and the progress filter so the two read
+// as one scale: grey for not started, then deepening blue.
+export const progressGroupColours: Record<ProgressGroupKey, { fill: string, swatch: string }> = {
+  'not-started': { fill: 'fill-ink-300', swatch: 'bg-ink-300' },
+  'starting': { fill: 'fill-brand-300', swatch: 'bg-brand-300' },
+  'part-way': { fill: 'fill-brand-500', swatch: 'bg-brand-500' },
+  'nearly-there': { fill: 'fill-brand-800', swatch: 'bg-brand-800' },
+}
 
 export function progressGroupOf(percent: number): ProgressGroupKey {
   return progressGroupRanges.find(({ from, to }) => percent >= from && percent <= to)!.key
 }
 
 export function progressGroups(students: readonly LecturerStudent[]) {
-  return progressGroupRanges.map(({ key, label }) => ({
+  return progressGroupRanges.map(({ key, name, range }) => ({
     key,
-    label,
+    name,
+    range,
+    label: `${name} (${range})`,
     count: students.filter(({ progress }) => progressGroupOf(progress.percent) === key).length,
   }))
 }

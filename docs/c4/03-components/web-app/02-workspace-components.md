@@ -109,6 +109,6 @@ flowchart LR
 - `MaterialVideo` imports `videoEmbed` from `shared/materials` at runtime.
 - `PracticePanel` also has runtime imports of `python/runner` (`RunStopped`) and `drafts/editor-snapshot` (`snapshotDue`, `snapshotPauseMs`) and a dynamic import of `python/browser-runner`. `WorkingArea` imports the `EditorSnapshot` type from `drafts/editor-snapshot`.
 - `PythonEditor` and `PythonExample` load `codemirror`, `@codemirror/lang-python`, `@codemirror/state` and `python/highlight` with dynamic `import()` inside `onMounted`.
-- Imported by: `pages/index.vue` (the workspace panels). `CoursePreviewPanel.vue` imports `MaterialBlocks` and `PracticePanel`. `CourseEditor.vue` imports `app/utils/shrink-image.ts` (`shrinkImage`: long side cut to 1024 px, re-encoded as WebP in the browser) and uploads an image block's file to `POST /api/lecturer/image`. The other files are imported by siblings only.
+- Imported by: `pages/index.vue` (the workspace panels). `CoursePreviewPanel.vue` (the Course editor's Preview of one module) imports `MaterialBlocks` and `PracticePanel`. `CourseEditor.vue` imports `app/utils/shrink-image.ts` (`shrinkImage`: long side cut to 1024 px, re-encoded as WebP in the browser) and uploads an image block's file to `POST /api/lecturer/image`. The other files are imported by siblings only.
 - `LearningPlanPanel` imports `BusySpinner` and `InlineText` and, type only, `LearningPlanView` from `shared/turn`.
 - `shared/materials.ts` is tested by `materials.test.ts` and `shrink-image.ts` by `diagram-alt-text.test.ts`. No test imports the Vue files.

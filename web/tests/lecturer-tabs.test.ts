@@ -11,5 +11,10 @@ describe('lecturerTabOf', () => {
     expect(lecturerTabOf(undefined)).toBe('students')
     expect(lecturerTabOf('overview')).toBe('students')
     expect(lecturerTabOf(['insights'])).toBe('students')
+    expect(lecturerTabOf('constructor')).toBe('students')
+  })
+
+  it('opens the Course editor for an old Preview link, now that Preview is a view inside it', () => {
+    expect(lecturerTabOf('preview')).toBe('editor')
   })
 })

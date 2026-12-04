@@ -7,6 +7,8 @@ defineProps<{
   studentNumber: string
   conversations: ReviewConversationSummary[]
 }>()
+// Links to the review's other pages keep the lecturer's place.
+const fromQuery = useCarriedFrom()
 </script>
 
 <template>
@@ -20,7 +22,7 @@ defineProps<{
     <ul v-else class="flex flex-col divide-y divide-default overflow-hidden rounded-lg border border-default bg-default text-sm shadow-xs">
       <li v-for="conversation in conversations" :key="conversation.moduleId">
         <NuxtLink
-          :to="`/review/${studentNumber}/conversations/${conversation.moduleId}`"
+          :to="{ path: `/review/${studentNumber}/conversations/${conversation.moduleId}`, query: fromQuery }"
           class="flex min-h-11 flex-wrap items-center gap-x-3 gap-y-1 px-3 py-2 hover:bg-brand-50"
         >
           <span class="min-w-0 flex-1 font-medium text-brand-700 [overflow-wrap:anywhere]">{{ conversation.moduleName }}</span>

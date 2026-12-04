@@ -1,6 +1,9 @@
 <script setup lang="ts">
 import PageLoading from '~/components/PageLoading.vue'
+import ReviewNavbar from '~/components/review/ReviewNavbar.vue'
+import UnavailableNotice from '~/components/UnavailableNotice.vue'
 import TraceActivity from '~/components/review/TraceActivity.vue'
+import { stampText, zoneText } from '~/staff/local-time'
 import type { KnowledgeTrace, KnowledgeTraceStep } from '#shared/staff-review'
 
 // The path is set here, not by the file name: a `[studentNumber]/` folder beside
@@ -8,13 +11,17 @@ import type { KnowledgeTrace, KnowledgeTraceStep } from '#shared/staff-review'
 definePageMeta({ path: '/review/:studentNumber/tracing/:moduleId', middleware: 'signed-in' })
 
 const route = useRoute()
+// The lecturer's place on the lecturer page, kept on the links back to the review.
+const fromQuery = useCarriedFrom()
+// While the navbar's phone menu is open, the page under it is inert.
+const menuOpen = ref(false)
 const studentNumber = String(route.params.studentNumber)
 const moduleId = String(route.params.moduleId)
 useHead({ title: `Knowledge Tracing ${studentNumber}` })
 
 // Opening the page is what writes the staff access log, so it is read once on
-// the server and not again from the browser.
-const { data, error } = useFetch<KnowledgeTrace>('/api/staff/knowledge-tracing', {
+// the server, and again from the browser only when the reader asks to try again.
+const { data, error, status, refresh } = useFetch<KnowledgeTrace>('/api/staff/knowledge-tracing', {
   key: `staff-knowledge-tracing-${studentNumber}-${moduleId}`,
   query: { studentNumber, moduleId },
   getCachedData: () => undefined,
@@ -25,11 +32,13 @@ const refused = computed(() => error.value?.statusCode === 403 || error.value?.s
 const missing = computed(() => error.value?.statusCode === 404)
 const unavailable = computed(() => Boolean(error.value) && !refused.value && !missing.value)
 
-const conversationLink = `/review/${studentNumber}/conversations/${moduleId}`
+const conversationLink = computed(() => ({ path: `/review/${studentNumber}/conversations/${moduleId}`, query: fromQuery.value }))
 
 const percent = (value: number) => `${Math.round(value * 100)}%`
-// Times are in UTC, as on the review page, so the server and the browser draw the same text.
-const when = (time: string) => time.replace('T', ' ').slice(0, 16)
+// Times are in the viewer's zone. It is UTC until the page mounts, so the server and the browser's
+// first render draw the same text.
+const timeZone = useViewerTimeZone()
+const when = (time: string) => stampText(time, timeZone.value)
 
 function evidenceText(step: KnowledgeTraceStep): string {
   return step.evidence.kind === 'submission'
@@ -51,31 +60,29 @@ const lookOf = (step: KnowledgeTraceStep) => stepLook[step.reason ?? step.tag]
 </script>
 
 <template>
-  <div class="flex min-h-dvh flex-col bg-muted">
-    <header class="phone-safe-top shrink-0 border-b border-default/80 bg-default px-4 py-3 md:px-8">
-      <div class="mx-auto flex w-full max-w-3xl items-center justify-between gap-4">
-        <NuxtLink :to="`/review/${studentNumber}`" class="inline-flex min-h-11 items-center text-sm font-medium text-brand-700 underline underline-offset-4 md:min-h-0">
-          Back to the review
-        </NuxtLink>
-      </div>
-    </header>
-    <main class="phone-safe-bottom mx-auto flex w-full max-w-3xl flex-1 flex-col gap-4 p-4 md:p-8">
+  <div class="review-subpage flex min-h-dvh flex-col bg-muted">
+    <ReviewNavbar @menu="menuOpen = $event" />
+    <main :inert="menuOpen" class="phone-safe-bottom mx-auto flex w-full max-w-3xl flex-1 flex-col gap-4 p-4 md:p-8">
+      <NuxtLink :to="{ path: `/review/${studentNumber}`, query: fromQuery }" class="inline-flex min-h-11 items-center gap-1.5 self-start rounded-md text-sm font-medium text-brand-700 hover:text-brand-800 md:min-h-8">
+        <UIcon name="i-lucide-arrow-left" class="size-4" aria-hidden="true" />
+        Back to the review
+      </NuxtLink>
       <p v-if="refused" role="alert" class="max-w-sm text-sm text-default">
         Only the lecturer of the student's course can see Knowledge Tracing.
       </p>
       <p v-else-if="missing" role="alert" class="max-w-sm text-sm text-default">
         There is no such module.
       </p>
-      <p v-else-if="unavailable" role="alert" class="max-w-sm text-sm text-default">
+      <UnavailableNotice v-else-if="unavailable" :pending="status === 'pending'" @retry="refresh()">
         This page is unavailable right now.
-      </p>
+      </UnavailableNotice>
       <template v-else-if="data">
         <section class="page-enter flex flex-col gap-1">
           <h1 class="text-xl font-semibold tracking-tight text-highlighted [overflow-wrap:anywhere]">
             Knowledge Tracing · {{ data.moduleName }}
           </h1>
           <p class="text-sm text-muted [overflow-wrap:anywhere]">
-            {{ data.student.displayName }} · <span class="font-mono">{{ data.student.studentNumber }}</span> · times in UTC
+            {{ data.student.displayName }} · <span class="font-mono">{{ data.student.studentNumber }}</span> · times in {{ zoneText(timeZone) }}
           </p>
         </section>
 

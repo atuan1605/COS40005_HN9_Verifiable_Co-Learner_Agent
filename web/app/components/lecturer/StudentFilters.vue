@@ -1,12 +1,14 @@
 <script setup lang="ts">
 import { campuses } from '#shared/campus'
 import type { LecturerCourse } from '#shared/lecturer'
-import { progressGroups, type ProgressGroupKey } from '~/lecturer/course-overview'
-import { isFiltering, noFilters, noModuleOpen, progressPieStudents, type StudentFilterValues } from '~/lecturer/student-filters'
+import { progressGroupRanges } from '~/lecturer/course-overview'
+import { isFiltering, noFilters, noModuleOpen, type StudentFilterValues } from '~/lecturer/student-filters'
 
-// The filter bar of the Students and Insights tabs, which share one set of filters. The Course
-// progress groups are chips with a count each, worked out under the other filters, so a lecturer
-// sees how many students a chip leaves before choosing it.
+// The filter bar of the Students and Insights tabs, which share one set of filters. The search and
+// the Course progress chips always show; on a phone campus and current module fold behind a
+// Filters button that counts the ones set, so the bar doesn't push the class figures and the
+// students below the fold. The chips are one row that scrolls sideways rather than wrapping. The
+// counts per Course progress group are the page's to show, not the filter's.
 const props = defineProps<{ courses: LecturerCourse[] }>()
 const filters = defineModel<StudentFilterValues>({ required: true })
 
@@ -14,80 +16,119 @@ const filtering = computed(() => isFiltering(filters.value))
 const activeCount = computed(() => Object.values(filters.value).filter(value => value !== '').length)
 // Every module any of the courses lists, once each.
 const modules = computed(() => [...new Map(props.courses.flatMap(course => course.modules).map(module => [module.id, module])).values()])
-const groups = computed(() => progressGroups(props.courses.flatMap(course =>
-  progressPieStudents(course.modules, course.students, filters.value))))
+// The filters behind the phone's Filters button.
+const foldedCount = computed(() => [filters.value.campus, filters.value.moduleId].filter(Boolean).length)
+const unfolded = ref(false)
+const foldedId = useId()
 
 function set(key: keyof StudentFilterValues, value: string) {
   filters.value = { ...filters.value, [key]: value }
 }
 
-function toggleGroup(key: ProgressGroupKey) {
-  set('group', filters.value.group === key ? '' : key)
+const progressChips = [{ key: '', name: 'All', range: '' }, ...progressGroupRanges] as const
+
+// A chip chosen through a link or a reload may sit past the row's edge; bring it into view.
+const chipRow = ref<HTMLElement>()
+onMounted(() => chipRow.value?.querySelector('[aria-pressed="true"]')?.scrollIntoView({ block: 'nearest', inline: 'nearest' }))
+
+// Clear goes away once it has worked, so focus moves to the search rather than being lost.
+const searchInput = useTemplateRef<HTMLInputElement>('searchInput')
+function clearFilters() {
+  filters.value = { ...noFilters }
+  searchInput.value?.focus()
 }
 
-const selectClass = 'min-h-11 w-full min-w-0 rounded-md border border-default bg-default pr-8 pl-3 text-base/6 text-default md:min-h-9 md:text-sm/5'
+// Campus and current module are Nuxt UI selects, so the open list matches the field's width in
+// every browser and long module names wrap inside it. A select's option can't have an empty value,
+// so "any" stands in for the filters' '' on the select alone.
+const anyValue = 'any'
+function selectModel(key: 'campus' | 'moduleId') {
+  return computed({
+    get: () => filters.value[key] || anyValue,
+    set: (value: string) => set(key, value === anyValue ? '' : value),
+  })
+}
+const campusModel = selectModel('campus')
+const moduleModel = selectModel('moduleId')
+const campusItems = computed(() => [{ label: 'All campuses', value: anyValue }, ...campuses.map(item => ({ label: item, value: item }))])
+const moduleItems = computed(() => [
+  { label: 'Any current module', value: anyValue },
+  ...modules.value.map(module => ({ label: module.name, value: module.id })),
+  { label: 'No module open', value: noModuleOpen },
+])
+const selectUi = {
+  base: 'min-h-11 w-full min-w-0 rounded-md border border-default bg-default ps-3 pe-8 text-base/6 text-default ring-0 md:min-h-9 md:text-sm/5',
+  content: 'max-h-[min(20rem,var(--reka-select-content-available-height,20rem))]',
+  item: 'min-h-11 items-center text-base md:min-h-9 md:text-sm',
+  itemLabel: 'whitespace-normal [overflow-wrap:anywhere]',
+}
 </script>
 
 <template>
-  <div class="flex flex-col gap-4 rounded-xl border border-default bg-default p-4 shadow-xs" role="search" aria-label="Filter students">
-    <div class="grid grid-cols-[minmax(0,1fr)] gap-3 sm:grid-cols-2 lg:grid-cols-[minmax(16rem,2fr)_minmax(0,1fr)_minmax(0,1fr)_auto]">
-      <label class="relative block sm:col-span-2 lg:col-span-1">
-        <span class="sr-only">Search students</span>
-        <UIcon name="i-lucide-search" class="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-ink-500" aria-hidden="true" />
-        <input
-          :value="filters.search"
-          type="search"
-          autocomplete="off"
-          placeholder="Search by name or student number"
-          class="min-h-11 w-full min-w-0 rounded-md border border-default bg-default pr-3 pl-9 text-base/6 text-default placeholder:text-ink-500 md:min-h-9 md:text-sm/5"
-          @input="set('search', ($event.target as HTMLInputElement).value)"
+  <div class="flex flex-col gap-3 rounded-xl border border-default bg-default p-4 shadow-xs" role="search" aria-label="Filter students">
+    <div class="grid grid-cols-[minmax(0,1fr)] gap-3 sm:grid-cols-2 lg:grid-cols-[minmax(16rem,2fr)_repeat(2,minmax(0,1fr))]">
+      <div class="flex gap-2 sm:contents">
+        <label class="relative block min-w-0 flex-1 sm:col-span-2 lg:col-span-1">
+          <span class="sr-only">Search students</span>
+          <UIcon name="i-lucide-search" class="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-ink-500" aria-hidden="true" />
+          <input
+            ref="searchInput"
+            :value="filters.search"
+            type="search"
+            autocomplete="off"
+            placeholder="Name or number…"
+            class="min-h-11 w-full min-w-0 rounded-md border border-default bg-default pr-3 pl-9 text-base/6 text-default placeholder:text-ink-500 md:min-h-9 md:text-sm/5"
+            @input="set('search', ($event.target as HTMLInputElement).value)"
+          >
+        </label>
+        <button
+          type="button"
+          class="inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-md border border-default px-3 text-sm font-medium text-ink-700 hover:bg-ink-50 sm:hidden"
+          :aria-expanded="unfolded"
+          :aria-controls="foldedId"
+          @click="unfolded = !unfolded"
         >
-      </label>
-      <select :value="filters.campus" aria-label="Campus" :class="selectClass" @change="set('campus', ($event.target as HTMLSelectElement).value)">
-        <option value="">All campuses</option>
-        <option v-for="item in campuses" :key="item" :value="item">{{ item }}</option>
-      </select>
-      <select :value="filters.moduleId" aria-label="Current module" :class="selectClass" @change="set('moduleId', ($event.target as HTMLSelectElement).value)">
-        <option value="">Any current module</option>
-        <option v-for="module in modules" :key="module.id" :value="module.id">{{ module.name }}</option>
-        <option :value="noModuleOpen">No module open</option>
-      </select>
-      <button
-        type="button"
-        class="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-md px-3 text-sm font-medium text-ink-700 hover:bg-ink-50 hover:text-highlighted disabled:invisible max-lg:sm:col-span-2 md:min-h-9"
-        :disabled="!filtering"
-        @click="filters = { ...noFilters }"
-      >
-        <UIcon name="i-lucide-x" class="size-4" aria-hidden="true" />
-        Clear {{ activeCount === 1 ? 'filter' : `${activeCount} filters` }}
-      </button>
+          <UIcon name="i-lucide-sliders-horizontal" class="size-4" aria-hidden="true" />
+          Filters
+          <span v-if="foldedCount" class="min-w-5 rounded-full bg-brand-100 px-1.5 text-center text-xs font-semibold text-brand-800 tabular-nums">{{ foldedCount }}</span>
+        </button>
+      </div>
+      <!-- On a phone these fold behind the Filters button; from sm they are grid cells like the search. -->
+      <div :id="foldedId" class="contents" :class="unfolded ? '' : 'max-sm:hidden'">
+        <USelect v-model="campusModel" :items="campusItems" aria-label="Campus" color="neutral" :ui="selectUi" />
+        <USelect v-model="moduleModel" :items="moduleItems" aria-label="Current module" color="neutral" :ui="selectUi" />
+      </div>
     </div>
 
-    <div class="flex flex-wrap items-center gap-2" role="group" aria-label="Course progress">
-      <span class="mr-1 text-xs font-medium tracking-wide text-ink-500 uppercase">Progress</span>
+    <!-- The chips, then Clear at the row's end once any filter is set. Each chip's tap target is the
+         full 44px row; the pill drawn inside it is smaller. -->
+    <div class="flex items-center gap-2">
+      <div ref="chipRow" class="chip-scroll -ml-4 flex min-w-0 flex-1 items-center gap-1.5 overflow-x-auto pl-4" :class="filtering ? '' : '-mr-4'" role="group" aria-label="Course progress">
+        <button
+          v-for="chip in progressChips"
+          :key="chip.key"
+          type="button"
+          class="group flex min-h-11 shrink-0 items-center md:min-h-9"
+          :aria-pressed="filters.group === chip.key"
+          @click="set('group', chip.key)"
+        >
+          <span
+            class="inline-flex h-8 items-center gap-1.5 rounded-full border px-3 text-sm whitespace-nowrap transition-colors"
+            :class="filters.group === chip.key ? 'border-brand-500 bg-brand-50 font-medium text-brand-800' : 'border-default text-ink-700 group-hover:bg-ink-50'"
+          >
+            {{ chip.name }}
+            <span v-if="chip.range" class="text-xs tabular-nums" :class="filters.group === chip.key ? 'text-brand-700' : 'text-ink-500'">{{ chip.range }}</span>
+          </span>
+        </button>
+      </div>
       <button
+        v-if="filtering"
         type="button"
-        class="inline-flex min-h-11 items-center gap-2 rounded-full border px-3 text-sm transition-colors md:min-h-8"
-        :class="filters.group === '' ? 'border-brand-500 bg-brand-50 font-medium text-brand-800' : 'border-default text-ink-700 hover:bg-ink-50'"
-        :aria-pressed="filters.group === ''"
-        @click="set('group', '')"
+        class="inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-md px-2 text-sm font-medium text-brand-700 hover:bg-brand-50 hover:text-brand-800 md:min-h-8"
+        @click="clearFilters"
       >
-        All
-      </button>
-      <button
-        v-for="group in groups"
-        :key="group.key"
-        type="button"
-        class="inline-flex min-h-11 items-center gap-2 rounded-full border px-3 text-sm transition-colors md:min-h-8"
-        :class="filters.group === group.key ? 'border-brand-500 bg-brand-50 font-medium text-brand-800' : 'border-default text-ink-700 hover:bg-ink-50'"
-        :aria-pressed="filters.group === group.key"
-        @click="toggleGroup(group.key)"
-      >
-        {{ group.label }}
-        <span
-          class="min-w-6 rounded-full px-1.5 text-center text-xs font-semibold tabular-nums"
-          :class="filters.group === group.key ? 'bg-brand-100 text-brand-800' : 'bg-ink-100 text-ink-700'"
-        >{{ group.count }}</span>
+        <UIcon name="i-lucide-x" class="size-4" aria-hidden="true" />
+        Clear<span class="max-sm:sr-only"> {{ activeCount === 1 ? 'filter' : `${activeCount} filters` }}</span>
       </button>
     </div>
   </div>
