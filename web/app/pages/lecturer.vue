@@ -195,6 +195,7 @@ const timeZone = useViewerTimeZone()
           v-else-if="pane === 'insights'"
           v-model="filters"
           v-model:stop="stop"
+          v-model:page="page"
           :courses="courses"
           :from="from"
         />

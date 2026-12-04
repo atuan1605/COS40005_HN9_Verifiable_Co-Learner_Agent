@@ -10,14 +10,9 @@ describe('the lecturer place in the URL', () => {
       tab: 'insights',
       filters: { search: 'Binh', campus: 'Can Tho', group: 'part-way', moduleId: 'm2' },
       stop: 'm1',
-      page: 1,
+      page: 3,
     }
     expect(readLecturerPlace(lecturerPlaceQuery(place), moduleIds)).toEqual(place)
-  })
-
-  it('keeps no page on Insights, whose students scroll in one list', () => {
-    expect(lecturerPlaceQuery({ tab: 'insights', filters: noFilters, stop: 'm1', page: 3 })).toEqual({ tab: 'insights', stop: 'm1' })
-    expect(readLecturerPlace({ tab: 'insights', page: '3' }, moduleIds).page).toBe(1)
   })
   it('a bare /lecturer is Students with no filters, and that place writes no query', () => {
     expect(readLecturerPlace({}, moduleIds)).toEqual({ tab: 'students', filters: noFilters, stop: '', page: 1 })
@@ -60,12 +55,12 @@ describe('the lecturer place in the URL', () => {
 })
 
 describe('a bad link to the lecturer page', () => {
-  const good = { tab: 'insights', search: 'Binh', campus: 'Hanoi', group: 'starting', module: 'm1', stop: 'm2' }
+  const good = { tab: 'insights', search: 'Binh', campus: 'Hanoi', group: 'starting', module: 'm1', stop: 'm2', page: '2' }
   const expected: LecturerPlace = {
     tab: 'insights',
     filters: { search: 'Binh', campus: 'Hanoi', group: 'starting', moduleId: 'm1' },
     stop: 'm2',
-    page: 1,
+    page: 2,
   }
 
   it('opens Students for a tab it does not know, as before', () => {
@@ -78,21 +73,15 @@ describe('a bad link to the lecturer page', () => {
     ['an unknown progress group', { group: 'finished' }, { filters: { ...expected.filters, group: '' } }],
     ['an unknown current module', { module: 'm9' }, { filters: { ...expected.filters, moduleId: '' } }],
     ['an unknown chosen module', { stop: 'm9' }, { stop: '' }],
+    ['a page that is not a number', { page: 'two' }, { page: 1 }],
+    ['a page of zero', { page: '0' }, { page: 1 }],
+    ['a negative page', { page: '-3' }, { page: 1 }],
+    ['a fractional page', { page: '1.5' }, { page: 1 }],
     ['a repeated search', { search: ['Binh', 'An'] }, { filters: { ...expected.filters, search: '' } }],
     ['a repeated Campus', { campus: ['Hanoi', 'Hanoi'] }, { filters: { ...expected.filters, campus: '' } }],
+    ['a repeated page', { page: ['2'] }, { page: 1 }],
     ['an empty search', { search: null }, { filters: { ...expected.filters, search: '' } }],
   ])('turns off only %s', (_, bad, changed) => {
     expect(readLecturerPlace({ ...good, ...bad }, moduleIds)).toEqual({ ...expected, ...changed })
-  })
-
-  it.each([
-    ['not a number', 'two'],
-    ['zero', '0'],
-    ['negative', '-3'],
-    ['fractional', '1.5'],
-    ['repeated', ['2']],
-  ])('opens the first page of students for a page that is %s, keeping the filters', (_, page) => {
-    expect(readLecturerPlace({ campus: 'Hanoi', page }, moduleIds))
-      .toEqual({ tab: 'students', filters: { ...noFilters, campus: 'Hanoi' }, stop: '', page: 1 })
   })
 })

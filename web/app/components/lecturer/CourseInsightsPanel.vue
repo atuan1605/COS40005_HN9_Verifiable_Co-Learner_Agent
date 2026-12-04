@@ -14,8 +14,9 @@ import { filterStudents, isFiltering, progressPieStudents, type StudentFilterVal
 // from is the lecturer's place, carried to the Staff review so its Back link returns here.
 const props = defineProps<{ courses: LecturerCourse[], from: string }>()
 const filters = defineModel<StudentFilterValues>({ required: true })
-// The module chosen in "Where each student is now", shared by every course.
+// The module chosen in "Where each student is now" and its page, shared by every course.
 const stop = defineModel<string>('stop', { required: true })
+const page = defineModel<number>('page', { required: true })
 
 const filtering = computed(() => isFiltering(filters.value))
 const views = computed(() => props.courses.map((course) => {
@@ -50,7 +51,7 @@ const views = computed(() => props.courses.map((course) => {
       </div>
 
       <div v-if="students.length" class="grid grid-cols-[minmax(0,1fr)] items-start gap-6 lg:grid-cols-[minmax(0,1fr)_22rem]">
-        <CoursePath v-model:stop="stop" :modules="course.modules" :students="students" :mistake-kinds="course.mistakeKinds" :from="from" />
+        <CoursePath v-model:stop="stop" v-model:page="page" :modules="course.modules" :students="students" :mistake-kinds="course.mistakeKinds" :from="from" />
         <div class="flex flex-col gap-6">
           <section class="rounded-xl border border-default bg-default p-4 shadow-xs md:p-6" data-testid="progress-pie">
             <h3 class="text-base font-semibold text-highlighted">Course progress</h3>
