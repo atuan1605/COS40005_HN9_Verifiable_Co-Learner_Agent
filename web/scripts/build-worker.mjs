@@ -7,7 +7,7 @@ import { build } from 'esbuild'
 const out = '.output/colearner-worker'
 mkdirSync(out, { recursive: true })
 await build({
-  entryPoints: ['server/colearner-worker/handler.ts'],
+  entryPoints: ['server/co-learner-worker/handler.ts'],
   bundle: true,
   platform: 'node',
   target: 'node22',

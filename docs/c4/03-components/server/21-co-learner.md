@@ -51,6 +51,7 @@ flowchart LR
     sqs["<b>sqs-event-queue.ts</b><br/>EventQueue on SQS"]:::comp
   end
   sqsSdk["<b>@aws-sdk/client-sqs</b>"]:::near
+  cwSdk["<b>@aws-sdk/client-cloudwatch</b>"]:::near
 
   handleTurn -->|"learningContext, planningBrief,<br/>planningBriefMove, readMastery,<br/>supportSign, recordedSign"| index
   staffReview -->|"checkInReport"| index
@@ -65,6 +66,7 @@ flowchart LR
   index --> event
   index --> sqs
   sqs -->|"SendMessage, GetQueueAttributes,<br/>StartMessageMoveTask"| sqsSdk
+  sqs -->|"GetMetricData: oldest age"| cwSdk
   sqs -.->|"type: EventQueue"| event
   learner --> mastery
   mastery -->|"roadmapForStanding"| course

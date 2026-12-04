@@ -951,6 +951,8 @@ export async function analyseLearningEvent(event: LearningEvent, store: Conversa
   const coLearner = options.coLearner
   if (!coLearner) throw new Error('The Co-learner is unavailable.')
   const { studentId } = event
+  // The stores are bound to one course; an event for another cannot be read through them.
+  if (options.courseId && event.courseId !== options.courseId) throw new Error('The Learning event names a course this worker does not serve.')
   const course = await (options.courses ?? createMemoryCourseStore()).course(event.courseId)
   const module = studyModule(course, event.moduleId)
   const exercise = module?.exercises.find(item => item.id === event.exerciseId)
