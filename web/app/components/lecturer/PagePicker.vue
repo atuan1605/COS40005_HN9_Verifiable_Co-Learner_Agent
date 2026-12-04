@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { pageNumbers } from '~/lecturer/course-insights'
 
-// Previous, the page numbers and Next. On a phone the numbers give way to "Page 2 of 5", so the
+// Previous (‹), the page numbers and Next (›), the arrows named for screen readers. On a phone the numbers give way to "Page 2 of 5", so the
 // picker stays one row. Nothing shows for a single page.
 const props = defineProps<{ pageCount: number, label: string }>()
 const page = defineModel<number>({ required: true })
@@ -12,8 +12,8 @@ const button = 'min-h-11 min-w-11 rounded-md px-2 text-sm font-medium disabled:o
 
 <template>
   <nav v-if="pageCount > 1" :aria-label="label" class="flex items-center gap-1">
-    <button type="button" class="text-brand-700 hover:bg-ink-100" :class="button" :disabled="page === 1" @click="page--">
-      Previous
+    <button type="button" class="inline-flex items-center justify-center text-ink-700 hover:bg-ink-100" :class="button" :disabled="page === 1" aria-label="Previous page" title="Previous page" @click="page--">
+      <UIcon name="i-lucide-chevron-left" class="size-5" aria-hidden="true" />
     </button>
     <span class="px-2 text-sm text-muted tabular-nums sm:hidden">Page {{ page }} of {{ pageCount }}</span>
     <template v-for="(number, index) in numbers" :key="number ?? `gap-${index}`">
@@ -30,8 +30,8 @@ const button = 'min-h-11 min-w-11 rounded-md px-2 text-sm font-medium disabled:o
         {{ number }}
       </button>
     </template>
-    <button type="button" class="text-brand-700 hover:bg-ink-100" :class="button" :disabled="page === pageCount" @click="page++">
-      Next
+    <button type="button" class="inline-flex items-center justify-center text-ink-700 hover:bg-ink-100" :class="button" :disabled="page === pageCount" aria-label="Next page" title="Next page" @click="page++">
+      <UIcon name="i-lucide-chevron-right" class="size-5" aria-hidden="true" />
     </button>
   </nav>
 </template>
