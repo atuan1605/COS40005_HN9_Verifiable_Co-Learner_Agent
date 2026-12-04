@@ -242,22 +242,30 @@ const timeZone = useViewerTimeZone()
               <div v-if="course.id === 'intro_python'" class="rounded-xl border border-default bg-default p-5 shadow-xs">
                 <h3 class="text-sm font-semibold text-highlighted">Course spec</h3>
                 <p class="mt-1 text-sm text-muted">Modules, quizzes and exercises as one JSON file.</p>
-                <div class="mt-3 flex flex-wrap gap-2">
+                <!-- One row at every width: the heading names the spec, so the buttons need only
+                     the verb, and they split the row evenly. -->
+                <div class="mt-3 grid grid-cols-2 gap-2">
                   <a
                     href="/api/lecturer/spec?courseId=intro_python"
                     download="intro_python.json"
-                    class="inline-flex items-center min-h-11 rounded-md border border-default px-4 text-sm font-medium text-highlighted hover:bg-ink-50"
-                  >Export course spec</a>
+                    aria-label="Export course spec"
+                    class="inline-flex min-h-11 min-w-0 items-center justify-center gap-2 rounded-md border border-default px-3 text-sm font-medium text-highlighted hover:bg-ink-50 md:min-h-9"
+                  >
+                    <UIcon name="i-lucide-download" class="size-4 shrink-0" aria-hidden="true" />
+                    Export
+                  </a>
                   <!-- The browser's own file button is drawn in the browser's language, so the
                        input is hidden and this label is the visible English button. -->
                   <label
-                    class="inline-flex cursor-pointer items-center focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-brand-600 min-h-11 rounded-md border border-default px-4 text-sm font-medium text-highlighted hover:bg-ink-50"
+                    class="inline-flex min-h-11 min-w-0 cursor-pointer items-center justify-center gap-2 rounded-md border border-default px-3 text-sm font-medium text-highlighted hover:bg-ink-50 focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-brand-600 md:min-h-9"
                     :class="importing || saving !== null ? 'pointer-events-none opacity-60' : ''"
                   >
-                    {{ importing ? 'Importing…' : 'Import course spec' }}
+                    <UIcon name="i-lucide-upload" class="size-4 shrink-0" aria-hidden="true" />
+                    {{ importing ? 'Importing…' : 'Import' }}
                     <input
                       type="file"
                       accept=".json,application/json"
+                      aria-label="Import course spec"
                       :disabled="importing || saving !== null"
                       class="sr-only"
                       @change="importSpec"
