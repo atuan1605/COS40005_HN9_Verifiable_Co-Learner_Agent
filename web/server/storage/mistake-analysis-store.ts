@@ -61,6 +61,9 @@ export interface MistakeAnalysisStore {
   checkedChat?: (studentId: string, courseId: string, signal: AbortSignal) => Promise<CheckedChatAnalysis[]>
   // The student's Mistake records in the course. Absent when the store has nothing to read.
   mistakeRecords?: (studentId: string, courseId: string, signal: AbortSignal) => Promise<MistakeRecordRow[]>
+  // The run already stored for one piece of evidence, with its accepted analysis or null, or null
+  // when none is stored yet. The turn polls it while a queued Submission is pending (ADR 0025).
+  runFor?: (studentId: string, courseId: string, source: MistakeRecordSource, evidenceRef: string, signal: AbortSignal) => Promise<{ analysis: MistakeAnalysis | null } | null>
 }
 
 export async function readCheckedChat(store: MistakeAnalysisStore | undefined, studentId: string, courseId: string): Promise<CheckedChatAnalysis[]> {

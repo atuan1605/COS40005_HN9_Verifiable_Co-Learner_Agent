@@ -32,7 +32,7 @@ import {
 import { dailyProposingTurnLimit, type DailyTurnAllowance } from '../storage/daily-turn-allowance'
 import type { DecisionLogStore, DecisionRecord } from '../storage/decision-log'
 import type { LearningPlanStore, NewLearningPlan } from '../storage/learning-plan-store'
-import type { NewSubmission, SubmissionStore } from '../storage/submission-store'
+import type { NewSubmission, StoredSubmission, SubmissionStore } from '../storage/submission-store'
 import { couldNotCheck, type Sandbox, type SandboxReport } from '../sandbox'
 import { type DiagnosticActivity, type MistakeAnalysisVerdict, type Proposal, type TurnSnapshot, type Verdict } from '../verify-shield'
 import { planProgress, planStepTitle, planTriggers, planView, type LearningPlan, type PlanProgress, type PlanRecords, type PlanStep } from '../learning-plan'
@@ -47,6 +47,7 @@ import type { TeacherRun, TeacherRunStore } from '../storage/teacher-run-log'
 import type { LearningStateSourceStore } from '../storage/learning-state-source-store'
 import type { TeacherRunOutcome } from '../../shared/teacher-run-log'
 import { chatWork, recordDiagnosticActivity } from './mistake-analysis'
+import type { MistakeAnalysis } from '../../shared/mistake-analysis'
 
 const teacherFallback = 'The Teacher could not answer just now. Please try again.'
 const dailyTurnLimitNotice = `You have used your ${dailyProposingTurnLimit} turns for today. The Teacher will answer again tomorrow.`
@@ -944,6 +945,50 @@ async function queuedLearningEvent(
   }
 }
 
+// How long a turn waits for a queued Submission's analysis, how often it looks, and how recent a
+// failed Submission must be to count as still queued. An older one was processed, is dead, or was
+// never sent, and the turn does not wait for it.
+const pendingEvidenceWaitMs = 3_000
+const pendingEvidencePollMs = 100
+const pendingEvidenceWindowMs = 60_000
+
+// The accepted analysis of a queued Submission once the worker stores its run, or null when it
+// stores none within the wait, the analysis was blocked, or the run store cannot be polled.
+async function awaitQueuedAnalysis(studentId: string, courseId: string, evidenceRef: string, options?: TurnOptions): Promise<MistakeAnalysis | null> {
+  const runFor = options?.analysisRuns?.runFor
+  if (!options?.learningEvents || !runFor) return null
+  const deadline = Date.now() + pendingEvidenceWaitMs
+  while (Date.now() < deadline) {
+    try {
+      const run = await runFor(studentId, courseId, 'submission', evidenceRef, AbortSignal.timeout(Math.max(1, deadline - Date.now())))
+      if (run) return run.analysis
+    }
+    catch {
+      return null
+    }
+    await new Promise(resolve => setTimeout(resolve, Math.min(pendingEvidencePollMs, Math.max(0, deadline - Date.now()))))
+  }
+  return null
+}
+
+// Waits for the student's latest failed Submission in this module when it is recent and has no
+// run yet. Other modules and other students never delay the turn.
+async function awaitPendingSubmission(studentId: string, placement: Placement, options?: TurnOptions): Promise<void> {
+  if (!options?.learningEvents || !options.analysisRuns?.runFor || !options.submissions) return
+  const now = (options.now?.() ?? new Date()).getTime()
+  let latest: StoredSubmission | undefined
+  try {
+    latest = (await options.submissions.forStudent(studentId))
+      .filter(row => row.moduleId === placement.module.id)
+      .sort((a, b) => b.createdAt.localeCompare(a.createdAt))[0]
+  }
+  catch {
+    return
+  }
+  if (!latest || latest.outcome !== 'failed' || now - Date.parse(latest.createdAt) > pendingEvidenceWindowMs) return
+  await awaitQueuedAnalysis(studentId, placement.course.id, latest.id, options)
+}
+
 // The worker's analysis of one Learning event: the placement, standing and Learning context are
 // read back from the records, and the same Co-learner call as the turn's writes the same run and
 // decision. A read that fails throws, so the queue delivers the event again.
@@ -1647,6 +1692,9 @@ async function* answerMessage(
     yield { type: 'state', state: await redraw(studentId, placement, standing, store, quizStore, null, options) }
     return
   }
+  // A failed Submission in this module whose Learning event the worker has not finished yet is
+  // waited for, at most 3 s, so the Teacher does not teach from stale evidence (ADR 0025).
+  if (!seen.submission) await awaitPendingSubmission(studentId, placement, options)
   const context = await teacherContext(studentId, placement, standing, store, quizStore, seen, options)
   // A check-in is dropped if the student acted since the turn began. The baseline is taken
   // before any model call, so only activity that arrives during the turn counts.
@@ -1659,7 +1707,11 @@ async function* answerMessage(
     analysisUnavailable = seen.quizAnswer?.correct === false && !evidence
     if (evidence && !(await coLearnerCallAllowed(studentId, options))) analysisUnavailable = true
     else if (evidence && await queuedLearningEvent('evidence', studentId, placement, evidence, turnId, context.learning.stateVersion, options)) {
-      // The worker analyses it; this turn answers from the Learning context as it stands.
+      // The worker analyses it. The turn waits at most 3 s for the run, then answers from the
+      // Learning context as it stands.
+      const evidenceRef = 'source' in evidence ? evidence.evidenceRef : null
+      const analysis = evidenceRef ? await awaitQueuedAnalysis(studentId, placement.course.id, evidenceRef, options) : null
+      if (analysis) context.learning.mistakeAnalysis = analysis
     }
     else if (evidence) {
       yield { type: 'progress', stage: 'analysing' }

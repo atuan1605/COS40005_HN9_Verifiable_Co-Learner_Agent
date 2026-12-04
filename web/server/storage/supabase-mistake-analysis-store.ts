@@ -30,6 +30,19 @@ export function createSupabaseMistakeAnalysisStore({ url, secretKey }: { url: st
       if (result.error?.code === '23505' && result.error.message.includes('evidence_ref')) return 'duplicate'
       if (result.error) throw new Error(result.error.message)
     },
+    async runFor(studentId, courseId, source, evidenceRef, signal) {
+      const result = await supabase.from('co_learner_runs')
+        .select('checked_analysis')
+        .eq('student_id', studentId).eq('course_id', courseId)
+        .eq('source', source).eq('evidence_ref', evidenceRef)
+        .limit(1)
+        .abortSignal(signal)
+        .maybeSingle()
+      if (result.error) throw new Error(result.error.message)
+      if (!result.data) return null
+      const parsed = mistakeAnalysisSchema.safeParse(result.data.checked_analysis)
+      return { analysis: parsed.success ? parsed.data : null }
+    },
     async checkedChat(studentId, courseId, signal) {
       const analyses: CheckedChatAnalysis[] = []
       const pageSize = 500

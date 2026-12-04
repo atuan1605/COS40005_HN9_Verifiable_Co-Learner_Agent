@@ -33,6 +33,10 @@ function world(queue = createMemoryEventQueue()) {
       if (runs.some(row => row.studentId === run.studentId && row.courseId === run.courseId && row.source === run.source && row.evidenceRef === run.evidenceRef)) return 'duplicate'
       runs.push(run)
     },
+    async runFor(student, course, source, evidenceRef) {
+      const run = runs.find(row => row.studentId === student && row.courseId === course && row.source === source && row.evidenceRef === evidenceRef)
+      return run ? { analysis: run.analysis } : null
+    },
   }
   const analyse = vi.fn<AnalysisModel>(async ({ evidenceRef }) => ({
     output: { mistakes: [{ evidenceRef, errorKind: 'logic', observation, confidence: 'high' }], pattern: 'new', suggestedFocus: 'concept' },
@@ -62,7 +66,7 @@ function world(queue = createMemoryEventQueue()) {
     queue.sent.splice(0).map(event => ({ messageId: event.id, body: event })),
     { store: conversation, options },
   )
-  return { queue, runs, failing, analyse, decisions, afterReply, agents, submit, chat, work }
+  return { queue, runs, failing, analyse, decisions, afterReply, agents, submit, chat, work, submissions, analysisRuns }
 }
 
 // A run with the parts that differ between two runs of the same evidence taken out.
@@ -244,5 +248,61 @@ describe('the Learning event queue on the admin page', () => {
     expect((await handleAdmin(request({ event: 'learningEventQueue' }))).learningEventQueueMessage).toBe('No Learning event queue is configured.')
     await expect(handleAdmin(request({ event: 'redriveLearningEvents' }))).rejects.toThrow('No Learning event queue is configured.')
     expect((await handleAdmin(request({ event: 'read' }, createMemoryEventQueue()))).learningEventQueue).toBeNull()
+  })
+})
+
+describe('the Teacher waits at most 3 s for pending verified evidence', () => {
+  const proposed = (turn: ReturnType<typeof world>) => turn.agents.exchanges.findLast(exchange => exchange.phase === 'propose')?.context
+  const failedSubmission = (turn: ReturnType<typeof world>, student = studentId, module = moduleId) => turn.submissions.record({
+    studentId: student, moduleId: module, exerciseId: 'say_hello', code: draft, results: [failedTest], outcome: 'failed', message: null,
+  })
+
+  it('gives the Teacher the analysis when the worker finishes within 3 s', async () => {
+    const turn = world()
+    const send = turn.queue.send.bind(turn.queue)
+    turn.queue.send = async (event) => {
+      await send(event)
+      setTimeout(() => void turn.work(), 50)
+    }
+    const started = Date.now()
+    await turn.submit({ learningEvents: turn.queue })
+
+    expect(Date.now() - started).toBeLessThan(2_500)
+    expect(proposed(turn)).toMatchObject({ learning: { mistakeAnalysis: { mistakes: [{ observation }] } } })
+  })
+
+  it('answers from the current Learning context when the worker takes longer than 3 s', async () => {
+    const turn = world()
+    const started = Date.now()
+    await turn.submit({ learningEvents: turn.queue })
+
+    expect(Date.now() - started).toBeGreaterThanOrEqual(2_900)
+    expect(turn.analyse).not.toHaveBeenCalled()
+    expect(proposed(turn)?.learning.mistakeAnalysis ?? null).toBeNull()
+    expect(proposed(turn)?.learning.analysisUnavailable).toBe(false)
+  }, 10_000)
+
+  it('waits in a chat turn for this module pending Submission, and only as long as it takes', async () => {
+    const turn = world()
+    const pending = await failedSubmission(turn)
+    setTimeout(() => void turn.analysisRuns.record({ ...({} as MistakeAnalysisRun), studentId, courseId: 'intro_python', source: 'submission', evidenceRef: pending.id }, AbortSignal.timeout(1_000)), 300)
+    const started = Date.now()
+    await turn.chat({ learningEvents: turn.queue })
+
+    const took = Date.now() - started
+    expect(took).toBeGreaterThanOrEqual(250)
+    expect(took).toBeLessThan(2_500)
+  })
+
+  it('is never delayed by another student or another module with a pending Submission, or with the switch off', async () => {
+    const turn = world()
+    await failedSubmission(turn, otherStudentId)
+    await failedSubmission(turn, studentId, 'variables')
+    const started = Date.now()
+    await turn.chat({ learningEvents: turn.queue })
+    await failedSubmission(turn)
+    await turn.chat()
+
+    expect(Date.now() - started).toBeLessThan(1_500)
   })
 })
