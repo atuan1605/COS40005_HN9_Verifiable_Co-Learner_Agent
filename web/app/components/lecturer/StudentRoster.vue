@@ -98,6 +98,16 @@ const sortButton = 'inline-flex min-h-11 items-center gap-1 rounded-sm hover:tex
         <li class="flex items-center gap-1.5"><span class="size-2.5 rounded-xs bg-ink-300" aria-hidden="true" />Closed</li>
       </ul>
     </div>
+    <!-- The pages lead the list, so the range and the way to the next page are seen first; the
+         picker repeats under the list, so the end of a long page is not a scroll from it. -->
+    <div
+      v-if="students.length && shown.pageCount > 1"
+      class="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-t border-default px-4 py-2 md:px-5"
+    >
+      <!-- On a phone the picker's "Page 2 of 5" says where the list is, so the bar stays one row. -->
+      <p class="text-sm text-muted tabular-nums max-sm:hidden">Showing {{ shown.from }}–{{ shown.to }} of {{ students.length }}</p>
+      <PagePicker :model-value="shown.page" :page-count="shown.pageCount" label="Pages of students" @update:model-value="choosePage" />
+    </div>
     <div v-if="!course.students.length" class="border-t border-default px-4 py-12 text-center md:px-5">
       <p class="text-sm font-medium text-highlighted">No students enrolled yet</p>
       <p class="mt-1 text-sm text-muted">Students show here once they enroll in {{ course.title }}.</p>
@@ -196,7 +206,7 @@ const sortButton = 'inline-flex min-h-11 items-center gap-1 rounded-sm hover:tex
       class="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-t border-default px-4 py-3 md:px-5"
     >
       <p class="text-sm text-muted tabular-nums">Showing {{ shown.from }}–{{ shown.to }} of {{ students.length }}</p>
-      <PagePicker :model-value="shown.page" :page-count="shown.pageCount" label="Pages of students" @update:model-value="choosePage" />
+      <PagePicker :model-value="shown.page" :page-count="shown.pageCount" label="Pages of students, below the list" @update:model-value="choosePage" />
     </div>
   </section>
 </template>
