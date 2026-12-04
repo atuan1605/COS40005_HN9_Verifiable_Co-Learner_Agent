@@ -83,6 +83,14 @@ describe('pageNumbers', () => {
     expect(pageNumbers(15, 30)).toEqual([1, null, 14, 15, 16, null, 30])
     expect(pageNumbers(30, 30)).toEqual([1, null, 29, 30])
   })
+
+  it('on a phone keeps only the ends and the current page, so the picker fits one row', () => {
+    expect(pageNumbers(2, 5, 'phone')).toEqual([1, 2, 3, 4, 5])
+    expect(pageNumbers(1, 9, 'phone')).toEqual([1, null, 9])
+    expect(pageNumbers(4, 9, 'phone')).toEqual([1, null, 4, null, 9])
+    expect(pageNumbers(2, 9, 'phone')).toEqual([1, 2, null, 9])
+    expect(pageNumbers(9, 9, 'phone')).toEqual([1, null, 9])
+  })
 })
 
 describe('busiestStop', () => {

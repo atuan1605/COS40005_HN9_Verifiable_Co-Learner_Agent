@@ -72,14 +72,16 @@ export function studentPage<Item>(students: readonly Item[], wanted: number, per
   return { page, pageCount, from: shown.length ? start + 1 : 0, to: start + shown.length, students: shown }
 }
 
-// Up to this many pages are all listed.
-const allListed = 7
+// How many pages a picker lists in full, and how many neighbours of the current page it keeps
+// beyond that. A phone keeps fewer, so its picker stays one row of 44px buttons.
+const pageWindow = { wide: { allListed: 7, around: 1 }, phone: { allListed: 5, around: 0 } } as const
 
 // The page numbers to offer; null stands for the ones left out.
-export function pageNumbers(page: number, pageCount: number): (number | null)[] {
+export function pageNumbers(page: number, pageCount: number, screen: keyof typeof pageWindow = 'wide'): (number | null)[] {
+  const { allListed, around } = pageWindow[screen]
   const every = Array.from({ length: pageCount }, (_, index) => index + 1)
   if (pageCount <= allListed) return every
-  const kept = every.filter(number => number === 1 || number === pageCount || Math.abs(number - page) <= 1)
+  const kept = every.filter(number => number === 1 || number === pageCount || Math.abs(number - page) <= around)
   return kept.flatMap((number, index) => index && number - kept[index - 1]! > 1 ? [null, number] : [number])
 }
 
