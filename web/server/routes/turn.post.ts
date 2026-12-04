@@ -112,7 +112,12 @@ export default defineEventHandler(async (event) => {
         createSupabaseVerifyShieldStore(connection),
         config.verifyShield,
       ),
-      learningEventQueueFor(createSupabaseAsyncCoLearnerSetting(connection), config),
+      learningEventQueueFor(createSupabaseAsyncCoLearnerSetting(connection), {
+        sandboxRegion: config.sandboxRegion,
+        learningEventQueueUrl: config.learningEventQueueUrl,
+        learningEventDeadLetterQueueUrl: config.learningEventDeadLetterQueueUrl,
+        learningEventDeadLetterQueueArn: config.learningEventDeadLetterQueueArn,
+      }),
     ])
     agents = built.agents
     options.coLearner = built.coLearner

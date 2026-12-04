@@ -48,7 +48,12 @@ export default defineEventHandler(async (event) => {
       verifyShield: createSupabaseVerifyShieldStore(connection),
       verifyShieldEnv: config.verifyShield,
       asyncCoLearner: createSupabaseAsyncCoLearnerSetting(connection),
-      learningEvents: configuredLearningEventQueue(config),
+      learningEvents: configuredLearningEventQueue({
+        sandboxRegion: config.sandboxRegion,
+        learningEventQueueUrl: config.learningEventQueueUrl,
+        learningEventDeadLetterQueueUrl: config.learningEventDeadLetterQueueUrl,
+        learningEventDeadLetterQueueArn: config.learningEventDeadLetterQueueArn,
+      }),
       students: createSupabaseStudentDirectoryStore(connection),
       accessLog: createSupabaseStaffAccessLog(connection),
       courses: createSupabaseCourseStore(connection),
