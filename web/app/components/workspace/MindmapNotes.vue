@@ -33,7 +33,8 @@ const props = defineProps<{
   links: ModuleLink[]
   modules: { id: string, name: string }[]
   selectedId: string
-  // The module selected on the canvas; a new note links to it unless a note is selected.
+  // The module selected on the canvas; a new note links to it unless a note is selected,
+  // and the list shows only its notes until the student asks for all of them.
   defaultModuleId?: string
   saving: boolean
   saved: string
@@ -81,6 +82,25 @@ const reading = computed(() => !editing.value && selected.value !== null)
 const canSave = computed(() => title.value.trim().length > 0
   && (!drafting.value || firstLink.value.length > 0)
   && !props.saving)
+// The list shows the notes linked to the chosen module; "Show all notes" lifts that.
+const showAll = ref(false)
+function inModule(noteId: string, id: string): boolean {
+  return props.links.some(link => link.fromNoteId === noteId && link.target.kind === 'module' && link.target.moduleId === id)
+}
+const moduleName = computed(() => props.modules.find(module => module.id === props.defaultModuleId)?.name ?? '')
+const scoped = computed(() => Boolean(props.defaultModuleId) && !showAll.value)
+const listedNotes = computed(() => scoped.value
+  ? props.notes.filter(note => inModule(note.id, props.defaultModuleId!))
+  : props.notes)
+// Another module shows its own notes; a note open from elsewhere is put away.
+watch(() => props.defaultModuleId, (id) => {
+  showAll.value = false
+  if (id && props.selectedId && !inModule(props.selectedId, id)) emit('select', '')
+})
+// A note picked on the map from another module widens the list, so it is never hidden.
+watch(() => props.selectedId, (id) => {
+  if (id && props.defaultModuleId && !inModule(id, props.defaultModuleId)) showAll.value = true
+})
 const otherNotes = computed(() => props.notes.filter(note => note.id !== props.selectedId))
 const noteToNoteLinks = computed(() => {
   const note = selected.value
@@ -243,11 +263,24 @@ function save() {
         New note
       </UButton>
     </div>
+    <div v-if="defaultModuleId && notes.length > 0" class="mt-1 flex flex-wrap items-center justify-between gap-x-2 text-xs text-ink-500">
+      <span aria-live="polite">{{ scoped ? `${listedNotes.length} on ${moduleName}` : `All ${notes.length} notes` }}</span>
+      <button
+        type="button"
+        class="inline-flex min-h-11 items-center font-medium text-brand-700 underline"
+        @click="showAll = !showAll"
+      >
+        {{ scoped ? 'Show all notes' : 'Only this module' }}
+      </button>
+    </div>
     <p v-if="notes.length === 0 && !editing" class="mt-2 text-xs leading-5 text-ink-500">
       A note needs a title and a link to a module or another note. It appears on the map when you save.
     </p>
-    <ul v-if="notes.length > 0" class="mt-2 flex max-h-36 shrink-0 flex-col gap-1 overflow-y-auto" aria-label="Your notes">
-      <li v-for="note in notes" :key="note.id">
+    <p v-else-if="listedNotes.length === 0 && !editing" class="mt-2 text-xs leading-5 text-ink-500">
+      No notes on {{ moduleName }} yet. New note links one to it.
+    </p>
+    <ul v-if="listedNotes.length > 0" class="mt-2 flex max-h-36 shrink-0 flex-col gap-1 overflow-y-auto" aria-label="Your notes">
+      <li v-for="note in listedNotes" :key="note.id">
         <button
           type="button"
           class="flex min-h-11 w-full items-center border-l-4 px-2 text-left text-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-ink-900"

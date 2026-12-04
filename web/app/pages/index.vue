@@ -429,14 +429,22 @@ function openSyllabusFromMenu() {
 const selectedMindmapModuleId = ref('')
 const selectedMindmapModule = computed(() => workspace.value?.courseRoadmap
   .find(module => module.id === selectedMindmapModuleId.value))
+// The Notes panel shows the notes of the module last tapped on the map, or else
+// the module being studied.
+const notesModuleId = computed(() => selectedMindmapModuleId.value || workspace.value?.workingArea.moduleId || '')
+const notesModuleName = computed(() => noteModules.value.find(module => module.id === notesModuleId.value)?.name ?? currentModuleName.value)
 
 async function selectMindmapModule(moduleId: string) {
   if (moduleChangeBlocked.value) return
   selectError.value = ''
   selectedMindmapModuleId.value = moduleId
-  // The panel floats over the map, so opening it on a module costs no layout.
-  mindmapPanelOpen.value = true
-  choosePanel('notes')
+  // On a wider screen the panel floats beside the map, so opening it on a module
+  // costs no layout. On a phone the notes are a sheet over most of the map, so a
+  // tap only switches module; the Notes button then opens that module's notes.
+  if (!isPhone.value) {
+    mindmapPanelOpen.value = true
+    choosePanel('notes')
+  }
   await selectModule(moduleId)
 }
 
@@ -1800,7 +1808,7 @@ function initialsOf(name: string): string {
         <div v-if="layout === 'mindmap'" class="shrink-0 border-b border-ink-200 pb-3">
           <div class="flex items-start justify-between gap-2">
             <h2 class="min-w-0 flex-1 text-sm font-medium text-ink-900">
-              {{ currentModuleName }}
+              {{ notesModuleName }}
             </h2>
             <UButton
               ref="closePanelButton"
@@ -1835,7 +1843,7 @@ function initialsOf(name: string): string {
           :links="noteLinks"
           :modules="noteModules"
           :selected-id="selectedNoteId"
-          :default-module-id="selectedMindmapModuleId"
+          :default-module-id="notesModuleId"
           :saving="addingNote"
           :saved="noteSaved"
           :error="noteError"

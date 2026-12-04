@@ -183,7 +183,7 @@ watch(() => props.mode, (mode) => {
 
     <div
       ref="scrollArea"
-      class="min-h-0 min-w-0 flex-1 overflow-x-hidden overflow-y-auto [scrollbar-gutter:stable_both-edges]"
+      class="min-h-0 min-w-0 flex-1 overflow-x-hidden overflow-y-auto [scrollbar-gutter:stable_both-edges] flex flex-col"
       :class="floating && expanded === false ? 'lg:hidden' : ''"
     >
       <!-- Changing module: the open module fades out, the loading state holds
@@ -200,7 +200,14 @@ watch(() => props.mode, (mode) => {
           <LoadingShapes :label="`Opening ${pendingName}`" />
         </div>
 
-        <div v-else :key="area.moduleId">
+        <!-- The module fills the panel, so Practice's editor can take the spare height.
+             On a wider screen Practice also fits the panel exactly: its parts scroll inside. -->
+        <div
+          v-else
+          :key="area.moduleId"
+          class="flex grow flex-col"
+          :class="shownMode === 'practice' ? 'md:min-h-0 md:basis-0' : ''"
+        >
           <p
             v-if="selectError && shownMode === 'learn'"
             role="alert"
@@ -240,7 +247,7 @@ watch(() => props.mode, (mode) => {
           <div
             v-if="practiceOpened && studentId"
             v-show="shownMode === 'practice'"
-            class="mx-auto w-full max-w-[720px] px-4 py-6 md:p-8"
+            class="mx-auto flex w-full max-w-[720px] grow flex-col px-4 py-6 max-md:pt-1 max-md:pb-0 md:min-h-0 md:basis-0 md:px-8 md:py-6"
           >
             <p v-if="submissionProgress" role="status" class="mb-3 text-sm text-ink-600 md:hidden">
               {{ submissionProgress }}
