@@ -1015,6 +1015,9 @@ async function learningEventPlacement(event: LearningEvent, options: TurnOptions
 // chosen again from the current state, whatever State version the event carried; none means no
 // intervention.
 export async function learningEventInterventionEligible(event: LearningEvent, store: ConversationStore, options: TurnOptions): Promise<boolean> {
+  // A student who switched Teacher check-ins off is never spoken to unasked, whichever path
+  // would have spoken (Spec 06). The rollback flag still leaves the plan-only sign in force.
+  if (!(await teacherCheckInsFor(options, event.studentId))) return false
   const { placement, quizStore } = await learningEventPlacement(event, options)
   const since = Date.parse(event.createdAt)
   const later = (await options.activity?.forStudent(event.studentId) ?? []).filter(row => Date.parse(row.time) > since)

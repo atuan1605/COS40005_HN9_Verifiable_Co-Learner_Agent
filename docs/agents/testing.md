@@ -17,6 +17,7 @@ Known noise, re-run the file before treating it as a regression:
 
 - `pnpm benchmark` must report no failures.
 - It runs every case with the VerifyShield on and off. With the shield off each fixture proposal must be allowed unchanged; with it on each recorded verdict, reason and ruled move must match the committed expectation. The report counts the verdicts that differ between the two states.
+- It also runs the labelled proactive set (`benchmark/proactive-detection.test.ts`) through the in-turn and worker seams; it fails below 80% detection or above one false intervention, and prints both figures.
 
 ## Prompt snapshots
 
