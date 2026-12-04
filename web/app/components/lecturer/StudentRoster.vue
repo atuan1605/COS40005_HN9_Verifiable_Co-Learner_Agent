@@ -57,7 +57,7 @@ const shown = computed(() => studentPage(sorted.value, page.value, studentsPerPa
 // Other filters leave other students, so the list starts again from its first page.
 watch(() => props.students.map(student => student.studentNumber).join(), () => { page.value = 1 })
 
-// Choosing a page from the picker under the list shows the new page from its top.
+// Choosing a page shows the new page from its top, if the list's top has scrolled away.
 const roster = useTemplateRef<HTMLElement>('roster')
 function choosePage(next: number) {
   page.value = next
@@ -98,8 +98,7 @@ const sortButton = 'inline-flex min-h-11 items-center gap-1 rounded-sm hover:tex
         <li class="flex items-center gap-1.5"><span class="size-2.5 rounded-xs bg-ink-300" aria-hidden="true" />Closed</li>
       </ul>
     </div>
-    <!-- The pages lead the list, so the range and the way to the next page are seen first; the
-         picker repeats under the list, so the end of a long page is not a scroll from it. -->
+    <!-- The pages lead the list, so the range and the way to the next page are seen first. -->
     <div
       v-if="students.length && shown.pageCount > 1"
       class="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-t border-default px-4 py-2 md:px-5"
@@ -201,12 +200,5 @@ const sortButton = 'inline-flex min-h-11 items-center gap-1 rounded-sm hover:tex
         </tr>
       </tbody>
     </table>
-    <div
-      v-if="students.length && shown.pageCount > 1"
-      class="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-t border-default px-4 py-3 md:px-5"
-    >
-      <p class="text-sm text-muted tabular-nums">Showing {{ shown.from }}–{{ shown.to }} of {{ students.length }}</p>
-      <PagePicker :model-value="shown.page" :page-count="shown.pageCount" label="Pages of students, below the list" @update:model-value="choosePage" />
-    </div>
   </section>
 </template>
