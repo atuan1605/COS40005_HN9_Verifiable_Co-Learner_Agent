@@ -50,15 +50,18 @@ const views = computed(() => props.courses.map((course) => {
         <StudentFilters v-if="views.length === 1 && course.students.length" v-model="filters" :courses="courses" />
       </div>
 
-      <div v-if="students.length" class="grid grid-cols-[minmax(0,1fr)] items-start gap-6 lg:grid-cols-[minmax(0,1fr)_22rem]">
-        <CoursePath v-model:stop="stop" v-model:page="page" :modules="course.modules" :students="students" :mistake-kinds="course.mistakeKinds" :from="from" />
-        <div class="flex flex-col gap-6">
-          <section class="rounded-xl border border-default bg-default p-4 shadow-xs md:p-6" data-testid="progress-pie">
+      <!-- Overview, then detail: the two summary cards share a row at one height, then "Where each
+           student is now" takes the full width, so no column runs on past another. -->
+      <template v-if="students.length">
+        <div class="grid gap-6 md:grid-cols-2">
+          <section class="flex flex-col rounded-xl border border-default bg-default p-4 shadow-xs md:p-6" data-testid="progress-pie">
             <h3 class="text-base font-semibold text-highlighted">Course progress</h3>
-            <p class="mt-4 text-xs font-medium tracking-wide text-muted uppercase">Average</p>
-            <p class="text-3xl font-semibold tracking-tight text-highlighted tabular-nums">{{ average }}%</p>
-            <div class="mt-4">
-              <ProgressGroupsPie :students="pieStudents" :highlight="filters.group" />
+            <div class="flex flex-1 flex-wrap items-center gap-x-8 gap-y-4 pt-4">
+              <div class="max-sm:basis-full">
+                <p class="text-xs font-medium tracking-wide text-muted uppercase">Average</p>
+                <p class="text-3xl font-semibold tracking-tight text-highlighted tabular-nums">{{ average }}%</p>
+              </div>
+              <ProgressGroupsPie class="min-w-0 flex-1" :students="pieStudents" :highlight="filters.group" />
             </div>
           </section>
           <section class="rounded-xl border border-default bg-default p-4 shadow-xs md:p-6" data-testid="furthest-behind">
@@ -69,10 +72,10 @@ const views = computed(() => props.courses.map((course) => {
               <li v-for="student in behind" :key="student.studentNumber">
                 <NuxtLink
                   :to="{ path: `/review/${student.studentNumber}`, query: carriedFrom(from) }"
-                  class="-mx-2 flex min-h-12 items-center gap-3 rounded-md px-2 py-2 hover:bg-ink-50 focus-visible:outline-2 focus-visible:outline-brand-600"
+                  class="-mx-2 flex h-11 items-center gap-3 rounded-md px-2 hover:bg-ink-50 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand-600"
                   :aria-label="`Review ${student.displayName}'s work, Course progress ${student.progress.percent}%`"
                 >
-                  <StudentPortrait class="size-8" />
+                  <StudentPortrait class="size-7" />
                   <span class="min-w-0 flex-1 truncate text-sm text-default">{{ student.displayName }}</span>
                   <span class="text-sm font-semibold tabular-nums text-highlighted">{{ student.progress.percent }}%</span>
                 </NuxtLink>
@@ -80,7 +83,8 @@ const views = computed(() => props.courses.map((course) => {
             </ul>
           </section>
         </div>
-      </div>
+        <CoursePath v-model:stop="stop" v-model:page="page" :modules="course.modules" :students="students" :mistake-kinds="course.mistakeKinds" :from="from" />
+      </template>
     </article>
   </section>
 </template>
