@@ -467,11 +467,11 @@ const tileBars = { allow: 'bg-emerald-500', downgrade: 'bg-amber-500', block: 'b
           >
             <button
               type="button"
-              class="flex w-full flex-col gap-2.5 px-4 py-4 text-left transition-colors active:bg-brand-50"
+              class="flex w-full flex-col gap-3 px-4 pt-4 pb-3 text-left transition-colors active:bg-brand-50"
               aria-haspopup="dialog"
               @click="openVerdict(decision, $event)"
             >
-              <span class="flex w-full items-center justify-between gap-2">
+              <span class="flex w-full items-center justify-between gap-3">
                 <span class="flex flex-wrap items-center gap-1.5">
                   <span
                     class="admin-badge"
@@ -484,66 +484,88 @@ const tileBars = { allow: 'bg-emerald-500', downgrade: 'bg-amber-500', block: 'b
                 </span>
                 <time
                   :datetime="decision.time"
-                  class="shrink-0 text-xs text-muted tabular-nums"
-                >{{ dayText(decision.time) }}</time>
+                  class="shrink-0 text-right text-xs leading-4 text-muted tabular-nums"
+                >
+                  <span class="block">{{ dayText(decision.time) }}</span>
+                  <span class="block">{{ clockText(decision.time) }}</span>
+                </time>
               </span>
-              <span class="flex flex-col">
-                <span class="text-sm font-medium text-highlighted [overflow-wrap:anywhere]">
-                  {{ decision.proposedMove }}<span
-                    v-if="decision.proposedScope"
-                    class="font-normal text-muted"
-                  > · {{ decision.proposedScope }}</span>
-                </span>
+              <span class="flex flex-col gap-0.5">
+                <span class="text-base leading-6 font-semibold text-highlighted [overflow-wrap:anywhere]">{{ decision.proposedMove }}</span>
+                <span
+                  v-if="decision.proposedScope"
+                  class="text-sm text-muted [overflow-wrap:anywhere]"
+                >{{ decision.proposedScope }}</span>
                 <span
                   v-if="downgradeText(decision)"
-                  class="text-xs text-amber-800 [overflow-wrap:anywhere]"
+                  class="text-sm text-amber-800 [overflow-wrap:anywhere]"
                 >{{ downgradeText(decision) }}</span>
               </span>
               <span
                 v-if="decision.ruleId || decision.reasonCode"
-                class="flex flex-wrap items-center gap-1.5 text-xs text-default"
+                class="flex flex-col items-start gap-1 rounded-lg bg-ink-50 px-3 py-2 text-sm"
               >
-                <span class="[overflow-wrap:anywhere]">{{ decision.ruleId }}</span>
+                <span
+                  v-if="decision.ruleId"
+                  class="text-default [overflow-wrap:anywhere]"
+                ><span class="sr-only">Rule </span>{{ decision.ruleId }}</span>
                 <span
                   v-if="decision.reasonCode"
                   class="rounded-md bg-ink-100 px-1.5 py-0.5 font-mono text-xs text-ink-700 [overflow-wrap:anywhere]"
-                >{{ decision.reasonCode }}</span>
+                ><span class="sr-only">Reason </span>{{ decision.reasonCode }}</span>
               </span>
-              <span class="flex items-end justify-between gap-3">
+              <span class="grid w-full grid-cols-[4.5rem_minmax(0,1fr)] items-center gap-x-3 gap-y-2 text-sm">
+                <span class="text-xs text-muted">Student</span>
                 <span
-                  class="mastery-strip"
+                  class="font-medium"
+                  :class="decision.studentNumber ? 'text-highlighted' : 'text-muted'"
+                >{{ studentNumberText(decision) ?? '—' }}</span>
+                <span
+                  class="text-xs text-muted"
+                  aria-hidden="true"
+                >Mastery</span>
+                <span
+                  class="flex items-center gap-3"
                   aria-hidden="true"
                 >
-                  <span
-                    v-for="item in decision.masteries"
-                    :key="item.moduleId"
-                    :data-unlocked="decision.unlockedModuleIds.includes(item.moduleId) || undefined"
-                    :data-mastered="item.mastery >= decision.masteryThreshold || undefined"
-                  ><i :style="{ height: `${Math.max(item.mastery, 0.04) * 100}%` }" /></span>
-                </span>
-                <span
-                  class="text-right text-xs text-muted"
-                  aria-hidden="true"
-                >
-                  <span class="font-medium text-highlighted tabular-nums">{{ decision.unlockedModuleIds.length }}/{{ decision.masteries.length }}</span> unlocked
-                  · avg <span class="tabular-nums">{{ averageMasteryText(decision) }}</span>
+                  <span class="mastery-strip shrink-0">
+                    <span
+                      v-for="item in decision.masteries"
+                      :key="item.moduleId"
+                      :data-unlocked="decision.unlockedModuleIds.includes(item.moduleId) || undefined"
+                      :data-mastered="item.mastery >= decision.masteryThreshold || undefined"
+                    ><i :style="{ height: `${Math.max(item.mastery, 0.04) * 100}%` }" /></span>
+                  </span>
+                  <span class="text-xs text-muted">
+                    <span class="font-medium text-highlighted tabular-nums">{{ decision.unlockedModuleIds.length }}/{{ decision.masteries.length }}</span> unlocked
+                    · avg <span class="tabular-nums">{{ averageMasteryText(decision) }}</span>
+                  </span>
                 </span>
                 <span class="sr-only">{{ masterySentence(decision) }}</span>
-              </span>
-              <span class="flex w-full items-center justify-between gap-3 border-t border-dashed border-default pt-2.5 text-xs text-muted">
-                <span class="flex min-w-0 gap-3 font-mono">
-                  <span
-                    class="shrink-0 font-sans font-medium text-highlighted"
-                  ><span class="sr-only">Student </span>{{ studentNumberText(decision) }}</span>
+                <span class="text-xs text-muted">VerifyShield</span>
+                <span :class="decision.verifyShieldOn ? 'text-highlighted' : 'text-muted'">{{ decision.verifyShieldOn ? 'On' : 'Off' }}</span>
+                <span class="text-xs text-muted">IDs</span>
+                <span class="flex min-w-0 gap-3 font-mono text-xs text-muted">
                   <span class="truncate"><span class="sr-only">Student ID </span>{{ decision.studentId.slice(0, 8) }}</span>
                   <span class="truncate"><span class="sr-only">Turn </span>{{ decision.turnId.slice(0, 8) }}</span>
-                  <span class="shrink-0">{{ clockText(decision.time) }}</span>
                 </span>
-                <span class="shrink-0">Shield {{ decision.verifyShieldOn ? 'on' : 'off' }}</span>
+              </span>
+              <span class="flex w-full items-center justify-end gap-1 text-sm font-medium text-brand-700">
+                See rule checks
+                <svg
+                  aria-hidden="true"
+                  viewBox="0 0 24 24"
+                  class="size-4"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                ><path d="m9 18 6-6-6-6" /></svg>
               </span>
             </button>
             <!-- Outside the card's button, so using them never opens the rule checks. -->
-            <div class="flex flex-wrap gap-2 px-4 pb-4">
+            <div class="flex gap-2 px-4 pb-4">
               <CopyIdButton
                 :value="decision.studentId"
                 :label="copyIdLabel(decision)"
@@ -551,7 +573,7 @@ const tileBars = { allow: 'bg-emerald-500', downgrade: 'bg-amber-500', block: 'b
               />
               <button
                 type="button"
-                class="admin-button secondary"
+                class="admin-button secondary flex-1"
                 @click="onlyStudent(decision.studentId)"
               >
                 Show only this student
