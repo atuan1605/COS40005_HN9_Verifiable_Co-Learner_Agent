@@ -80,7 +80,7 @@ describe('the Staff review section links', () => {
 
 describe('Back to the record', () => {
   it('appears after an evidence link is followed, and returns focus to the row', () => {
-    expect(page).toMatch(/<button[^>]*v-if="recordRow"[\s\S]*?Back to the record/)
+    expect(page).toMatch(/<button[^>]*v-if="recordRow && !menuOpen"[\s\S]*?Back to the record/)
     expect(page).toMatch(/function backToRecord\(\)[\s\S]*?\.focus\(/)
   })
 
