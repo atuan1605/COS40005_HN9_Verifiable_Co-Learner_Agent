@@ -468,6 +468,9 @@ input:-webkit-autofill:focus {
    module's students). The bottom edge fades, so a row cut by it reads as "more below", and the
    list ends in padding as tall as the fade, so the last row is clear once scrolled to the end. */
 .fade-scroll {
+  /* A thin scrollbar in a strip of its own, so it never sits over the rows' right-hand figures. */
+  scrollbar-width: thin;
+  scrollbar-gutter: stable;
   padding-bottom: 1.5rem;
   mask-image: linear-gradient(to bottom, currentColor calc(100% - 1.5rem), transparent);
 }

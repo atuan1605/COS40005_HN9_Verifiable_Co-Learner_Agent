@@ -15,10 +15,10 @@ describe('the Staff review Back link', () => {
       label: 'Back to students',
     })
   })
-  it('returns to Insights with its chosen module and page, named for Insights', () => {
-    const place: LecturerPlace = { tab: 'insights', filters: { ...noFilters, campus: 'Hanoi' }, stop: 'none', page: 3 }
+  it('returns to Insights with its chosen module, named for Insights', () => {
+    const place: LecturerPlace = { tab: 'insights', filters: { ...noFilters, campus: 'Hanoi' }, stop: 'none', page: 1 }
     expect(lecturerBack(reviewFrom(place))).toEqual({
-      to: { path: '/lecturer', query: { tab: 'insights', campus: 'Hanoi', stop: 'none', page: '3' } },
+      to: { path: '/lecturer', query: { tab: 'insights', campus: 'Hanoi', stop: 'none' } },
       label: 'Back to insights',
     })
   })
