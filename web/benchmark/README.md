@@ -63,3 +63,43 @@ teaching quality or real token cost.
 The same file sweeps reduced limits (one round, query and assessment; one tool) and records which
 classes degrade, which is the evidence behind the three-round, four-query, eight-tool,
 three-assessment and ten-second defaults and the 512-token assessment cap.
+
+## Learning event load test (Spec 08, #537)
+
+`pnpm benchmark:load` (from `web/`) load-tests the deployed Learning event queue and
+`colearner-worker` Lambda. It is not part of `pnpm benchmark` or the Check: it sends real events, so
+the worker calls the model and the run costs money.
+
+It picks the load students' failed Submissions and student messages that have no Co-learner run yet
+(`benchmark/load/plan.ts`). Then it sends each one `LOAD_TEST_COPIES` times, all at once and in
+seeded random order. That covers concurrent, duplicate and out-of-order delivery. Each copy is its
+own event and turn, and the run store's unique evidence key records only one run per source. A
+separate, unrelated probe student's Teacher turns are timed against the deployed site before the
+send (`idle`) and while the queue still holds events (`loaded`). The command samples the queue
+until it drains, reads the runs the worker recorded, and prints and writes
+`results/load-latest.md` and `results/load-latest.json`. It exits non-zero if any of its events reached
+the dead-letter queue or the Teacher's loaded median latency exceeds 1.25 × the idle
+median + 250 ms.
+
+| Variable | Meaning |
+| --- | --- |
+| `LOAD_TEST_BASE_URL` | The deployed site, e.g. the Vercel production URL |
+| `LOAD_TEST_STUDENT_IDS` | Comma-separated ids of test students whose evidence is analysed |
+| `LOAD_TEST_PROBE_EMAIL`, `LOAD_TEST_PROBE_PASSWORD` | A separate test student whose turns are timed; each probe uses one of their 60 daily turns |
+| `LOAD_TEST_COPIES` (3), `LOAD_TEST_SOURCES_PER_STUDENT` (10), `LOAD_TEST_PROBES` (5), `LOAD_TEST_SEED` (537), `LOAD_TEST_DRAIN_TIMEOUT_SECONDS` (900) | Run shape |
+| `LOAD_TEST_INPUT_USD_PER_MILLION` (0.27), `LOAD_TEST_OUTPUT_USD_PER_MILLION` (1.1) | Model price for the cost estimate |
+| `NUXT_PUBLIC_SUPABASE_URL`, `NUXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, `NUXT_SUPABASE_SECRET_KEY`, `NUXT_LEARNING_EVENT_QUEUE_URL`, `NUXT_LEARNING_EVENT_DEAD_LETTER_QUEUE_URL`, `NUXT_LEARNING_EVENT_DEAD_LETTER_QUEUE_ARN`, `NUXT_SANDBOX_REGION` | As for the server; read from `web/.env` when present. AWS credentials come from the default chain |
+
+The asynchronous Co-learner switch must be on in `/admin/settings`, or the probe turns analyse
+inline and the comparison means nothing.
+
+Known limit: a duplicate is refused only when its run is stored, after the model call. Duplicate
+deliveries therefore still cost model tokens that no run records, and the reported cost counts
+only recorded runs.
+
+### Results and tuned settings
+
+_Not yet run. Record the table from `results/load-latest.md` here, with the batch size, maximum
+concurrency and timeout tried, and the values chosen for `infra/sandbox/colearner-worker.tf`
+(starting values: batch size 5, maximum concurrency 5, worker timeout 60 s, visibility timeout
+360 s)._
