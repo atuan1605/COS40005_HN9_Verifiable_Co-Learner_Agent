@@ -5,6 +5,7 @@ import AdminNotice from '~/components/admin/AdminNotice.vue'
 import AdminPageTitle from '~/components/admin/AdminPageTitle.vue'
 import VerifyShieldSwitch from '~/components/admin/VerifyShieldSwitch.vue'
 import AsyncCoLearnerSwitch from '~/components/admin/AsyncCoLearnerSwitch.vue'
+import LearningEventQueuePanel from '~/components/admin/LearningEventQueuePanel.vue'
 import { messageFrom, refusedRead } from '~/admin/message'
 import type { ConnectionCheck, ConnectionReport, ModelMode } from '#shared/model-settings'
 
@@ -161,6 +162,7 @@ function checkText(label: string, check: ConnectionCheck): string {
             ? 'Submissions and chat messages are queued and analysed by the worker. A queue that cannot be reached falls back to analysis in the turn.'
             : 'The Co-learner analyses inside the Teacher turn.' }}
         </p>
+        <LearningEventQueuePanel />
       </section>
 
       <form

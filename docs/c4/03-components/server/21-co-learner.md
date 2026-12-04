@@ -206,6 +206,9 @@ Submission and a checked chat message to the `EventQueue` instead of calling the
 Run, Quiz answer and Editor snapshot evidence carries what it analyses with it, so it stays in the turn. The
 allowance is taken in the turn before sending, so a redelivered event is not charged again; the run store's
 duplicate result keeps one run and one decision per evidence.
+The worker's requests set `throwOnStorageFailure` on `AnalysisRequest`: a Submission that cannot be read, or a run
+that cannot be stored, throws before any decision is written, so SQS delivers the event again; in the turn the same
+failures return null as before. A model timeout or a blocked analysis is a stored run either way and is never retried.
 
 **Analyse a message after the reply** runs for a chat message that carries Python code or a proposed answer,
 whenever the Co-learner's allowance permits, including when the Teacher did not reply. It uses the same bounded

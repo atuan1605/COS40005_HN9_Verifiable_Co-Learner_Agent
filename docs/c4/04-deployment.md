@@ -181,3 +181,11 @@ variables from sensitive Terraform variables. The Vercel project reads the queue
 `NUXT_LEARNING_EVENT_QUEUE_URL` and the dead-letter queue from
 `NUXT_LEARNING_EVENT_DEAD_LETTER_QUEUE_URL` and `NUXT_LEARNING_EVENT_DEAD_LETTER_QUEUE_ARN`.
 Nothing is sent until an administrator turns the Asynchronous Co-learner switch on.
+
+The server user may also read both queues' attributes, run a message move task from the
+dead-letter queue (`sqs:StartMessageMoveTask`, `sqs:ReceiveMessage`, `sqs:DeleteMessage` on that
+queue only) and read CloudWatch metrics (`cloudwatch:GetMetricData`, which takes no resource), so
+the admin page shows depth, oldest age and dead events and can redrive them. The CloudWatch alarm
+`colearner-learning-events-oldest-age` fires when `ApproximateAgeOfOldestMessage` passes 15
+minutes and emails `budget_alert_email` through the SNS topic `colearner-learning-events-alarm`
+(the address confirms the subscription once).

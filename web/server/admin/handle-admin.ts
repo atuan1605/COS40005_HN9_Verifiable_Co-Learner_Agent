@@ -12,6 +12,7 @@ import type { TeacherRunLog } from '../storage/teacher-run-log'
 import type { CoLearnerRunLog } from '../storage/co-learner-run-log'
 import { verifyShieldEnabled, type VerifyShieldStore } from '../verify-shield'
 import type { AsyncCoLearnerSetting } from '../storage/async-co-learner-setting'
+import type { EventQueue, LearningEventQueueStats } from '../co-learner'
 import { campusRule, isCampus, type Campus } from '../../shared/campus'
 import { isStudentNumber, studentNumberRule } from '../../shared/student-number'
 import type { ModelMode, ModelSettingsView } from '../../shared/model-settings'
@@ -71,6 +72,9 @@ export interface AdminRequest {
   verifyShieldEnv?: string
   // The Asynchronous Co-learner switch (ADR 0025), off unless saved on.
   asyncCoLearner?: AsyncCoLearnerSetting
+  // The Learning event queue, when the server is configured with one: its depth, oldest age and
+  // dead letters, and the redrive of the dead letters.
+  learningEvents?: EventQueue
   students?: StudentDirectoryStore
   // Who opened which student's records. Only an administrator reads it (ADR 0009).
   accessLog?: StaffAccessLog
@@ -91,6 +95,11 @@ export interface AdminResponse {
   model: ModelSettingsView
   verifyShieldOn: boolean
   asyncCoLearnerOn: boolean
+  // Read only for the `learningEventQueue` and `redriveLearningEvents` events. Null when no queue
+  // is configured, it could not be read, or the call did not ask for it.
+  learningEventQueue: LearningEventQueueStats | null
+  // Why the queue could not be read, when it was asked for and could not be.
+  learningEventQueueMessage: string | null
   decisions: AdminDecision[]
   // Why the student filter found nothing, when it named a Student number nobody has; otherwise null.
   decisionFilterMessage: string | null
@@ -182,6 +191,14 @@ export async function handleAdmin(request: AdminRequest): Promise<AdminResponse>
     await request.asyncCoLearner.save(asyncSwitch.enabled)
   }
 
+  if (asksFor(request.body, 'redriveLearningEvents')) {
+    if (!request.learningEvents) throw new AdminRequestError('No Learning event queue is configured.')
+    await request.learningEvents.redrive()
+  }
+  const queueRead = asksFor(request.body, 'learningEventQueue', 'redriveLearningEvents')
+    ? await readLearningEventQueue(request.learningEvents)
+    : { stats: null, message: null }
+
   const numberChange = studentNumberBody(request.body)
   if (numberChange) {
     if (!request.students) throw new AdminRequestError('The student directory is unavailable.')
@@ -216,6 +233,8 @@ export async function handleAdmin(request: AdminRequest): Promise<AdminResponse>
       request.verifyShield ? await request.verifyShield.read() : null,
     ),
     asyncCoLearnerOn: (await request.asyncCoLearner?.read()) === true,
+    learningEventQueue: queueRead.stats,
+    learningEventQueueMessage: queueRead.message,
     decisions: decisionRead.decisions,
     decisionFilterMessage: decisionRead.message,
     chain: request.decisions ? await readChain(request.decisions, request.students) : { status: 'verified' },
@@ -350,6 +369,17 @@ function deleteStudentBody(body: unknown): { studentId: string } | null {
     throw new AdminRequestError('The student is missing.')
   }
   return { studentId: body.studentId.trim() }
+}
+
+async function readLearningEventQueue(queue: EventQueue | undefined): Promise<{ stats: LearningEventQueueStats | null, message: string | null }> {
+  if (!queue) return { stats: null, message: 'No Learning event queue is configured.' }
+  try {
+    return { stats: await queue.stats(), message: null }
+  }
+  catch (cause) {
+    console.error(`Could not read the Learning event queue: ${cause instanceof Error ? cause.message : String(cause)}`)
+    return { stats: null, message: 'The Learning event queue could not be read.' }
+  }
 }
 
 function verifyShieldBody(body: unknown): { enabled: boolean } | null {

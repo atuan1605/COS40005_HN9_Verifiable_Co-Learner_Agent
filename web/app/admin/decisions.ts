@@ -67,6 +67,8 @@ export interface AdminPayload {
   verifyShieldOn: boolean
   // The Asynchronous Co-learner switch (ADR 0025).
   asyncCoLearnerOn: boolean
+  learningEventQueue: { depth: number, oldestAgeSeconds: number | null, deadLetters: number } | null
+  learningEventQueueMessage: string | null
   decisions: DecisionView[]
   // Why the student filter found nothing, when it named a Student number nobody has; otherwise null.
   decisionFilterMessage: string | null

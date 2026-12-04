@@ -10,6 +10,8 @@ import type { MistakeAnalysisRun, MistakeAnalysisStore } from '../server/storage
 import { createMemorySubmissionStore } from '../server/storage/submission-store'
 import { streamTurn, type TurnOptions } from '../server/turn/handle-turn'
 import { processLearningEvents } from '../server/turn/process-learning-events'
+import { handleAdmin } from '../server/admin/handle-admin'
+import { createMemoryModelSettingsStore } from '../server/storage/model-settings-store'
 
 const studentId = '6f1b0c1e-1111-4111-8111-111111111111'
 const otherStudentId = '6f1b0c1e-2222-4222-8222-222222222222'
@@ -22,9 +24,12 @@ const observation = 'The greeting omits the expected opening words.'
 // One student's world: stores shared by the turn and the worker, as Supabase is in production.
 function world(queue = createMemoryEventQueue()) {
   const runs: MistakeAnalysisRun[] = []
+  // A test sets this to make the run store fail for some runs, as when Postgres is down.
+  const failing = { run: (_run: MistakeAnalysisRun) => false }
   const analysisRuns: MistakeAnalysisStore = {
     // The unique key on (student, course, source, evidence), as the table has it.
     async record(run) {
+      if (failing.run(run)) throw new Error('storage is down')
       if (runs.some(row => row.studentId === run.studentId && row.courseId === run.courseId && row.source === run.source && row.evidenceRef === run.evidenceRef)) return 'duplicate'
       runs.push(run)
     },
@@ -57,7 +62,7 @@ function world(queue = createMemoryEventQueue()) {
     queue.sent.splice(0).map(event => ({ messageId: event.id, body: event })),
     { store: conversation, options },
   )
-  return { queue, runs, analyse, decisions, afterReply, agents, submit, chat, work }
+  return { queue, runs, failing, analyse, decisions, afterReply, agents, submit, chat, work }
 }
 
 // A run with the parts that differ between two runs of the same evidence taken out.
@@ -149,5 +154,95 @@ describe('processLearningEvents', () => {
 
     expect(await turn.work()).toEqual({ failed: [unknown.id, missing.id] })
     expect(turn.runs).toEqual([expect.objectContaining({ source: 'submission', outcome: 'ok' })])
+  })
+})
+
+describe('safe Learning event delivery', () => {
+  async function queuedWork() {
+    const turn = world()
+    await turn.submit({ learningEvents: turn.queue })
+    await turn.chat({ learningEvents: turn.queue })
+    for (const work of turn.afterReply) await work()
+    const [evidence, message] = turn.queue.sent
+    if (!evidence || !message) throw new Error('Both events should be queued.')
+    return { turn, evidence, message }
+  }
+  const coLearnerDecisions = async (turn: ReturnType<typeof world>) =>
+    (await turn.decisions.list({})).filter(row => row.agent === 'co_learner')
+
+  it('writes one run and one decision per evidence for duplicate and out-of-order deliveries', async () => {
+    const { turn, evidence, message } = await queuedWork()
+    // A redelivery in the same batch, newest first, then the same events again later.
+    turn.queue.sent.splice(0, turn.queue.sent.length, message, evidence, { ...evidence })
+    expect(await turn.work()).toEqual({ failed: [] })
+    turn.queue.sent.push(evidence, message)
+    expect(await turn.work()).toEqual({ failed: [] })
+
+    expect(turn.runs.map(run => run.source).sort()).toEqual(['student_message', 'submission'])
+    expect(await coLearnerDecisions(turn)).toHaveLength(2)
+  })
+
+  it('reports a storage failure so SQS delivers that event again, without redelivering the others', async () => {
+    const { turn, message } = await queuedWork()
+    turn.failing.run = run => run.source === 'student_message'
+    expect(await turn.work()).toEqual({ failed: [message.id] })
+    expect(turn.runs.map(run => run.source)).toEqual(['submission'])
+    expect(await coLearnerDecisions(turn)).toHaveLength(1)
+
+    turn.failing.run = () => false
+    turn.queue.sent.push(message)
+    expect(await turn.work()).toEqual({ failed: [] })
+    expect(turn.runs.map(run => run.source).sort()).toEqual(['student_message', 'submission'])
+    expect(await coLearnerDecisions(turn)).toHaveLength(2)
+  })
+
+  it('records a model timeout or a blocked analysis as an outcome and does not ask for redelivery', async () => {
+    const { turn } = await queuedWork()
+    turn.analyse.mockImplementation(async () => ({ output: { mistakes: [], pattern: 'new', suggestedFocus: 'concept' }, tokens: { input: 1, output: 1 } }))
+    expect(await turn.work()).toEqual({ failed: [] })
+    expect(turn.runs.map(run => run.outcome)).toEqual(['blocked', 'blocked'])
+  })
+
+  it('keeps students apart: an event naming another student submission analyses nothing and is set aside', async () => {
+    const { turn, evidence } = await queuedWork()
+    const forged = { ...evidence, id: crypto.randomUUID(), studentId: otherStudentId }
+    turn.queue.sent.splice(0, turn.queue.sent.length, forged)
+    // The submission store refuses a reader who does not own the row, so the event fails and, after
+    // three receives, rests in the dead-letter queue for the administrator.
+    expect(await turn.work()).toEqual({ failed: [forged.id] })
+    expect(turn.analyse).not.toHaveBeenCalled()
+    expect(turn.runs).toEqual([])
+    expect(await coLearnerDecisions(turn)).toEqual([])
+  })
+})
+
+describe('the Learning event queue on the admin page', () => {
+  const request = (body: unknown, learningEvents?: ReturnType<typeof createMemoryEventQueue>) => ({
+    email: 'owner@example.com', adminEmails: 'owner@example.com',
+    env: { provider: 'real', apiKey: '', baseUrl: 'https://api.deepseek.com', modelName: 'deepseek-flash' },
+    store: createMemoryModelSettingsStore(), learningEvents, body,
+  })
+
+  it('shows depth, oldest age and dead letters, and sends dead events back', async () => {
+    const queue = createMemoryEventQueue()
+    const event = (createdAt: string): LearningEvent => ({
+      id: crypto.randomUUID(), kind: 'evidence', studentId, courseId: 'intro_python', moduleId, exerciseId: 'say_hello',
+      evidenceRef: crypto.randomUUID(), turnId: crypto.randomUUID(), stateVersion: null, schemaVersion: 1, createdAt,
+    })
+    await queue.send(event(new Date(Date.now() - 120_000).toISOString()))
+    queue.dead.push(event(new Date().toISOString()))
+
+    const read = await handleAdmin(request({ event: 'learningEventQueue' }, queue))
+    expect(read.learningEventQueue).toMatchObject({ depth: 1, deadLetters: 1 })
+    expect(read.learningEventQueue?.oldestAgeSeconds).toBeGreaterThanOrEqual(119)
+
+    const redriven = await handleAdmin(request({ event: 'redriveLearningEvents' }, queue))
+    expect(redriven.learningEventQueue).toMatchObject({ depth: 2, deadLetters: 0 })
+  })
+
+  it('says so when no queue is configured, and reads nothing otherwise', async () => {
+    expect((await handleAdmin(request({ event: 'learningEventQueue' }))).learningEventQueueMessage).toBe('No Learning event queue is configured.')
+    await expect(handleAdmin(request({ event: 'redriveLearningEvents' }))).rejects.toThrow('No Learning event queue is configured.')
+    expect((await handleAdmin(request({ event: 'read' }, createMemoryEventQueue()))).learningEventQueue).toBeNull()
   })
 })

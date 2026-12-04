@@ -52,13 +52,66 @@ resource "aws_iam_user_policy" "learning_events" {
 
   policy = jsonencode({
     Version = "2012-10-17"
-    Statement = [{
-      Sid      = "SendLearningEvents"
-      Effect   = "Allow"
-      Action   = "sqs:SendMessage"
-      Resource = aws_sqs_queue.learning_events.arn
-    }]
+    Statement = [
+      {
+        Sid      = "SendLearningEvents"
+        Effect   = "Allow"
+        Action   = "sqs:SendMessage"
+        Resource = aws_sqs_queue.learning_events.arn
+      },
+      {
+        Sid      = "ReadQueueDepth"
+        Effect   = "Allow"
+        Action   = "sqs:GetQueueAttributes"
+        Resource = [aws_sqs_queue.learning_events.arn, aws_sqs_queue.learning_events_dead.arn]
+      },
+      {
+        # The actions SQS requires on the source of a message move task.
+        Sid    = "RedriveDeadLearningEvents"
+        Effect = "Allow"
+        Action = [
+          "sqs:StartMessageMoveTask",
+          "sqs:ReceiveMessage",
+          "sqs:DeleteMessage",
+        ]
+        Resource = aws_sqs_queue.learning_events_dead.arn
+      },
+      {
+        # GetMetricData names no resource, so it cannot be narrowed to the queue.
+        Sid      = "ReadOldestAge"
+        Effect   = "Allow"
+        Action   = "cloudwatch:GetMetricData"
+        Resource = "*"
+      },
+    ]
   })
+}
+
+# A stalled worker is noticed when the oldest Learning event has waited 15 minutes.
+resource "aws_sns_topic" "learning_events_alarm" {
+  name = "colearner-learning-events-alarm"
+}
+
+resource "aws_sns_topic_subscription" "learning_events_alarm" {
+  topic_arn = aws_sns_topic.learning_events_alarm.arn
+  protocol  = "email"
+  endpoint  = var.budget_alert_email
+}
+
+resource "aws_cloudwatch_metric_alarm" "learning_events_oldest_age" {
+  alarm_name          = "colearner-learning-events-oldest-age"
+  alarm_description   = "The oldest Learning event has waited more than 15 minutes; the Co-learner worker may be stalled."
+  namespace           = "AWS/SQS"
+  metric_name         = "ApproximateAgeOfOldestMessage"
+  dimensions          = { QueueName = aws_sqs_queue.learning_events.name }
+  statistic           = "Maximum"
+  period              = 300
+  evaluation_periods  = 1
+  threshold           = 900
+  comparison_operator = "GreaterThanThreshold"
+  treat_missing_data  = "notBreaching"
+  alarm_actions       = [aws_sns_topic.learning_events_alarm.arn]
+  ok_actions          = [aws_sns_topic.learning_events_alarm.arn]
 }
 
 resource "aws_cloudwatch_log_group" "worker" {

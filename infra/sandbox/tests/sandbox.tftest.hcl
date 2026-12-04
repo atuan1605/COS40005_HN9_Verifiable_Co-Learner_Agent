@@ -80,8 +80,18 @@ run "learning_event_queue" {
   }
 
   assert {
-    condition     = strcontains(aws_iam_user_policy.learning_events.policy, "sqs:SendMessage") && !strcontains(aws_iam_user_policy.learning_events.policy, "sqs:ReceiveMessage")
+    condition     = length([for statement in jsondecode(aws_iam_user_policy.learning_events.policy).Statement : statement if statement.Action == "sqs:SendMessage" && statement.Resource == aws_sqs_queue.learning_events.arn]) == 1 && length([for statement in jsondecode(aws_iam_user_policy.learning_events.policy).Statement : statement if contains(flatten([statement.Action]), "sqs:ReceiveMessage") && statement.Resource == aws_sqs_queue.learning_events.arn]) == 0
     error_message = "The server user only sends to the Learning event queue."
+  }
+
+  assert {
+    condition     = strcontains(aws_iam_user_policy.learning_events.policy, "sqs:StartMessageMoveTask") && strcontains(aws_iam_user_policy.learning_events.policy, "colearner-learning-events-dead")
+    error_message = "The server user can redrive the dead-letter queue."
+  }
+
+  assert {
+    condition     = aws_cloudwatch_metric_alarm.learning_events_oldest_age.metric_name == "ApproximateAgeOfOldestMessage" && aws_cloudwatch_metric_alarm.learning_events_oldest_age.threshold == 900
+    error_message = "An alarm fires when the oldest Learning event has waited 15 minutes."
   }
 
   assert {

@@ -964,7 +964,7 @@ export async function analyseLearningEvent(event: LearningEvent, store: Conversa
   if (event.kind === 'evidence') {
     const context = await teacherContext(studentId, placement, standing, store, quizStore, noSeenWork(), options)
     await coLearner.analyseEvidence(scope, { source: 'submission', evidenceRef: event.evidenceRef },
-      coLearnerRequest(studentId, event.turnId, placement, standing, context, options))
+      { ...coLearnerRequest(studentId, event.turnId, placement, standing, context, options), throwOnStorageFailure: true })
     return
   }
   const message = (await store.messages(studentId, module.id)).find(item => item.id === event.evidenceRef)
@@ -975,7 +975,7 @@ export async function analyseLearningEvent(event: LearningEvent, store: Conversa
     text: message.text.slice(0, 4_096),
   }
   const context = await teacherContext(studentId, placement, standing, store, quizStore, { ...noSeenWork(), chatAnalysis: chat }, options)
-  await coLearner.analyseMessage(scope, chat, coLearnerRequest(studentId, event.turnId, placement, standing, context, options))
+  await coLearner.analyseMessage(scope, chat, { ...coLearnerRequest(studentId, event.turnId, placement, standing, context, options), throwOnStorageFailure: true })
 }
 
 function coLearnerRequest(
