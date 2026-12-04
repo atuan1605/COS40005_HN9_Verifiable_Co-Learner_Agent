@@ -87,8 +87,11 @@ const columns = [
 ] as const
 const reviewLabel = (student: LecturerStudent) =>
   `Review ${student.displayName}'s work, ${student.studentNumber}, Course progress ${student.progress.percent}%`
+// The sort icon sits in the field's left padding, so the text starts after it.
 const selectUi = {
-  base: 'min-h-11 rounded-md border border-default bg-default ps-3 pe-8 text-base/6 text-default ring-0',
+  base: 'min-h-11 rounded-md border border-default bg-default ps-10 pe-8 text-base/6 text-default ring-0',
+  leading: 'ps-3',
+  leadingIcon: 'size-4 text-ink-500',
   item: 'min-h-11 items-center text-base',
 }
 </script>
