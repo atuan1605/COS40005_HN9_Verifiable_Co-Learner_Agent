@@ -151,6 +151,14 @@ _Avoid_: misconception, repeated error, recurring error
 A fingerprint of the student's records in one course that the Learning context was built from: the same records give the same version, and any new record gives a different one. It is compared only for equality, never ordered. Each Teacher decision keeps the state version it saw.
 _Avoid_: revision, snapshot id
 
+**Learning event**:
+A request for the Co-learner to analyse one piece of evidence or one student message, queued instead of run inside the Teacher's turn. It names what to analyse and never carries the content itself. The same evidence makes only one Learning event; one that keeps failing for reasons other than the model is set aside as dead for the administrator to re-run.
+_Avoid_: job, task, message
+
+**Outbox**:
+Where Learning events wait until the Co-learner processes them, in order of arrival, a few at a time.
+_Avoid_: queue table, inbox
+
 **Co-learner run log**:
 One entry per Co-learner run: its source and target, how long the model call and the VerifyShield check took, the tokens used, whether it ended `ok`, timed out or was blocked, the checked analysis, and the raw output: what the model returned before the VerifyShield screened it, which may quote code or an answer the check removed. It keeps no prompt or student message. Staff (the owning lecturer and the administrator) read one student's runs, raw output included, on the **Staff review**, which writes the **Staff access log**; the administrator also sees the latest runs of every student, with their raw output, on the **Agents page**, with no student named and no checked analysis.
 
