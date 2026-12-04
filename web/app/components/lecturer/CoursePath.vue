@@ -22,7 +22,8 @@ const props = defineProps<{
 }>()
 const chosen = defineModel<ChosenStop>('stop', { required: true })
 const page = defineModel<number>('page', { required: true })
-// Eight 44px rows fill the student column of the 30rem panel under its heading.
+// A page of rows; the panel is as tall as one page, so a short page leaves its space and a full
+// one never scrolls.
 const studentsPerPage = 8
 
 const stops = computed(() => pathStops(coursePath(props.modules, props.students)))
@@ -61,9 +62,11 @@ watch(() => props.students, () => {
     <h3 class="text-base font-semibold text-highlighted">Where each student is now</h3>
     <p class="mt-1 text-sm text-muted">A student stands on the first module open to them. Choose a module to list its students.</p>
 
-    <!-- One height for the card from md, so each column scrolls inside it with its footer pinned. -->
-    <div class="mt-4 grid gap-6 md:h-[30rem] md:grid-cols-2">
-      <div class="flex min-h-0 flex-col gap-4">
+    <!-- From md the student column sets the height: its heading and one page of rows. The module
+         column takes no height of its own (h-0, min-h-full), fills that height and scrolls inside
+         it, with Common mistakes pinned under the list. -->
+    <div class="mt-4 grid gap-6 md:grid-cols-2">
+      <div class="flex min-h-0 flex-col gap-4 md:h-0 md:min-h-full">
         <!-- Course order top to bottom, every module; the list scrolls inside itself. Names wrap
              to two lines rather than hang on hover. -->
         <div ref="list" class="fade-scroll -mx-2 min-h-0 flex-1 overflow-y-auto px-2 max-md:max-h-80" role="group" aria-label="Modules">
@@ -122,7 +125,7 @@ watch(() => props.students, () => {
         <p v-if="!current.here.length" class="text-sm text-muted">
           {{ current.number ? 'Nobody is working on this module.' : 'Every student has a module open.' }}
         </p>
-        <ul v-else class="-mx-2 min-h-0 flex-1 divide-y divide-default overflow-hidden px-2">
+        <ul v-else class="-mx-2 divide-y divide-default px-2 md:min-h-[calc(8*2.75rem+7px)]">
           <li v-for="student in shown.students" :key="student.studentNumber">
             <NuxtLink
               :to="{ path: `/review/${student.studentNumber}`, query: carriedFrom(from) }"
