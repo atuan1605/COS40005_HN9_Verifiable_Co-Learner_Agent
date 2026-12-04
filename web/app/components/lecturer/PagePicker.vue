@@ -11,12 +11,23 @@ const lists = computed(() => [
   { key: 'phone', shown: 'sm:hidden', numbers: pageNumbers(page.value, props.pageCount, 'phone') },
   { key: 'wide', shown: 'max-sm:hidden', numbers: pageNumbers(page.value, props.pageCount) },
 ])
+// A page change holds the picker still for a moment, so a double tap on the arrow, or a tap that
+// lands as the numbers shift, doesn't skip a page. Clicks in that moment do nothing.
+const settleMs = 300
+let settling: ReturnType<typeof setTimeout> | undefined
+function go(next: number) {
+  if (settling || next < 1 || next > props.pageCount || next === page.value) return
+  page.value = next
+  settling = setTimeout(() => { settling = undefined }, settleMs)
+}
+onBeforeUnmount(() => clearTimeout(settling))
+
 const button = 'min-h-11 min-w-11 rounded-md px-2 text-sm font-medium tabular-nums disabled:opacity-40 md:min-h-9 md:min-w-9'
 </script>
 
 <template>
   <nav v-if="pageCount > 1" :aria-label="label" class="flex items-center gap-1 max-sm:w-full max-sm:justify-between">
-    <button type="button" class="inline-flex items-center justify-center text-ink-700 hover:bg-ink-100" :class="button" :disabled="page === 1" aria-label="Previous page" title="Previous page" @click="page--">
+    <button type="button" class="inline-flex items-center justify-center text-ink-700 hover:bg-ink-100" :class="button" :disabled="page === 1" aria-label="Previous page" title="Previous page" @click="go(page - 1)">
       <UIcon name="i-lucide-chevron-left" class="size-5" aria-hidden="true" />
     </button>
     <template v-for="list in lists" :key="list.key">
@@ -29,14 +40,14 @@ const button = 'min-h-11 min-w-11 rounded-md px-2 text-sm font-medium tabular-nu
             :class="[button, number === page ? 'bg-accent text-on-accent' : 'text-default hover:bg-ink-100']"
             :aria-label="`Page ${number}`"
             :aria-current="number === page ? 'page' : undefined"
-            @click="page = number"
+            @click="go(number)"
           >
             {{ number }}
           </button>
         </template>
       </div>
     </template>
-    <button type="button" class="inline-flex items-center justify-center text-ink-700 hover:bg-ink-100" :class="button" :disabled="page === pageCount" aria-label="Next page" title="Next page" @click="page++">
+    <button type="button" class="inline-flex items-center justify-center text-ink-700 hover:bg-ink-100" :class="button" :disabled="page === pageCount" aria-label="Next page" title="Next page" @click="go(page + 1)">
       <UIcon name="i-lucide-chevron-right" class="size-5" aria-hidden="true" />
     </button>
   </nav>
