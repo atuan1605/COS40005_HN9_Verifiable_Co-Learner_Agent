@@ -5,10 +5,11 @@ import { progressGroupRanges } from '~/lecturer/course-overview'
 import { isFiltering, noFilters, noModuleOpen, type StudentFilterValues } from '~/lecturer/student-filters'
 
 // The filter bar of the Students and Insights tabs, which share one set of filters. The search and
-// the Course progress chips always show; on a phone campus and current module fold behind a
+// the Course progress filter always show; on a phone campus and current module fold behind a
 // Filters button that counts the ones set, so the bar doesn't push the class figures and the
-// students below the fold. The chips are one row that scrolls sideways rather than wrapping. The
-// counts per Course progress group are the page's to show, not the filter's.
+// students below the fold. Course progress is a row of chips that scrolls sideways rather than
+// wrapping, and a select on a phone, where most of the row would sit past the edge. The counts per
+// Course progress group are the page's to show, not the filter's.
 const props = defineProps<{ courses: LecturerCourse[] }>()
 const filters = defineModel<StudentFilterValues>({ required: true })
 
@@ -42,7 +43,7 @@ function clearFilters() {
 // every browser and long module names wrap inside it. A select's option can't have an empty value,
 // so "any" stands in for the filters' '' on the select alone.
 const anyValue = 'any'
-function selectModel(key: 'campus' | 'moduleId') {
+function selectModel(key: 'campus' | 'moduleId' | 'group') {
   return computed({
     get: () => filters.value[key] || anyValue,
     set: (value: string) => set(key, value === anyValue ? '' : value),
@@ -50,6 +51,11 @@ function selectModel(key: 'campus' | 'moduleId') {
 }
 const campusModel = selectModel('campus')
 const moduleModel = selectModel('moduleId')
+const groupModel = selectModel('group')
+const groupItems = [
+  { label: 'Any progress', value: anyValue },
+  ...progressGroupRanges.map(group => ({ label: `${group.name} (${group.range})`, value: group.key })),
+]
 const campusItems = computed(() => [{ label: 'All campuses', value: anyValue }, ...campuses.map(item => ({ label: item, value: item }))])
 const moduleItems = computed(() => [
   { label: 'Any current module', value: anyValue },
@@ -100,10 +106,11 @@ const selectUi = {
       </div>
     </div>
 
-    <!-- The chips, then Clear at the row's end once any filter is set. Each chip's tap target is the
-         full 44px row; the pill drawn inside it is smaller. -->
+    <!-- The chips (a select on a phone), then Clear at the row's end once any filter is set. Each
+         chip's tap target is the full 44px row; the pill drawn inside it is smaller. -->
     <div class="flex items-center gap-2">
-      <div ref="chipRow" class="chip-scroll -ml-4 flex min-w-0 flex-1 items-center gap-1.5 overflow-x-auto pl-4" :class="filtering ? '' : '-mr-4'" role="group" aria-label="Course progress">
+      <USelect v-model="groupModel" :items="groupItems" aria-label="Course progress" color="neutral" :ui="selectUi" class="flex-1 sm:hidden" />
+      <div ref="chipRow" class="chip-scroll -ml-4 hidden min-w-0 flex-1 items-center sm:flex gap-1.5 overflow-x-auto pl-4" :class="filtering ? '' : '-mr-4'" role="group" aria-label="Course progress">
         <button
           v-for="chip in progressChips"
           :key="chip.key"

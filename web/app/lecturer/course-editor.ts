@@ -5,11 +5,11 @@ import type { MaterialBlock } from '#shared/turn'
 // these counts only point the lecturer at what is left.
 
 export const editorSteps = [
-  { key: 'details', label: 'Details' },
-  { key: 'materials', label: 'Materials' },
-  { key: 'quiz', label: 'Quiz' },
-  { key: 'exercises', label: 'Exercises' },
-  { key: 'hints', label: 'Hints' },
+  { key: 'details', label: 'Details', icon: 'i-lucide-file-text' },
+  { key: 'materials', label: 'Materials', icon: 'i-lucide-book-open' },
+  { key: 'quiz', label: 'Quiz', icon: 'i-lucide-circle-help' },
+  { key: 'exercises', label: 'Exercises', icon: 'i-lucide-code' },
+  { key: 'hints', label: 'Hints', icon: 'i-lucide-lightbulb' },
 ] as const
 
 export type EditorStep = typeof editorSteps[number]['key']

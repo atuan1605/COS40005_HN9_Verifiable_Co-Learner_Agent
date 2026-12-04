@@ -92,43 +92,12 @@ const drafts = reactive<Record<string, number>>({})
 const saving = ref<string | null>(null)
 const notice = ref('')
 const saveError = ref('')
-const importing = ref(false)
-
-async function importSpec(event: Event) {
-  const input = event.target as HTMLInputElement
-  const file = input.files?.[0]
-  input.value = ''
-  if (!file || importing.value || saving.value) return
-  importing.value = true
-  notice.value = ''
-  saveError.value = ''
-  try {
-    await $fetch('/api/lecturer/spec', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: await file.text(),
-    })
-    data.value = await $fetch<LecturerResponse>('/api/lecturer')
-    delete drafts.intro_python
-    notice.value = 'Course spec imported.'
-  }
-  catch (error) {
-    const statusCode = (error as { statusCode?: number }).statusCode
-    saveError.value = statusCode === 400
-      ? 'Choose a valid JSON course spec for the Python course.'
-      : 'Could not import the course spec.'
-  }
-  finally {
-    importing.value = false
-  }
-}
-
 function percentage(value: number) {
   return new Intl.NumberFormat('en', { style: 'percent', maximumSignificantDigits: 15 }).format(value)
 }
 
 async function saveThreshold(course: LecturerCourse) {
-  if (saving.value || importing.value) return
+  if (saving.value) return
   saving.value = course.id
   notice.value = ''
   saveError.value = ''
@@ -229,47 +198,13 @@ const timeZone = useViewerTimeZone()
                   <span class="text-sm text-muted" aria-hidden="true">%</span>
                   <button
                     type="submit"
-                    :disabled="saving !== null || importing"
+                    :disabled="saving !== null"
                     class="ml-auto min-h-11 rounded-md bg-accent px-4 text-sm font-medium text-on-accent hover:bg-accent-hover disabled:opacity-50"
                   >
                     {{ saving === course.id ? 'Saving…' : 'Save threshold' }}
                   </button>
                 </div>
               </form>
-              <div v-if="course.id === 'intro_python'" class="rounded-xl border border-default bg-default p-5 shadow-xs">
-                <h3 class="text-sm font-semibold text-highlighted">Course spec</h3>
-                <p class="mt-1 text-sm text-muted">Modules, quizzes and exercises as one JSON file.</p>
-                <!-- One row at every width: the heading names the spec, so the buttons need only
-                     the verb, and they split the row evenly. -->
-                <div class="mt-3 grid grid-cols-2 gap-2">
-                  <a
-                    href="/api/lecturer/spec?courseId=intro_python"
-                    download="intro_python.json"
-                    aria-label="Export course spec"
-                    class="inline-flex min-h-11 min-w-0 items-center justify-center gap-2 rounded-md border border-default px-3 text-sm font-medium text-highlighted hover:bg-ink-50 md:min-h-9"
-                  >
-                    <UIcon name="i-lucide-download" class="size-4 shrink-0" aria-hidden="true" />
-                    Export
-                  </a>
-                  <!-- The browser's own file button is drawn in the browser's language, so the
-                       input is hidden and this label is the visible English button. -->
-                  <label
-                    class="inline-flex min-h-11 min-w-0 cursor-pointer items-center justify-center gap-2 rounded-md border border-default px-3 text-sm font-medium text-highlighted hover:bg-ink-50 focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-brand-600 md:min-h-9"
-                    :class="importing || saving !== null ? 'pointer-events-none opacity-60' : ''"
-                  >
-                    <UIcon name="i-lucide-upload" class="size-4 shrink-0" aria-hidden="true" />
-                    {{ importing ? 'Importing…' : 'Import' }}
-                    <input
-                      type="file"
-                      accept=".json,application/json"
-                      aria-label="Import course spec"
-                      :disabled="importing || saving !== null"
-                      class="sr-only"
-                      @change="importSpec"
-                    >
-                  </label>
-                </div>
-              </div>
               <section class="rounded-xl border border-default bg-default shadow-xs p-5 md:col-span-2 xl:col-span-1">
                 <h3 class="text-sm font-semibold text-highlighted">Course history</h3>
                 <p class="text-xs text-muted">Times in {{ zoneText(timeZone) }}</p>
