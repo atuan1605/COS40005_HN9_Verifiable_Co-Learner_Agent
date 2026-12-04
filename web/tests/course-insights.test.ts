@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { busiestStop, coursePath, furthestBehind, listedStops, moduleMistakes, pageNumbers, pathStops, studentPage } from '../app/lecturer/course-insights'
+import { busiestStop, coursePath, furthestBehind, moduleMistakes, pageNumbers, pathStops, studentPage } from '../app/lecturer/course-insights'
 import type { LecturerStudent } from '../shared/lecturer'
 import type { ModuleState } from '../shared/turn'
 
@@ -90,25 +90,6 @@ describe('pageNumbers', () => {
     expect(pageNumbers(4, 9, 'phone')).toEqual([1, null, 4, null, 9])
     expect(pageNumbers(2, 9, 'phone')).toEqual([1, 2, null, 9])
     expect(pageNumbers(9, 9, 'phone')).toEqual([1, null, 9])
-  })
-})
-
-describe('listedStops', () => {
-  const stops = pathStops(coursePath(modules, [an, binh]))
-  const ids = (list: { id: string }[]) => list.map(stop => stop.id)
-
-  it('lists only the stops with students on them, and counts the ones it leaves out', () => {
-    expect(ids(listedStops(stops, false, 'm1').listed)).toEqual(['m1', 'm2'])
-    expect(listedStops(stops, false, 'm1').hidden).toBe(2)
-  })
-
-  it('lists every stop in course order when asked', () => {
-    expect(ids(listedStops(stops, true, 'm1').listed)).toEqual(['m1', 'm2', 'm3', 'none'])
-    expect(listedStops(stops, true, 'm1').hidden).toBe(0)
-  })
-
-  it('keeps the chosen stop even when nobody is on it', () => {
-    expect(ids(listedStops(stops, false, 'm3').listed)).toEqual(['m1', 'm2', 'm3'])
   })
 })
 

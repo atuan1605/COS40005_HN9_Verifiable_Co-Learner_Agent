@@ -464,10 +464,10 @@ input:-webkit-autofill:focus {
 }
 .chip-scroll::-webkit-scrollbar { display: none; }
 
-/* "Where each student is now": its module list scrolls inside itself once long. The bottom edge
-   fades, so a row cut by it reads as "more below", and the list ends in padding as tall as the
-   fade, so the last row is clear once scrolled to the end. */
-.stop-list {
+/* Lists that scroll inside a fixed panel ("Where each student is now": its modules and the chosen
+   module's students). The bottom edge fades, so a row cut by it reads as "more below", and the
+   list ends in padding as tall as the fade, so the last row is clear once scrolled to the end. */
+.fade-scroll {
   padding-bottom: 1.5rem;
   mask-image: linear-gradient(to bottom, currentColor calc(100% - 1.5rem), transparent);
 }
