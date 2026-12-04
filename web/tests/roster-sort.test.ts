@@ -46,7 +46,7 @@ describe('sorting the student list', () => {
 describe('the sort control', () => {
   it('offers every column in both directions, each named for what comes first', () => {
     expect(rosterSortOptions).toHaveLength(8)
-    expect(rosterSortOptions.find(option => option.value === 'progress-asc')?.label).toBe('Least progress first')
+    expect(rosterSortOptions.find(option => option.value === 'progress-asc')?.label).toBe('Least progress')
   })
 
   it('reads an option back as a sort, and a sort as its option', () => {

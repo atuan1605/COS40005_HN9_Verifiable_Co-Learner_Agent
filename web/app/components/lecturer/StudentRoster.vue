@@ -89,7 +89,7 @@ const reviewLabel = (student: LecturerStudent) =>
   `Review ${student.displayName}'s work, ${student.studentNumber}, Course progress ${student.progress.percent}%`
 // The sort icon sits in the field's left padding, so the text starts after it.
 const selectUi = {
-  base: 'min-h-11 rounded-md border border-default bg-default ps-10 pe-8 text-base/6 text-default ring-0',
+  base: 'min-h-11 rounded-md border border-default bg-default ps-9 pe-8 text-base/6 text-default ring-0',
   leading: 'ps-3',
   leadingIcon: 'size-4 text-ink-500',
   item: 'min-h-11 items-center text-base',
@@ -103,6 +103,9 @@ const selectUi = {
     data-testid="course-students"
     :aria-labelledby="`roster-${course.id}`"
   >
+    <!-- Phone: the heading, then the Sort select across the card, like the search above it; the
+         ring colours' key sits under the list. From md the key is on the heading's row and the
+         table's headers sort. -->
     <div class="flex flex-wrap items-center justify-between gap-x-6 gap-y-3 px-4 py-3 md:px-5">
       <h3 :id="`roster-${course.id}`" class="text-base font-semibold text-highlighted">
         Students
@@ -110,13 +113,12 @@ const selectUi = {
           {{ students.length === course.students.length ? course.students.length : `${students.length} of ${course.students.length}` }}
         </span>
       </h3>
-      <ul class="flex gap-3 text-xs text-muted max-md:order-last max-md:basis-full" aria-label="Module ring colours">
+      <ul class="flex gap-3 text-xs text-muted max-md:hidden" aria-label="Module ring colours">
         <li class="flex items-center gap-1.5"><span class="size-2.5 rounded-xs bg-emerald-700" aria-hidden="true" />Mastered</li>
         <li class="flex items-center gap-1.5"><span class="size-2.5 rounded-xs bg-brand-500" aria-hidden="true" />Open</li>
         <li class="flex items-center gap-1.5"><span class="size-2.5 rounded-xs bg-ink-300" aria-hidden="true" />Closed</li>
       </ul>
-      <!-- A phone has no column headers to sort from, so one named list of orders stands in, on
-           its own row between the heading and the colour key. -->
+      <!-- A phone has no column headers to sort from, so one named list of orders stands in. -->
       <USelect
         v-if="students.length > 1"
         v-model="sortModel"
@@ -177,6 +179,13 @@ const selectUi = {
             <UIcon name="i-lucide-chevron-right" class="-ml-1 size-5 shrink-0 text-ink-400" aria-hidden="true" />
           </NuxtLink>
         </li>
+      </ul>
+
+      <!-- The ring colours' key, under the cards on a phone. -->
+      <ul class="flex gap-3 border-t border-default px-4 py-3 text-xs text-muted md:hidden" aria-label="Module ring colours">
+        <li class="flex items-center gap-1.5"><span class="size-2.5 rounded-xs bg-emerald-700" aria-hidden="true" />Mastered</li>
+        <li class="flex items-center gap-1.5"><span class="size-2.5 rounded-xs bg-brand-500" aria-hidden="true" />Open</li>
+        <li class="flex items-center gap-1.5"><span class="size-2.5 rounded-xs bg-ink-300" aria-hidden="true" />Closed</li>
       </ul>
 
       <!-- From md: a table, sorted from its column headers. -->

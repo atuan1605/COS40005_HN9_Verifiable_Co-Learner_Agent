@@ -8,16 +8,17 @@ export interface RosterSort { key: RosterSortKey, asc: boolean }
 
 export const defaultRosterSort: RosterSort = { key: 'displayName', asc: true }
 
-// Each order named for what comes first, so the choice says what the list will look like.
+// Each order named for what comes first, so the choice says what the list will look like. The
+// names are short, so the select fits beside the list's heading on a phone.
 export const rosterSortOptions = [
-  { value: 'displayName-asc', label: 'Name, A to Z' },
-  { value: 'displayName-desc', label: 'Name, Z to A' },
-  { value: 'studentNumber-asc', label: 'Student number, lowest first' },
-  { value: 'studentNumber-desc', label: 'Student number, highest first' },
-  { value: 'progress-asc', label: 'Least progress first' },
-  { value: 'progress-desc', label: 'Most progress first' },
-  { value: 'enrolledAt-desc', label: 'Newest enrolled first' },
-  { value: 'enrolledAt-asc', label: 'Oldest enrolled first' },
+  { value: 'displayName-asc', label: 'Name, A–Z' },
+  { value: 'displayName-desc', label: 'Name, Z–A' },
+  { value: 'studentNumber-asc', label: 'Number, low–high' },
+  { value: 'studentNumber-desc', label: 'Number, high–low' },
+  { value: 'progress-asc', label: 'Least progress' },
+  { value: 'progress-desc', label: 'Most progress' },
+  { value: 'enrolledAt-desc', label: 'Newest enrolled' },
+  { value: 'enrolledAt-asc', label: 'Oldest enrolled' },
 ] as const
 
 export type RosterSortValue = typeof rosterSortOptions[number]['value']
