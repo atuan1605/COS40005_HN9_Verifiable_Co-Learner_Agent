@@ -10,6 +10,8 @@ import type { MistakeAnalysisRun, MistakeAnalysisStore } from '../server/storage
 import { createMemorySubmissionStore } from '../server/storage/submission-store'
 import { streamTurn, type TurnOptions } from '../server/turn/handle-turn'
 import { processLearningEvents } from '../server/turn/process-learning-events'
+import { learningEventInterventionEligible } from '../server/turn/handle-turn'
+import { createMemoryActivityLog } from '../server/activity-recorder'
 import { handleAdmin } from '../server/admin/handle-admin'
 import { createMemoryModelSettingsStore } from '../server/storage/model-settings-store'
 
@@ -52,8 +54,11 @@ function world(queue = createMemoryEventQueue()) {
     courses: createMemoryCourseStore([courseFromSpec(pythonCourseSpec)]),
     analysisRuns,
     decisions,
+    activity: createMemoryActivityLog(),
     coLearner: createCoLearner({ analyse, analysisRuns, submissions }),
     deferAfterReply: (work) => { afterReply.push(work) },
+    // Only the tests about the bounded wait wait; they set it back to 3 s.
+    pendingEvidenceWaitMs: 0,
   }
   const agents = createFakeAgents({ proposal: { type: 'explain_mistake', scope: moduleId }, text: 'Check the beginning of the greeting.' })
   const turn = (body: unknown, extra: Partial<TurnOptions> = {}, student = studentId) =>
@@ -66,7 +71,7 @@ function world(queue = createMemoryEventQueue()) {
     queue.sent.splice(0).map(event => ({ messageId: event.id, body: event })),
     { store: conversation, options },
   )
-  return { queue, runs, failing, analyse, decisions, afterReply, agents, submit, chat, work, submissions, analysisRuns }
+  return { queue, runs, failing, analyse, decisions, afterReply, agents, submit, chat, work, submissions, analysisRuns, conversation, options }
 }
 
 // A run with the parts that differ between two runs of the same evidence taken out.
@@ -265,7 +270,7 @@ describe('the Teacher waits at most 3 s for pending verified evidence', () => {
       setTimeout(() => void turn.work(), 50)
     }
     const started = Date.now()
-    await turn.submit({ learningEvents: turn.queue })
+    await turn.submit({ learningEvents: turn.queue, pendingEvidenceWaitMs: 3_000 })
 
     expect(Date.now() - started).toBeLessThan(2_500)
     expect(proposed(turn)).toMatchObject({ learning: { mistakeAnalysis: { mistakes: [{ observation }] } } })
@@ -274,7 +279,7 @@ describe('the Teacher waits at most 3 s for pending verified evidence', () => {
   it('answers from the current Learning context when the worker takes longer than 3 s', async () => {
     const turn = world()
     const started = Date.now()
-    await turn.submit({ learningEvents: turn.queue })
+    await turn.submit({ learningEvents: turn.queue, pendingEvidenceWaitMs: 3_000 })
 
     expect(Date.now() - started).toBeGreaterThanOrEqual(2_900)
     expect(turn.analyse).not.toHaveBeenCalled()
@@ -287,7 +292,7 @@ describe('the Teacher waits at most 3 s for pending verified evidence', () => {
     const pending = await failedSubmission(turn)
     setTimeout(() => void turn.analysisRuns.record({ ...({} as MistakeAnalysisRun), studentId, courseId: 'intro_python', source: 'submission', evidenceRef: pending.id }, AbortSignal.timeout(1_000)), 300)
     const started = Date.now()
-    await turn.chat({ learningEvents: turn.queue })
+    await turn.chat({ learningEvents: turn.queue, pendingEvidenceWaitMs: 3_000 })
 
     const took = Date.now() - started
     expect(took).toBeGreaterThanOrEqual(250)
@@ -299,10 +304,59 @@ describe('the Teacher waits at most 3 s for pending verified evidence', () => {
     await failedSubmission(turn, otherStudentId)
     await failedSubmission(turn, studentId, 'variables')
     const started = Date.now()
-    await turn.chat({ learningEvents: turn.queue })
+    await turn.chat({ learningEvents: turn.queue, pendingEvidenceWaitMs: 3_000 })
     await failedSubmission(turn)
     await turn.chat()
 
     expect(Date.now() - started).toBeLessThan(1_500)
+  })
+})
+
+describe('re-checking intervention eligibility before delivering from a Learning event', () => {
+  // Three failed Submissions make a failure run, the Support sign a check-in would offer.
+  async function eligibleSituation() {
+    const turn = world()
+    for (let i = 0; i < 3; i += 1) await turn.submit()
+    // The worker runs at once, so the turn's bounded wait ends straight away.
+    const send = turn.queue.send.bind(turn.queue)
+    let event!: LearningEvent
+    turn.queue.send = async (sent) => {
+      event = sent
+      await send(sent)
+      await turn.work()
+    }
+    await turn.submit({ learningEvents: turn.queue, pendingEvidenceWaitMs: 3_000 })
+    const eligible = () => learningEventInterventionEligible(event, turn.conversation, turn.options)
+    const checkIn = () => turn.options.activity!.record({
+      studentId, courseId: 'intro_python', type: 'idle_check_in', payload: { moduleId, exerciseId: 'say_hello', outcome: 'delivered' },
+    })
+    return { turn, event, eligible, checkIn }
+  }
+
+  it('delivers a still-eligible intervention as today', async () => {
+    const { eligible } = await eligibleSituation()
+    expect(await eligible()).toBe(true)
+  })
+
+  it('drops it once the student has asked something since the event', async () => {
+    const { turn, eligible } = await eligibleSituation()
+    await new Promise(resolve => setTimeout(resolve, 5))
+    await turn.chat()
+    expect(await eligible()).toBe(false)
+  })
+
+  it('never delivers twice for the same situation, nor from an older event that arrives late', async () => {
+    const { turn, event, eligible, checkIn } = await eligibleSituation()
+    await new Promise(resolve => setTimeout(resolve, 5))
+    await checkIn()
+    expect(await eligible()).toBe(false)
+    const older = { ...event, id: crypto.randomUUID(), createdAt: new Date(Date.parse(event.createdAt) - 60_000).toISOString() }
+    expect(await learningEventInterventionEligible(older, turn.conversation, turn.options)).toBe(false)
+  })
+
+  it('drops it when the situation no longer gives a Support sign', async () => {
+    const turn = world()
+    await turn.submit({ learningEvents: turn.queue, pendingEvidenceWaitMs: 3_000 })
+    expect(await learningEventInterventionEligible(turn.queue.sent[0]!, turn.conversation, turn.options)).toBe(false)
   })
 })
