@@ -2,7 +2,8 @@
 import { pageNumbers } from '~/lecturer/course-insights'
 
 // Previous (‹), the page numbers and Next (›), the arrows named for screen readers. On a phone the numbers give way to "Page 2 of 5", so the
-// picker stays one row. Nothing shows for a single page.
+// picker stays one row, spanning the width with the arrows at its ends. Nothing shows for a
+// single page.
 const props = defineProps<{ pageCount: number, label: string }>()
 const page = defineModel<number>({ required: true })
 
@@ -11,7 +12,7 @@ const button = 'min-h-11 min-w-11 rounded-md px-2 text-sm font-medium disabled:o
 </script>
 
 <template>
-  <nav v-if="pageCount > 1" :aria-label="label" class="flex items-center gap-1">
+  <nav v-if="pageCount > 1" :aria-label="label" class="flex items-center gap-1 max-sm:w-full max-sm:justify-between">
     <button type="button" class="inline-flex items-center justify-center text-ink-700 hover:bg-ink-100" :class="button" :disabled="page === 1" aria-label="Previous page" title="Previous page" @click="page--">
       <UIcon name="i-lucide-chevron-left" class="size-5" aria-hidden="true" />
     </button>
