@@ -42,6 +42,14 @@ export function pathStops(path: ReturnType<typeof coursePath>): PathStop[] {
   ]
 }
 
+// The stops "Where each student is now" lists, in course order: only those with students on them
+// unless every one is asked for, so a course of a hundred modules shows the few anyone is on. The
+// chosen stop always stays, empty or not. hidden counts the stops left out.
+export function listedStops(stops: readonly PathStop[], every: boolean, chosen: string) {
+  const listed = every ? [...stops] : stops.filter(stop => stop.here.length > 0 || stop.id === chosen)
+  return { listed, hidden: stops.length - listed.length }
+}
+
 export interface PathStop {
   id: string
   name: string
