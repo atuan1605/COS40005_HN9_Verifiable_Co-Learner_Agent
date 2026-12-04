@@ -65,6 +65,8 @@ export interface AdminStudentView {
 export interface AdminPayload {
   model: ModelSettingsView
   verifyShieldOn: boolean
+  // The Asynchronous Co-learner switch (ADR 0025).
+  asyncCoLearnerOn: boolean
   decisions: DecisionView[]
   // Why the student filter found nothing, when it named a Student number nobody has; otherwise null.
   decisionFilterMessage: string | null

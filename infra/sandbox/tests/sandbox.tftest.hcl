@@ -44,3 +44,53 @@ run "sydney_sandbox" {
     error_message = "The function role writes its own log group and has no object storage."
   }
 }
+
+run "learning_event_queue" {
+  command = plan
+
+  # The queues' ARNs are known at plan time here, so the policies that name them can be checked.
+  override_resource {
+    target          = aws_sqs_queue.learning_events_dead
+    override_during = plan
+    values = {
+      arn = "arn:aws:sqs:ap-southeast-2:123456789012:colearner-learning-events-dead"
+    }
+  }
+
+  override_resource {
+    target          = aws_sqs_queue.learning_events
+    override_during = plan
+    values = {
+      arn = "arn:aws:sqs:ap-southeast-2:123456789012:colearner-learning-events"
+    }
+  }
+
+  variables {
+    worker_zip = "tests/worker.zip"
+  }
+
+  assert {
+    condition     = jsondecode(aws_sqs_queue.learning_events.redrive_policy).maxReceiveCount == 3
+    error_message = "A Learning event moves to the dead-letter queue after three receives."
+  }
+
+  assert {
+    condition     = aws_sqs_queue.learning_events.visibility_timeout_seconds > aws_lambda_function.worker[0].timeout
+    error_message = "The visibility timeout is longer than the worker's timeout."
+  }
+
+  assert {
+    condition     = strcontains(aws_iam_user_policy.learning_events.policy, "sqs:SendMessage") && !strcontains(aws_iam_user_policy.learning_events.policy, "sqs:ReceiveMessage")
+    error_message = "The server user only sends to the Learning event queue."
+  }
+
+  assert {
+    condition     = contains(aws_lambda_event_source_mapping.worker[0].function_response_types, "ReportBatchItemFailures") && aws_lambda_event_source_mapping.worker[0].batch_size == 5 && aws_lambda_event_source_mapping.worker[0].scaling_config[0].maximum_concurrency == 5
+    error_message = "The worker takes small batches, reports failed items and runs at most five at once."
+  }
+
+  assert {
+    condition     = length(aws_lambda_function.worker[0].vpc_config) == 0
+    error_message = "The worker runs outside the VPC so it reaches Supabase and the model provider."
+  }
+}

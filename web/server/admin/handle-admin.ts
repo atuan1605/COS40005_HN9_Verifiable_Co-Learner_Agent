@@ -11,6 +11,7 @@ import type { TeacherRunOverview, TeacherRunTotals } from '../../shared/teacher-
 import type { TeacherRunLog } from '../storage/teacher-run-log'
 import type { CoLearnerRunLog } from '../storage/co-learner-run-log'
 import { verifyShieldEnabled, type VerifyShieldStore } from '../verify-shield'
+import type { AsyncCoLearnerSetting } from '../storage/async-co-learner-setting'
 import { campusRule, isCampus, type Campus } from '../../shared/campus'
 import { isStudentNumber, studentNumberRule } from '../../shared/student-number'
 import type { ModelMode, ModelSettingsView } from '../../shared/model-settings'
@@ -68,6 +69,8 @@ export interface AdminRequest {
   decisions?: DecisionLogStore
   verifyShield?: VerifyShieldStore
   verifyShieldEnv?: string
+  // The Asynchronous Co-learner switch (ADR 0025), off unless saved on.
+  asyncCoLearner?: AsyncCoLearnerSetting
   students?: StudentDirectoryStore
   // Who opened which student's records. Only an administrator reads it (ADR 0009).
   accessLog?: StaffAccessLog
@@ -87,6 +90,7 @@ export interface AdminRequest {
 export interface AdminResponse {
   model: ModelSettingsView
   verifyShieldOn: boolean
+  asyncCoLearnerOn: boolean
   decisions: AdminDecision[]
   // Why the student filter found nothing, when it named a Student number nobody has; otherwise null.
   decisionFilterMessage: string | null
@@ -172,6 +176,12 @@ export async function handleAdmin(request: AdminRequest): Promise<AdminResponse>
     await request.verifyShield.save(verifyShieldSwitch.enabled)
   }
 
+  const asyncSwitch = switchBody(request.body, 'asyncCoLearner', 'The Asynchronous Co-learner switch is missing.')
+  if (asyncSwitch) {
+    if (!request.asyncCoLearner) throw new AdminRequestError('The Asynchronous Co-learner setting is unavailable.')
+    await request.asyncCoLearner.save(asyncSwitch.enabled)
+  }
+
   const numberChange = studentNumberBody(request.body)
   if (numberChange) {
     if (!request.students) throw new AdminRequestError('The student directory is unavailable.')
@@ -205,6 +215,7 @@ export async function handleAdmin(request: AdminRequest): Promise<AdminResponse>
       request.verifyShieldEnv ?? 'on',
       request.verifyShield ? await request.verifyShield.read() : null,
     ),
+    asyncCoLearnerOn: (await request.asyncCoLearner?.read()) === true,
     decisions: decisionRead.decisions,
     decisionFilterMessage: decisionRead.message,
     chain: request.decisions ? await readChain(request.decisions, request.students) : { status: 'verified' },
@@ -342,11 +353,13 @@ function deleteStudentBody(body: unknown): { studentId: string } | null {
 }
 
 function verifyShieldBody(body: unknown): { enabled: boolean } | null {
+  return switchBody(body, 'verifyShield', 'The VerifyShield switch is missing.')
+}
+
+function switchBody(body: unknown, event: string, missing: string): { enabled: boolean } | null {
   if (typeof body !== 'object' || body === null) return null
-  if (!('event' in body) || body.event !== 'verifyShield') return null
-  if (!('enabled' in body) || typeof body.enabled !== 'boolean') {
-    throw new AdminRequestError('The VerifyShield switch is missing.')
-  }
+  if (!('event' in body) || body.event !== event) return null
+  if (!('enabled' in body) || typeof body.enabled !== 'boolean') throw new AdminRequestError(missing)
   return { enabled: body.enabled }
 }
 

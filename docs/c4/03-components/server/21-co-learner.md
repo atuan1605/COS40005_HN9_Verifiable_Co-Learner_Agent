@@ -47,7 +47,10 @@ flowchart LR
     scope["<b>scope.ts</b><br/>CoLearnerScope"]:::comp
     mastery["<b>read-mastery.ts</b><br/>Read-only mastery snapshot"]:::comp
     sign["<b>support-sign.ts</b><br/>Support sign and check-in report:<br/>fixed rules, no model call"]:::comp
+    event["<b>learning-event.ts</b><br/>LearningEvent envelope,<br/>EventQueue port, memory queue"]:::comp
+    sqs["<b>sqs-event-queue.ts</b><br/>EventQueue on SQS"]:::comp
   end
+  sqsSdk["<b>@aws-sdk/client-sqs</b>"]:::near
 
   handleTurn -->|"learningContext, planningBrief,<br/>planningBriefMove, readMastery,<br/>supportSign, recordedSign"| index
   staffReview -->|"checkInReport"| index
@@ -59,6 +62,10 @@ flowchart LR
   index --> learning
   index --> mastery
   index --> sign
+  index --> event
+  index --> sqs
+  sqs -->|"SendMessage, GetQueueAttributes,<br/>StartMessageMoveTask"| sqsSdk
+  sqs -.->|"type: EventQueue"| event
   learner --> mastery
   mastery -->|"roadmapForStanding"| course
   index -.-> scope
@@ -115,6 +122,9 @@ flowchart LR
 | `supportSign(input)` | function | The Support sign for an idle check-in: a failure run, else an unused verified Recurring mistake, else a plan in force. Pure. |
 | `recordedSign(sign)` | function | The stored form of a sign for the `idle_check_in` activity payload. Pure. |
 | `SupportSign`, `SupportSignInput`, `RecurringSignal` | types | The sign kinds and what the choice is made from: the student's runs, the plan in force and the verified Recurring mistakes in the current module. |
+| `LearningEvent`, `learningEventSchemaVersion`, `parseLearningEvent(body)` | type, constant, function | The Learning event envelope (ADR 0025): `id`, `kind` (`evidence` or `message`), student, course, module and exercise ids, `evidenceRef`, `turnId`, `stateVersion`, `schemaVersion` 1, `createdAt`. References only, never message, code or editor content. `parseLearningEvent` returns null for a body it cannot read, an unknown schema version included. |
+| `EventQueue`, `LearningEventQueueStats` | types | The port: `send(event)`, `stats()` (depth, oldest age, dead letters) and `redrive()`. |
+| `createMemoryEventQueue()`, `createSqsEventQueue(config)` | functions | The in-memory adapter for tests, and the SQS adapter for the deployed server. |
 | `checkInReport(events)` | function | Delivered, silent and stale check-ins and their usefulness rate, from the student's activity rows. Pure; nothing is stored. |
 
 ## Operations
@@ -189,6 +199,13 @@ run is `ok` when the verdict accepts an analysis, `blocked` when there is no ver
 `timeout` when the model missed the deadline; only the first two carry a verdict, and a timeout or failed model
 call writes no decision. The accepted analysis, or null, is returned. A run started after the notice is the same
 row the Agents page reads.
+
+**Learning events.** While the administrator's Asynchronous Co-learner switch is on, the turn sends a failed
+Submission and a checked chat message to the `EventQueue` instead of calling the two operations above, and the
+`colearner-worker` Lambda runs the same operation later through `processLearningEvents` (in the turn component).
+Run, Quiz answer and Editor snapshot evidence carries what it analyses with it, so it stays in the turn. The
+allowance is taken in the turn before sending, so a redelivered event is not charged again; the run store's
+duplicate result keeps one run and one decision per evidence.
 
 **Analyse a message after the reply** runs for a chat message that carries Python code or a proposed answer,
 whenever the Co-learner's allowance permits, including when the Teacher did not reply. It uses the same bounded

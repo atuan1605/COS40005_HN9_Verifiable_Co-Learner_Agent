@@ -136,11 +136,16 @@ flowchart LR
     direction TB
     registry["<b>Registry</b><br/>colearner-sandbox image"]:::ext
     sandbox["<b>Sandbox</b><br/>Lambda colearner-sandbox<br/>private subnets, no outbound route"]:::ext
+    queue["<b>Learning event queue</b><br/>SQS colearner-learning-events<br/>dead-letter queue after 3 receives"]:::ext
+    worker["<b>Co-learner worker</b><br/>Lambda colearner-worker<br/>outside the VPC"]:::comp
   end
 
   server -->|"Reads and appends records"| db
   server -->|"InvokeFunction: code and tests in,<br/>the report out"| sandbox
   registry -->|"Image"| sandbox
+  server -->|"SendMessage: a Learning event,<br/>references only"| queue
+  queue -->|"Event source mapping: batch 5,<br/>at most 5 at once, partial failures"| worker
+  worker -->|"Reads records, writes<br/>runs and decisions"| db
 
   style host fill:none,stroke:#8b949e,stroke-dasharray:5 4
   style data fill:none,stroke:#8b949e,stroke-dasharray:5 4
@@ -160,3 +165,19 @@ flowchart LR
   Moving off Supabase would change `web/server/storage/*`, `web/shared/student-id.ts`, the sign-in page
   and the RLS-based migrations, so it is a larger change than moving the server.
 - Whether Pyodide stays on the public CDN or is self-hosted (matters for restricted networks).
+
+## Deployed: the Learning event queue and the Co-learner worker
+
+ADR 0025. `infra/sandbox/colearner-worker.tf` adds an SQS standard queue
+`colearner-learning-events` (visibility timeout six times the worker's 60 seconds) with a
+redrive policy to `colearner-learning-events-dead` after three receives, and the
+`colearner-worker` Lambda (Node.js 22, outside the VPC) with an event source mapping of batch
+size 5, maximum concurrency 5 and `ReportBatchItemFailures`. The worker's role may receive,
+delete and change visibility on the queue and write its own log group. The server's IAM user
+`colearner-server` gains `sqs:SendMessage` on this queue only. The worker bundle comes from
+`pnpm build:worker` in `web/` (`.output/colearner-worker.zip`) and is created on the apply that
+sets `worker_zip`; the Supabase secret key and the model provider key are Lambda environment
+variables from sensitive Terraform variables. The Vercel project reads the queue from
+`NUXT_LEARNING_EVENT_QUEUE_URL` and the dead-letter queue from
+`NUXT_LEARNING_EVENT_DEAD_LETTER_QUEUE_URL` and `NUXT_LEARNING_EVENT_DEAD_LETTER_QUEUE_ARN`.
+Nothing is sent until an administrator turns the Asynchronous Co-learner switch on.
