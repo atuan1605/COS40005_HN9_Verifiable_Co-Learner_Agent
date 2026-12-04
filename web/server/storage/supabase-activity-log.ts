@@ -14,7 +14,8 @@ export function createSupabaseActivityLog(options: { url: string, secretKey: str
         payload: activityPayload(event.payload),
       })
       const result = await (signal ? insert.abortSignal(signal) : insert)
-      if (result.error?.code === '23505' && result.error.message.includes('activity_log_learning_event_unique')) return 'replayed'
+      if (result.error?.code === '23505' && (result.error.message.includes('activity_log_learning_event_unique')
+        || result.error.message.includes('activity_log_editor_snapshot_unique'))) return 'replayed'
       if (result.error) throw new Error(result.error.message)
       return 'stored'
     },

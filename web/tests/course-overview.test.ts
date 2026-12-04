@@ -27,6 +27,15 @@ describe('the lecturer course overview', () => {
       .toEqual([['not-started', 1], ['starting', 2], ['part-way', 2], ['nearly-there', 2]])
   })
 
+  it('names each group apart from its range, and joins the two into the full label', () => {
+    expect(progressGroups([]).map(({ name, range, label }) => [name, range, label])).toEqual([
+      ['Not started', '0%', 'Not started (0%)'],
+      ['Starting', '1–29%', 'Starting (1–29%)'],
+      ['Part way', '30–69%', 'Part way (30–69%)'],
+      ['Nearly there', '70–100%', 'Nearly there (70–100%)'],
+    ])
+  })
+
   it('totals every listed module of every student by state, a missing one as closed', () => {
     const modules = [{ id: 'a', name: 'A' }, { id: 'b', name: 'B' }]
     expect(moduleStateTotals(modules, [student(50, { a: 'mastered', b: 'open' }), student(0, { a: 'open' })]))

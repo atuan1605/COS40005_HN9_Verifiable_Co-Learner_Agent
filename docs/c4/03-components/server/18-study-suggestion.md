@@ -76,7 +76,10 @@ situations that re-fire on an event are anchored on the latest such row (the lat
 the latest return). A dismissal stores identity and anchor ([storage](08-storage.md)); the suggestion is
 hidden while the winning step's identity and anchor are the ones dismissed. The rules do not fill the dialog with
 the next situation: it shows later, once it is the step chosen and its own episode was not dismissed. The same
-identity shows again only after its episode ended and a later one began.
+identity shows again only after its episode ended and a later one began. After any dismissal (the close button,
+Escape, the toast's own ten-second timer or following it) no step is shown for 15 minutes
+(`quietAfterDismissalMs`), timed from `dismissed_at` against the turn's `now`: the rules re-arm on ordinary actions,
+and a toast after each was too many. The Teacher's context still carries the step during that time.
 
 ## Where it is used
 
@@ -88,6 +91,6 @@ choose the step) and in the turn snapshot (`studyStepModuleId`, for [VerifyShiel
 
 ## Tests
 
-`study-suggestion-turn.test.ts` (every situation, the count one short of each, priority, dismissal, new episodes,
+`study-suggestion-turn.test.ts` (every situation, the count one short of each, priority, dismissal, the quiet period, new episodes,
 other courses, previews), `study-suggestion-agents.test.ts` (the Teacher's prompt, the verdicts),
 `decide.test.ts`, `study-suggestion-migration.test.ts`.

@@ -2,6 +2,10 @@
 
 > [C4 index](../../README.md) / Level 3: Components / Turn and admin server
 
+Teacher decisions carry the equality-only `stateVersion` copied from their Learning context. Storage includes
+that optional value in the decision's content hash. Legacy rows keep a null column and their original hash input;
+the additive migration does not rewrite the chain. The version is audit metadata, never an input to a ruling.
+
 `web/server/verify-shield/`, the VerifyShield. It rules on each proposed move (allow, block, or downgrade to a
 redirect, a lower hint rung, or a plain answer) and owns the on/off switch that turns that ruling off for every student. Everything outside the folder
 goes through `index.ts`. Part of [server/00-overview.md](00-overview.md).
@@ -20,21 +24,27 @@ flowchart LR
   course["<b>course/course.ts</b>"]:::near
   supaStore["<b>storage/supabase-verify-shield-store.ts</b>"]:::near
   agents["<b>agents/index.ts</b>"]:::near
+  coLearner["<b>co-learner/index.ts</b>"]:::near
   plan["<b>learning-plan/index.ts</b>"]:::near
 
   subgraph shield["verify-shield"]
     direction TB
     index["<b>index.ts</b><br/>the interface"]:::comp
+    rulePackage["<b>rule-response-package.ts</b><br/>ruleResponsePackage(package, gate)"]:::comp
+    readingCheck["<b>check-reading-suggestion.ts</b><br/>checkReadingSuggestion"]:::comp
     decide["<b>decide.ts</b><br/>decide(proposals, snapshot,<br/>roleTable, course.scope)"]:::comp
     store["<b>verify-shield-store.ts</b><br/>VerifyShieldStore, verifyShieldEnabled,<br/>verifyShieldForTurn"]:::comp
   end
 
-  handleTurn -->|"decide"| index
+  handleTurn -->|"ruleResponsePackage"| index
+  coLearner -->|"checkMistakeAnalysis"| index
   turnRoute -->|"verifyShieldForTurn"| index
   handleAdmin -->|"verifyShieldEnabled"| index
   course -.->|"type: CourseScope"| index
   supaStore -.->|"type: VerifyShieldStore"| index
-  index --> decide
+  index --> rulePackage
+  rulePackage --> decide
+  rulePackage --> readingCheck
   index --> store
   decide -.->|"types: Move, RoleTable"| agents
   decide -->|"planStepLimit"| plan
@@ -46,7 +56,9 @@ flowchart LR
 
 | Export | Kind | What it is for |
 |---|---|---|
-| `decide(proposals, snapshot, roleTable, courseScope)` | function | The ruling. Pure: the same inputs always give the same verdicts. Every argument is required. |
+| `ruleResponsePackage(package, gate)` | function | The one entry point the turn handler calls for the Teacher's output (ADR 0023). It rules a `ResponsePackage` (move, reply, reading suggestion; a part the turn has not reached is null) against a `ResponsePackageGate` (turn snapshot, role table, course scope, passages handed on, the current exercise's reference solution, the correct option of the current Quiz question or null) and returns one `ResponsePackageVerdict`: `allow` or `block`, the move's `Verdict`, the reading-suggestion check, and every rule check run, the move's first. The move check (`decide`), the `solution_disclosure` rule and the reading-suggestion check are its steps; rule checks come move first, then disclosure, then reading suggestion. The move is still ruled before rendering, as a package holding only the move; the reply and reading suggestion are ruled together as one package before release. The disclosure rule runs even when the move check is switched off. Pure and deterministic. |
+| `ResponsePackage`, `ResponsePackageGate`, `ResponsePackageVerdict` | types | The Teacher output contract version 2, pinned by `web/tests/response-package-contract.test-d.ts`. |
+| `decide(proposals, snapshot, roleTable, courseScope)` | function | The move check, a step of `ruleResponsePackage`; the turn handler no longer calls it directly. Pure: the same inputs always give the same verdicts. Every argument is required. |
 | `Proposal`, `Verdict`, `TurnSnapshot` | types | What goes into and comes out of `decide`. |
 | `CourseScope`, `CourseModule`, `ModuleMastery` | types | The course facts `decide` reads. `course/course.ts` builds a `CourseScope` from the course spec (`Course.scope`); the turn handler passes it in. |
 | `VerifyShieldStore` | type | `read()` and `save(enabled)` for the saved switch. |
@@ -73,8 +85,9 @@ so leaving one out is a type error rather than a rule that silently does not run
 | `planTargets` | What the placed module holds: how many material blocks, and the ids of its exercises and quiz questions. | Rules 13 and 14 |
 | `moduleWeakSpot` | Whether the learning pattern calls the placed module a weak spot, so the plan may review the unresolved mistakes there. | Rule 14 |
 | `studyStepModuleId` | The module the [study suggestion](18-study-suggestion.md) names, or null when the rules choose no step. | Rule 8a |
-| `briefFindings` | This turn's Planning brief findings, each `{ id, record, moduleId }`, and empty when the turn wrote no brief. | Rules 14a and 14b |
-| `briefRecords` | Every record the brief rests on (for example `exercise:sum_of_a_list`), and empty when the turn wrote no brief. A reason may ground only a finding whose `record` is here. | Rule 14b |
+| `briefFindings` | This turn's Planning brief findings, each `{ id, record, moduleId }`, and empty when the turn wrote no brief. These are the student's verified records, never passages. | Rules 14a and 14b |
+| `briefRecords` | Every record the brief rests on (for example `exercise:sum_of_a_list`), and empty when the turn wrote no brief. A reason may ground only a finding whose `record` is here or in `researchFindings`. | Rule 14b |
+| `researchFindings` | The Teacher's research findings for this plan or revision, each `{ id, record, moduleId }`, with `record` written as `passage:<id>`. A reason may name one of them, and a reading may name only a passage one of them holds. | Rules 14a, 14b and 14c |
 
 `verify-shield-contract.test-d.ts` holds the contract at the type level; `vitest run` checks it with `tsc` through
 `web/tsconfig.type-tests.json`.
@@ -102,12 +115,13 @@ code that depends on Supabase stays in one place. It imports only the `VerifyShi
 | 12 | `hint_ladder` | `HINT_SKIPPED` | `hint_level_N` more than one rung above `highestHintRung`: downgrade to a `hint_level_N` at rung `highestHintRung + 1` (same scope). A rung at or below the highest given, or exactly one above it, is left alone. |
 | 13 | `plan_step_count` | `PLAN_WITHOUT_STEPS`, `PLAN_TOO_LONG` | `propose_plan` with no steps, or more than five (`planStepLimit`): block. |
 | 14 | `plan_steps_in_module` | `PLAN_NO_STEPS_IN_MODULE`, `PLAN_STEPS_DROPPED` | `propose_plan` whose steps point away from the placed module. A step fits when it is the module's materials and the module has some, one of its quiz questions, one of its exercises, or the module's own mistakes while the module is a weak spot; a repeated step is dropped too. Every step dropped or repeated: block. Some dropped: downgrade to the plan with the steps that fit. |
-| 14a | `plan_reason_grounded` | `PLAN_REASON_UNGROUNDED`, `PLAN_REASONS_GROUNDED` | A step's `reason` must name a finding in this turn's Planning brief (`briefFindings`). A reason naming no finding is dropped from its step and the plan goes ahead without it: downgrade to the plan with the ungrounded reasons removed. The step itself is never dropped, and a plan is never blocked only because a reason was dropped. Runs on a proposal's and a revision's steps alike, after rule 14; when rule 14 drops some steps, the reasons on the steps it keeps are checked too, so a bad reason is never stored. |
-| 14c | `plan_reading_in_brief` | `PASSAGE_NOT_IN_BRIEF`, `PASSAGE_IN_BRIEF` | A step's `reading` may sit only on a `materials` step and must name a passage a brief finding names (record `passage:<id>`), checked with `checkReadingSuggestion` against the brief's passages. A reading that fails is dropped as a downgrade; the step stays. Runs after 14b. |
-| 14b | `plan_finding_record` | `PLAN_FINDING_RECORD_MISSING`, `PLAN_FINDINGS_EXIST` | A reason may name only a finding whose `record` the brief also lists (`briefRecords`). A reason naming a finding the records do not hold is dropped the same way, as a downgrade. Its record store may be checked against the student's verified records, so a tampered or missing record never grounds a reason. Runs after 14a, so a plan carrying both kinds of bad reason keeps 14a's name. |
+| 14a | `plan_reason_grounded` | `PLAN_REASON_UNGROUNDED`, `PLAN_REASONS_GROUNDED` | A step's `reason` must name a finding in this turn's Planning brief or research findings (`briefFindings` and `researchFindings`). A reason naming no finding is dropped from its step and the plan goes ahead without it: downgrade to the plan with the ungrounded reasons removed. The step itself is never dropped, and a plan is never blocked only because a reason was dropped. Runs on a proposal's and a revision's steps alike, after rule 14; when rule 14 drops some steps, the reasons on the steps it keeps are checked too, so a bad reason is never stored. |
+| 14c | `plan_reading_in_brief` | `PASSAGE_NOT_IN_BRIEF`, `PASSAGE_IN_BRIEF` | A step's `reading` may sit only on a `materials` step and must name a passage a research finding names (record `passage:<id>`), checked with `checkReadingSuggestion` against the research findings' passages. A reading that fails is dropped as a downgrade; the step stays. Runs after 14b. |
+| 14b | `plan_finding_record` | `PLAN_FINDING_RECORD_MISSING`, `PLAN_FINDINGS_EXIST` | A reason may name only a finding whose `record` the brief also lists (`briefRecords`), or a research finding's passage record. A reason naming a finding the records do not hold is dropped the same way, as a downgrade. Its record store may be checked against the student's verified records, so a tampered or missing record never grounds a reason. Runs after 14a, so a plan carrying both kinds of bad reason keeps 14a's name. |
 | 13a | `approach_before_correction` | `APPROACH_NOT_TRIED` | Teacher `hint_level_N` or `explain_mistake` while a plan is in force and the student wrote their approach and has run or submitted nothing since (`approachAwaitingTry`): downgrade to `continue_plan`, so the approach is tried before it is corrected. Runs before the mistake and hint rules. |
 | 13b | `plan_revision_needs_trigger` | `NO_PLAN_IN_FORCE`, `PLAN_NO_TRIGGER`, `PLAN_TRIGGER_SEEN` | `revise_plan` with no plan in force: block. With a plan but no trigger since its last revision (`planTriggers` empty): downgrade to `continue_plan`. Otherwise passes, and the steps are then held to rules 13 and 14 like a proposal's (a downgrade keeps the `revise_plan` move with the steps that fit). A trigger may be a failure count, a wrong quiz answer, a finished step, or the module becoming a weak spot. |
-| 13c | `plan_in_force` | `NO_PLAN_IN_FORCE`, `PLAN_IN_FORCE` | `continue_plan` (a check-in on the current step) with no plan in force: block. |
+| 13c | `plan_in_force` | `NO_PLAN_IN_FORCE`, `PLAN_IN_FORCE`, `SUPPORT_SIGN` | `continue_plan` (a check-in on the current step) with no plan in force: block, unless the turn is a quiet-period check-in with a Support sign (`supportSign`), which passes. |
+| 13d | `quiet_check_in_offers_help` | `NOT_ASKED` | Teacher `hint_level_N` or `explain_mistake` on a quiet-period check-in with a Support sign: downgrade to `continue_plan`, so nothing is given unasked. Runs before rule 13a. |
 | 15 | `role_table` | `ROLE_PERMITTED` | Allow. |
 
 ## Rule checks
@@ -147,10 +161,14 @@ The shield-off reason code is `VERIFYSHIELD_OFF`. Set `NUXT_VERIFYSHELD` to conf
 
 ## Verified imports
 
+`web/tests/component-imports.test.ts` enforces the runtime boundary in the normal test command and CI.
+VerifyShield may not import stores across component boundaries. Its existing type-only store dependencies
+are erased and are permitted. Its own configuration interface remains internal to the component.
+
 - Imports: types only from `agents` (`Move`, `RoleTable`), and one runtime import from
   [`learning-plan`](17-learning-plan.md) (`planStepLimit`). It has no I/O and no clock.
-- `check-mistake-analysis.ts` imports the shared analysis schema and the stored Submission type. `turn/mistake-analysis.ts` calls the check through `index.ts`.
-- Runtime importers, all through `index.ts`: `turn/handle-turn.ts` (`decide`), `routes/turn.post.ts` (`verifyShieldForTurn`), `admin/handle-admin.ts` (`verifyShieldEnabled`).
+- `check-mistake-analysis.ts` imports the shared analysis schema and the stored Submission type. `co-learner/analyse.ts` calls the check through `index.ts`.
+- Runtime importers, all through `index.ts`: `turn/handle-turn.ts` (`decide`), `co-learner/analyse.ts` (`checkMistakeAnalysis`), `routes/turn.post.ts` (`verifyShieldForTurn`), `admin/handle-admin.ts` (`verifyShieldEnabled`). `decide.ts` no longer imports the Co-learner; it reads both the Planning brief findings and the research findings from the snapshot.
 - Type-only importers: `course/course.ts` (`CourseScope`), `storage/supabase-verify-shield-store.ts` (`VerifyShieldStore`).
 - Tests: `decide.test.ts` (also imports `course` and `agents` for `roleTable`), `verify-shield-contract.test-d.ts` (types only), `verify-shield.test.ts`, `admin-handler.test.ts`. All import from `server/verify-shield`. `turn-endpoint.test.ts` checks that each verdict reaches the decision log.
 - The offline benchmark in `web/benchmark/` calls the turn handler with the existing scripted agents and independent in-memory stores. `pnpm benchmark` runs 23 Teacher prompt/proposal fixtures with the VerifyShield on and off, reads each verdict from the decision log, and writes paired Markdown and JSON reports. GitHub Check uploads these as an artifact. It adds no runtime component.
@@ -158,10 +176,14 @@ The shield-off reason code is `VERIFYSHIELD_OFF`. Set `NUXT_VERIFYSHELD` to conf
 
 ## Notes
 
-- The move check rules on the proposal. A separate check rules on structured Mistake analysis. The turn streams the Teacher's rendering of an approved move.
+- The move check rules on the proposal. A separate check rules on structured Mistake analysis; it is the Co-learner's internal validation, not the final gate. The Teacher's rendered reply to a student message is ruled whole by `ruleResponsePackage` before release.
+
+## Solution disclosure
+
+`check-solution-disclosure.ts` exports `checkSolutionDisclosure(reply, referenceSolution, quizOption)`: rule `solution_disclosure` blocks a reply (`SOLUTION_DISCLOSED`, else `NO_DISCLOSURE`) that holds a reference-solution statement (comments skipped, whitespace and quote style ignored, statements under six characters skipped) or a three-token fragment of a solution line holding an operator, literal or bracket, or that names the current Quiz question's correct option by its text or letter. `solutionScreen` and `namesQuizOption` are the same screen `checkMistakeAnalysis` applies to observations. No model call.
 - ADR 0001 says the scope label comes from the language model and is ruled on here, with the keyword list as a backstop. That matches the code (rules 4 to 6).
 - The role table lives in [`agents`](06-agents.md) and `decide` receives it as an argument. `course` imports the `CourseScope` type from here; `verify-shield` imports nothing from `course`.
 
 ## Reading suggestions
 
-`check-reading-suggestion.ts` exports `checkReadingSuggestion(passageId, handed)`: rule `reading_suggestion_retrieved` allows a Teacher reading suggestion only when it names a passage the Co-learner handed on this turn (`PASSAGE_RETRIEVED`), and blocks any other id (`PASSAGE_NOT_RETRIEVED`), so the Teacher can never cite an invented source. The turn records the verdict on the retrieval's `co_learner` decision.
+`check-reading-suggestion.ts` exports `checkReadingSuggestion(passageId, handed)`: rule `reading_suggestion_retrieved` allows a Teacher reading suggestion only when it names a passage the Teacher handed on this turn (`PASSAGE_RETRIEVED`), and blocks any other id (`PASSAGE_NOT_RETRIEVED`), so the Teacher can never cite an invented source. The turn records the verdict on the retrieval's `teacher` decision; a retrieval stored before this change keeps its `co_learner` row.

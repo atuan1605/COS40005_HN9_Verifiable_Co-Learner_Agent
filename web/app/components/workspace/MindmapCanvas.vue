@@ -1,7 +1,8 @@
 <script setup lang="ts">
-import BusySpinner from '../BusySpinner.vue'
 import type { RoadmapModule } from '#shared/turn'
+import { courseProgress } from '#shared/course-progress'
 import { arrangementScale, avoid, connectors, readLegacyArrangement, defaultArrangement, fittedModuleWidth, fitView, mergeArrangement, placeCard, pointAt, sizeClassOf, spread, type Arrangement, type Box, type Connector, type Point, type Size } from '~/mindmap/arrangement'
+import { phoneMediaQuery } from '~/workspace/phone-panel'
 
 interface CanvasNote {
   id: string
@@ -19,13 +20,15 @@ const props = defineProps<{
   studentId: string
   masteryThreshold: number
   pendingModuleId?: string
-  // The module a select turn is opening, shown with a spinner.
+  // The module a select turn is opening, marked busy for assistive tech.
   selectingModuleId?: string
   saveError?: string
   positions?: readonly { moduleId: string, x: number, y: number }[]
   notes?: readonly CanvasNote[]
   noteLinks?: readonly { id: string, fromNoteId: string, toNoteId: string }[]
   selectedNoteId?: string
+  // The floating Notes panel is open over the map's right edge.
+  panelOpen?: boolean
 }>()
 
 const emit = defineEmits<{
@@ -86,17 +89,82 @@ interface Gesture {
 let gesture: Gesture | null = null
 let swallowClick = false
 
+// On a phone the map is a fixed path: the course runs top to bottom at full size,
+// cards cannot be dragged, and the view opens on the current module. The student
+// pans and pinches to look around; their saved desktop arrangement is untouched.
+const isPhone = ref(false)
+let phoneQuery: MediaQueryList | undefined
+let centred = false
+const phonePath = { top: 76, gap: 36, edge: 16, swing: 56 }
+
+function onPhoneChange() {
+  isPhone.value = phoneQuery?.matches ?? false
+  centred = false
+  cancelGesture()
+  cancelNoteGesture()
+  resetView()
+}
+
+// Notes hang under their module, so each step leaves room for them.
+function phoneBoxes(canvas: Size): Record<string, Box> {
+  const notesPerModule = new Map<string, number>()
+  for (const note of props.notes ?? []) notesPerModule.set(note.moduleId, (notesPerModule.get(note.moduleId) ?? 0) + 1)
+  const placedBoxes: Record<string, Box> = {}
+  let top = phonePath.top
+  props.modules.forEach(({ id }, index) => {
+    const size = cardSizes.value[id]
+    if (!size) return
+    // A gentle zig-zag around the centre line, kept on screen at zoom 1.
+    const centre = (canvas.width - size.width) / 2
+    const swing = Math.min(phonePath.swing, Math.max(0, centre - phonePath.edge))
+    const x = centre + (index % 2 === 0 ? -swing : swing)
+    placedBoxes[id] = { x, y: top, width: size.width, height: size.height }
+    const notes = notesPerModule.get(id) ?? 0
+    top += size.height + phonePath.gap + (notes > 0 ? 20 + notes * (noteCard.height + 16) - 16 : 0)
+  })
+  return placedBoxes
+}
+
+// Puts the current module (or the first one) a little above the middle of the canvas.
+function centreOnCurrent() {
+  const canvas = canvasSize.value
+  const target = props.modules.find(module => module.current) ?? props.modules[0]
+  const box = target ? settledBoxes.value[target.id] : undefined
+  if (!canvas || !box) return
+  zoom.value = 1
+  pan.value = {
+    x: Math.round(canvas.width / 2 - (box.x + box.width / 2)),
+    y: Math.round(canvas.height * 0.4 - (box.y + box.height / 2)),
+  }
+}
+
+// The path walked is drawn solid and in colour; the path ahead stays faint, and
+// dashed where it is still locked, so progress reads even in grayscale.
 const stroke = {
-  mastered: 'var(--color-roadmap-line)',
-  current: 'var(--color-roadmap-line)',
+  mastered: 'var(--color-emerald-500)',
+  current: 'var(--color-brand-500)',
+  open: 'var(--color-roadmap-line)',
   closed: 'var(--color-roadmap-line)',
 } as const
+
+function lineStyle(line: Connector) {
+  const walked = line.kind === 'mastered' || line.kind === 'current'
+  return {
+    stroke: stroke[line.kind],
+    strokeOpacity: walked ? 1 : 0.35,
+    strokeWidth: (walked ? 2 : 1) + (highlighted(line) ? 1 : 0),
+    strokeDasharray: line.kind === 'closed' ? '5 5' : undefined,
+  }
+}
+
+const progressSummary = computed(() => courseProgress(props.modules))
 
 // Calculate the starting positions together, even for cards that have moved.
 // Otherwise a card can slide into a gap during a nudge and block that move.
 const settledBoxes = computed(() => {
   const canvas = canvasSize.value
   if (!canvas) return {}
+  if (isPhone.value) return phoneBoxes(canvas)
 
   const defaults = defaultArrangement(props.modules.map(module => module.id), canvas)
   const points = mergeArrangement(defaults, savedArrangement.value)
@@ -173,7 +241,7 @@ const noteBoxes = computed(() => {
   const beside = new Map<string, number>()
   for (const note of props.notes ?? []) {
     let point: Point
-    if (boardPoint(note)) {
+    if (boardPoint(note) && !isPhone.value) {
       point = { x: note.x, y: note.y }
     }
     else {
@@ -224,9 +292,16 @@ function notePlacement(id: string) {
   }
 }
 const placed = computed(() => props.modules.every(module => boxes.value[module.id]))
+
+watch(placed, (ready) => {
+  if (!ready || !isPhone.value || centred) return
+  centred = true
+  centreOnCurrent()
+}, { flush: 'post' })
+
 const cardScale = computed(() => {
   const canvas = canvasSize.value
-  if (!canvas) return 1
+  if (!canvas || isPhone.value) return 1
   return arrangementScale(canvas, props.modules.length)
 })
 
@@ -241,13 +316,10 @@ function bindCard(id: string, element: unknown) {
   cardEls.delete(id)
 }
 
+// The Notes panel floats over the map, so it is not an obstacle: opening it
+// never moves a card.
 function obstacleElements(): HTMLElement[] {
-  const scope = canvasEl.value?.parentElement
   const panels: HTMLElement[] = []
-  if (scope) {
-    const panel = scope.querySelector('[aria-label="Mindmap panel"]')
-    if (panel instanceof HTMLElement && window.matchMedia('(width >= 64rem)').matches) panels.push(panel)
-  }
   if (labelEl.value) panels.push(labelEl.value)
   if (footerEl.value) panels.push(footerEl.value)
   return panels
@@ -329,7 +401,7 @@ function cardClass(module: RoadmapModule): string {
 }
 
 function glyphClass(module: RoadmapModule): string {
-  if (module.state === 'mastered') return 'bg-emerald-50 ring-1 ring-emerald-200'
+  if (module.state === 'mastered') return 'bg-emerald-600 text-paper'
   if (module.state === 'closed') return 'bg-ink-100 ring-1 ring-ink-200'
   if (module.current) return 'bg-brand-600 ring-4 ring-brand-100'
   return 'bg-paper ring-[1.5px] ring-brand-300'
@@ -339,10 +411,12 @@ function announcement(module: RoadmapModule): string {
   const state = module.state === 'mastered' ? 'mastered' : module.state === 'closed' ? 'closed' : 'open'
   const current = module.current ? 'current, ' : ''
   const mastery = module.state === 'closed' ? '' : `, ${masteryPercent(module)}% mastery`
-  // The same reason a sighted student reads on the open card, so assistive tech
-  // learns a passed exercise is still needed.
-  const reason = module.state !== 'closed' && module.masteryReason ? `, ${module.masteryReason}` : ''
-  return `${module.name}, ${current}${state}${mastery}${reason}. Drag to move.`
+  // The same reason a sighted student reads on the card: why it is locked, or that
+  // a passed exercise is still needed.
+  const reason = module.state === 'closed'
+    ? `, ${module.closedReason}`
+    : module.masteryReason ? `, ${module.masteryReason}` : ''
+  return `${module.name}, ${current}${state}${mastery}${reason}.${isPhone.value ? '' : ' Drag to move.'}`
 }
 
 const thresholdPercent = computed(() => Math.round(props.masteryThreshold * 100))
@@ -362,6 +436,7 @@ function dragging(id: string): boolean {
 }
 
 function onPointerDown(event: PointerEvent, id: string) {
+  if (isPhone.value) return
   if (event.button !== 0 || !event.isPrimary || pinch || gesture) return
   const element = canvasEl.value
   const box = boxes.value[id]
@@ -446,6 +521,7 @@ function onKeyDown(event: KeyboardEvent, id: string) {
     emit('clearSelection')
     return
   }
+  if (isPhone.value) return
   const step = event.shiftKey ? nudgeLeap : nudgeStep
   const vectors: Record<string, [number, number]> = {
     ArrowLeft: [-step, 0],
@@ -539,6 +615,64 @@ const worldStyle = computed(() => ({
   transform: `translate(${pan.value.x}px, ${pan.value.y}px) scale(${zoom.value})`,
   transformOrigin: '0 0',
 }))
+
+// The Notes panel floats over the map, so the cards never move for it. Instead
+// the view slides left just far enough that the chosen card clears the panel,
+// and slides back when the panel closes unless the student has moved the view.
+const sliding = ref(false)
+let slideTimer: ReturnType<typeof setTimeout> | undefined
+let revealed: { from: Point, to: Point } | null = null
+
+function slideTo(next: Point) {
+  sliding.value = true
+  pan.value = next
+  clearTimeout(slideTimer)
+  slideTimer = setTimeout(() => {
+    sliding.value = false
+  }, 300)
+}
+
+function panelBox(): Box | null {
+  const canvas = canvasEl.value
+  const panel = canvas?.parentElement?.querySelector('[aria-label="Mindmap panel"]')
+  if (!canvas || !(panel instanceof HTMLElement)) return null
+  const box = panel.getBoundingClientRect()
+  if (box.width === 0 || box.height === 0) return null
+  const rect = canvas.getBoundingClientRect()
+  return { x: box.left - rect.left, y: box.top - rect.top, width: box.width, height: box.height }
+}
+
+function revealChosen() {
+  if (!props.panelOpen || isPhone.value) return
+  const target = props.selectedNoteId ? noteBoxes.value[props.selectedNoteId] : selectedId.value ? boxes.value[selectedId.value] : undefined
+  const panel = panelBox()
+  if (!target || !panel) return
+  const gap = 24
+  const left = target.x * zoom.value + pan.value.x
+  const top = target.y * zoom.value + pan.value.y
+  const right = left + target.width * zoom.value
+  const bottom = top + target.height * zoom.value
+  const covered = right > panel.x - gap && bottom > panel.y && top < panel.y + panel.height
+  if (!covered) return
+  // Never slide the card off the map's left edge; on a narrow map it stops there.
+  const shift = Math.min(0, Math.max(panel.x - gap - right, 16 - left))
+  if (shift === 0) return
+  const from = revealed?.to.x === pan.value.x && revealed.to.y === pan.value.y ? revealed.from : { ...pan.value }
+  const to = { x: pan.value.x + shift, y: pan.value.y }
+  revealed = { from, to }
+  slideTo(to)
+}
+
+watch(() => [props.panelOpen, props.selectedNoteId, selectedId.value] as const, async ([open], [wasOpen]) => {
+  if (open) {
+    // The panel renders on this tick; measure it on the next frame.
+    await nextTick()
+    requestAnimationFrame(revealChosen)
+    return
+  }
+  if (wasOpen && revealed && pan.value.x === revealed.to.x && pan.value.y === revealed.to.y) slideTo(revealed.from)
+  revealed = null
+})
 
 // Zoom keeping the point (screen pixels inside the canvas) fixed under the cursor.
 function zoomTo(next: number, anchorX?: number, anchorY?: number) {
@@ -635,7 +769,10 @@ function endPinch(event: TouchEvent) {
 function onCanvasPointerDown(event: PointerEvent) {
   if (event.button !== 0 || !event.isPrimary || pinch || gesture || panGesture) return
   const target = event.target
-  if (!(target instanceof Element) || target.closest('button, h2, p')) return
+  if (!(target instanceof Element)) return
+  const onCard = target.closest('ul[aria-label="Modules"] button')
+  if (target.closest('button, h2, p') && !(isPhone.value && onCard)) return
+  swallowClick = false
   panGesture = { pointerId: event.pointerId, startX: event.clientX, startY: event.clientY, originX: pan.value.x, originY: pan.value.y }
   window.addEventListener('pointermove', onPanMove, true)
   window.addEventListener('pointerup', endPan, true)
@@ -646,6 +783,8 @@ function onPanMove(event: PointerEvent) {
   const active = panGesture
   if (!active || event.pointerId !== active.pointerId) return
   pan.value = { x: active.originX + event.clientX - active.startX, y: active.originY + event.clientY - active.startY }
+  // A finger wobbles more than a mouse, so a phone tap allows a little drift.
+  if (Math.hypot(event.clientX - active.startX, event.clientY - active.startY) >= (isPhone.value ? 10 : clickSlop)) swallowClick = true
 }
 
 interface NoteGesture {
@@ -695,6 +834,7 @@ function onNotePointerMove(event: PointerEvent) {
   const element = canvasEl.value
   const limits = canvasSize.value
   if (!active || !element || !limits || event.pointerId !== active.pointerId) return
+  if (isPhone.value) return
   if (!active.dragged && Math.hypot(event.clientX - active.startX, event.clientY - active.startY) < clickSlop) return
   active.dragged = true
   const rect = element.getBoundingClientRect()
@@ -766,6 +906,9 @@ watch(() => {
 })
 
 onMounted(() => {
+  phoneQuery = window.matchMedia(phoneMediaQuery)
+  isPhone.value = phoneQuery.matches
+  phoneQuery.addEventListener('change', onPhoneChange)
   observer = new ResizeObserver(() => measure())
   if (canvasEl.value) observer.observe(canvasEl.value)
   for (const element of cardEls.values()) observer.observe(element)
@@ -774,7 +917,9 @@ onMounted(() => {
 })
 
 onUnmounted(() => {
+  phoneQuery?.removeEventListener('change', onPhoneChange)
   observer?.disconnect()
+  clearTimeout(slideTimer)
   cancelGesture()
   cancelNoteGesture()
   stopPan()
@@ -784,7 +929,7 @@ onUnmounted(() => {
 <template>
   <div
     ref="canvasEl"
-    class="relative z-0 row-start-1 h-full min-h-0 w-full min-w-0 touch-none overflow-hidden bg-ink-50 md:col-span-2 lg:absolute lg:inset-0 lg:h-auto"
+    class="relative z-0 row-start-1 h-full min-h-0 w-full min-w-0 touch-none overflow-hidden bg-ink-50 md:absolute md:inset-0 md:h-auto"
     role="region"
     aria-label="Mindmap canvas"
     tabindex="-1"
@@ -804,22 +949,43 @@ onUnmounted(() => {
 
     <div
       ref="labelEl"
-      class="absolute top-[18px] right-4 left-4 z-[2] flex flex-wrap items-center gap-x-6 gap-y-1 lg:right-auto lg:left-6"
+      class="absolute top-4 left-4 z-[2] flex w-72 max-w-[calc(100%-2rem)] max-md:hidden flex-col gap-2 rounded-lg border border-ink-200/80 bg-paper/90 px-4 py-3 shadow-[0px_1px_2px_0px_rgba(0,0,0,0.05)] backdrop-blur-[4px] lg:left-6"
     >
-      <h2 class="flex items-center gap-2 text-sm leading-[21px] font-medium tracking-[-0.35px] whitespace-nowrap text-ink-600">
-        <span
-          class="size-2.5 shrink-0 rounded-full bg-brand-600"
-          aria-hidden="true"
-        />
-        Progress map
+      <!-- The span truncates: a heading's global text-wrap: balance would undo it. -->
+      <h2 class="text-sm font-semibold text-ink-900" :title="course">
+        <span class="sr-only">Progress map: </span>
+        <span class="block truncate">{{ course }}</span>
       </h2>
-      <p class="text-xs leading-[18px] text-ink-500 max-lg:min-w-0 lg:whitespace-nowrap">
-        {{ course }}
+      <div class="flex items-center gap-2">
+        <div
+          class="h-1 min-w-12 flex-1 overflow-hidden rounded-full bg-ink-200"
+          role="progressbar"
+          aria-label="Course progress"
+          :aria-valuenow="progressSummary.percent"
+          aria-valuemin="0"
+          aria-valuemax="100"
+        >
+          <div
+            class="h-full rounded-full bg-emerald-500 transition-[width]"
+            :style="{ width: `${progressSummary.percent}%` }"
+          />
+        </div>
+        <p class="shrink-0 text-xs text-ink-600 tabular-nums">
+          {{ progressSummary.mastered }} of {{ progressSummary.total }} mastered
+        </p>
+      </div>
+      <!-- The key to the one mark on every card that is not self-evident. -->
+      <p class="flex items-center gap-2 text-xs text-ink-500">
+        <span class="relative block h-1 w-4 rounded-full bg-ink-200" aria-hidden="true">
+          <span class="absolute -inset-y-1 left-1/2 w-0.5 -translate-x-1/2 rounded-full bg-ink-700" />
+        </span>
+        Mastered at {{ thresholdPercent }}%
       </p>
     </div>
 
     <div
       class="absolute inset-0"
+      :class="sliding ? 'motion-safe:transition-transform motion-safe:duration-300 motion-safe:ease-out' : ''"
       :style="worldStyle"
     >
     <svg
@@ -833,10 +999,8 @@ onUnmounted(() => {
         :key="`${line.from}-${line.to}`"
         :d="line.path"
         fill="none"
-        :stroke="stroke[line.kind]"
-        :stroke-dasharray="line.kind === 'closed' ? '5 5' : undefined"
+        :style="lineStyle(line)"
         stroke-linecap="round"
-        :stroke-width="highlighted(line) ? 1.75 : 1"
       />
     </svg>
 
@@ -848,14 +1012,14 @@ onUnmounted(() => {
         v-for="(module, index) in modules"
         :key="module.id"
         :ref="(element) => bindCard(module.id, element)"
-        class="absolute top-0 left-0 rounded-[14px]"
+        class="absolute top-0 left-0 rounded-xl"
         :class="[cardClass(module), dragging(module.id) ? 'z-[3]' : 'z-[1]']"
         :style="placement(module.id)"
         :aria-current="module.current ? 'true' : undefined"
       >
         <button
           type="button"
-          class="block w-full rounded-[14px] px-4 pt-3.5 pb-4 text-left touch-none select-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink-900"
+          class="block w-full rounded-xl p-4 text-left touch-none select-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink-900"
           :class="dragging(module.id) ? 'cursor-grabbing' : 'cursor-pointer'"
           :aria-pressed="selectedId === module.id"
           :aria-busy="pendingModuleId === module.id || selectingModuleId === module.id ? true : undefined"
@@ -870,18 +1034,20 @@ onUnmounted(() => {
           <span class="flex items-center justify-between gap-3">
             <span class="flex items-center gap-2">
               <span
-                class="flex size-[18px] shrink-0 items-center justify-center rounded-full"
+                class="flex size-5 shrink-0 items-center justify-center rounded-full"
                 :class="glyphClass(module)"
                 aria-hidden="true"
               >
-                <img
+                <svg
                   v-if="module.state === 'mastered'"
-                  src="/roadmap-canvas-tick.svg"
-                  alt=""
-                  width="11"
-                  height="11"
-                  draggable="false"
-                >
+                  viewBox="0 0 24 24"
+                  class="size-3.5"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="3"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                ><path d="m5 12 5 5 9-10" /></svg>
                 <img
                   v-else-if="module.state === 'closed'"
                   src="/roadmap-canvas-lock.svg"
@@ -896,34 +1062,34 @@ onUnmounted(() => {
                   class="size-1.5 rounded-full bg-paper"
                 />
               </span>
-              <span class="font-mono text-[10px] leading-4 tracking-[0.6px] text-ink-400 tabular-nums">
+              <span class="font-mono text-xs text-ink-400 tabular-nums">
                 {{ String(index + 1).padStart(2, '0') }}
               </span>
             </span>
             <span
               v-if="module.current"
-              class="rounded-full bg-brand-50 px-2 py-0.5 text-[10px] leading-[14px] font-semibold tracking-[0.3px] text-brand-700"
+              class="rounded-full bg-brand-50 px-2 text-xs/5 font-medium text-brand-700"
             >Current</span>
-            <BusySpinner
-              v-if="selectingModuleId === module.id"
-              class="text-brand-600"
-            />
           </span>
           <span
-            class="mt-2.5 block text-pretty"
+            class="mt-2 block text-pretty"
             :class="module.current
-              ? 'text-[15px] leading-5 font-semibold tracking-[-0.3px] text-ink-900'
+              ? 'text-base/6 font-semibold text-ink-900'
               : module.state === 'closed'
-                ? 'text-sm leading-5 font-medium tracking-[-0.2px] text-ink-500'
-                : 'text-sm leading-5 font-semibold tracking-[-0.2px] text-ink-800'"
+                ? 'text-sm/5 font-medium text-ink-600'
+                : 'text-sm/5 font-semibold text-ink-800'"
           >{{ module.name }}</span>
+          <span
+            v-if="module.state === 'closed'"
+            class="mt-1 block text-pretty text-xs text-ink-600"
+          >{{ module.closedReason }}</span>
 
           <span
             v-if="module.state !== 'closed'"
-            class="mt-3.5 flex items-center gap-2.5"
+            class="mt-3 flex items-center gap-2"
           >
             <span
-              class="relative h-1 min-w-0 flex-1 rounded-full bg-ink-100"
+              class="relative h-1 min-w-0 flex-1 rounded-full bg-ink-200"
               aria-hidden="true"
             >
               <span
@@ -932,17 +1098,17 @@ onUnmounted(() => {
                 :style="{ width: `${masteryPercent(module)}%` }"
               />
               <span
-                class="absolute -top-[3px] -bottom-[3px] w-px rounded-full bg-ink-300"
+                class="absolute -inset-y-1 w-0.5 rounded-full bg-ink-700"
                 :style="{ left: `${thresholdPercent}%` }"
               />
             </span>
-            <span class="shrink-0 font-mono text-[10px] leading-4 text-ink-500 tabular-nums">
+            <span class="shrink-0 text-xs text-ink-600 tabular-nums">
               {{ masteryPercent(module) }}%
             </span>
           </span>
           <span
             v-if="module.state !== 'closed' && module.masteryReason"
-            class="mt-2 block text-pretty text-[11px] leading-4 text-ink-500"
+            class="mt-2 block text-pretty text-xs text-ink-600"
           >{{ module.masteryReason }}</span>
         </button>
       </li>
@@ -967,7 +1133,7 @@ onUnmounted(() => {
       <li
         v-for="note in notes ?? []"
         :key="note.id"
-        class="pointer-events-auto absolute top-0 left-0 overflow-hidden rounded-[14px] border"
+        class="pointer-events-auto absolute top-0 left-0 overflow-hidden rounded-xl border"
         :class="[noteSurface[note.colour] ?? noteSurface.brand, selectedNoteId === note.id ? 'z-[3] ring-2 ring-ink-800' : 'z-[1]']"
         :style="notePlacement(note.id)"
       >
@@ -981,7 +1147,7 @@ onUnmounted(() => {
           @dragstart.prevent
         >
           <span class="truncate text-sm font-semibold text-ink-900">{{ note.title }}</span>
-          <span class="mt-1 truncate text-[11px] leading-4 text-ink-500">{{ note.moduleName }}</span>
+          <span class="mt-1 truncate text-xs text-ink-600">{{ note.moduleName }}</span>
         </button>
       </li>
     </ul>
@@ -993,11 +1159,21 @@ onUnmounted(() => {
     <!-- Bottom centre, with 44 px hit areas on every screen size. -->
     <div
       ref="footerEl"
-      class="absolute bottom-5 left-1/2 z-[2] flex max-w-[calc(100%-2rem)] -translate-x-1/2 items-center gap-2"
+      class="absolute bottom-[max(1.25rem,calc(env(safe-area-inset-bottom)+0.5rem))] left-1/2 z-[2] flex max-w-[calc(100%-2rem)] -translate-x-1/2 items-center gap-2"
       role="toolbar"
       aria-label="Canvas controls"
     >
       <button
+        v-if="isPhone"
+        type="button"
+        class="flex min-h-11 shrink-0 cursor-pointer items-center gap-2 rounded-lg bg-accent px-4 text-sm font-medium whitespace-nowrap text-on-accent shadow-md hover:bg-accent-hover active:translate-y-px focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink-900"
+        @click="centreOnCurrent"
+      >
+        <svg viewBox="0 0 24 24" class="size-4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="3.5" /><path d="M12 2v3M12 19v3M2 12h3M19 12h3" /></svg>
+        {{ modules.some(module => module.current) ? 'Current module' : 'First module' }}
+      </button>
+      <button
+        v-else
         type="button"
         class="min-h-11 shrink-0 cursor-pointer rounded-lg border border-ink-200/80 bg-paper/90 px-4 text-sm font-medium whitespace-nowrap text-ink-700 shadow-[0px_1px_2px_0px_rgba(0,0,0,0.05)] backdrop-blur-[4px] transition-[background-color,color,translate] duration-150 hover:bg-paper hover:text-ink-900 active:translate-y-px focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink-900"
         :disabled="!positions"

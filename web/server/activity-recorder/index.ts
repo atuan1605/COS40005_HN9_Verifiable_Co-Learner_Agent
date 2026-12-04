@@ -22,6 +22,9 @@ export const activityEventTypes = [
   'note_deleted',
   'mindmap_moved',
   'profile_changed',
+  // A draft the student chose to share while editor observation was on. Only
+  // the exercise and a code hash are kept, never the code (ADR 0022).
+  'editor_snapshot',
   // The student's words about how they will tackle an exercise, written while
   // the plan's approach step was current. Only the exercise is kept, not the words.
   'approach_written',
@@ -77,6 +80,12 @@ export function createMemoryActivityLog(now: () => Date = () => new Date()): Act
       if ((event.type === 'run_finished' || event.type === 'quiz_answered' || event.type === 'submitted') && typeof eventId === 'string'
         && rows.some(row => row.event.studentId === event.studentId && row.event.courseId === event.courseId
           && row.event.type === event.type && row.event.payload.eventId === eventId)) return 'replayed'
+      if (event.type === 'editor_snapshot'
+        && typeof event.payload.exerciseId === 'string' && typeof event.payload.hash === 'string'
+        && rows.some(row => row.event.studentId === event.studentId && row.event.courseId === event.courseId
+          && row.event.type === 'editor_snapshot'
+          && row.event.payload.exerciseId === event.payload.exerciseId
+          && row.event.payload.hash === event.payload.hash)) return 'replayed'
       const stored: ActivityEvent = {
         studentId: event.studentId,
         courseId: event.courseId,

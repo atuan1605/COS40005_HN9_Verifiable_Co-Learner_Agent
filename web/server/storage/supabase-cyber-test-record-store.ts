@@ -91,5 +91,17 @@ export function createSupabaseCyberTestRecordStore({ url, secretKey }: { url: st
       if (result.error) throw new Error(result.error.message)
       return result.data.length > 0
     },
+    async recentComplete(since, limit) {
+      const result = await supabase
+        .from('cyber_test_records')
+        .select('*')
+        .eq('stopped', 'complete')
+        .gte('started_at', new Date(since).toISOString())
+        .order('started_at', { ascending: false })
+        .order('id', { ascending: false })
+        .limit(limit)
+      if (result.error) throw new Error(result.error.message)
+      return (result.data as StoredRow[]).map(row => ({ ...toListItem(row), cases: row.cases ?? [] }))
+    },
   }
 }

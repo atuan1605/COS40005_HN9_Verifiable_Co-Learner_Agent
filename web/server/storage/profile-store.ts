@@ -8,11 +8,17 @@ export interface StoredProfile {
   studentNumber: string
   campus: Campus | null
   picturePath: string | null
+  // The student's consent for the Co-learner to receive draft code (ADR 0022).
+  editorObservation: boolean
+  // Whether the Teacher may check in unasked during a Quiet period. On by default.
+  teacherCheckIns: boolean
 }
 
 export interface ProfileChange {
   displayName?: string
   picturePath?: string | null
+  editorObservation?: boolean
+  teacherCheckIns?: boolean
 }
 
 export type CampusChoiceResult = 'chosen' | 'already-chosen'
@@ -23,8 +29,13 @@ export interface ProfileStore {
   save: (studentId: string, change: ProfileChange) => Promise<StoredProfile>
 }
 
-export function createMemoryProfileStore(profiles: Readonly<Record<string, StoredProfile>>): ProfileStore {
-  const stored = new Map(Object.entries(profiles).map(([id, profile]) => [id, { ...profile }]))
+export function createMemoryProfileStore(
+  profiles: Readonly<Record<string, Omit<StoredProfile, 'editorObservation' | 'teacherCheckIns'> & Partial<Pick<StoredProfile, 'editorObservation' | 'teacherCheckIns'>>>>,
+): ProfileStore {
+  const stored = new Map(Object.entries(profiles).map(([id, profile]) => [
+    id,
+    { ...profile, editorObservation: profile.editorObservation ?? false, teacherCheckIns: profile.teacherCheckIns ?? true },
+  ]))
   return {
     async read(studentId) {
       const profile = stored.get(studentId)
@@ -43,6 +54,8 @@ export function createMemoryProfileStore(profiles: Readonly<Record<string, Store
       if (!profile) throw new Error('That student has no profile.')
       if (change.displayName !== undefined) profile.displayName = change.displayName
       if (change.picturePath !== undefined) profile.picturePath = change.picturePath
+      if (change.editorObservation !== undefined) profile.editorObservation = change.editorObservation
+      if (change.teacherCheckIns !== undefined) profile.teacherCheckIns = change.teacherCheckIns
       return { ...profile }
     },
   }

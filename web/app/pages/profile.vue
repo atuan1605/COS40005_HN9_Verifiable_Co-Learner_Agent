@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import type { StudentResponse } from '../../server/student'
 import BusySpinner from '~/components/BusySpinner.vue'
+import PageLoading from '~/components/PageLoading.vue'
 
 definePageMeta({
   middleware: ['signed-in', 'staff-landing'],
@@ -14,18 +15,60 @@ const errorMessage = ref('')
 const saved = ref('')
 const busy = ref(false)
 const uploading = ref(false)
+// Which part of the page the last message belongs to, so it shows under it.
+const messageFor = ref<'picture' | 'name'>('name')
+const editorObservation = ref(false)
+const observationBusy = ref(false)
+const observationError = ref('')
+const teacherCheckIns = ref(true)
+const checkInsBusy = ref(false)
+const checkInsError = ref('')
 
 const navbarPicture = useState<string | null>('student-picture-url', () => null)
 
 const requestFetch = useRequestFetch()
-const loaded = await requestFetch<StudentResponse>('/api/student', { method: 'POST', body: { event: 'open' } })
-profile.value = loaded.profile
-displayName.value = loaded.profile.displayName
+const { data: loaded, error: loadError } = useAsyncData(
+  'student-profile',
+  () => requestFetch<StudentResponse>('/api/student', { method: 'POST', body: { event: 'open' } }),
+  { lazy: true },
+)
+watch(loaded, (value) => {
+  if (!value) return
+  profile.value = value.profile
+  displayName.value = value.profile.displayName
+  editorObservation.value = value.profile.editorObservation
+  teacherCheckIns.value = value.profile.teacherCheckIns
+}, { immediate: true })
 
 useHead({ title: 'Profile' })
 
+// Save stays off until there is a different, non-empty name to send.
+const nameChanged = computed(() => {
+  const next = displayName.value.trim()
+  return next.length > 0 && next !== profile.value?.displayName
+})
+
+// A new edit makes the last "Saved." stale.
+watch(displayName, () => {
+  if (messageFor.value === 'name') saved.value = ''
+})
+
+const endSession = useSignOut()
+const signingOut = ref(false)
+
+async function signOut() {
+  signingOut.value = true
+  try {
+    await endSession()
+  }
+  finally {
+    signingOut.value = false
+  }
+}
+
 async function saveName() {
   busy.value = true
+  messageFor.value = 'name'
   errorMessage.value = ''
   saved.value = ''
   try {
@@ -41,6 +84,49 @@ async function saveName() {
   }
   finally {
     busy.value = false
+  }
+}
+
+// The switch moves only once the server has saved the new setting.
+async function toggleObservation() {
+  if (observationBusy.value) return
+  const next = !editorObservation.value
+  observationBusy.value = true
+  observationError.value = ''
+  try {
+    const updated = await $fetch<StudentResponse>('/api/student', {
+      method: 'POST',
+      body: { event: 'profile_changed', editorObservation: next },
+    })
+    profile.value = updated.profile
+    editorObservation.value = updated.profile.editorObservation
+  }
+  catch (error) {
+    observationError.value = messageOf(error)
+  }
+  finally {
+    observationBusy.value = false
+  }
+}
+
+async function toggleCheckIns() {
+  if (checkInsBusy.value) return
+  const next = !teacherCheckIns.value
+  checkInsBusy.value = true
+  checkInsError.value = ''
+  try {
+    const updated = await $fetch<StudentResponse>('/api/student', {
+      method: 'POST',
+      body: { event: 'profile_changed', teacherCheckIns: next },
+    })
+    profile.value = updated.profile
+    teacherCheckIns.value = updated.profile.teacherCheckIns
+  }
+  catch (error) {
+    checkInsError.value = messageOf(error)
+  }
+  finally {
+    checkInsBusy.value = false
   }
 }
 
@@ -95,6 +181,7 @@ function onPicture() {
   const input = pictureInput.value
   const file = input?.files?.[0]
   if (!input || !file) return
+  messageFor.value = 'picture'
   const problem = pictureProblem(file)
   if (problem) {
     input.value = ''
@@ -107,6 +194,7 @@ function onPicture() {
 
 async function sendPicture(file: File) {
   busy.value = true
+  messageFor.value = 'picture'
   uploading.value = true
   saved.value = ''
   try {
@@ -129,48 +217,244 @@ async function sendPicture(file: File) {
 }
 </script>
 <template>
-  <main class="phone-safe mx-auto flex min-h-dvh w-full max-w-lg flex-col gap-6 bg-default px-4 py-8">
-    <p class="text-sm"><NuxtLink to="/" class="text-brand-700 underline">Back to the workspace</NuxtLink></p>
-    <h1 class="text-xl font-semibold text-highlighted">Profile</h1>
-    <RecordingNotice class="text-sm/6 text-muted" />
-    <div class="relative size-24">
-      <img
-        :src="profile?.pictureUrl ?? '/portraits/student.png'"
-        alt=""
-        class="size-24 rounded-[4px] border border-ink-200 object-cover"
-        :class="uploading ? 'opacity-50' : ''"
-        data-profile-picture
+  <div class="flex min-h-dvh flex-col bg-muted">
+    <main class="phone-safe mx-auto flex w-full max-w-2xl flex-1 flex-col gap-8 md:px-8 md:py-10">
+      <NuxtLink
+        to="/"
+        class="-ml-2 inline-flex min-h-11 w-fit items-center gap-1 rounded-md px-2 text-sm font-medium text-ink-600 hover:bg-ink-100 hover:text-ink-900 md:min-h-8"
       >
-      <div
-        v-if="uploading"
-        class="absolute inset-0 grid place-items-center rounded-[4px] text-ink-700"
-        data-picture-uploading
-      >
-        <BusySpinner class="size-6" />
-      </div>
-    </div>
-    <!-- The browser's own file button is drawn in the browser's language, so the
-         input is hidden and this label is the visible English button. -->
-    <label
-      class="inline-flex min-h-11 w-fit cursor-pointer items-center rounded-sm border border-ink-300 bg-paper px-4 text-sm font-medium text-ink-900 focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-brand-600"
-      :class="busy ? 'pointer-events-none opacity-60' : 'hover:bg-ink-50'"
-    >
-      <BusySpinner v-if="uploading" class="mr-2" />
-      {{ uploading ? 'Uploading…' : 'Upload picture' }}
-      <input ref="pictureInput" type="file" accept="image/jpeg,image/png,image/webp" class="sr-only" :disabled="busy" @change="onPicture">
-    </label>
-    <form class="flex flex-col gap-4" @submit.prevent="saveName">
-      <label class="flex flex-col gap-1 text-sm">
-        Display name
-        <input v-model="displayName" name="displayName" required class="min-h-11 rounded-sm border border-ink-300 px-3">
-      </label>
-      <p class="text-sm text-ink-600">Email <span class="text-ink-900">{{ profile?.email }}</span></p>
-      <p class="text-sm text-ink-600">Student number <span class="font-mono text-ink-900">{{ profile?.studentNumber }}</span></p>
-      <p class="text-sm text-ink-600">Campus <span class="text-ink-900" data-profile-campus>{{ profile?.campus ?? 'Not chosen yet' }}</span></p>
-      <button type="submit" class="min-h-11 rounded-sm bg-accent px-4 text-sm font-medium text-on-accent" :disabled="busy">Save name</button>
-    </form>
-    <p v-if="uploading" role="status" class="sr-only">Uploading your picture</p>
-    <p v-if="saved" role="status" class="text-sm text-emerald-700">{{ saved }}</p>
-    <p v-if="errorMessage" role="alert" class="text-sm text-rose-700">{{ errorMessage }}</p>
-  </main>
+        <UIcon name="i-lucide-arrow-left" class="size-4" aria-hidden="true" />
+        Back to Study
+      </NuxtLink>
+      <p v-if="loadError && !profile" role="alert" class="text-sm text-default">
+        Your profile could not be opened right now.
+      </p>
+      <PageLoading v-else-if="!profile" label="Opening your profile" />
+      <template v-else>
+        <!-- Who you are, and the picture that shows in the navbar. -->
+        <section aria-labelledby="profile-heading" class="page-enter flex flex-col items-center gap-4 text-center sm:flex-row sm:gap-6 sm:text-left">
+          <!-- The picture itself is a second way to the same file input. -->
+          <label
+            for="profile-picture-input"
+            class="group relative size-24 shrink-0 cursor-pointer rounded-full focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-brand-600"
+            :class="busy ? 'pointer-events-none' : ''"
+          >
+            <span class="sr-only">Change picture</span>
+            <img
+              :src="profile.pictureUrl ?? '/portraits/student.png'"
+              alt=""
+              class="size-24 rounded-full object-cover shadow-sm ring-4 ring-paper transition-opacity"
+              :class="uploading ? 'opacity-50' : ''"
+              data-profile-picture
+            >
+            <span
+              v-if="uploading"
+              class="absolute inset-0 grid place-items-center rounded-full text-ink-700"
+              data-picture-uploading
+            >
+              <BusySpinner class="size-6" />
+            </span>
+            <span
+              v-else
+              class="absolute inset-0 grid place-items-center rounded-full bg-ink-900/50 text-paper opacity-0 transition-opacity group-hover:opacity-100"
+              aria-hidden="true"
+            >
+              <UIcon name="i-lucide-camera" class="size-6" />
+            </span>
+          </label>
+          <div class="flex w-full min-w-0 flex-1 flex-col items-center gap-3 sm:items-start">
+            <div class="flex w-full min-w-0 flex-col gap-1">
+              <h1 id="profile-heading" class="truncate text-2xl font-semibold tracking-tight text-ink-900">
+                {{ profile.displayName }}
+              </h1>
+              <p class="truncate text-sm text-ink-500">{{ profile.email }}</p>
+            </div>
+            <div class="flex flex-col items-center gap-2 sm:flex-row sm:flex-wrap sm:gap-x-4">
+              <!-- The browser's own file button is drawn in the browser's language, so the
+                   input is hidden and this label is the visible English button. -->
+              <label
+                class="inline-flex min-h-11 w-fit cursor-pointer items-center gap-2 rounded-md border border-ink-300 bg-paper px-3 text-sm font-medium text-ink-900 shadow-xs transition-colors focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-brand-600 active:translate-y-px md:min-h-9"
+                :class="busy ? 'pointer-events-none opacity-60' : 'hover:bg-ink-50'"
+              >
+                <BusySpinner v-if="uploading" />
+                <UIcon v-else name="i-lucide-image-up" class="size-4 text-ink-500" aria-hidden="true" />
+                {{ uploading ? 'Uploading…' : 'Change picture' }}
+                <input id="profile-picture-input" ref="pictureInput" type="file" accept="image/jpeg,image/png,image/webp" class="sr-only" :disabled="busy" @change="onPicture">
+              </label>
+              <p class="text-xs text-ink-500">
+                JPEG, PNG or WebP, up to 2 MB. Cropped to a square.
+              </p>
+            </div>
+            <p v-if="uploading" role="status" class="sr-only">Uploading your picture</p>
+            <p v-if="messageFor === 'picture' && saved" role="status" class="flex items-center gap-1 text-sm text-emerald-700">
+              <UIcon name="i-lucide-check" class="size-4" aria-hidden="true" />{{ saved }}
+            </p>
+            <p v-if="messageFor === 'picture' && errorMessage" role="alert" class="text-sm text-rose-700">{{ errorMessage }}</p>
+          </div>
+        </section>
+
+        <div class="page-enter flex flex-col divide-y divide-ink-200 overflow-hidden rounded-xl border border-ink-200 bg-paper shadow-xs">
+          <form class="grid gap-4 p-4 md:grid-cols-[12rem_1fr] md:gap-8 md:p-6" @submit.prevent="saveName">
+            <div class="flex flex-col gap-1">
+              <h2 class="text-base font-semibold text-ink-900">
+                <label for="profile-display-name">Display name</label>
+              </h2>
+              <p class="text-xs leading-4 text-ink-500">Shown in the workspace navbar.</p>
+            </div>
+            <div class="flex min-w-0 flex-col gap-2">
+              <div class="flex flex-col gap-2 sm:flex-row">
+                <input
+                  id="profile-display-name"
+                  v-model="displayName"
+                  name="displayName"
+                  required
+                  autocomplete="name"
+                  class="min-h-11 min-w-0 flex-1 rounded-md border border-ink-300 bg-paper px-3 text-sm text-ink-900 hover:border-ink-400 focus:outline-2 focus:outline-offset-0 focus:outline-brand-500 md:min-h-9"
+                >
+                <button
+                  type="submit"
+                  class="inline-flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-md bg-accent px-4 text-sm font-medium text-on-accent shadow-xs hover:bg-accent-hover disabled:cursor-not-allowed disabled:opacity-50 md:min-h-9"
+                  :disabled="busy || !nameChanged"
+                >
+                  <BusySpinner v-if="busy && !uploading" />
+                  Save
+                </button>
+              </div>
+              <p v-if="messageFor === 'name' && saved" role="status" class="flex items-center gap-1 text-sm text-emerald-700">
+                <UIcon name="i-lucide-check" class="size-4" aria-hidden="true" />{{ saved }}
+              </p>
+              <p v-if="messageFor === 'name' && errorMessage" role="alert" class="text-sm text-rose-700">{{ errorMessage }}</p>
+            </div>
+          </form>
+
+          <section aria-labelledby="profile-observation-heading" class="grid gap-4 p-4 md:grid-cols-[12rem_1fr] md:gap-8 md:p-6">
+            <div class="flex flex-col gap-1">
+              <h2 id="profile-observation-heading" class="text-base font-semibold text-ink-900">
+                Editor observation
+              </h2>
+              <p class="text-xs leading-4 text-ink-500">
+                Let the Co-learner see your work while you code.
+              </p>
+            </div>
+            <div class="flex min-w-0 flex-col gap-2">
+              <div class="flex min-h-11 items-center gap-3">
+                <button
+                  type="button"
+                  role="switch"
+                  :aria-checked="editorObservation"
+                  :aria-busy="observationBusy"
+                  :disabled="observationBusy"
+                  aria-label="Editor observation"
+                  class="relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-500 disabled:cursor-not-allowed disabled:opacity-60"
+                  :class="editorObservation ? 'bg-emerald-600' : 'bg-ink-300'"
+                  @click="toggleObservation"
+                >
+                  <span
+                    class="inline-block size-5 rounded-full bg-paper shadow-sm transition-transform"
+                    :class="editorObservation ? 'translate-x-5.5' : 'translate-x-0.5'"
+                  />
+                </button>
+                <span class="flex items-center gap-2 text-sm">
+                  <span class="font-medium text-ink-900">{{ editorObservation ? 'On' : 'Off' }}</span>
+                  <BusySpinner v-if="observationBusy" class="text-brand-600" />
+                </span>
+              </div>
+              <p class="text-xs leading-4 text-ink-500">
+                While this is on, your draft code is sent after a pause in typing and analysed by DeepSeek.
+                It is never kept and never changes your mastery.
+              </p>
+              <p v-if="observationError" role="alert" class="text-sm text-rose-700">{{ observationError }}</p>
+            </div>
+          </section>
+
+          <section aria-labelledby="profile-check-ins-heading" class="grid gap-4 p-4 md:grid-cols-[12rem_1fr] md:gap-8 md:p-6">
+            <div class="flex flex-col gap-1">
+              <h2 id="profile-check-ins-heading" class="text-base font-semibold text-ink-900">
+                Teacher check-ins
+              </h2>
+              <p class="text-xs leading-4 text-ink-500">
+                Let the Teacher offer help when you go quiet.
+              </p>
+            </div>
+            <div class="flex min-w-0 flex-col gap-2">
+              <div class="flex min-h-11 items-center gap-3">
+                <button
+                  type="button"
+                  role="switch"
+                  :aria-checked="teacherCheckIns"
+                  :aria-busy="checkInsBusy"
+                  :disabled="checkInsBusy"
+                  aria-label="Teacher check-ins"
+                  class="relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-500 disabled:cursor-not-allowed disabled:opacity-60"
+                  :class="teacherCheckIns ? 'bg-emerald-600' : 'bg-ink-300'"
+                  @click="toggleCheckIns"
+                >
+                  <span
+                    class="inline-block size-5 rounded-full bg-paper shadow-sm transition-transform"
+                    :class="teacherCheckIns ? 'translate-x-5.5' : 'translate-x-0.5'"
+                  />
+                </button>
+                <span class="flex items-center gap-2 text-sm">
+                  <span class="font-medium text-ink-900">{{ teacherCheckIns ? 'On' : 'Off' }}</span>
+                  <BusySpinner v-if="checkInsBusy" class="text-brand-600" />
+                </span>
+              </div>
+              <p class="text-xs leading-4 text-ink-500">
+                While this is on, the Teacher may check in once after three quiet minutes in Practice mode.
+                It offers help but never gives a hint unasked.
+              </p>
+              <p v-if="checkInsError" role="alert" class="text-sm text-rose-700">{{ checkInsError }}</p>
+            </div>
+          </section>
+
+          <section aria-labelledby="profile-account-heading" class="grid gap-4 p-4 md:grid-cols-[12rem_1fr] md:gap-8 md:p-6">
+            <div class="flex flex-col gap-1">
+              <h2 id="profile-account-heading" class="text-base font-semibold text-ink-900">
+                Account
+              </h2>
+              <p class="text-xs leading-4 text-ink-500">
+                Set at sign-up. These can't be changed here.
+              </p>
+            </div>
+            <dl class="flex min-w-0 flex-col gap-4 text-sm">
+              <div class="flex min-w-0 flex-col gap-1">
+                <dt class="text-xs font-medium text-ink-500">Email</dt>
+                <dd class="truncate text-ink-900">{{ profile.email }}</dd>
+              </div>
+              <div class="flex flex-col gap-1">
+                <dt class="text-xs font-medium text-ink-500">Student number</dt>
+                <dd class="font-mono text-ink-900">{{ profile.studentNumber }}</dd>
+              </div>
+              <div class="flex flex-col gap-1">
+                <dt class="text-xs font-medium text-ink-500">Campus</dt>
+                <dd :class="profile.campus ? 'text-ink-900' : 'text-ink-500 italic'" data-profile-campus>{{ profile.campus ?? 'Not chosen yet' }}</dd>
+              </div>
+            </dl>
+          </section>
+        </div>
+
+        <section aria-labelledby="profile-sign-out-heading" class="page-enter flex flex-col gap-4 rounded-xl border border-ink-200 bg-paper p-4 shadow-xs sm:flex-row sm:items-center sm:justify-between md:p-6">
+          <div class="flex flex-col gap-1">
+            <h2 id="profile-sign-out-heading" class="text-base font-semibold text-ink-900">
+              Sign out
+            </h2>
+            <p class="text-xs leading-4 text-ink-500">
+              End your session on this device. Your progress stays saved.
+            </p>
+          </div>
+          <button
+            type="button"
+            class="inline-flex min-h-11 w-fit shrink-0 items-center gap-2 rounded-md border border-ink-300 bg-paper px-4 text-sm font-medium text-ink-900 shadow-xs hover:bg-ink-50 active:translate-y-px disabled:opacity-60 md:min-h-9"
+            :disabled="signingOut"
+            data-profile-sign-out
+            @click="signOut"
+          >
+            <BusySpinner v-if="signingOut" />
+            <UIcon v-else name="i-lucide-log-out" class="size-4 text-ink-500" aria-hidden="true" />
+            Sign out
+          </button>
+        </section>
+      </template>
+    </main>
+  </div>
 </template>

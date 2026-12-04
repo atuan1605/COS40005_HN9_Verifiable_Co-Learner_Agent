@@ -21,8 +21,9 @@ export interface PlanStep {
   // Absent on a plan written before reasons, and on a step whose reason the
   // VerifyShield dropped.
   reason?: PlanStepReason
-  // On a materials step only: a passage of the Planning brief to read. The
-  // Teacher names the passage; the server adds where it is from the brief.
+  // On a materials step only: a passage of this plan's research findings to
+  // read. The Teacher names the passage; the server adds where it is from the
+  // findings.
   reading?: PlanStepReading
 }
 

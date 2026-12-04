@@ -26,9 +26,9 @@ flowchart LR
   reviewPage["<b>pages/review/[studentNumber].vue</b>"]:::near
   reviewParts["<b>components/review/</b><br/>ConversationList,<br/>LearningPlanCard,<br/>CoLearnerRunsTable"]:::near
   activityTableC["<b>LatestActivityTable.vue</b>"]:::near
-  overviewParts["<b>components/lecturer/</b><br/>ClassOverview, ProgressGroupsPie,<br/>PieChart, ModuleRing"]:::near
-  insights["<b>components/lecturer/</b><br/>CourseInsightsPanel,<br/>CoursePath, PagePicker"]:::near
-  filterParts["<b>pages/lecturer.vue,</b><br/>CourseInsightsPanel,<br/>StudentFilters"]:::near
+  overviewParts["<b>components/lecturer/</b><br/>ClassOverview, ProgressGroupsPie,<br/>PieChart, ModuleRing, StudentFilters"]:::near
+  insights["<b>components/lecturer/</b><br/>CourseInsightsPanel,<br/>CoursePath, PagePicker, StudentRoster"]:::near
+  filterParts["<b>pages/lecturer.vue,</b><br/>CourseInsightsPanel,<br/>StudentFilters, StudentRoster"]:::near
   turnTypes["<b>shared/turn.ts</b>"]:::near
   ls[("<b>localStorage</b>")]:::ext
   cookie[("<b>cookie</b><br/>workspace-layout")]:::ext
@@ -38,23 +38,47 @@ flowchart LR
     drafts["<b>drafts/store.ts</b><br/>createDraftStore, draftAfterSwitch"]:::comp
     arr["<b>mindmap/arrangement.ts</b><br/>Legacy import and canvas maths"]:::comp
     layout["<b>workspace/layout.ts</b><br/>Study and Mindmap layout ids"]:::comp
+    phonePanel["<b>workspace/phone-panel.ts</b><br/>phonePanelAfter"]:::comp
+    panelTabs["<b>workspace/panel-tabs.ts</b><br/>tabAfterKey"]:::comp
+    runOutput["<b>workspace/run-output.ts</b><br/>runOutputScroll"]:::comp
+    messageBox["<b>workspace/message-box.ts</b><br/>messageBoxKeyAction, messageBoxHeight"]:::comp
+    askButtonH["<b>workspace/ask-button.ts</b><br/>askButtonPlace"]:::comp
     md["<b>workspace/chat-markdown.ts</b><br/>parseChatMarkdown"]:::comp
     messageStyle["<b>workspace/message-style.ts</b><br/>Message classes by author"]:::comp
     dates["<b>workspace/conversation-dates.ts</b><br/>dateMessages"]:::comp
     intro["<b>sign-in/intro.ts</b><br/>claimIntro, introStart"]:::comp
     record["<b>activity/record.ts</b><br/>recordStudentActivity"]:::comp
     timeTextH["<b>staff/time-text.ts</b><br/>timeText"]:::comp
+    localTime["<b>staff/local-time.ts</b><br/>zoneText, dateTimeText, stampText, zonedParts"]:::comp
+    viewerZone["<b>composables/use-viewer-time-zone.ts</b><br/>useViewerTimeZone"]:::comp
+    carried["<b>composables/use-carried-from.ts</b><br/>useCarriedFrom"]:::comp
     runText["<b>staff/co-learner-run-text.ts</b><br/>runStatusText, tokensText"]:::comp
     paging["<b>review/activity-pages.ts</b><br/>activityPage, pageOfEvent"]:::comp
+    reviewNav["<b>review/review-navigation.ts</b><br/>reviewSections, sectionInView"]:::comp
+    patternText["<b>review/pattern-text.ts</b><br/>hintUseText"]:::comp
     courseInsights["<b>lecturer/course-insights.ts</b><br/>Insights figures"]:::comp
     studentFilters["<b>lecturer/student-filters.ts</b><br/>Tab filters"]:::comp
+    lecturerTabs["<b>lecturer/tabs.ts</b><br/>Lecturer page tabs"]:::comp
+    lecturerPlace["<b>lecturer/place.ts</b><br/>Lecturer place codec"]:::comp
+    courseEditorH["<b>lecturer/course-editor.ts</b><br/>Course editor steps and counts"]:::comp
+    blockUndo["<b>lecturer/block-undo.ts</b><br/>Block removal and its Undo offer"]:::comp
     courseOverview["<b>lecturer/course-overview.ts</b><br/>Overview figures and pie shapes"]:::comp
+    secRun["<b>composables/useSecurityRun.ts</b><br/>Shared live run and streaming"]:::comp
+    secState["<b>security/run-state.ts</b><br/>reduceSecurityRun, offersShieldBackOn"]:::comp
+    wakeLockH["<b>security/wake-lock.ts</b><br/>createRunWakeLock"]:::comp
   end
 
   index -->|"createDraftStore"| drafts
   practice -->|"createDraftStore,<br/>draftAfterSwitch"| drafts
   canvas -->|"createArrangementStore, ..."| arr
   index -->|"resolveWorkspaceLayout, ..."| layout
+  index -->|"phonePanelAfter, phoneMediaQuery"| phonePanel
+  practice -->|"phoneMediaQuery"| phonePanel
+  canvas -->|"phoneMediaQuery"| phonePanel
+  index -->|"tabAfterKey"| panelTabs
+  practice -->|"runOutputScroll"| runOutput
+  chatPanel -->|"messageBoxKeyAction, ..."| messageBox
+  index -->|"askButtonPlace"| askButtonH
   mwlayout -->|"resolveWorkspaceLayout, ..."| layout
   chatmd -->|"parseChatMarkdown"| md
   chatPanel -->|"bubbleClass, ..."| messageStyle
@@ -63,19 +87,43 @@ flowchart LR
   reviewParts -->|"timeText"| timeTextH
   reviewParts -->|"runStatusText, runSourceText,<br/>runFailed, tokensText"| runText
   runLogPage["<b>pages/admin/agents.vue</b>"]:::near
-  runLogPage -->|"timeText"| timeTextH
+  securityPage["<b>pages/admin/security.vue</b>"]:::near
   runLogPage -->|"runStatusText, runSourceText,<br/>runFailed, tokensText"| runText
+  securityPage -->|"useSecurityRun (auto-import)"| secRun
+  secRun -->|"initialSecurityRunState,<br/>reduceSecurityRun"| secState
+  securityPage -->|"createRunWakeLock"| wakeLockH
   activityTableC -->|"timeText"| timeTextH
   activityTableC -->|"activityPage, pageOfEvent"| paging
-  overviewParts -->|"classSummary, progressGroups,<br/>ringSegment"| courseOverview
+  reviewPage -->|"reviewSections, sectionInView"| reviewNav
+  reviewPage -->|"hintUseText"| patternText
+  overviewParts -->|"classSummary, progressGroups,<br/>progressGroupOf, ringSegment"| courseOverview
+  filterParts -->|"lecturerTabs"| lecturerTabs
+  filterParts -->|"readLecturerPlace,<br/>lecturerPlaceQuery, lecturerHome"| lecturerPlace
+  lecturerPlace -->|"lecturerTabOf"| lecturerTabs
+  insights -->|"carriedFrom"| lecturerPlace
+  reviewPage -->|"lecturerBack"| lecturerPlace
+  reviewPage -->|"useCarriedFrom (auto-import)"| carried
+  reviewParts -->|"useCarriedFrom (auto-import)"| carried
+  convPage -->|"useCarriedFrom (auto-import)"| carried
+  carried -->|"carriedFrom"| lecturerPlace
+  lecturerPlace -->|"noStopChosen, type ChosenStop"| courseInsights
+  lecturerPlace -->|"readStudentFilters,<br/>studentFiltersQuery"| studentFilters
+  editorParts["<b>components/lecturer/</b><br/>CourseEditor"]:::near
+  editorParts -->|"editorSteps, moveItem, newBlock,<br/>renamePart, stepGaps, totalGaps,<br/>panelOutOfView"| courseEditorH
+  editorParts -->|"removeBlock, restoreBlock,<br/>useUndoOffer"| blockUndo
   courseInsights -->|"moduleStateOf"| courseOverview
   insights -->|"coursePath, pathStops, busiestStop,<br/>studentPage, pageNumbers,<br/>furthestBehind, studentCountText,<br/>moduleMistakes"| courseInsights
   insights -->|"classSummary"| courseOverview
   filterParts -->|"filterStudents, noFilters,<br/>progressPieStudents"| studentFilters
   studentFilters -->|"moduleStateOf,<br/>progressGroupOf"| courseOverview
   courseInsights -->|"currentModule"| studentFilters
+  timeTextH -->|"dateTimeText"| localTime
+  dates -->|"zonedParts, twoDigits"| localTime
   chatPanel -->|"dateMessages"| dates
   convPage -->|"dateMessages"| dates
+  timePages["<b>pages/lecturer.vue,</b><br/>review/conversation.vue,<br/>review/knowledge-tracing.vue"]:::near
+  timePages -->|"useViewerTimeZone (auto-import)"| viewerZone
+  timePages -->|"zoneText, dateTimeText, stampText"| localTime
   signin -->|"claimIntro, introStart, ..."| intro
   index -->|"recordStudentActivity"| record
   signin -->|"recordStudentActivity"| record
@@ -95,26 +143,45 @@ flowchart LR
 | File | Responsibility | Where state lives |
 |---|---|---|
 | `drafts/store.ts` | Per-student, per-exercise draft code; `draftAfterSwitch` saves the draft being left and returns the one entered (or the starter code). | The storage object passed in; `PracticePanel` passes `localStorage`. |
+| `drafts/editor-snapshot.ts` | The Editor snapshot decision (ADR 0022): `snapshotDue` sends only when observation is on, five seconds have passed since the last edit, the thirty second per-exercise limit has passed, and the code hash differs from the starter code and the last one sent. A refusal caused only by the limit returns `retryInMs`. `codeHash` is the FNV-1a hash of the draft, eight lowercase hex characters. | None; `PracticePanel.vue` keeps the timer and the sent times and hashes in memory. |
 | `mindmap/arrangement.ts` | Where each module card sits on the canvas, zoom and pan maths, connectors, collision avoidance, and `readLegacyArrangement`. | Reads the legacy keys by student and size class from `localStorage` for one-time import. The account arrangement lives on the server. |
 | `workspace/layout.ts` | The two layouts (`study`, `mindmap`), the cookie name and options, and `resolveWorkspaceLayout` (query first, then cookie, then `study`). Old values `map` and `roadmap` open Mindmap. `ide` opens Study. | Cookie `workspace-layout`, set by `pages/index.vue`. |
+| `workspace/phone-panel.ts` | The phone panel rules: `phonePanelAfter` takes whether the screen is a phone (below 48rem), the Study panel showing (`working` or `conversation`), whether the "Teacher replied" notice is raised, and an event (`quote-asked`, `teacher-replied`, `submission-sent`, `quiz-answered`, `conversation-opened`), and returns the panel to show and the notice state. It also exports `phoneMediaQuery`, the one phone breakpoint the page, `PracticePanel.vue` and `MindmapCanvas.vue` match. A Quote shows the Conversation; a Teacher reply raises the notice unless the Conversation shows; a Submission or a Quiz answer keeps the panel; opening the Conversation clears the notice. Off a phone nothing switches and nothing is raised. Mindmap panels are not its concern. | None; `pages/index.vue` holds the panel and the notice. |
+| `workspace/message-box.ts` | The Conversation's message box: `messageBoxKeyAction` decides whether Enter sends (fine pointer) or adds a line (coarse pointer, Shift, or composing), and the box grows to five lines (`messageBoxHeight`, `messageBoxEnterKeyHint`). | None; `ConversationPanel.vue` reads the pointer. |
+| `workspace/ask-button.ts` | `askButtonPlace` puts the computer's Ask button just below a selection (above it when there is no room), clamped inside the viewport by the button's measured size. | None; `pages/index.vue` measures the button. |
+| `workspace/panel-tabs.ts` | `tabAfterKey` takes a key, the selected panel tab's index and the tab count, and returns the tab to move to: Left and Right wrap, Home and End go to the ends, other keys return `null`. | None; `pages/index.vue` focuses and opens the tab. |
+| `workspace/run-output.ts` | `runOutputScroll` takes whether the screen is a phone and whether reduced motion is preferred, and returns the `scrollIntoView` options that bring a finished Run's output into view: smooth, or instant under reduced motion; `null` off a phone. | None; `PracticePanel.vue` scrolls. |
 | `workspace/chat-markdown.ts` | Parses the Markdown subset into a node tree (paragraphs, inline code, bold, italic, lists, fenced code); never produces HTML; tolerant of half-streamed text. A heading in a reply stays bold text. Materials pass `{ headings: true }`, and that tree has a heading node. | None. |
 | `workspace/message-style.ts` | The classes and portraits of a message by author, shared by `ConversationPanel` and the staff conversation page. | None. |
 | `workspace/conversation-dates.ts` | The day separator and time of each message, in a given time zone (the browser's by default). | None. |
-| `staff/time-text.ts` | `timeText`: a record's time as the staff review writes it (UTC), or "Before times were kept". | None. |
+| `staff/time-text.ts` | `timeText`: a record's time as the staff review writes it, `dateTimeText` in UTC, or "Before times were kept". | None. |
+| `staff/local-time.ts` | A moment in a given time zone, with `Intl.DateTimeFormat`: `zoneText` names the zone and its offset on the day ("Indochina Time (GMT+7)", or "UTC"), `dateTimeText` writes "Nov 17, 2026, 6:30 AM" and `stampText` "2026-11-17 06:30". `zonedParts` splits a moment into its day and 24-hour clock in a zone, the one place that is done: `stampText` and `workspace/conversation-dates.ts` build on it, as `staff/time-text.ts` builds on `dateTimeText`. Shows local time in Course history on `pages/lecturer.vue`, `pages/review/conversation.vue` and `pages/review/knowledge-tracing.vue`. | None. |
+| `composables/use-carried-from.ts` | `useCarriedFrom`: a computed `carriedFrom(route.query.from)` that follows the route, so the Staff review pages and their parts keep the lecturer's place on their links to each other without importing the lecturer place codec. Auto-imported by `pages/review/[studentNumber].vue`, `pages/review/conversation.vue`, `pages/review/knowledge-tracing.vue`, `CourseProgressSection.vue`, `ConversationList.vue` and `CoLearnerRunsTable.vue`. | None. |
+| `composables/use-viewer-time-zone.ts` | `useViewerTimeZone`: a ref that is `'UTC'` on the server and the browser's first render, so hydration sees the same text, and becomes the browser's own zone once the page mounts. Auto-imported by the three pages above. | None. |
 | `staff/co-learner-run-text.ts` | A Co-learner run in words for staff: `runStatusText` (a timeout or a block reads "the Teacher answered without it", a block with no verdict is "Blocked as unusable"; a trim is named), `runFailed`, `runSourceText` and `tokensText` (an unreported count is a dash, never zero). Used by `CoLearnerRunsTable.vue` and `pages/admin/agents.vue`. | None. |
 | `staff/teacher-run-text.ts` | A Teacher run in words for the Agents page: `teacherRunStatusText` (replied, downgraded, blocked, quiet, step cap, failed), `teacherRunFailed` (failed or step cap) and `teacherPhaseText` (Turn or Plan). Used by `pages/admin/agents.vue`. | None. |
 | `review/activity-pages.ts` | Pure paging of the staff review's Latest activity, 20 rows a page, finding an event by its place in the list. | None. |
-| `lecturer/course-overview.ts` | Pure derivation for the lecturer Overview: class totals, the Course progress groups, a student's state for one module, module states totalled by state, and the SVG path of a pie slice or ring segment. Imported by `ClassOverview.vue`, `ProgressGroupsPie.vue`, `PieChart.vue`, `ModuleRing.vue`, `CourseInsightsPanel.vue`, `lecturer/course-insights.ts` and `tests/course-overview.test.ts`. |
-| `lecturer/student-filters.ts` | The filters the Overview and Insights tabs share: search, campus, Course progress group and current module (the first module open to a student, or none), applied together on the page, and the students the progress pie counts (every filter but Course progress). Imported by `StudentFilters.vue`, `CourseInsightsPanel.vue`, `pages/lecturer.vue`, `lecturer/course-insights.ts` and `tests/student-filters.test.ts`. | None. |
-| `lecturer/course-insights.ts` | Pure derivation of the Insights figures from the lecturer response: the course path (who is working on each module, who has none open), the stops a student can stand at and the busiest, a page of 10 students and the page numbers to offer, the students furthest behind, the student count in words, and one module's common mistakes (`moduleMistakes`: its Mistake record counts by error kind, most common first, kinds with none left out, on the module with the most records until one is chosen). | None. |
+| `review/review-navigation.ts` | The staff review's sections in page order (Course progress only with mastery) for the pinned section links, and which one is in view from the headings' positions; at the end of the page the heading on screen decides, preferring the one the lecturer jumped to. | None. |
+| `review/pattern-text.ts` | `hintUseText(levels)`: a module's hint use on the staff review's Learning pattern in plain words, by the most direct of the three hint levels reached ("hints up to level 2 of 3"). | None. |
+| `lecturer/course-overview.ts` | Pure derivation for the lecturer Students and Insights tabs: class totals, the Course progress groups (each a name, a range and its pie colour), a student's state for one module, module states totalled by state, and the SVG path of a pie slice or ring segment. Imported by `ClassOverview.vue`, `StudentFilters.vue`, `ProgressGroupsPie.vue`, `PieChart.vue`, `ModuleRing.vue`, `CourseInsightsPanel.vue`, `lecturer/course-insights.ts` and `tests/course-overview.test.ts`. |
+| `lecturer/student-filters.ts` | The filters the Students and Insights tabs share: search, campus, Course progress group and current module (the first module open to a student, or none), applied together on the page, and the students the progress pie counts (every filter but Course progress). `readStudentFilters` and `studentFiltersQuery` convert the filters to and from the URL query (`search`, `campus`, `group`, `module`); an unknown or repeated value turns that one filter off. Imported by `lecturer/place.ts`, `StudentFilters.vue`, `StudentRoster.vue`, `CourseInsightsPanel.vue`, `pages/lecturer.vue`, `lecturer/course-insights.ts` and `tests/student-filters.test.ts`. | None. |
+| `lecturer/tabs.ts` | The lecturer page's four tabs in header order (Students, Insights, Course editor, Settings) and `lecturerTabOf`, which reads the `?tab=` query, opens the Course editor for the retired `preview`, and falls back to Students. Imported by `pages/lecturer.vue`, `LecturerHeader.vue`, `lecturer/place.ts` and `tests/lecturer-tabs.test.ts`. | None. |
+| `lecturer/roster-sort.ts` | The order of the lecturer's student list: `sortRoster` (a sorted copy; student numbers sort as numbers, progress ties by name), `toggledSort` for a table's column header, and `rosterSortOptions` with `rosterSortOf` / `rosterSortValue` for the phone's Sort select, each order named for what comes first. Imported by `StudentRoster.vue` and `tests/roster-sort.test.ts`. |
+| `lecturer/place.ts` | The **lecturer place codec**: `readLecturerPlace(query, moduleIds)` and `lecturerPlaceQuery(place)` convert between the URL query and the lecturer's place, the tab, the student filters (Students and Insights only) the stop chosen in "Where each student is now" on Insights (`stop`, a `ChosenStop` from `lecturer/course-insights.ts`), and the `page`: of that stop's students on Insights, of the student list on Students. Reading tolerates anything: an unknown tab opens Students, and an unknown Campus, group or module, a malformed page or a repeated value turns only that part off. Writing leaves defaults out, so an unfiltered Students tab is a bare `/lecturer`. A link to a Staff review carries the place as one `from` value (`reviewFrom`, the place's query as search text). `lecturerBack(from)` turns it into the review's Back link: always `/lecturer` with only known keys and values (a module id is checked only for its shape, since the review knows no course), labelled "Back to students" or "Back to insights"; a missing, repeated or malformed `from`, or a tab with no student list, falls back to a bare `/lecturer`. `carriedFrom(from)` is the cleaned `from` query the Staff review pages keep on their links to each other (they read it through `useCarriedFrom`). Imported by `pages/lecturer.vue`, `LecturerHeader.vue`, `StudentRoster.vue`, `CourseInsightsPanel.vue`, `CoursePath.vue`, `pages/review/[studentNumber].vue` (`lecturerBack`), `composables/use-carried-from.ts`, `tests/lecturer-place.test.ts` and `tests/lecturer-review-back.test.ts`. | None. |
+| `lecturer/course-editor.ts` | The pure parts of the Course editor: its five steps, moving an item up or down a list, renaming a part along with the modules filed under it, the starter values of a new materials block (saving a draft refuses an empty block field), and the empty fields each step of a module leaves, counting a block still holding its starter text. The counts only guide the lecturer; the server's validation decides. `panelOutOfView` decides whether choosing a module or step scrolls the edit panel: its top is hidden under the pinned header and save bar, or too far down for its heading to show. Imported by `CourseEditor.vue` and `tests/course-editor.test.ts`. | None. |
+| `lecturer/block-undo.ts` | Removing a Course editor materials block and undoing it. `removeBlock` takes the block out and returns what Undo needs (module, position, block); `restoreBlock` puts it back at the same position. `useUndoOffer` holds one Undo offer, which ends after ten seconds (`undoWindowMs`) or at the next edit, read as any change to the draft after the offer opened. Imported by `CourseEditor.vue` and `tests/block-undo.test.ts`. | None. |
+| `lecturer/course-insights.ts` | Pure derivation of the Insights figures from the lecturer response: the course path (who is working on each module, who has none open), the stops a student can stand at and the busiest, the stop the lecturer chose (`ChosenStop`, or `noStopChosen` for the busiest), a page of 10 students and the page numbers to offer, the students furthest behind, the student count in words, and one module's common mistakes (`moduleMistakes`: its Mistake record counts by error kind, most common first, kinds with none left out, on the module with the most records until one is chosen). | None. |
 | `sign-in/intro.ts` | Decides whether the sign-in intro plays (once per device, never with reduced motion) and computes the starting transform; exports an inline head script. | `localStorage` key `colearner-sign-in-intro`. |
 | `activity/record.ts` | Posts one client report to `POST /api/student`: `signed_in`, `module_opened`, `mode_switched`, `layout_switched`, `code_run`, `run_finished`, `pasted`, `went_idle`, or `returned`. A failure does not undo the action. A finished run reports the exercise id, and separately its outcome and error name. A paste reports the character count. The workspace reports going quiet and coming back. | None. The server keeps the activity log, and no page lists it. |
+| `security/run-state.ts` | The live security run as one immutable state, folded by `reduceSecurityRun` from the `start`, `case` and `done` events plus the `tick`, `cancel` and `finish` actions; an event after done or cancel is ignored. `offersShieldBackOn` derives, from the state and the current setting passed in, whether to offer turning the VerifyShield back on: the run has ended, however it ended, with the VerifyShield it captured off, and the setting is still off. Imported by `composables/useSecurityRun.ts` and `tests/security-run-state.test.ts`. | None. |
+| `security/wake-lock.ts` | `createRunWakeLock` keeps a phone's screen awake while a Cyber test run streams, so a resting phone does not drop the stream and cancel the run. The page calls `sync` with whether a run streams and whether the page is visible; it takes the screen wake lock, takes it again after the browser dropped it on a hidden page, and lets it go when the run ends or the page unmounts (`release`). Without wake lock support, or when the browser refuses it, the run goes on as before. Imported by `pages/admin/security.vue` and `tests/security-run-wake-lock.test.ts`. | The wake lock sentinel, in the closure. |
+| `composables/useSecurityRun.ts` | The app-level live security run: `useState('admin-security-run')`, the client-only fetch of `/api/admin/security-run`, its AbortController and 500 ms ticker, and the flat refs the page binds to, plus `offersShieldOn(setting)` for the after-run offer. Starting while a run is active is a no-op. Leaving the page never aborts the run; a reload clears it. Auto-imported and used by `pages/admin/security.vue`. | Nuxt shared state `admin-security-run`; the controller and ticker live in module scope. |
 
 ## Verified imports
 
-- Imports from this repo: type-only, `mindmap/arrangement.ts` (`RoadmapModule` from `shared/turn`) and `lecturer/course-insights.ts` (`errorKinds` from `shared/error-kind` at runtime; `shared/campus`, `shared/lecturer`, `moduleStateOf` from `lecturer/course-overview.ts` and `currentModule` from `lecturer/student-filters.ts`, which also uses `progressGroupOf`, which imports `shared/lecturer` and `shared/turn`). The other files import nothing from this repo. `activity/record.ts` calls `$fetch`, which Nuxt provides.
-- Importers: `drafts/store` by `pages/index.vue`, `PracticePanel.vue`, `draft-store.test.ts`; `mindmap/arrangement` by `MindmapCanvas.vue`, `mindmap-arrangement.test.ts`; `workspace/layout` by `pages/index.vue`, `middleware/workspace-layout.ts`; `workspace/message-style` and `workspace/conversation-dates` by `ConversationPanel.vue` and `pages/review/conversation.vue`; `workspace/chat-markdown` by `ChatMarkdown.vue` and `ChatInline.vue` (type), `chat-markdown.test.ts`; `sign-in/intro` by `pages/sign-in.vue`, `sign-in-intro.test.ts`; `activity/record` by `pages/index.vue`, `pages/sign-in.vue` and `pages/sign-up.vue`; `staff/time-text` by `pages/review/[studentNumber].vue`, `pages/admin/agents.vue`, `ConversationList.vue`, `LearningPlanCard.vue`, `LatestActivityTable.vue` and `CoLearnerRunsTable.vue`; `staff/co-learner-run-text` by `CoLearnerRunsTable.vue`, `pages/admin/agents.vue`, `co-learner-run-text.test.ts`; `review/activity-pages` by `LatestActivityTable.vue`, `activity-pages.test.ts`; `lecturer/course-insights` by `CourseInsightsPanel.vue`, `CoursePath.vue`, `CommonMistakes.vue`, `PagePicker.vue`, `pages/lecturer.vue`, `course-insights.test.ts`.
-- Each file here has a unit test under `web/tests/` except `workspace/layout.ts`, `workspace/message-style.ts`, `staff/time-text.ts` and `activity/record.ts`. What the server stores for a report is covered by `student-handler.test.ts`.
+- Imports from this repo: type-only, `mindmap/arrangement.ts` (`RoadmapModule` from `shared/turn`), `security/run-state.ts` (`InjectionCaseEvent`, `InjectionRunEvent` and `InjectionRunProvider` from `shared/injection-suite`) and `lecturer/course-insights.ts` (`errorKinds` from `shared/error-kind` at runtime; `shared/campus`, `shared/lecturer`, `moduleStateOf` from `lecturer/course-overview.ts` and `currentModule` from `lecturer/student-filters.ts`, which also uses `progressGroupOf`, which imports `shared/lecturer` and `shared/turn`). `composables/useSecurityRun.ts` imports the reducer from `security/run-state` and `InjectionRunEvent` from `shared/injection-suite` (type). The other files import nothing from this repo. `activity/record.ts` calls `$fetch`, which Nuxt provides.
+- Importers: `drafts/store` by `pages/index.vue`, `PracticePanel.vue`, `draft-store.test.ts`; `drafts/editor-snapshot` by `PracticePanel.vue` (runtime), `pages/index.vue` (type) and `editor-snapshot.test.ts`; `mindmap/arrangement` by `MindmapCanvas.vue`, `mindmap-arrangement.test.ts`; `workspace/layout` by `pages/index.vue`, `middleware/workspace-layout.ts`; `workspace/phone-panel` by `pages/index.vue`, `PracticePanel.vue`, `MindmapCanvas.vue`, `phone-panel.test.ts`; `workspace/message-box` by `ConversationPanel.vue`, `message-box.test.ts`; `workspace/ask-button` by `pages/index.vue`, `ask-button.test.ts`; `workspace/panel-tabs` by `pages/index.vue`, `panel-tabs.test.ts`; `workspace/run-output` by `PracticePanel.vue`, `run-output-scroll.test.ts`; `workspace/message-style` and `workspace/conversation-dates` by `ConversationPanel.vue` and `pages/review/conversation.vue`; `workspace/chat-markdown` by `ChatMarkdown.vue` and `ChatInline.vue` (type), `chat-markdown.test.ts`; `sign-in/intro` by `pages/sign-in.vue`, `sign-in-intro.test.ts`; `activity/record` by `pages/index.vue`, `pages/sign-in.vue` and `pages/sign-up.vue`; `staff/time-text` by `pages/review/[studentNumber].vue`, `ConversationList.vue`, `LearningPlanCard.vue`, `LatestActivityTable.vue`, `CoLearnerRunsTable.vue` and `local-time.test.ts`; `staff/local-time` by `pages/lecturer.vue`, `pages/review/conversation.vue`, `pages/review/knowledge-tracing.vue`, `staff/time-text`, `workspace/conversation-dates` and `local-time.test.ts`; `staff/co-learner-run-text` by `CoLearnerRunsTable.vue`, `pages/admin/agents.vue`, `co-learner-run-text.test.ts`; `review/activity-pages` by `LatestActivityTable.vue`, `activity-pages.test.ts`; `review/pattern-text` by `pages/review/[studentNumber].vue`, `review-names.test.ts`; `review/review-navigation` by `pages/review/[studentNumber].vue`, `review-navigation.test.ts`; `lecturer/course-insights` by `CourseInsightsPanel.vue`, `CoursePath.vue`, `PagePicker.vue`, `StudentRoster.vue`, `pages/lecturer.vue`, `course-insights.test.ts`; `security/run-state` by `composables/useSecurityRun.ts` and `security-run-state.test.ts`; `security/wake-lock` by `pages/admin/security.vue` and `security-run-wake-lock.test.ts`. `composables/useSecurityRun` is auto-imported by Nuxt and used by `pages/admin/security.vue`.
+- Each file here has a unit test under `web/tests/` except `workspace/message-style.ts`, `staff/time-text.ts`, `activity/record.ts`, `composables/useSecurityRun.ts`, `composables/use-viewer-time-zone.ts` and `composables/use-carried-from.ts`. What the server stores for a report is covered by `student-handler.test.ts`.
 
 ## Notes
 

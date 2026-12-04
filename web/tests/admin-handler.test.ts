@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { createFakeAgents } from './fake-agents'
 import { checkAdminRole, handleAdmin, handleConnectionTest, isConnectionTest } from '../server/admin/handle-admin'
 import { lecturerAccount, productOwnerAccount } from '../server/auth/demo-accounts'
-import { agentsForTurn } from '../server/agents'
+import { agentsAndCoLearnerForTurn } from '../server/agents'
 import type { ModelSettings } from '../server/language-model'
 import { createMemoryConversationStore } from '../server/storage/conversation-store'
 import { createMemoryDecisionLogStore, type DecisionRecord } from '../server/storage/decision-log'
@@ -120,7 +120,7 @@ describe('admin handler', () => {
       body: { event: 'message', text: 'Where does the total live?' },
     }, createMemoryConversationStore({
       [signedInStudent]: 'An',
-    }), await agentsForTurn(store, otherEnv))
+    }), (await agentsAndCoLearnerForTurn(store, otherEnv)).agents)
 
     expect(calls.length).toBeGreaterThan(0)
     expect(calls.every(call => call.url === 'https://api.deepseek.com/chat/completions')).toBe(true)
@@ -204,7 +204,7 @@ describe('admin handler', () => {
       body: { event: 'message', text: 'Where does the total live?' },
     }, createMemoryConversationStore({
       [signedInStudent]: 'An',
-    }), await agentsForTurn(store, otherEnv))
+    }), (await agentsAndCoLearnerForTurn(store, otherEnv)).agents)
 
     expect(updated.model.apiKeyMask).toBe('sk-…a1b2')
     expect(JSON.stringify(updated)).not.toContain(savedKey)
@@ -239,7 +239,7 @@ describe('admin handler', () => {
       modelName: 'deepseek-chat',
     })
 
-    await expect(agentsForTurn(store, realEnv, { production: true })).rejects.toThrow(/https:\/\/api\.deepseek\.com/)
+    await expect(agentsAndCoLearnerForTurn(store, realEnv, { production: true })).rejects.toThrow(/https:\/\/api\.deepseek\.com/)
   })
 
   it('refuses to save a real model with a blank model name', async () => {
@@ -293,34 +293,35 @@ describe('admin handler', () => {
       body: { event: 'message', text: 'Where does the total live?' },
     }, createMemoryConversationStore({
       [signedInStudent]: 'An',
-    }), await agentsForTurn(store, realEnv))
+    }), (await agentsAndCoLearnerForTurn(store, realEnv)).agents)
 
     expect(calls.every(url => url === 'https://env.example/chat/completions')).toBe(true)
     expect(state.conversation.find(message => message.author === 'teacher')?.text).toBe('From the environment.')
   })
 
-  it('shows the decision chain as verified or broken', async () => {
+  it('shows the decision chain as verified, or broken with the first decision that no longer matches', async () => {
     const decisions = createMemoryDecisionLogStore()
     await decisions.append(loggedDecision())
 
     const verified = await handleAdmin(ownerRequest({ decisions }))
-    expect(verified.chain).toBe('verified')
-    expect(verified).not.toHaveProperty('brokenAt')
+    expect(verified.chain).toEqual({ status: 'verified' })
     expect(JSON.stringify(verified)).not.toContain('content_hash')
     expect(JSON.stringify(verified)).not.toContain('previous_hash')
 
+    const [stored] = await decisions.list()
     const broken = await handleAdmin(ownerRequest({
       decisions: {
         ...decisions,
         async chain() {
-          return 'broken' as const
+          return { status: 'broken' as const, firstBrokenId: 42, decision: stored!, reason: 'unlinked' as const, previousId: 40 }
         },
       },
       body: { verdict: 'allow' },
     }))
-    expect(broken.chain).toBe('broken')
+    expect(broken.chain).toEqual({ status: 'broken', firstBrokenId: 42, decision: stored, reason: 'unlinked', previousId: 40 })
     expect(broken.decisions.map(decision => decision.turnId)).toEqual(['turn-0'])
     expect(JSON.stringify(broken)).not.toContain('content_hash')
+    expect(JSON.stringify(broken)).not.toContain('previous_hash')
   })
 
   it('shows the administrator a decision for the Teacher proposal', async () => {
@@ -335,7 +336,7 @@ describe('admin handler', () => {
       { proposal: { type: 'explain_concept', scope: 'lists_and_tuples' }, text: lesson },
     ), { decisions })
 
-    const viewed = await handleAdmin(ownerRequest({ decisions }))
+    const viewed = await handleAdmin(ownerRequest({ decisions, students: createMemoryStudentDirectoryStore([]) }))
     const teacher = viewed.decisions.find(decision => decision.agent === 'teacher')
 
     expect(viewed.decisions).toHaveLength(1)
@@ -656,6 +657,8 @@ describe('admin student numbers', () => {
       list: async (): Promise<never> => {
         throw new Error('The directory should not be read')
       },
+      // The decisions' own students are looked up, never the whole directory.
+      numbersOf: async () => new Map([[signedInStudent, 'SWB0001']]),
       changeNumber: async (): Promise<never> => {
         throw new Error('The directory should not be written')
       },
@@ -667,7 +670,7 @@ describe('admin student numbers', () => {
     const viewed = await handleAdmin(ownerRequest({ decisions, students, body: { event: 'read' } }))
 
     expect(viewed.students).toEqual([])
-    expect(viewed.decisions.map(decision => decision.turnId)).toEqual(['read-back'])
+    expect(viewed.decisions.map(decision => [decision.turnId, decision.studentNumber])).toEqual([['read-back', 'SWB0001']])
   })
 
   it('changes a number and records who changed it, from what and to what', async () => {
@@ -859,11 +862,11 @@ describe('admin connection test', () => {
       },
     }))
     const teacher = mode === 'perAgent' ? 'teacher-test-model' : form.modelName
-    const coLearner = mode === 'perAgent' ? 'co-learner-test-model' : form.modelName
+    const coLearnerModel = mode === 'perAgent' ? 'co-learner-test-model' : form.modelName
     expect(saved.model).toMatchObject(mode === 'perAgent'
-      ? { mode, teacherModelName: teacher, coLearnerModelName: coLearner }
+      ? { mode, teacherModelName: teacher, coLearnerModelName: coLearnerModel }
       : { mode, modelName: teacher })
-    expect(provider.models).toEqual(mode === 'perAgent' ? [teacher, teacher, coLearner] : [])
+    expect(provider.models).toEqual(mode === 'perAgent' ? [teacher, teacher, coLearnerModel] : [])
 
     const eventId = crypto.randomUUID()
     const calls: { model: string, url: string, authorization: string }[] = []
@@ -887,18 +890,21 @@ describe('admin connection test', () => {
       })
     })
     const runs: MistakeAnalysisRun[] = []
+    const analysisRuns = { async record(run: MistakeAnalysisRun) { runs.push(run) } }
+    const { agents, coLearner } = await agentsAndCoLearnerForTurn(store, realEnv, { production: true, analysisRuns })
     const state = await handleTurn({
       sessionStudentId: signedInStudent,
       body: {
         event: 'run_finished', moduleId: 'getting_started', exerciseId: 'say_hello',
         eventId, outcome: 'error', errorType: 'NameError', errorMessage: 'A name was not defined.',
       },
-    }, createMemoryConversationStore({ [signedInStudent]: 'An' }), await agentsForTurn(store, realEnv, { production: true }), {
+    }, createMemoryConversationStore({ [signedInStudent]: 'An' }), agents, {
       activity: createMemoryActivityLog(),
-      analysisRuns: { async record(run) { runs.push(run) } },
+      analysisRuns,
+      coLearner,
     })
 
-    expect(calls.map(call => call.model)).toEqual([coLearner, teacher, teacher])
+    expect(calls.map(call => call.model)).toEqual([coLearnerModel, teacher, teacher])
     expect(calls.every(call => call.url === 'https://api.deepseek.com/chat/completions' && call.authorization === `Bearer ${savedKey}`)).toBe(true)
     expect(runs).toMatchObject([{ source: 'run', outcome: 'ok' }])
     expect(state.conversation.find(message => message.author === 'teacher')?.text).toBe(realSentence)
@@ -998,6 +1004,7 @@ const decisionFields = [
   'ruledMove',
   'ruledScope',
   'studentId',
+  'studentNumber',
   'time',
   'toolTrace',
   'turnId',
@@ -1163,6 +1170,121 @@ describe('admin deletes a student', () => {
     }))).rejects.toMatchObject({ statusCode: 403 })
     expect(students.deleted).toEqual([])
     expect(await students.list()).toHaveLength(2)
+  })
+})
+
+describe('admin decisions by Student number', () => {
+  const an = {
+    id: signedInStudent,
+    displayName: 'An',
+    studentNumber: 'SWB0001',
+    email: 'an@example.com',
+    campus: 'Hanoi' as const,
+  }
+  const binh = {
+    id: '6f1b0c1e-2222-4222-8222-222222222222',
+    displayName: 'Bình',
+    studentNumber: 'SWB0002',
+    email: 'binh@example.com',
+    campus: null,
+  }
+  const deletedStudent = '6f1b0c1e-9999-4999-8999-999999999999'
+
+  async function threeStudentsDecisions() {
+    const decisions = createMemoryDecisionLogStore()
+    await decisions.append(loggedDecision({ turnId: 'an-turn', time: '2026-01-01T00:00:01.000Z' }))
+    await decisions.append(loggedDecision({ turnId: 'binh-turn', studentId: binh.id, time: '2026-01-01T00:00:02.000Z' }))
+    await decisions.append(loggedDecision({ turnId: 'gone-turn', studentId: deletedStudent, time: '2026-01-01T00:00:03.000Z' }))
+    return decisions
+  }
+
+  it('shows each decision with its student\'s Student number, and none for a deleted student', async () => {
+    const viewed = await handleAdmin(ownerRequest({
+      decisions: await threeStudentsDecisions(),
+      students: createMemoryStudentDirectoryStore([an, binh]),
+    }))
+
+    expect(viewed.decisions.map(decision => [decision.turnId, decision.studentId, decision.studentNumber])).toEqual([
+      ['gone-turn', deletedStudent, null],
+      ['binh-turn', binh.id, 'SWB0002'],
+      ['an-turn', an.id, 'SWB0001'],
+    ])
+    expect(viewed.decisionFilterMessage).toBeNull()
+  })
+
+  it('filters by a Student number or by an account ID', async () => {
+    const decisions = await threeStudentsDecisions()
+    const students = createMemoryStudentDirectoryStore([an, binh])
+
+    const byNumber = await handleAdmin(ownerRequest({ decisions, students, body: { event: 'read', studentId: ' swb0002 ' } }))
+    const byId = await handleAdmin(ownerRequest({ decisions, students, body: { event: 'read', studentId: an.id } }))
+    const byDeletedId = await handleAdmin(ownerRequest({ decisions, students, body: { event: 'read', studentId: deletedStudent } }))
+
+    expect(byNumber.decisions.map(decision => decision.turnId)).toEqual(['binh-turn'])
+    expect(byNumber.decisionFilterMessage).toBeNull()
+    expect(byId.decisions.map(decision => decision.turnId)).toEqual(['an-turn'])
+    expect(byDeletedId.decisions.map(decision => [decision.turnId, decision.studentNumber])).toEqual([['gone-turn', null]])
+  })
+
+  it('answers a Student number that matches nobody with no decisions and a message naming it', async () => {
+    const viewed = await handleAdmin(ownerRequest({
+      decisions: await threeStudentsDecisions(),
+      students: createMemoryStudentDirectoryStore([an, binh]),
+      body: { event: 'read', studentId: 'SWB9999' },
+    }))
+
+    expect(viewed.decisions).toEqual([])
+    expect(viewed.decisionFilterMessage).toBe('No student has the Student number SWB9999.')
+  })
+
+  it('leaves the chain check as the log reports it, whatever the student filter', async () => {
+    const decisions = await threeStudentsDecisions()
+    const [stored] = await decisions.list()
+    const broken = { status: 'broken' as const, firstBrokenId: 7, decision: stored!, reason: 'edited' as const, previousId: 6 }
+    const students = createMemoryStudentDirectoryStore([an, binh])
+
+    const verified = await handleAdmin(ownerRequest({ decisions, students, body: { event: 'read', studentId: 'SWB0001' } }))
+    const viewed = await handleAdmin(ownerRequest({
+      decisions: { ...decisions, async chain() { return broken } },
+      students,
+      body: { event: 'read', studentId: 'SWB0001' },
+    }))
+
+    expect(verified.chain).toEqual({ status: 'verified' })
+    expect(viewed.chain).toEqual({ ...broken, decision: { ...stored, studentNumber: null } })
+  })
+
+  it('names the first broken decision\'s student by Student number, looked up at read time', async () => {
+    const decisions = await threeStudentsDecisions()
+    const stored = (await decisions.list()).find(decision => decision.turnId === 'binh-turn')!
+    const broken = { status: 'broken' as const, firstBrokenId: 7, decision: stored, reason: 'edited' as const, previousId: 6 }
+    const gone = (await decisions.list()).find(decision => decision.turnId === 'gone-turn')!
+    const students = createMemoryStudentDirectoryStore([an, binh])
+
+    const viewed = await handleAdmin(ownerRequest({ decisions: { ...decisions, async chain() { return broken } }, students }))
+    const viewedGone = await handleAdmin(ownerRequest({
+      decisions: { ...decisions, async chain() { return { ...broken, decision: gone } } },
+      students,
+    }))
+
+    expect(viewed.chain).toEqual({ ...broken, decision: { ...stored, studentNumber: 'SWB0002' } })
+    expect(viewedGone.chain).toMatchObject({ decision: { turnId: 'gone-turn', studentNumber: null } })
+  })
+
+  it('says the student directory is unavailable, rather than that nobody has the number, when it cannot be read', async () => {
+    const viewed = await handleAdmin(ownerRequest({
+      decisions: await threeStudentsDecisions(),
+      body: { event: 'read', studentId: 'SWB0001' },
+    }))
+
+    expect(viewed.decisions).toEqual([])
+    expect(viewed.decisionFilterMessage).toBe('The student directory is unavailable, so decisions cannot be found by Student number.')
+  })
+
+  it('leaves each decision\'s Student number unknown, not deleted, when the student directory cannot be read', async () => {
+    const viewed = await handleAdmin(ownerRequest({ decisions: await threeStudentsDecisions() }))
+
+    expect(viewed.decisions.map(decision => decision.studentNumber)).toEqual([undefined, undefined, undefined])
   })
 })
 

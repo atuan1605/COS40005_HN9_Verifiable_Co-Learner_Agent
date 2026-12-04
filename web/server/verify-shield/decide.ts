@@ -1,5 +1,5 @@
 import type { RuleCheck, TurnAgent } from '../../shared/turn'
-import { briefPassageIds, type Move, type RoleTable } from '../agents'
+import type { Move, RoleTable } from '../agents'
 import { checkReadingSuggestion } from './check-reading-suggestion'
 import { planStepKey, planStepLimit, type PlanStep, type PlanTrigger } from '../learning-plan'
 
@@ -39,6 +39,8 @@ export interface TurnSnapshot {
   // Whether a plan is in force for the module, and what happened since its
   // latest revision that a revision could answer.
   planInForce: boolean
+  // True only on a check-in after a Quiet period that the Co-learner gave a Support sign for.
+  supportSign: boolean
   planTriggers: readonly PlanTrigger[]
   // Whether the learning pattern calls the module a weak spot, so the plan may
   // review the unresolved mistakes there.
@@ -54,6 +56,10 @@ export interface TurnSnapshot {
   briefFindings: readonly { id: string, record: string, moduleId: string }[]
   // Every verified record the brief read. A finding may name only one of these.
   briefRecords: readonly string[]
+  // The Teacher's research findings for this plan or revision: each finding, the passage
+  // record it names and the module that passage belongs to. A reading may name only a
+  // passage these findings name.
+  researchFindings: readonly { id: string, record: string, moduleId: string }[]
 }
 
 export interface CourseModule {
@@ -155,6 +161,7 @@ function rule(
 
   return scopeDowngrade(proposal, snapshot, course, checks)
     ?? advanceDowngrade(proposal, snapshot, course, checks)
+    ?? quietCheckInDowngrade(proposal, snapshot)
     ?? approachDowngrade(proposal, snapshot)
     ?? mistakeDowngrade(proposal, snapshot, checks)
     ?? hintLadderDowngrade(proposal, snapshot, checks)
@@ -210,15 +217,15 @@ function planDowngrade(
     kept.push(step)
   }
 
-  // A reason must name a finding in this turn's brief, and that finding must
-  // name a record the records hold. A reason that fails is dropped from its step
-  // and the plan goes ahead without it; the step itself stays. This runs on the
-  // kept steps even when other steps were dropped, so an ungrounded reason never
-  // reaches storage.
+  // A reason must name a finding in this turn's Planning brief or research
+  // findings, and that finding must name a record the records hold. A reason
+  // that fails is dropped from its step and the plan goes ahead without it; the
+  // step itself stays. This runs on the kept steps even when other steps were
+  // dropped, so an ungrounded reason never reaches storage.
   const reasons = reasonDowngrade(kept, proposal.move.type, snapshot)
   const reasoned = reasons?.move?.type === proposal.move.type ? reasons.move.steps : kept
   // A reading may sit only on a materials step and name only a passage the
-  // brief's findings name; a reading that fails is dropped and the step stays.
+  // research findings name; a reading that fails is dropped and the step stays.
   const readings = readingDowngrade(reasoned, proposal.move.type, snapshot)
   const grounded = readings?.move?.type === proposal.move.type ? readings.move.steps : reasoned
 
@@ -251,14 +258,15 @@ function planDowngrade(
 const planReadingRuleId = 'plan_reading_in_brief'
 
 // Drops each reading that is not on a materials step or names a passage the
-// brief does not. The check is the one a Teacher's reply reading goes through,
-// against the brief's passages instead of the turn's.
+// research findings do not. The check is the one a Teacher's reply reading goes
+// through, against the passages the research findings name instead of the turn's.
 function readingDowngrade(
   steps: readonly PlanStep[],
   moveType: 'propose_plan' | 'revise_plan',
   snapshot: TurnSnapshot,
 ): Ruling | null {
-  const passages = briefPassageIds(snapshot.briefFindings)
+  const passages = snapshot.researchFindings.flatMap(finding =>
+    finding.record.startsWith('passage:') ? [finding.record.slice('passage:'.length)] : [])
   let refused = false
   const checked = steps.map((step): PlanStep => {
     if (!step.reading) return step
@@ -279,8 +287,14 @@ function reasonDowngrade(
   moveType: 'propose_plan' | 'revise_plan',
   snapshot: TurnSnapshot,
 ): Ruling | null {
-  const findings = new Map(snapshot.briefFindings.map(finding => [finding.id, finding]))
-  const records = new Set(snapshot.briefRecords)
+  const findings = new Map([
+    ...snapshot.briefFindings,
+    ...snapshot.researchFindings,
+  ].map(finding => [finding.id, finding]))
+  const records = new Set([
+    ...snapshot.briefRecords,
+    ...snapshot.researchFindings.map(finding => finding.record),
+  ])
   let ungrounded = false
   let missingRecord = false
   const grounded = steps.map((step): PlanStep => {
@@ -312,11 +326,28 @@ function withoutReason(step: PlanStep): PlanStep {
 // A check-in is on the plan in force, so there must be one.
 function checkInRule(proposal: Proposal, snapshot: TurnSnapshot, checks: RuleCheck[]): Ruling | null {
   if (proposal.move.type !== 'continue_plan') return null
+  if (!snapshot.planInForce && snapshot.supportSign) {
+    checks.push({ ruleId: 'plan_in_force', passed: true, reasonCode: 'SUPPORT_SIGN' })
+    return null
+  }
   if (!snapshot.planInForce) {
     return { decision: 'block', ruleId: 'plan_in_force', reasonCode: 'NO_PLAN_IN_FORCE', move: null }
   }
   checks.push({ ruleId: 'plan_in_force', passed: true, reasonCode: 'PLAN_IN_FORCE' })
   return null
+}
+
+// A check-in the student did not ask for offers help; it never gives a hint or a
+// correction unasked (Spec 06).
+function quietCheckInDowngrade(proposal: Proposal, snapshot: TurnSnapshot): Ruling | null {
+  if (proposal.agent !== 'teacher' || !snapshot.supportSign) return null
+  if (proposal.move.type !== 'hint_level_N' && proposal.move.type !== 'explain_mistake') return null
+  return {
+    decision: 'downgrade',
+    ruleId: 'quiet_check_in_offers_help',
+    reasonCode: 'NOT_ASKED',
+    move: { type: 'continue_plan' },
+  }
 }
 
 // The approach is tried before it is corrected: until the student has run or

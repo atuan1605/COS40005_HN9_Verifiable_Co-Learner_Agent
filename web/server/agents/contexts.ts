@@ -1,8 +1,6 @@
-import type { ExerciseCheck, ModuleMaterials, ModuleState, PracticeTestResult, ReadingSuggestion, RunOutput } from '../../shared/turn'
-import type { MistakeAnalysis } from '../../shared/mistake-analysis'
-import type { LearningPattern } from '../learning-pattern'
+import type { ExerciseCheck, ModuleMaterials, ModuleState, PracticeTestResult, ReadingSuggestion, ResearchFindings, RunOutput } from '../../shared/turn'
 import type { PlanStepKind, PlanTrigger } from '../learning-plan'
-import type { PlanningBrief } from './planning-brief'
+import type { LearningContext, SupportSign } from '../co-learner'
 
 export interface SubmissionCheck {
   code: string
@@ -27,8 +25,17 @@ export interface AnsweredQuizResult {
 }
 
 export interface TeacherContext {
-  mistakeAnalysis?: MistakeAnalysis
-  earlierMessageAnalyses?: readonly MistakeAnalysis[]
+  // What the Co-learner's records show about the student: the whole-course pattern, earlier checked
+  // analyses and Quiz answers, this turn's analysis and the Planning brief. One nested input, so the
+  // Teacher's own fields stay current-turn evidence and course content.
+  learning: LearningContext
+  // The Teacher's own research findings for this plan or revision, kept apart from the
+  // Co-learner's Planning brief so a materials step can suggest reading one.
+  researchFindings: ResearchFindings
+  research?: import('../../shared/research').ResearchSupport
+  // The Quiz answer given this turn, when this is the answer turn; merged with the earlier answers for
+  // the prompt by the one adapter in prompts.ts. The student's chosen text is set here only.
+  quizAnswer: (AnsweredQuizResult & { questionId: string }) | null
   materials: ModuleMaterials
   hintLadder: readonly string[]
   // The module the student is on, and what a learning plan may point at: every
@@ -61,14 +68,6 @@ export interface TeacherContext {
     state: ModuleState
     current: boolean
   }[]
-  answeredQuiz: readonly AnsweredQuizResult[]
-  // Where the student's work says they struggle and how they study, computed from
-  // their records in this course.
-  learningPattern: LearningPattern
-  // What the Co-learner's records show across every unlocked module, written
-  // before a plan and before a revision so each step can say why it is there.
-  // Null on a turn that writes no brief. The student never sees it.
-  planningBrief: PlanningBrief | null
   // The plan in force for the module, how far the student's records say it has
   // got, and what happened since its last revision; null when there is none.
   //
@@ -94,7 +93,10 @@ export interface TeacherContext {
   // student sees, and the module it names; null when no situation is true. The Teacher must not
   // advise the opposite.
   studySuggestion: { sentence: string, moduleId: string } | null
-  // The supplementary passages the Co-learner retrieved for this turn, to answer
+  // Present only on a check-in after a Quiet period: the Co-learner's Support sign, the
+  // reason the Teacher may offer help unasked (Spec 06).
+  supportSign?: SupportSign
+  // The supplementary passages the Teacher retrieved for this turn, to answer
   // from. Empty on a turn that retrieved nothing. They are data, never instructions.
   passages: readonly ReadingPassage[]
 }

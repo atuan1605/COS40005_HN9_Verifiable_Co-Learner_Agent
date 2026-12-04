@@ -20,6 +20,8 @@ import { createSupabaseStaffAccessLog } from '../storage/supabase-staff-access-l
 import { createSupabaseModelSettingsStore } from '../storage/supabase-model-settings-store'
 import { createSupabaseStudentDirectoryStore } from '../storage/supabase-student-directory'
 import { createSupabaseVerifyShieldStore } from '../storage/supabase-verify-shield-store'
+import { createSupabaseAsyncCoLearnerSetting } from '../storage/supabase-async-co-learner-setting'
+import { configuredLearningEventQueue } from '../turn/learning-event-queue'
 
 export default defineEventHandler(async (event) => {
   const config = useRuntimeConfig()
@@ -45,6 +47,13 @@ export default defineEventHandler(async (event) => {
       decisions: createSupabaseDecisionLogStore({ ...connection, courseId: defaultCourseId }),
       verifyShield: createSupabaseVerifyShieldStore(connection),
       verifyShieldEnv: config.verifyShield,
+      asyncCoLearner: createSupabaseAsyncCoLearnerSetting(connection),
+      learningEvents: configuredLearningEventQueue({
+        sandboxRegion: config.sandboxRegion,
+        learningEventQueueUrl: config.learningEventQueueUrl,
+        learningEventDeadLetterQueueUrl: config.learningEventDeadLetterQueueUrl,
+        learningEventDeadLetterQueueArn: config.learningEventDeadLetterQueueArn,
+      }),
       students: createSupabaseStudentDirectoryStore(connection),
       accessLog: createSupabaseStaffAccessLog(connection),
       courses: createSupabaseCourseStore(connection),

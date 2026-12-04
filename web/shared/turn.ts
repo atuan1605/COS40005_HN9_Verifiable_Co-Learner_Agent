@@ -58,14 +58,17 @@ export interface CurrentExercise {
   tests: readonly [ExerciseCheck, ExerciseCheck, ExerciseCheck]
 }
 
-// The marking of a quiz question the student has answered: their choice, the
-// correct choice and the explanation. An unanswered question never carries any
-// of this, so the correct choice does not reach the client before the answer.
+// The marking of a quiz question the student has answered: their latest choice,
+// whether it is right, and, once a choice is right, the correct choice and the
+// explanation. A question answered only wrongly so far carries neither, so the
+// student can retry it for mastery without the answer in front of them
+// (ADR 0019); it carries the lecturer's feedback on the choice instead.
 export interface QuizResult {
   choice: number
-  correctIndex: 0 | 1 | 2 | 3
+  correctIndex: 0 | 1 | 2 | 3 | null
   correct: boolean
-  explanation: string
+  explanation: string | null
+  feedback?: string
 }
 
 export interface QuizQuestionView {
@@ -74,6 +77,7 @@ export interface QuizQuestionView {
   choices: readonly [string, string, string, string]
   // null until the student answers this question.
   result: QuizResult | null
+  // Set while the question has been answered only wrongly: it can be retried.
   canPractise?: boolean
 }
 
@@ -147,10 +151,45 @@ export interface ReadingSuggestion {
   page: number | null
 }
 
-// What a Co-learner retrieval decision keeps: the classification, the query and
+// The record a research finding names. A plan decision's research words a
+// passage this way, and the VerifyShield reads the same record.
+export function passageRecord(passageId: string): string {
+  return `passage:${passageId}`
+}
+
+// The id a research finding carries, naming its module.
+export function passageFindingId(moduleId: string, record: string): string {
+  return `passage:${moduleId}:${record}`
+}
+
+// The one sentence a research finding states.
+export function passageFindingText(moduleName: string, passage: ReadingSuggestion): string {
+  return `A concept question in ${moduleName} was answered from §${passage.section} of ${passage.documentTitle}${passage.page === null ? '' : `, p. ${passage.page}`}.`
+}
+
+// One research finding a plan decision keeps: the passage the Teacher retrieved
+// or a reading the plan in force carries, plus where the passage is.
+export interface ResearchFinding {
+  id: string
+  record: string
+  moduleId: string
+  text: string
+  documentTitle: string
+  section: string
+  page: number | null
+}
+
+// The research a plan or revision decision was built beside. Absent when the
+// plan had no passage behind it.
+export interface ResearchFindings {
+  findings: readonly ResearchFinding[]
+}
+
+// What a Teacher retrieval decision keeps: the classification, the query and
 // the passages of each round, the passages handed to the Teacher, and the
 // VerifyShield's verdict on the Teacher's reading suggestion, if it made one.
 export interface RetrievalRecord {
+  adaptive?: import('./research').ResearchTrace
   classification: 'needs_reading' | 'no_retrieval'
   rounds: { query: string, passages: { id: string, score: number }[] }[]
   handed: string[]
@@ -186,7 +225,8 @@ export interface PracticeTestResult {
   actual: string
 }
 
-export type SubmissionStage = 'testing' | 'analysing' | 'answering'
+// `checking`: the Teacher's reply is buffered while the VerifyShield rules it.
+export type SubmissionStage = 'testing' | 'analysing' | 'answering' | 'checking'
 
 export type TurnEvent =
   | { type: 'text', author: 'teacher', delta: string }
@@ -231,7 +271,7 @@ export interface LearningPlanStepView {
   // step carries no grounded reason.
   reason: string | null
   // On a materials step: the passage of the supplementary documents to read,
-  // as the VerifyShield checked it against the Planning brief, or null.
+  // as the VerifyShield checked it against the research findings, or null.
   reading: ReadingSuggestion | null
 }
 

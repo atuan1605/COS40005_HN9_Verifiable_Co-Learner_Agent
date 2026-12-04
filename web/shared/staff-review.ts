@@ -25,7 +25,11 @@ export interface ReviewEvent {
 export interface ReviewSubmission {
   id: string
   moduleId: string
+  // The module's name; its id when the course no longer has it.
+  moduleName: string
   exerciseId: string
+  // The exercise's title; its id when the course no longer has it.
+  exerciseTitle: string
   code: string
   results: PracticeTestResult[]
   outcome: 'passed' | 'failed' | 'refused'
@@ -97,23 +101,33 @@ export interface ReviewPlan {
   revisions: ReviewPlanRevision[]
 }
 
+// An exercise or quiz question with the words staff read it by: the exercise's title, or
+// "Quiz question 2" by its place in the module's quiz; its id when the course no longer has it.
+export interface ReviewNamedTarget extends MistakeTarget {
+  title: string
+}
+
 // A module where two or more mistakes are unresolved, with the exercise or
 // question each sits on, sorted by kind then id.
 export interface ReviewWeakSpot {
   moduleId: string
+  // The module's name; its id when the course no longer has it.
+  moduleName: string
   count: number
-  targets: readonly MistakeTarget[]
+  targets: readonly ReviewNamedTarget[]
   lastSeen: string
 }
 
 // The whole learning pattern, including the habits the student never sees: the
-// student sees only the weak spots, in plain words.
+// student sees only the weak spots, in plain words. Each item keeps its ids for
+// linking and carries the names read from the course the student is enrolled in.
 export interface ReviewLearningPattern {
   weakSpots: readonly ReviewWeakSpot[]
   recurringErrors: readonly { kind: string, count: number }[]
-  exerciseAttempts: readonly { exerciseId: string, attempts: number, passed: boolean }[]
-  hintRungs: readonly { moduleId: string, rungs: readonly number[] }[]
-  materialsSeconds: readonly { moduleId: string, seconds: number }[]
+  exerciseAttempts: readonly { exerciseId: string, title: string, attempts: number, passed: boolean }[]
+  // The hint levels (1 to 3) the VerifyShield approved in each module.
+  hintRungs: readonly { moduleId: string, moduleName: string, rungs: readonly number[] }[]
+  materialsSeconds: readonly { moduleId: string, moduleName: string, seconds: number }[]
 }
 
 // One module's stored mastery (ADR 0008) as the owning lecturer sees it (ADR 0013).
@@ -132,17 +146,19 @@ export interface ReviewMastery {
 }
 
 // Where a Mistake record's evidence sits on the review: a Submission on the page, an activity
-// event of the Run or Quiz answer, or the student's message in a module's conversation.
+// event of the Run or Quiz answer, the student's message in a module's conversation, or an Editor
+// snapshot's activity event, whose code was never kept.
 export type ReviewMistakeEvidence =
   | { kind: 'submission', submissionId: string }
   | { kind: 'event', eventId: number }
   | { kind: 'message', moduleId: string, messageId: string }
+  | { kind: 'snapshot', eventId: number }
 
 // One checked Mistake record (ADR 0014) as staff read it. It is the Co-learner's observation,
 // not a verdict, and never changes mastery.
 export interface ReviewMistakeRecord {
   id: string
-  source: 'submission' | 'run' | 'quiz_answer' | 'student_message'
+  source: 'submission' | 'run' | 'quiz_answer' | 'student_message' | 'snapshot'
   moduleId: string
   // The module's name; its id when the course no longer has it.
   moduleName: string
@@ -184,6 +200,17 @@ export interface ReviewCoLearnerRun {
   evidence: ReviewMistakeEvidence | null
 }
 
+// The Teacher check-ins the student's Activity log holds, counted by outcome, and how many
+// delivered ones the student acted on within ten minutes. Worked out on opening; never stored.
+export interface ReviewCheckIns {
+  delivered: number
+  silent: number
+  stale: number
+  useful: number
+  // useful / delivered, 0 when nothing was delivered.
+  usefulnessRate: number
+}
+
 export interface StaffReview {
   student: ReviewedStudent
   courseId: string
@@ -195,12 +222,70 @@ export interface StaffReview {
   signals: ReviewSignal[]
   plans: ReviewPlan[]
   learningPattern: ReviewLearningPattern
+  // The Teacher check-ins from the whole Activity log, counted by outcome.
+  checkIns: ReviewCheckIns
   // The checked Mistake records, newest first.
   mistakeRecords: ReviewMistakeRecord[]
   // The Co-learner's run log for the student, newest first.
   coLearnerRuns: ReviewCoLearnerRun[]
   // For the owning lecturer only; an administrator's review has none (ADR 0013).
   mastery?: ReviewMastery
+}
+
+// One item of Evidence replayed through the BKT estimate, as the owning lecturer reads it.
+// `raised` moved mastery up, a wrong answer included when the learning step lifts it; `held` left
+// it where it was, since mastery never falls (ADR 0018);
+// `did_not_count` was not an observation, for the reason given (ADR 0019).
+export interface KnowledgeTraceStep {
+  evidence:
+    | { kind: 'submission', exerciseId: string, passed: boolean }
+    | { kind: 'quiz_answer', questionId: string, passed: boolean }
+  time: string
+  before: number
+  after: number
+  tag: 'raised' | 'held' | 'did_not_count'
+  reason: 'exercise_already_passed' | 'question_already_answered_right' | null
+  // This step first made the module mastered: the threshold reached with a passed exercise.
+  firstMastered: boolean
+  // The course's mastery threshold in force at this step's time differs from today's (Course history).
+  thresholdChanged: boolean
+  // What the student did in the module since the previous step (since the start for the first).
+  activity: KnowledgeTraceActivity
+}
+
+// The student's activity in one module over a stretch of time, from records already kept. It is
+// never evidence and never moves mastery. Messages are only counted: no text is copied.
+export interface KnowledgeTraceActivity {
+  // Finished Runs, oldest first.
+  runs: { exerciseId: string | null, outcome: string | null }[]
+  // The hint rungs the VerifyShield approved, from the Decision log, in the order reached.
+  hintRungs: number[]
+  materialsSeconds: number
+  // Pastes the Review signal counts as large.
+  largePastes: { exerciseId: string | null, characters: number }[]
+  // Checked Mistake analyses, oldest first.
+  mistakes: { errorKind: string, exerciseId: string | null, questionId: string | null }[]
+  // Messages in the module's conversation that kept a time.
+  messageCount: number
+}
+
+// Knowledge Tracing: how one module's mastery got where it is, worked out on opening from the
+// evidence under today's mastery rules. It is never stored and changes nothing.
+export interface KnowledgeTrace {
+  student: ReviewedStudent
+  moduleId: string
+  // The module's name; its id when the course no longer has it.
+  moduleName: string
+  // Today's threshold, which the whole trace is worked out with.
+  threshold: number
+  // Mastery before any evidence.
+  prior: number
+  // Oldest first; the last step's `after` is the module's mastery from evidence.
+  steps: KnowledgeTraceStep[]
+  // What the student did in the module after the last step (everything, when there is no step).
+  trailingActivity: KnowledgeTraceActivity
+  // The module's messages that kept no time, so sit between no two steps. Counted, never copied.
+  untimedMessageCount: number
 }
 
 export interface StaffAccessEntry {
@@ -210,9 +295,9 @@ export interface StaffAccessEntry {
   actorRole: 'administrator' | 'lecturer'
   studentId: string
   studentNumber: string | null
-  opened: 'student_review' | 'student_conversation'
+  opened: 'student_review' | 'student_conversation' | 'knowledge_tracing'
   courseId: string | null
-  // The module whose conversation was opened; null for a review.
+  // The module whose conversation or Knowledge Tracing was opened; null for a review.
   moduleId: string | null
   // That module's name, filled in for the administrator's page.
   moduleName: string | null

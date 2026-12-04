@@ -28,8 +28,8 @@ const drawn = computed(() => {
 </script>
 
 <template>
-  <div class="flex flex-wrap items-center gap-5">
-    <svg viewBox="0 0 100 100" class="size-36 shrink-0" role="img" :aria-label="label">
+  <div class="flex flex-wrap items-center gap-6">
+    <svg viewBox="0 0 100 100" class="size-32 shrink-0" role="img" :aria-label="label">
       <circle v-if="!total" cx="50" cy="50" r="50" class="fill-ink-100" />
       <path
         v-for="slice in drawn"

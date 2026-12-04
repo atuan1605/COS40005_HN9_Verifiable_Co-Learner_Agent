@@ -13,7 +13,7 @@ export interface NewStaffAccess {
   studentId: string
   courseId: string | null
   opened: StaffAccessOpened
-  // Set only for 'student_conversation'.
+  // Set only for 'student_conversation' and 'knowledge_tracing'.
   moduleId?: string
 }
 

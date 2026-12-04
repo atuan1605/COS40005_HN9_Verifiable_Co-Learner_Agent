@@ -103,7 +103,7 @@ Read `AI/results/evaluation.md` for the comparisons and `AI/results/evaluation.j
 
 The report records artifact and dataset checksums, split populations, threshold policies, confusion counts, AP and baseline metrics. A parity check uses absolute tolerance `1e-10` and relative tolerance `1e-8` and requires identical labels on each holdout row. Any input or parity failure exits nonzero before writing the report. The command produces aggregate results and leaves the published exports in place.
 
-The `ml-demo` CI job runs the small HTTP and evaluation fixture checks. It uses authored examples and the committed exports. Full public dataset evaluation runs on demand.
+The small HTTP and evaluation fixture checks run locally, not in the Check: from the repository root, run `python -m unittest discover -s AI/tests`. They use authored examples and the committed exports. Full public dataset evaluation also runs on demand.
 
 ### Short presentation walkthrough
 

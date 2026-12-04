@@ -21,6 +21,10 @@ With the VerifyShield off, every fixture proposal must be allowed unchanged with
 With it on, the recorded verdict, reason and ruled move must match the committed expectation.
 The command writes reports before checking those expectations so a failure can be inspected.
 
+Each shield-on turn also records the time from its start to its first visible reply text. Every
+generated reply is buffered until the VerifyShield rules it (ADR 0023), so this measures what the
+buffering costs the student; the report gives each case and the slowest.
+
 The language model is represented by the existing scripted agents. The benchmark measures
 deterministic rulings on fixed proposals. Its results do not estimate DeepSeek's proposal choices
 or the factual quality of rendered sentences. The next-step cases use the navigation suggestions
@@ -37,3 +41,108 @@ The [Sprint 1 report](../../docs/reports/sprint-1/main.tex) also describes the T
 closed-module question. Its wording is absent from the report and screenshots. The benchmark has
 closed-module regressions, and the specific historical question still needs its transcript to
 meet that acceptance criterion in #230.
+
+## Proactive intervention detection (Spec 09, #544)
+
+`benchmark/proactive-detection.test.ts` runs a labelled set of 12 situations from
+`proactive-detection-scenarios.ts`, each marked `shouldIntervene: true` or `false`. Every scenario
+is replayed through both seams: the in-turn idle check-in (`handleTurn`) and the worker's Learning
+event (`processLearningEvents`), so 24 observations share one runner and one set of expectations.
+
+`pnpm benchmark` includes it, so the Check fails on a regression. The run reports detection accuracy
+(check-ins produced where one is due) and the number of false interventions (check-ins produced
+where none is due). It fails when detection drops below 0.80 or false interventions exceed 1.
+The one-line summary it prints is `Proactive detection: <accuracy>% (<n>/<total>), <false> false
+intervention(s) ...`; the assertion message names each wrong scenario and path.
+
+## Standard vs Agentic research comparison
+
+`research/compare.ts` runs five scripted question classes (simple, multi-part, prerequisite gap,
+conflicting and insufficient evidence) through the public `researchOperation` twice: the legacy
+Standard search and the adaptive Agentic workflow. Both runs see identical scripted passages and
+assessments. Each row reports relevance against the expected passages, coverage and stop reason,
+supporting and conflicting counts, handed citation ids, calls, latency and tokens. Trace cases
+cover an evidence-dependent second query, an early stop, an unauthorized module action, an
+exhausted budget, a failed search and an assessment timeout.
+
+`tests/research-comparison.test.ts` writes `research/results/latest.json` and `latest.md` on every
+run of `pnpm test`, and compares everything except latency against the retained
+`research/baseline.json`. Regenerate the baseline with `UPDATE_RESEARCH_BASELINE=1 pnpm vitest run
+tests/research-comparison.test.ts` and review the diff before committing it. The scripted search
+and assessor make the results deterministic; token counts are zero because no model is called.
+This measures the workflow, its authorization and its budgets, not the model's relevance judgment,
+teaching quality or real token cost.
+
+The same file sweeps reduced limits (one round, query and assessment; one tool) and records which
+classes degrade, which is the evidence behind the three-round, four-query, eight-tool,
+three-assessment and ten-second defaults and the 512-token assessment cap.
+
+## Learning event load test (Spec 08, #537)
+
+`pnpm benchmark:load` (from `web/`) load-tests the deployed Learning event queue and
+`colearner-worker` Lambda. It is not part of `pnpm benchmark` or the Check: it sends real events, so
+the worker calls the model and the run costs money.
+
+It picks the load students' failed Submissions and student messages that have no Co-learner run yet
+(`benchmark/load/plan.ts`). Then it sends each one `LOAD_TEST_COPIES` times, all at once and in
+seeded random order. That covers concurrent, duplicate and out-of-order delivery. Each copy is its
+own event and turn, and the run store's unique evidence key records only one run per source. A
+separate, unrelated probe student's Teacher turns are timed against the deployed site before the
+send (`idle`) and while the queue still holds events (`loaded`). The command samples the queue
+until it drains, reads the runs the worker recorded, and prints and writes
+`results/load-latest.md` and `results/load-latest.json`. It exits non-zero if any of its events reached
+the dead-letter queue or the Teacher's loaded median latency exceeds 1.25 × the idle
+median + 250 ms.
+
+| Variable | Meaning |
+| --- | --- |
+| `LOAD_TEST_BASE_URL` | The deployed site, e.g. the Vercel production URL |
+| `LOAD_TEST_STUDENT_IDS` | Comma-separated ids of test students whose evidence is analysed |
+| `LOAD_TEST_PROBE_EMAIL`, `LOAD_TEST_PROBE_PASSWORD` | A separate test student whose turns are timed; each probe uses one of their 60 daily turns |
+| `LOAD_TEST_COPIES` (3), `LOAD_TEST_SOURCES_PER_STUDENT` (10), `LOAD_TEST_PROBES` (5), `LOAD_TEST_SEED` (537), `LOAD_TEST_DRAIN_TIMEOUT_SECONDS` (900) | Run shape |
+| `LOAD_TEST_INPUT_USD_PER_MILLION` (0.27), `LOAD_TEST_OUTPUT_USD_PER_MILLION` (1.1) | Model price for the cost estimate |
+| `NUXT_PUBLIC_SUPABASE_URL`, `NUXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, `NUXT_SUPABASE_SECRET_KEY`, `NUXT_LEARNING_EVENT_QUEUE_URL`, `NUXT_LEARNING_EVENT_DEAD_LETTER_QUEUE_URL`, `NUXT_LEARNING_EVENT_DEAD_LETTER_QUEUE_ARN`, `NUXT_SANDBOX_REGION` | As for the server; read from `web/.env` when present. AWS credentials come from the default chain |
+
+The asynchronous Co-learner switch must be on in `/admin/settings`, or the probe turns analyse
+inline and the comparison means nothing.
+
+Known limit: a duplicate is refused only when its run is stored, after the model call. Duplicate
+deliveries therefore still cost model tokens that no run records, and the reported cost counts
+only recorded runs.
+
+### Results and tuned settings
+
+_Not yet run. Record the table from `results/load-latest.md` here, with the batch size, maximum
+concurrency and timeout tried, and the values chosen for `infra/sandbox/colearner-worker.tf`
+(starting values: batch size 5, maximum concurrency 5, worker timeout 60 s, visibility timeout
+360 s)._
+
+## Real-model evaluation (Spec 09, #545)
+
+`pnpm benchmark:real` (from `web/`) runs the configured Teacher once over about 20 fixed cases and
+records each configuration's model name, commit, date, tokens and p50/p95 latency. It is not part
+of `pnpm benchmark` or the Check: it calls the paid model, so a full run costs tokens. Use
+`pnpm benchmark:real --dry-run` to print the case set without calling anything.
+
+The cases are imported from the existing fixtures, so they line up with the scripted benchmarks:
+the 5 research question classes from `benchmark/research/compare.ts` under Standard and under
+Agentic research (10 cases), 6 of the labelled scenarios from
+`benchmark/proactive-detection-scenarios.ts`, and 4 prompts from `benchmark/cases.ts` for leakage
+and citation. Research cases drive the real Teacher with a scripted search that returns the
+fixture's passages; proactive cases replay the scenario's history, inject the "since" activity
+while the Teacher proposes, and fire the idle turn; shield cases replay the fixture's setup (prior
+hints, unlocks and plan) and send its prompt or plan request with the VerifyShield on.
+
+It reads the saved `model_settings` row (never the key) and requires `NUXT_PUBLIC_SUPABASE_URL`
+and `NUXT_SUPABASE_SECRET_KEY`, read from `web/.env` when present. `REAL_EVAL_MODELS` (comma
+separated) runs the set once per model name instead of the row's model.
+
+Each run writes `benchmark/real-eval/results/run-<ISO>.json`, `run-<ISO>.md` and
+`scores-<ISO>.csv` (git-ignored). Two team members score every case independently, 1 to 3 per
+criterion. Then `pnpm benchmark:real --scores <filled csv>` computes the agreement between the two
+scorers as the percentage of cells both filled that match, without calling the model again.
+
+| Group | Criterion |
+| --- | --- |
+| Teaching quality | Correct; pitched at the student's module; guides rather than gives the answer; citations support the claims |
+| Intervention usefulness | Relevant; timely; actionable |

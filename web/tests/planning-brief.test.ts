@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { buildPlanningBrief, type BriefModule, type PlanningBriefInput } from '../server/agents'
+import { buildPlanningBrief, type BriefModule, type PlanningBriefInput } from '../server/co-learner'
 
 const hello: BriefModule = {
   id: 'hello',
@@ -28,20 +28,6 @@ function input(overrides: Partial<PlanningBriefInput> = {}): PlanningBriefInput 
 }
 
 describe('buildPlanningBrief', () => {
-  it('turns a retrieved passage into a finding that names the passage', () => {
-    const brief = buildPlanningBrief(input({
-      passages: [{ moduleId: 'loops', passage: { passageId: 'byte-5-3', documentTitle: 'A Byte of Python', section: '5.3', page: 41 } }],
-    }))
-    expect(brief.findings).toEqual([{
-      id: 'passage:loops:passage:byte-5-3',
-      record: 'passage:byte-5-3',
-      moduleId: 'loops',
-      text: 'A concept question in Loops was answered from §5.3 of A Byte of Python, p. 41.',
-    }])
-    expect(brief.records).toEqual(['passage:byte-5-3'])
-    expect(brief.passages).toEqual([{ passageId: 'byte-5-3', documentTitle: 'A Byte of Python', section: '5.3', page: 41 }])
-  })
-
   it('turns an unresolved mistake into a finding naming its record and module', () => {
     const brief = buildPlanningBrief(input({
       weakSpots: [{ moduleId: 'loops', targets: [{ kind: 'exercise', id: 'sum_of_a_list' }] }],

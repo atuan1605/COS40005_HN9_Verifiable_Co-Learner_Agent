@@ -11,7 +11,10 @@
     "typecheck": "nuxt typecheck",
     "test": "vitest run",
     "benchmark": "vitest run --config vitest.benchmark.config.ts",
+    "benchmark:load": "tsx benchmark/load/run.ts",
+    "benchmark:real": "tsx benchmark/real-eval/run.ts",
     "rag:ingest": "tsx scripts/rag-ingest.ts",
+    "build:worker": "node scripts/build-worker.mjs",
     "students:seed": "tsx scripts/seed-students.ts",
     "students:remove": "tsx scripts/remove-seed-students.ts"
   },
@@ -23,7 +26,9 @@
   },
   "dependencies": {
     "@ai-sdk/openai-compatible": "^3.0.85",
+    "@aws-sdk/client-cloudwatch": "^3.1184.0",
     "@aws-sdk/client-lambda": "^3.1170.0",
+    "@aws-sdk/client-sqs": "^3.1184.0",
     "@codemirror/autocomplete": "^6.20.4",
     "@codemirror/lang-python": "^6.2.1",
     "@codemirror/language": "^6.13.1",
@@ -53,6 +58,7 @@
     "@mermaid-js/mermaid-cli": "^12.2.0",
     "@types/node": "^26.6.6",
     "@types/proper-lockfile": "4.1.4",
+    "esbuild": "^0.28.2",
     "tsx": "4.23.15",
     "typescript": "^5.9.3",
     "vitest": "^5.0.5",

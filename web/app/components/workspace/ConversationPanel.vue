@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { type ConversationMessage, type Quote, type ReadingSuggestion, type TurnTrace } from '#shared/turn'
-import { bubbleClass, eventClass, nameClass, portraitClass, portraitSrc } from '~/workspace/message-style'
+import { bubbleClass, eventClass, metaClass, nameClass, portraitClass, portraitSrc } from '~/workspace/message-style'
 import { dateMessages } from '~/workspace/conversation-dates'
+import { messageBoxEnterKeyHint, messageBoxHeight, messageBoxKeyAction, type Pointer } from '~/workspace/message-box'
 import BusySpinner from '../BusySpinner.vue'
 import ChatMarkdown from './ChatMarkdown.vue'
 
@@ -62,12 +63,37 @@ interface EventRow {
   time: string | null
 }
 
-const roleClass = {
-  student: 'text-on-self/70',
-  teacher: 'text-brand-600',
-} as const
-
 const text = ref('')
+const messageBox = ref<HTMLTextAreaElement | null>(null)
+const pointer = ref<Pointer>('fine')
+const enterKeyHint = computed(() => messageBoxEnterKeyHint(pointer.value))
+
+function fitMessageBox() {
+  const box = messageBox.value
+  if (!box || box.getClientRects().length === 0) return
+  const style = getComputedStyle(box)
+  box.style.height = 'auto'
+  // An empty box is sized to its placeholder, so the whole Approach prompt shows.
+  const empty = box.value === ''
+  if (empty) box.value = box.placeholder
+  const scrollHeight = box.scrollHeight
+  if (empty) box.value = ''
+  const { height, scrolls } = messageBoxHeight({
+    scrollHeight,
+    lineHeight: Number.parseFloat(style.lineHeight) || 24,
+    paddingY: (Number.parseFloat(style.paddingTop) || 0) + (Number.parseFloat(style.paddingBottom) || 0),
+  })
+  box.style.height = `${height}px`
+  box.style.overflowY = scrolls ? 'auto' : 'hidden'
+}
+
+function onMessageKeydown(event: KeyboardEvent) {
+  if (messageBoxKeyAction(event, pointer.value) !== 'send') return
+  event.preventDefault()
+  submit()
+}
+
+watch([text, () => props.askingApproach], () => nextTick(fitMessageBox))
 const quote = ref<Quote | null>(null)
 watch(() => props.incomingQuote, (value) => {
   quote.value = value ?? null
@@ -166,6 +192,10 @@ watch(() => [rows.value.length, props.streamingTeacher, props.sending] as const,
 })
 
 onMounted(() => {
+  pointer.value = window.matchMedia('(pointer: coarse)').matches ? 'coarse' : 'fine'
+  fitMessageBox()
+  window.addEventListener('resize', fitMessageBox)
+
   mounted.value = true
   const element = scroller.value
   if (!element) return
@@ -173,6 +203,7 @@ onMounted(() => {
   revealObserver = new IntersectionObserver((entries) => {
     const visible = entries.some(entry => entry.isIntersecting)
     if (visible && wasHidden) {
+      fitMessageBox()
       scrollToNewest()
       nextTick(scrollToNewest)
     }
@@ -182,6 +213,7 @@ onMounted(() => {
 })
 
 onBeforeUnmount(() => {
+  window.removeEventListener('resize', fitMessageBox)
   revealObserver?.disconnect()
   revealObserver = null
 })
@@ -208,10 +240,13 @@ watch(() => props.sending, (sending) => {
     class="flex h-full min-h-0 min-w-0 flex-col bg-ink-50/40"
     aria-label="Conversation"
   >
-    <header class="flex min-h-14 shrink-0 flex-wrap items-center justify-between gap-2 border-b border-ink-200 bg-paper px-4 md:h-14 md:flex-nowrap lg:px-6">
+    <header
+      class="flex min-h-14 shrink-0 flex-wrap items-center justify-between gap-2 border-b border-ink-200 bg-paper px-4 md:h-14 md:flex-nowrap lg:px-6"
+      :class="floating ? '' : 'max-md:sr-only'"
+    >
       <div class="flex min-w-0 flex-col gap-0.5">
         <div class="flex items-center gap-2">
-          <h2 class="text-xs leading-4 font-semibold tracking-[-0.2px] text-ink-800">
+          <h2 class="text-sm font-semibold text-ink-900">
             Teacher Conversation
           </h2>
           <span
@@ -236,7 +271,7 @@ watch(() => props.sending, (sending) => {
 
     <div
       ref="scroller"
-      class="min-h-0 flex-1 overflow-y-auto px-4 py-5"
+      class="min-h-0 flex-1 overflow-y-auto px-4 py-6"
     >
       <p
         v-if="loading"
@@ -253,7 +288,7 @@ watch(() => props.sending, (sending) => {
       </p>
       <ol
         v-else
-        class="flex flex-col gap-4"
+        class="flex flex-col gap-5"
       >
         <template
           v-for="row in rows"
@@ -265,7 +300,7 @@ watch(() => props.sending, (sending) => {
           data-day-separator
         >
           <span class="h-px flex-1 bg-ink-200" aria-hidden="true" />
-          <span class="text-[11px] leading-4 font-medium text-ink-500">{{ row.day }}</span>
+          <span class="text-xs font-medium text-ink-500">{{ row.day }}</span>
           <span class="h-px flex-1 bg-ink-200" aria-hidden="true" />
         </li>
         <li
@@ -281,13 +316,13 @@ watch(() => props.sending, (sending) => {
           </p>
           <div
             v-else-if="row.kind === 'typing'"
-            class="flex max-w-[96%] items-start gap-3"
+            class="flex max-w-[96%] items-start gap-2 md:gap-3"
             role="status"
             :aria-label="row.progress || `${row.name} is writing`"
           >
             <span
               v-if="!row.progress"
-              class="mt-0.5 size-11 shrink-0 overflow-hidden rounded-[4px] border"
+              class="mt-0.5 size-9 shrink-0 overflow-hidden rounded border md:size-10"
               :class="portraitClass[row.author]"
               aria-hidden="true"
             >
@@ -298,10 +333,10 @@ watch(() => props.sending, (sending) => {
               >
             </span>
             <article
-              class="w-fit max-w-full min-w-0 text-[13px] leading-5"
+              class="w-fit max-w-full min-w-0 text-sm/6"
               :class="bubbleClass[row.author]"
             >
-              <p class="mb-0.5 text-[12px] leading-4 font-semibold" :class="nameClass[row.author]">
+              <p class="mb-1 text-xs font-semibold" :class="nameClass[row.author]">
                 {{ row.progress || row.name }}
               </p>
               <p class="flex items-center gap-1 py-1" aria-hidden="true">
@@ -313,11 +348,11 @@ watch(() => props.sending, (sending) => {
           </div>
           <div
             v-else
-            class="flex max-w-[96%] items-start gap-3"
+            class="flex max-w-[96%] items-start gap-2 md:gap-3"
             :class="row.author === 'student' ? 'flex-row-reverse' : 'flex-row'"
           >
             <span
-              class="mt-0.5 size-11 shrink-0 overflow-hidden rounded-[4px] border"
+              class="mt-0.5 size-9 shrink-0 overflow-hidden rounded border md:size-10"
               :class="portraitClass[row.author]"
               :data-portrait="row.author"
               aria-hidden="true"
@@ -330,29 +365,29 @@ watch(() => props.sending, (sending) => {
               >
             </span>
             <article
-              class="w-fit max-w-full min-w-0 text-[13px] leading-5 break-words"
+              class="w-fit max-w-full min-w-0 text-sm/6 break-words"
               :class="bubbleClass[row.author]"
               :data-quote-source="row.author === 'student' ? undefined : 'agent'"
             >
-              <p class="mb-0.5 flex items-baseline gap-1.5">
+              <p class="mb-1 flex items-baseline gap-2 text-xs">
                 <span
-                  class="text-[12px] leading-4 font-semibold"
+                  class="font-semibold"
                   :class="nameClass[row.author]"
                 >{{ row.name }}</span>
                 <span
                   v-if="row.role"
-                  class="text-[11px] leading-4"
-                  :class="roleClass[row.author]"
+                  :class="metaClass[row.author]"
                 >{{ row.role }}</span>
                 <time
                   v-if="row.time"
-                  class="ml-auto pl-2 font-mono text-[10px] leading-4 opacity-60"
+                  class="ml-auto pl-2 tabular-nums"
+                  :class="metaClass[row.author]"
                   data-message-time
                 >{{ row.time }}</time>
               </p>
               <blockquote
                 v-if="row.kind === 'bubble' && row.quote"
-                class="mb-1 border-l-2 border-current/30 pl-2 text-[12px] leading-4 opacity-80"
+                class="mb-2 border-l-2 border-current/30 pl-2 text-xs/5 opacity-80"
               >{{ row.quote.text }}</blockquote>
               <p v-if="row.author === 'student'">
                 {{ row.text }}
@@ -365,17 +400,17 @@ watch(() => props.sending, (sending) => {
               <button
                 v-if="row.openInLearn"
                 type="button"
-                class="mt-2 text-[11px] leading-4 font-medium text-brand-700 underline decoration-brand-300 underline-offset-2 hover:decoration-brand-700"
+                class="mt-2 text-xs font-medium text-brand-700 underline decoration-brand-300 underline-offset-2 hover:decoration-brand-700"
                 @click="emit('openLearn')"
               >
                 Open in Learn
               </button>
               <aside
                 v-if="row.kind === 'bubble' && row.readingSuggestion"
-                class="mt-2 flex flex-col gap-0.5 rounded-sm border border-brand-200 bg-brand-50 px-2.5 py-1.5 text-[12px] leading-4 text-ink-800"
+                class="mt-3 flex flex-col gap-0.5 rounded-md border border-brand-200 bg-brand-50 px-3 py-2 text-xs/5 text-ink-800"
                 data-reading-suggestion
               >
-                <span class="text-[11px] font-semibold text-brand-700">Suggested reading</span>
+                <span class="font-semibold text-brand-700">Suggested reading</span>
                 <span class="font-medium">{{ row.readingSuggestion.documentTitle }}</span>
                 <span class="text-ink-500">
                   {{ row.readingSuggestion.section }}<template v-if="row.readingSuggestion.page !== null">, page {{ row.readingSuggestion.page }}</template>
@@ -392,11 +427,11 @@ watch(() => props.sending, (sending) => {
       class="shrink-0 border-t border-ink-200 bg-paper p-3 md:px-4"
       @submit.prevent="submit"
     >
-      <div class="flex items-center gap-2">
-        <div class="flex min-w-0 flex-1 items-center gap-1.5 rounded-[4px] border border-ink-200 bg-ink-50 pl-1.5 focus-within:border-brand-500 focus-within:ring-1 focus-within:ring-brand-500">
+      <div class="flex items-end gap-2">
+        <div class="flex min-w-0 flex-1 items-start gap-1.5 rounded-md border border-ink-200 bg-paper pl-2 focus-within:border-brand-500 focus-within:ring-1 focus-within:ring-brand-500">
           <span
             v-if="quote"
-            class="inline-flex max-w-[40%] shrink-0 items-center gap-0.5 rounded-full bg-ink-200 py-0.5 pr-0.5 pl-2 text-xs leading-4 text-ink-800"
+            class="mt-2 inline-flex max-w-[40%] shrink-0 items-center gap-0.5 rounded-full md:mt-1 bg-ink-200 py-0.5 pr-0.5 pl-2 text-xs leading-4 text-ink-800"
           >
             <span class="truncate">{{ quote.text }}</span>
             <button
@@ -411,21 +446,25 @@ watch(() => props.sending, (sending) => {
           </span>
           <label class="min-w-0 flex-1">
             <span class="sr-only">Message</span>
-            <input
+            <textarea
+              ref="messageBox"
               data-composer-input
               v-model="text"
               name="message"
+              rows="1"
+              :enterkeyhint="enterKeyHint"
               :placeholder="askingApproach ? 'Write your approach in your own words, before you code' : 'Message the Teacher'"
               autocomplete="off"
               :disabled="sending"
-              class="h-11 w-full bg-transparent pr-[13px] pl-1 text-base text-ink-800 outline-none placeholder:text-ink-400 disabled:opacity-60 md:h-[32px] md:text-xs"
-              @input="emit('active')"
-            >
+              class="block w-full resize-none overflow-y-hidden bg-transparent py-2.5 pr-3 pl-1 text-base leading-6 text-ink-800 outline-none placeholder:text-ink-500 disabled:opacity-60 md:py-1.5 md:text-sm md:leading-6"
+              @input="emit('active'); fitMessageBox()"
+              @keydown="onMessageKeydown"
+            />
           </label>
         </div>
         <button
           type="submit"
-          class="h-11 min-w-11 shrink-0 rounded-[4px] bg-accent px-3 text-xs leading-4 font-medium text-on-accent shadow-[0px_1px_1px_rgba(0,0,0,0.05)] hover:bg-accent-hover disabled:bg-accent disabled:text-on-accent disabled:opacity-100 md:h-[34px] md:min-w-0 md:px-3.5"
+          class="min-h-11 min-w-11 shrink-0 rounded-md bg-accent px-4 text-sm font-medium text-on-accent shadow-xs hover:bg-accent-hover disabled:bg-accent disabled:text-on-accent disabled:opacity-100 md:h-9 md:min-h-0 md:min-w-0"
           :disabled="sending || text.trim().length === 0"
           :aria-busy="sending"
         >

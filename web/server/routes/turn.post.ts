@@ -1,11 +1,11 @@
 import { waitUntil } from '@vercel/functions'
 import { sessionStudentId } from '../../shared/student-id'
 import { createRequestClient } from '../../shared/supabase-server'
-import { agentsForTurn } from '../agents'
+import { agentsAndCoLearnerForTurn, type Agents } from '../agents'
 import { defaultCourseId } from '../course'
 import { createSupabaseCourseStore } from '../storage/supabase-course-store'
 import { createSupabaseConversationStore } from '../storage/supabase-conversation-store'
-import { createSupabaseDailyTurnAllowance } from '../storage/supabase-daily-turn-allowance'
+import { createSupabaseCoLearnerAllowance, createSupabaseDailyTurnAllowance } from '../storage/supabase-daily-turn-allowance'
 import { createSupabaseDecisionLogStore } from '../storage/supabase-decision-log'
 import { createSupabaseLearningPlanStore } from '../storage/supabase-learning-plan-store'
 import { createSupabaseStudySuggestionStore } from '../storage/supabase-study-suggestion-store'
@@ -17,14 +17,18 @@ import { createSupabaseVerifyShieldStore } from '../storage/supabase-verify-shie
 import { createSupabaseUnlockStore } from '../storage/supabase-unlock-store'
 import { verifyShieldForTurn } from '../verify-shield'
 import { createSupabaseActivityLog } from '../storage/supabase-activity-log'
+import { createSupabaseProfileStore } from '../storage/supabase-profile-store'
 import { createSupabaseSubmissionStore } from '../storage/supabase-submission-store'
 import { createSupabaseTeacherRunLog } from '../storage/supabase-teacher-run-log'
 import { createSupabaseMistakeAnalysisStore } from '../storage/supabase-mistake-analysis-store'
+import { createSupabaseLearningStateSourceStore } from '../storage/supabase-learning-state-source-store'
 import { createSubmissionSandbox } from '../sandbox'
+import { learningEventQueueFor } from '../turn/learning-event-queue'
+import { createSupabaseAsyncCoLearnerSetting } from '../storage/supabase-async-co-learner-setting'
 import { currentCodeVersion } from '../code-version'
 import { afterResponse } from '../turn/after-response'
 import { createLocalPassageSearch } from '../passage-search'
-import { handleTurn, streamTurn, UnknownExerciseError } from '../turn/handle-turn'
+import { flagOnUnlessOff, handleTurn, streamTurn, UnknownExerciseError, type TurnOptions } from '../turn/handle-turn'
 
 export default defineEventHandler(async (event) => {
   const studentId = await sessionStudentId(event)
@@ -48,25 +52,12 @@ export default defineEventHandler(async (event) => {
   const request = { sessionStudentId: studentId, body }
   // These turns do not call the model, so they can skip its settings.
   const navigation = isNavigationTurn(body)
-  const [agents, verifyShieldOn] = navigation
-    ? [undefined, true] as const
-    : await Promise.all([
-        agentsForTurn(createSupabaseModelSettingsStore(connection), {
-          provider: config.model,
-          apiKey: config.modelApiKey,
-          baseUrl: config.modelBaseUrl,
-          modelName: config.modelName,
-        }, { studentId }),
-        verifyShieldForTurn(
-          createSupabaseVerifyShieldStore(connection),
-          config.verifyShield,
-        ),
-      ])
-  const options = {
-    verifyShieldOn,
+  const options: TurnOptions = {
+    verifyShieldOn: true,
     decisions: createSupabaseDecisionLogStore(studentData),
-    // The 60 proposing turns are the student's for the Hanoi day, in every course.
+    // The 60 proposing turns, and the Co-learner's own calls, are the student's for the Hanoi day, in every course.
     dailyTurns: createSupabaseDailyTurnAllowance(connection),
+    coLearnerAllowance: createSupabaseCoLearnerAllowance(connection),
     evidence: createSupabaseEvidenceStore(studentData),
     quizAnswers: createSupabaseQuizAnswerStore(studentData),
     unlocks: createSupabaseUnlockStore(studentData),
@@ -74,8 +65,16 @@ export default defineEventHandler(async (event) => {
     courses: createSupabaseCourseStore(connection),
     courseId,
     activity: createSupabaseActivityLog(connection),
+    // Editor snapshots are refused unless the student turned observation on and
+    // the server flag is on (ADR 0022).
+    profile: createSupabaseProfileStore(connection),
+    editorSnapshotsOn: flagOnUnlessOff(config.editorSnapshots),
+    // Off ignores students' Teacher check-ins switch, restoring the plan-only check-in (Spec 06).
+    teacherCheckInsOn: flagOnUnlessOff(config.teacherCheckIns),
+    agenticResearch: ['on', 'true', '1'].includes(String(config.agenticResearch).trim().toLowerCase()) ? {} : undefined,
     submissions: createSupabaseSubmissionStore(studentData),
     analysisRuns: createSupabaseMistakeAnalysisStore(connection),
+    stateVersions: createSupabaseLearningStateSourceStore(connection),
     teacherRuns: createSupabaseTeacherRunLog(connection),
     deferAfterReply(work: () => Promise<void>) {
       waitUntil(afterResponse(event.node.res, work).catch(() => {
@@ -94,6 +93,36 @@ export default defineEventHandler(async (event) => {
     // The local supplementary corpus. With none ingested every search returns
     // nothing, so the Teacher answers as before.
     passageSearch: createLocalPassageSearch(),
+  }
+  // The Teacher and the Co-learner are built from one read of the model settings row.
+  let agents: Agents | undefined
+  if (!navigation) {
+    const [built, verifyShieldOn, learningEvents] = await Promise.all([
+      agentsAndCoLearnerForTurn(createSupabaseModelSettingsStore(connection), {
+        provider: config.model,
+        apiKey: config.modelApiKey,
+        baseUrl: config.modelBaseUrl,
+        modelName: config.modelName,
+      }, {
+        studentId,
+        analysisRuns: options.analysisRuns,
+        submissions: options.submissions,
+      }),
+      verifyShieldForTurn(
+        createSupabaseVerifyShieldStore(connection),
+        config.verifyShield,
+      ),
+      learningEventQueueFor(createSupabaseAsyncCoLearnerSetting(connection), {
+        sandboxRegion: config.sandboxRegion,
+        learningEventQueueUrl: config.learningEventQueueUrl,
+        learningEventDeadLetterQueueUrl: config.learningEventDeadLetterQueueUrl,
+        learningEventDeadLetterQueueArn: config.learningEventDeadLetterQueueArn,
+      }),
+    ])
+    agents = built.agents
+    options.coLearner = built.coLearner
+    options.verifyShieldOn = verifyShieldOn
+    options.learningEvents = learningEvents
   }
 
   try {
@@ -141,5 +170,5 @@ function isNavigationTurn(input: unknown): boolean {
   return typeof input === 'object'
     && input !== null
     && 'event' in input
-    && (input.event === 'select_module' || input.event === 'select_exercise' || input.event === 'preview_module' || input.event === 'plan_start' || input.event === 'dismiss_study_suggestion')
+    && (input.event === 'select_module' || input.event === 'select_exercise' || input.event === 'preview_module' || input.event === 'plan_start' || input.event === 'dismiss_study_suggestion' || input.event === 'editor_snapshot')
 }

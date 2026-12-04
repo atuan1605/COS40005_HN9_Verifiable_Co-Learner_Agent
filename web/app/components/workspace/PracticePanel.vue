@@ -1,10 +1,13 @@
 <script setup lang="ts">
 import type { CurrentExercise, ExerciseChoice, FinishedRun, PracticeTestResult } from '#shared/turn'
 import { createDraftStore, draftAfterSwitch } from '~/drafts/store'
+import { snapshotDue, snapshotPauseMs, type EditorSnapshot, type SnapshotMemory } from '~/drafts/editor-snapshot'
 import { RunStopped, type PythonRunner, type RunResult, type TestReport } from '~/python/runner'
 import BusySpinner from '../BusySpinner.vue'
 import InlineText from './InlineText.vue'
 import PythonEditor from './PythonEditor.vue'
+import { phoneMediaQuery } from '~/workspace/phone-panel'
+import { runOutputScroll } from '~/workspace/run-output'
 
 const props = defineProps<{
   moduleId: string
@@ -17,11 +20,14 @@ const props = defineProps<{
   selectingExerciseId?: string
   selectError: string
   submitting: boolean
+  // The student's editor observation choice (ADR 0022). Off sends nothing.
+  editorObservation: boolean
 }>()
 
 const emit = defineEmits<{
   selectExercise: [exerciseId: string]
   draft: [code: string]
+  snapshot: [snapshot: EditorSnapshot]
   run: [result: RunResult | null]
   runFinished: [run: FinishedRun]
   pasted: [characters: number]
@@ -58,7 +64,76 @@ watch(draft, (code) => {
 }, { flush: 'sync' })
 
 watch(draft, code => emit('draft', code), { immediate: true })
+
+// An Editor snapshot is offered only after a pause, only for changed code and at
+// most once every thirty seconds per exercise (ADR 0022). The pure decision keeps
+// the rules; this only owns the timer.
+const snapshotMemory: SnapshotMemory = { sentAt: {}, hash: {} }
+let editedAt = Date.now()
+let snapshotTimer: ReturnType<typeof setTimeout> | undefined
+
+function stopSnapshotTimer() {
+  if (snapshotTimer === undefined) return
+  clearTimeout(snapshotTimer)
+  snapshotTimer = undefined
+}
+
+function scheduleSnapshot(delayMs: number) {
+  stopSnapshotTimer()
+  snapshotTimer = setTimeout(considerSnapshot, Math.max(0, delayMs))
+}
+
+function considerSnapshot() {
+  snapshotTimer = undefined
+  if (!props.editorObservation) return
+  const decision = snapshotDue({
+    enabled: true,
+    now: Date.now(),
+    exerciseId: props.exercise.id,
+    editedAt,
+    code: draft.value,
+    starterCode: props.exercise.starterCode,
+    memory: snapshotMemory,
+  })
+  if (!decision.send) {
+    if (decision.retryInMs !== undefined) scheduleSnapshot(decision.retryInMs)
+    return
+  }
+  snapshotMemory.sentAt[props.exercise.id] = Date.now()
+  snapshotMemory.hash[props.exercise.id] = decision.hash
+  emit('snapshot', { moduleId: props.moduleId, exerciseId: props.exercise.id, hash: decision.hash })
+}
+
+watch(draft, () => {
+  stopSnapshotTimer()
+  if (restoring) return
+  // Tracked even while observation is off, so switching it on waits for the pause.
+  editedAt = Date.now()
+  if (!props.editorObservation) return
+  scheduleSnapshot(snapshotPauseMs)
+}, { flush: 'sync' })
+
+watch(() => props.editorObservation, (on) => {
+  if (!on) {
+    stopSnapshotTimer()
+    return
+  }
+  scheduleSnapshot(snapshotPauseMs - (Date.now() - editedAt))
+})
 watch(outcome, result => emit('run', result))
+
+// A finished Run brings its output into view on a phone.
+const runOutput = ref<HTMLElement | null>(null)
+watch(outcome, async (result) => {
+  if (!result) return
+  const scroll = runOutputScroll({
+    isPhone: window.matchMedia(phoneMediaQuery).matches,
+    reducedMotion: window.matchMedia('(prefers-reduced-motion: reduce)').matches,
+  })
+  if (!scroll) return
+  await nextTick()
+  runOutput.value?.scrollIntoView(scroll)
+})
 
 function practiceRunInProgress(): boolean {
   return action.value === 'run' && (status.value === 'loading' || status.value === 'running')
@@ -80,6 +155,8 @@ function finishRun(
 
 watch(() => props.exercise.id, (next, previous) => {
   if (!previous || previous === next) return
+  stopSnapshotTimer()
+  editedAt = Date.now()
   const reportRun = practiceRunInProgress()
   if (busy.value) {
     runGeneration += 1
@@ -103,6 +180,7 @@ watch(() => props.exercise.id, (next, previous) => {
 
 onBeforeUnmount(() => {
   alive = false
+  stopSnapshotTimer()
   drafts.write(props.exercise.id, draft.value)
   const reportRun = practiceRunInProgress()
   runner?.stop()
@@ -249,11 +327,11 @@ function onStop() {
     >
       <p
         id="exercise-statement"
-        class="font-mono text-[11px] leading-[16.5px] text-ink-400 uppercase"
+        class="font-mono text-[11px] max-md:text-xs leading-[16.5px] text-ink-400 uppercase"
       >
         Problem statement
       </p>
-      <p class="text-[13px] leading-5 text-ink-700">
+      <p class="text-[13px] max-md:text-sm leading-5 text-ink-700">
         <InlineText
           :text="exercise.statement"
           code-style="statement"
@@ -275,7 +353,8 @@ function onStop() {
       </div>
     </div>
 
-    <div class="flex gap-2">
+    <!-- On phones Run and Submit stay pinned to the bottom while the student scrolls. -->
+    <div data-practice-actions class="flex gap-2 max-md:sticky max-md:bottom-0 max-md:z-10 max-md:-mx-4 max-md:border-t max-md:border-ink-200 max-md:bg-paper/95 max-md:px-4 max-md:py-2 max-md:backdrop-blur max-md:[&>*]:flex-1 max-md:[&>*]:justify-center">
       <UButton
         label="Run"
         color="neutral"
@@ -339,7 +418,8 @@ function onStop() {
 
       <div
         v-if="outcome"
-        class="space-y-3"
+        ref="runOutput"
+        class="scroll-mb-20 space-y-3"
       >
         <div>
           <h3 class="text-sm font-medium">

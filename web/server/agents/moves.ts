@@ -10,25 +10,25 @@ const scope = z.string().min(1)
 // at, and the quiz question or exercise id (empty for the materials and review
 // steps). The VerifyShield drops a step the module or the learning pattern does
 // not support.
-export const planStepSchema = z.object({
+const planStepSchema = z.object({
   kind: z.enum(['materials', 'quiz', 'exercise', 'approach', 'try', 'review_mistakes']),
   ref: z.string(),
-  // Why the step is there, naming a finding of the Planning brief. The
+  // Why the step is there, naming a Planning brief or research finding. The
   // VerifyShield drops a reason that names no finding, or one whose finding
-  // names a record the records do not hold.
+  // names a record the records or the research do not hold.
   reason: z.object({
     findingId: z.string().min(1),
     text: z.string().min(1),
   }).optional(),
   // A passage to read, on a materials step only, naming a passage of the
-  // Planning brief. The VerifyShield drops a reading on any other step or
+  // research findings. The VerifyShield drops a reading on any other step or
   // naming any other passage.
   reading: z.object({ passageId: z.string().min(1) }).optional(),
 })
 
 // Every move an agent may propose. Which agent may make which is not a matter for the schema: the
 // VerifyShield rules on that against the role table (ADR 0003).
-export const agentMoveSchema = z.discriminatedUnion('type', [
+const agentMoveSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('explain_concept'), scope }),
   z.object({ type: z.literal('answer_question'), scope }),
   z.object({ type: z.literal('hint_level_N'), level: z.int().min(1).max(3), scope }),
@@ -53,7 +53,7 @@ export const proposalSchema = z.object({
 export type AgentMove = z.infer<typeof agentMoveSchema>
 
 // The VerifyShield's own move, never proposed by an agent.
-export type RedirectMove = { type: 'redirect_to_module', scope: string }
+type RedirectMove = { type: 'redirect_to_module', scope: string }
 
 export type Move = AgentMove | RedirectMove
 
@@ -76,6 +76,11 @@ export function moveKey(move: Move): string {
 }
 
 // The Teacher's reading suggestion: one passage id of this turn's retrieval, or null.
+// Up to three standalone search queries for the supplementary documents.
+export const queryRewriteSchema = z.object({
+  proposal: z.union([z.null(), z.object({ queries: z.array(z.string().trim().min(1).max(200)).min(1).max(3) })]),
+})
+
 export const readingSuggestionSchema = z.object({
   proposal: z.union([z.null(), z.object({ passageId: z.string().min(1) })]),
 })

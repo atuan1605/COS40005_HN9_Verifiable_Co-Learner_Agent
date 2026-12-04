@@ -46,8 +46,9 @@ export interface StructuredModelResult {
 // supplies the proposal schema.
 export interface LanguageModel {
   // A single bounded structured call. Provider failures and invalid output are
-  // handled by the workflow that asked for it.
-  analyse?: (instructions: string, prompt: string, schema: z.ZodType, signal: AbortSignal) => Promise<StructuredModelResult>
+  // handled by the workflow that asked for it. An optional positive output cap
+  // may reduce the existing 2,048-token default, never increase it.
+  analyse?: (instructions: string, prompt: string, schema: z.ZodType, signal: AbortSignal, limits?: { maxOutputTokens: number }) => Promise<StructuredModelResult>
   // One proposal that parses against `schema`, or null when the model chooses to stay quiet.
   // A reply that does not parse is asked for once more; rejects when the second does not parse
   // either, or at once when the call itself fails.

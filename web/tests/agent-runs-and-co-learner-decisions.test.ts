@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import { createFakeAgents } from './fake-agents'
 import { createMemoryActivityLog } from '../server/activity-recorder'
-import type { CoLearner } from '../server/agents'
+import { createCoLearner, type AnalysisModel } from '../server/co-learner'
 import { handleAdmin } from '../server/admin/handle-admin'
 import { createFakeSandbox } from '../server/sandbox'
 import { createMemoryCoLearnerRunLog } from '../server/storage/co-learner-run-log'
@@ -19,23 +19,26 @@ const studentId = '6f1b0c1e-3333-4333-8333-333333333333'
 const failedTest = { name: 'greeting for An', passed: false, expected: 'Hello, An', actual: 'An' }
 const observation = 'The greeting omits the expected opening words.'
 
-function submit(analyse: CoLearner['analyse'], teacher = createFakeAgents({
+function submit(analyse: AnalysisModel, teacher = createFakeAgents({
   proposal: { type: 'explain_mistake', scope: 'getting_started' },
   text: 'Check the beginning of the greeting.',
 })) {
   const decisions = createMemoryDecisionLogStore()
   const teacherRuns = createMemoryTeacherRunLog()
   const runs: MistakeAnalysisRun[] = []
+  const submissions = createMemorySubmissionStore()
+  const analysisRuns = { async record(run: MistakeAnalysisRun) { runs.push(run) } }
+  const coLearner = createCoLearner({ analyse, analysisRuns, submissions })
   const events = Array.fromAsync(streamTurn({ sessionStudentId: studentId, body: {
     event: 'submission', code: 'def hello(name):\n    return name', results: [failedTest],
   } }, createMemoryConversationStore({ [studentId]: 'An' }), {
     ...teacher,
     teacher: { ...teacher.teacher, takeUsage: vi.fn(() => ({ input: 300, output: 40 })) },
-    coLearner: { analyse },
   }, {
     sandbox: createFakeSandbox({ outcome: 'checked', results: [failedTest] }),
-    submissions: createMemorySubmissionStore(),
-    analysisRuns: { async record(run) { runs.push(run) } },
+    submissions,
+    analysisRuns,
+    coLearner,
     dailyTurns: { take: async () => true },
     decisions,
     teacherRuns,

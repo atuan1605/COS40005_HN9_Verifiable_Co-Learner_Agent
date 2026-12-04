@@ -24,6 +24,7 @@ const sources: Record<ReviewCoLearnerRun['source'], string> = {
   run: 'Run',
   quiz_answer: 'Quiz answer',
   student_message: 'Chat message',
+  snapshot: 'Editor snapshot',
 }
 
 export function runSourceText(source: ReviewCoLearnerRun['source']): string {

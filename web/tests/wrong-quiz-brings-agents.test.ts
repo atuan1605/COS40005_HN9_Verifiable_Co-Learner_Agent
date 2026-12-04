@@ -47,17 +47,16 @@ describe('a wrong quiz answer brings the Teacher in', () => {
     await handleTurn(quizAnswer('print-text', 0), memoryStore(), agents, { quizAnswers: createMemoryQuizAnswerStore() })
 
     const propose = agents.exchanges.find(exchange => exchange.agent === 'teacher' && exchange.phase === 'propose')
-    expect(propose?.context.answeredQuiz).toEqual([
-      {
-        prompt: answeredPrompt,
-        choice: 0,
-        chosenAnswer: 'print(Hello)',
-        correctIndex: 1,
-        correct: false,
-        explanation: 'Quotes make Hello literal text. print() displays that text.',
-        feedback: 'The words are missing their quotes, so Python looks for a variable instead of using the text. Put the text between quotes.',
-      },
-    ])
+    expect(propose?.context.quizAnswer).toEqual({
+      questionId: 'print-text',
+      prompt: answeredPrompt,
+      choice: 0,
+      chosenAnswer: 'print(Hello)',
+      correctIndex: 1,
+      correct: false,
+      explanation: 'Quotes make Hello literal text. print() displays that text.',
+      feedback: 'The words are missing their quotes, so Python looks for a variable instead of using the text. Put the text between quotes.',
+    })
   })
 
   it('never puts an unanswered question in the Teacher prompt', async () => {

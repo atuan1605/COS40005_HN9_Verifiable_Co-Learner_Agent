@@ -1,8 +1,11 @@
-import type { LanguageModel } from '../language-model'
+import type { LanguageModel, ModelTokenUsage } from '../language-model'
 import type { Agents } from './agents'
-import { createCoLearner } from './co-learner'
-import { proposalSchema, readingSuggestionSchema } from './moves'
+import { researchAssessmentSchema, type ResearchAssessmentInput } from './adaptive-research'
+import { researchAssessmentInstructions, researchAssessmentPrompt } from './research-prompts'
+import { proposalSchema, queryRewriteSchema, readingSuggestionSchema } from './moves'
 import {
+  queryRewriteInstructions,
+  queryRewritePrompt,
   teacherPlanInstructions,
   teacherPlanPrompt,
   teacherPrompt,
@@ -12,11 +15,26 @@ import {
   teacherRenderInstructions,
 } from './prompts'
 
-// The Teacher proposes and renders. The Co-learner may use a separate model for
-// structured analysis, and defaults to the Teacher's model in shared mode.
-export function createAgents(languageModel: LanguageModel, analysisModel = languageModel): Agents {
+// The Teacher proposes, renders and rewrites. The Co-learner's model needs no
+// Teacher, so it is built by its own component.
+export function createAgents(languageModel: LanguageModel): Agents {
+  const analyse = languageModel.analyse?.bind(languageModel)
+  let researchUsage: ModelTokenUsage = { input: null, output: null }
+  const sum = (left: number | null, right: number | null) => left === null ? right : right === null ? left : left + right
   return {
-    ...(analysisModel.analyse ? { coLearner: createCoLearner(analysisModel.analyse.bind(analysisModel)) } : {}),
+    ...(analyse ? {
+      async assessResearch(input: ResearchAssessmentInput, signal: AbortSignal) {
+        const result = await analyse(researchAssessmentInstructions, researchAssessmentPrompt(input), researchAssessmentSchema, signal, { maxOutputTokens: 512 })
+        researchUsage = { input: sum(researchUsage.input, result.tokens.input), output: sum(researchUsage.output, result.tokens.output) }
+        return result.output
+      },
+    } : {}),
+    // The Teacher's model rewrites, as research is the Teacher's work. Its tokens
+    // land in the Teacher run, through the same takeUsage as propose and render.
+    async rewriteQuery(message, moduleName, conversation) {
+      const proposal = await languageModel.proposeMove(queryRewriteInstructions, queryRewritePrompt(message, moduleName, conversation), queryRewriteSchema)
+      return proposal?.queries ?? []
+    },
     teacher: {
       // The Teacher looks mastery up with its tools rather than reading it in the prompt. The loop
       // ends as the language model reports, which the tools keep for the decision log.
@@ -36,7 +54,14 @@ export function createAgents(languageModel: LanguageModel, analysisModel = langu
       suggestReading(context, reply) {
         return languageModel.proposeMove(teacherReadingInstructions, teacherReadingPrompt(context, reply), readingSuggestionSchema)
       },
-      ...(languageModel.takeUsage ? { takeUsage: languageModel.takeUsage } : {}),
+      ...(languageModel.takeUsage || analyse ? {
+        takeUsage() {
+          const teaching = languageModel.takeUsage?.() ?? { input: null, output: null }
+          const total = { input: sum(teaching.input, researchUsage.input), output: sum(teaching.output, researchUsage.output) }
+          researchUsage = { input: null, output: null }
+          return total
+        },
+      } : {}),
     },
   }
 }

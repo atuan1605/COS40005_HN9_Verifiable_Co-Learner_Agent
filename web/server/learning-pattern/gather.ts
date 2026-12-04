@@ -5,7 +5,7 @@ import { readCheckedChat, type MistakeAnalysisStore } from '../storage/mistake-a
 import type { QuizAnswerStore } from '../storage/quiz-answer-store'
 import type { SubmissionStore } from '../storage/submission-store'
 import type { EvidenceStore } from '../student-model'
-import { learningPattern, type LearningPattern } from './index'
+import { learningPattern, type LearningPattern, type LearningPatternRecords } from './index'
 
 // The stores the pattern is read through. One a caller does not have
 // contributes nothing.
@@ -26,6 +26,17 @@ export async function gatherLearningPattern(
   course: Pick<Course, 'id' | 'modules' | 'studyModules'>,
   checkedChat = readCheckedChat(sources.analysisRuns, studentId, course.id),
 ): Promise<LearningPattern> {
+  return learningPattern(await gatherLearningRecords(sources, studentId, course, checkedChat))
+}
+
+// The records the pattern reads, for a caller that derives more than the
+// pattern from the same read.
+export async function gatherLearningRecords(
+  sources: LearningPatternSources,
+  studentId: string,
+  course: Pick<Course, 'id' | 'modules' | 'studyModules'>,
+  checkedChat = readCheckedChat(sources.analysisRuns, studentId, course.id),
+): Promise<LearningPatternRecords> {
   const [observations, submissions, activity, decisions, quizAnswers, chatMistakes] = await Promise.all([
     sources.evidence?.forStudent(studentId) ?? [],
     sources.submissions?.forStudent(studentId) ?? [],
@@ -34,7 +45,7 @@ export async function gatherLearningPattern(
     quizAnswersInCourse(studentId, course, sources.quizAnswers),
     checkedChat,
   ])
-  return learningPattern({
+  return {
     evidence: observations.flatMap(observation =>
       observation.kind === 'submission'
         ? [{ time: observation.time, exerciseId: observation.exerciseId, allPassed: observation.allPassed }]
@@ -54,7 +65,7 @@ export async function gatherLearningPattern(
     // clear its mistakes.
     activity: activity.filter(row => row.courseId === course.id),
     decisions: decisions.map(({ moduleId, ruledMove }) => ({ moduleId: moduleId ?? null, ruledMove })),
-  })
+  }
 }
 
 // Every quiz answer in the course. A wrong one counts as a mistake on its
@@ -63,11 +74,17 @@ async function quizAnswersInCourse(
   studentId: string,
   course: Pick<Course, 'studyModules'>,
   quizStore: QuizAnswerStore | undefined,
-): Promise<{ time: string, moduleId: string, questionId: string, correct: boolean }[]> {
+): Promise<LearningPatternRecords['quizAnswers'][number][]> {
   if (!quizStore) return []
   const answers = await Promise.all(course.studyModules.map(async (module) => {
     const rows = await quizStore.forStudentModule(studentId, module.id)
-    return rows.map(row => ({ time: row.time, moduleId: module.id, questionId: row.questionId, correct: row.correct }))
+    return rows.map(row => ({
+      time: row.time,
+      moduleId: module.id,
+      questionId: row.questionId,
+      correct: row.correct,
+      ...(row.retry ? { retry: { time: row.retry.time, correct: row.retry.correct } } : {}),
+    }))
   }))
   return answers.flat()
 }

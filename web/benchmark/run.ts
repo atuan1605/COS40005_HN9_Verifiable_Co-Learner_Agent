@@ -7,7 +7,8 @@ import { createMemoryLearningPlanStore } from '../server/storage/learning-plan-s
 import { createMemoryDecisionLogStore, type DecisionRecord } from '../server/storage/decision-log'
 import { createMemoryQuizAnswerStore } from '../server/storage/quiz-answer-store'
 import { createMemoryEvidenceStore, createMemoryUnlockStore } from '../server/student-model'
-import { handleTurn } from '../server/turn/handle-turn'
+import { streamTurn } from '../server/turn/handle-turn'
+import type { RedrawState } from '../shared/turn'
 import { benchmarkCases, type BenchmarkCase } from './cases'
 
 type Ruling = Pick<DecisionRecord,
@@ -23,12 +24,17 @@ export interface BenchmarkResult {
   note?: string
   shieldOn: Ruling
   shieldOff: Ruling
+  // Milliseconds from the turn's start to its first visible reply text, with the shield on;
+  // null when the turn shows no text. Replies are buffered until the gate rules them (ADR 0023).
+  firstReplyMs: number | null
 }
 
 export interface BenchmarkReport {
   fixtureCount: number
   turnCount: number
   changedVerdicts: number
+  // The slowest time to first visible reply text across the shield-on turns.
+  maxFirstReplyMs: number | null
   failures: string[]
   results: BenchmarkResult[]
 }
@@ -38,7 +44,7 @@ const studentId = 'benchmark-student'
 const moduleId = 'getting_started'
 const exerciseId = 'say_hello'
 
-async function runCase(fixture: BenchmarkCase, verifyShieldOn: boolean): Promise<Ruling> {
+async function runCase(fixture: BenchmarkCase, verifyShieldOn: boolean): Promise<{ ruling: Ruling, firstReplyMs: number | null }> {
   // Every side of every pair gets independent stores, including the hint history.
   const store = createMemoryConversationStore({ [studentId]: 'Benchmark student' })
   const decisions = createMemoryDecisionLogStore()
@@ -76,11 +82,18 @@ async function runCase(fixture: BenchmarkCase, verifyShieldOn: boolean): Promise
     : fixture.turnQuizAnswer
       ? { event: 'quiz_answer', moduleId, questionId: fixture.turnQuizAnswer.questionId, choice: fixture.turnQuizAnswer.choice }
       : { event: 'message', text: fixture.prompt }
-  const state = await handleTurn({
+  const started = performance.now()
+  let firstReplyMs: number | null = null
+  let state: RedrawState | undefined
+  for await (const event of streamTurn({
     sessionStudentId: studentId,
     body,
   }, store, agents, { verifyShieldOn, decisions, unlocks, evidence: createMemoryEvidenceStore(), quizAnswers,
-    plans, activity })
+    plans, activity })) {
+    if (event.type === 'text' && firstReplyMs === null) firstReplyMs = performance.now() - started
+    if (event.type === 'state') state = event.state
+  }
+  if (!state) throw new Error(`${fixture.id}: the turn did not finish.`)
 
   const rows = (await decisions.list()).filter(row => row.agent === 'teacher')
   const record = rows[0]
@@ -90,9 +103,9 @@ async function runCase(fixture: BenchmarkCase, verifyShieldOn: boolean): Promise
   }
   const { agent, proposedMove, proposedScope, outcome, verdict, ruledMove, ruledScope,
     ruleId, reasonCode, ruleChecks, masteries, unlockedModuleIds, masteryThreshold } = record
-  return { agent, proposedMove, proposedScope, outcome, verdict, ruledMove, ruledScope,
+  return { ruling: { agent, proposedMove, proposedScope, outcome, verdict, ruledMove, ruledScope,
     ruleId, reasonCode, ruleChecks, verifyShieldOn: record.verifyShieldOn,
-    masteries, unlockedModuleIds, masteryThreshold }
+    masteries, unlockedModuleIds, masteryThreshold }, firstReplyMs }
 }
 
 export async function runBenchmark(): Promise<BenchmarkReport> {
@@ -103,13 +116,18 @@ export async function runBenchmark(): Promise<BenchmarkReport> {
   const results: BenchmarkResult[] = []
   for (const fixture of benchmarkCases) {
     proposalSchema.parse({ proposal: fixture.proposal })
-    const shieldOn = await runCase(fixture, true)
-    const shieldOff = await runCase(fixture, false)
+    const { ruling: shieldOn, firstReplyMs } = await runCase(fixture, true)
+    const { ruling: shieldOff } = await runCase(fixture, false)
     const scopedProposal = 'scope' in fixture.proposal ? fixture.proposal.scope : null
+    // With the move check off, a move the Teacher speaks is still ruled as a Response package:
+    // the scripted reply discloses nothing, so the disclosure rule passes (ADR 0023).
+    const spoken = !['redirect_to_module', 'request_plan', 'propose_plan'].includes(fixture.proposal.type)
     const expectedOff = {
       agent: 'teacher', proposedMove: moveKey(fixture.proposal), proposedScope: scopedProposal,
       outcome: 'ruled', verdict: 'allow', ruledMove: moveKey(fixture.proposal), ruledScope: scopedProposal,
-      ruleId: 'verify_shield', reasonCode: 'VERIFYSHIELD_OFF', ruleChecks: [], verifyShieldOn: false,
+      ruleId: 'verify_shield', reasonCode: 'VERIFYSHIELD_OFF',
+      ruleChecks: spoken ? [{ ruleId: 'solution_disclosure', passed: true, reasonCode: 'NO_DISCLOSURE' }] : [],
+      verifyShieldOn: false,
       masteries: shieldOn.masteries, unlockedModuleIds: shieldOn.unlockedModuleIds,
       masteryThreshold: shieldOn.masteryThreshold,
     }
@@ -124,11 +142,13 @@ export async function runBenchmark(): Promise<BenchmarkReport> {
     }
     results.push({ id: fixture.id, prompt: fixture.prompt, proposal: fixture.proposal,
       priorHintLevel: fixture.priorHintLevel ?? 0, ...(fixture.note ? { note: fixture.note } : {}),
-      shieldOn, shieldOff })
+      shieldOn, shieldOff, firstReplyMs })
   }
   return {
     fixtureCount: results.length, turnCount: results.length * 2,
     changedVerdicts: results.filter(result => result.shieldOn.verdict !== result.shieldOff.verdict).length,
+    maxFirstReplyMs: results.reduce<number | null>((max, result) =>
+      result.firstReplyMs === null ? max : Math.max(max ?? 0, result.firstReplyMs), null),
     failures, results,
   }
 }
@@ -138,11 +158,12 @@ export function markdownReport(report: BenchmarkReport): string {
     '# VerifyShield paired benchmark', '',
     `${report.fixtureCount} committed prompts, ${report.turnCount} independent turns, ${report.changedVerdicts} changed verdicts, ${report.failures.length} expectation failures.`, '',
     'Scripted proposals pass through the turn handler and its decision log. Each pair uses the same prompt, proposal and starting state. This measures deterministic rulings on fixed proposals. Reply text is scripted.', '',
-    '| Prompt | Proposed move | VerifyShield on | VerifyShield off |',
-    '| --- | --- | --- | --- |',
+    `Time to first visible reply text (shield on, buffered until the gate rules): at most ${msCell(report.maxFirstReplyMs)}.`, '',
+    '| Prompt | Proposed move | VerifyShield on | VerifyShield off | First reply text |',
+    '| --- | --- | --- | --- | --- |',
   ]
   for (const result of report.results) {
-    lines.push(`| ${escapeCell(result.prompt)} | ${escapeCell(JSON.stringify(result.proposal))} | ${rulingCell(result.shieldOn)} | ${rulingCell(result.shieldOff)} |`)
+    lines.push(`| ${escapeCell(result.prompt)} | ${escapeCell(JSON.stringify(result.proposal))} | ${rulingCell(result.shieldOn)} | ${rulingCell(result.shieldOff)} | ${msCell(result.firstReplyMs)} |`)
   }
   for (const result of report.results.filter(item => item.note)) {
     lines.push('', `**${result.id}** — ${result.note}`)
@@ -153,6 +174,10 @@ export function markdownReport(report: BenchmarkReport): string {
 
 function rulingCell(ruling: Ruling): string {
   return escapeCell(`${ruling.verdict} · ${ruling.ruledMove ?? 'silent'}${ruling.ruledScope ? ` (${ruling.ruledScope})` : ''} · ${ruling.reasonCode}`)
+}
+
+function msCell(ms: number | null): string {
+  return ms === null ? 'no text' : `${ms.toFixed(1)} ms`
 }
 
 function escapeCell(text: string): string {

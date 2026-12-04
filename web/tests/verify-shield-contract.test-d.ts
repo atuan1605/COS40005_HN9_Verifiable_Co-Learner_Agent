@@ -23,12 +23,14 @@ describe('VerifyShield snapshot contract', () => {
         questionIds: readonly string[]
       }
       planInForce: boolean
+      supportSign: boolean
       planTriggers: readonly PlanTrigger[]
       moduleWeakSpot: boolean
       approachAwaitingTry: boolean
       studyStepModuleId: string | null
       briefFindings: readonly { id: string, record: string, moduleId: string }[]
       briefRecords: readonly string[]
+      researchFindings: readonly { id: string, record: string, moduleId: string }[]
     }>()
   })
 

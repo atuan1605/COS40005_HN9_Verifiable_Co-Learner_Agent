@@ -53,7 +53,7 @@ flowchart LR
   studentRoute -->|"sessionStudentId, sessionEmail"| studentId
   turnRoute -->|"handleTurn, streamTurn,<br/>UnknownExerciseError"| handleTurn
   studentRoute -->|"handleStudent,<br/>SignInRequiredError,<br/>StudentRequestError"| handleStudent
-  turnRoute -->|"agentsForTurn"| agents
+  turnRoute -->|"agentsAndCoLearnerForTurn"| agents
   turnRoute -->|"createSupabase...Store"| stores
   studentRoute -->|"createSupabaseActivityLog,<br/>profile, mindmap, course, files"| stores
   turnRoute -->|"verifyShieldForTurn"| shield
@@ -97,9 +97,10 @@ flowchart LR
 
 | File | Responsibility (from the code) |
 |---|---|
-| `routes/turn.post.ts` | Returns 401 when there is no session. Module and exercise selection, module preview, plan agreement and study suggestion dismissal skip model and shield settings. A `plan_request` from the panel returns JSON. `message` and `submission` return an NDJSON stream. `run_finished` and `quiz_answer` stream when the client requests NDJSON and otherwise return JSON. The route passes the Supabase stores and running commit to `handleTurn` or `streamTurn`. For eligible messages it uses Vercel `waitUntil` to keep the invocation alive for analysis after the response finishes. The database stamps the course history entry on decisions. |
+| `routes/turn.post.ts` | Returns 401 when there is no session. Module and exercise selection, module preview, plan agreement, study suggestion dismissal and editor snapshots skip model and shield settings. A `plan_request` from the panel returns JSON. `message` and `submission` return an NDJSON stream. `run_finished` and `quiz_answer` stream when the client requests NDJSON and otherwise return JSON. The route passes the Supabase stores and running commit to `handleTurn` or `streamTurn`. For eligible messages it uses Vercel `waitUntil` to keep the invocation alive for analysis after the response finishes. The database stamps the course history entry on decisions. |
 | `api/student.post.ts` | Returns 401 when there is no session and 400 for a rejected report. Builds the activity log, course, profile, mindmap and student-file stores and passes them to `handleStudent`. A preview is not selected here. |
 | `api/admin.post.ts` | Builds the admin request once (the confirmed email from the user record, read with the secret key, `adminEmails`, the env model settings, `verifyShield` and six Supabase stores, including the staff access log and the course store that names its modules) and dispatches on the body: a `role` event goes to `checkAdminRole` before the request is built, a `testConnection` event to `handleConnectionTest`, everything else to `handleAdmin`. A JWT email claim, the request body and user metadata are not the email. Maps `SignInRequiredError`, `ProductOwnerRequiredError`, `ModelSettingsError`, `AdminRequestError` and `AdminNotFoundError` to their `statusCode`. |
+| `api/staff/knowledge-tracing.get.ts` | `GET ?studentNumber=&moduleId=`. Reads the confirmed email, builds the staff review, staff access log, course and course-scoped evidence stores and calls `handleKnowledgeTracing`; maps `StaffReviewError` to its status (401, 403, 404). Sent `Cache-Control: private, no-store`. See [server/15-staff-review.md](15-staff-review.md). |
 | `api/staff/conversation.get.ts` | `GET ?studentNumber=&moduleId=`. Reads the confirmed email, builds the staff review, staff access log and course stores and calls `handleStaffConversation`; maps `StaffReviewError` to its status (401, 403, 404). Sent `Cache-Control: private, no-store`. See [server/15-staff-review.md](15-staff-review.md). |
 | `api/staff/review.get.ts` | `GET ?studentNumber=`. Reads the confirmed email, builds the staff review and staff access log stores and calls `handleStaffReview`; maps `StaffReviewError` to its status (401, 403, 404). Sent `Cache-Control: private, no-store`. See [server/15-staff-review.md](15-staff-review.md). |
 | `api/admin/security-suite.get.ts` | Reads the confirmed email and the committed suite asset and calls `handleSuiteRequest`: 401 without a session, 403 for anyone but the administrator, and 500 with the full problem list when the suite does not parse or a family is short of fifteen cases. Sent `Cache-Control: private, no-store`. See [server/19-cyber-security.md](19-cyber-security.md). |
@@ -111,10 +112,11 @@ flowchart LR
 
 ## Verified imports
 
-- `turn.post.ts`: `shared/student-id`, `agents` (`agentsForTurn`), `course` (`defaultCourseId`), `storage/supabase-conversation-store`, `supabase-decision-log`, `supabase-daily-turn-allowance`, `supabase-evidence-store`, `supabase-mastery-store`, `supabase-quiz-answer-store`, `supabase-model-settings-store`, `supabase-verify-shield-store`, `supabase-unlock-store`, `supabase-course-store`, `supabase-activity-log`, `supabase-submission-store`, `sandbox` (`createSubmissionSandbox`), `verify-shield` (`verifyShieldForTurn`), `code-version` (`currentCodeVersion`), `turn/handle-turn`.
+- `turn.post.ts`: `shared/student-id`, `agents` (`agentsAndCoLearnerForTurn`), `course` (`defaultCourseId`), `storage/supabase-conversation-store`, `supabase-decision-log`, `supabase-daily-turn-allowance`, `supabase-evidence-store`, `supabase-mastery-store`, `supabase-quiz-answer-store`, `supabase-model-settings-store`, `supabase-verify-shield-store`, `supabase-unlock-store`, `supabase-course-store`, `supabase-activity-log`, `supabase-profile-store`, `supabase-submission-store`, `sandbox` (`createSubmissionSandbox`), `verify-shield` (`verifyShieldForTurn`), `code-version` (`currentCodeVersion`), `turn/handle-turn`.
 - `api/submission.post.ts`: `shared/student-id`, `course` (`defaultCourseId`), `storage/supabase-submission-store`, `storage/submission-store` (`SubmissionRefusedError`, `SubmissionNotFoundError`).
 - `student.post.ts`: `shared/student-id`, `course` (`defaultCourseId`), `storage/supabase-activity-log`, `supabase-course-store`, `supabase-mindmap-store`, `supabase-profile-store`, `supabase-student-file-store`, `student` (`handleStudent`, `SignInRequiredError`, `StudentRequestError`).
 - `admin.post.ts`: `auth/staff-session-email` (`staffSessionEmail`), `admin/handle-admin` (`checkAdminRole`, `handleAdmin`, `handleConnectionTest`, `isConnectionTest`, `isRoleCheck` and the error classes), `course` (`defaultCourseId`), `storage/supabase-co-learner-run-log`, `supabase-course-store`, `supabase-decision-log`, `supabase-model-settings-store`, `supabase-staff-access-log`, `supabase-student-directory`, `supabase-verify-shield-store`.
+- `staff/knowledge-tracing.get.ts`: `auth/staff-session-email`, `staff-review` (`handleKnowledgeTracing`, `StaffReviewError`), `storage/supabase-course-store`, `supabase-evidence-store`, `supabase-staff-review-store`, `supabase-staff-access-log`.
 - `staff/conversation.get.ts`: `auth/staff-session-email`, `staff-review` (`handleStaffConversation`, `StaffReviewError`), `storage/supabase-course-store`, `supabase-staff-review-store`, `supabase-staff-access-log`.
 - `staff/review.get.ts`: `auth/staff-session-email`, `staff-review` (`handleStaffReview`, `StaffReviewError`), `storage/supabase-staff-review-store`, `supabase-staff-access-log`.
 - `admin/security-suite.get.ts`: `admin/handle-admin` (`SignInRequiredError`, `ProductOwnerRequiredError`), `auth/staff-session-email`, `cyber-security` (`handleSuiteRequest`, `InjectionSuiteInvalidError`).
@@ -128,3 +130,5 @@ flowchart LR
 ## Tests
 
 No test imports these files. `turn-endpoint.test.ts` tests `handle-turn.ts` directly, not the route.
+
+- `turn.post.ts` passes optional bounded research only when server runtime configuration `agenticResearch` (`NUXT_AGENTIC_RESEARCH`) is `on`, `true` or `1`. The default is `off`; missing or other values keep legacy Standard retrieval. Browser input cannot enable it. Turning it off rolls back on the next configured server start.

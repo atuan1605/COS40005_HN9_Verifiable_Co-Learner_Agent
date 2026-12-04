@@ -17,8 +17,8 @@ const tinyPng = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8B
 function setup() {
   const activity = createMemoryActivityLog()
   const profile = createMemoryProfileStore({
-    [studentId]: { displayName: 'An', studentNumber: 'SWB0002', campus: 'Hanoi', picturePath: null },
-    [otherStudentId]: { displayName: 'Bình', studentNumber: 'SWB0001', campus: null, picturePath: null },
+    [studentId]: { displayName: 'An', studentNumber: 'SWB0002', campus: 'Hanoi', picturePath: null, editorObservation: false },
+    [otherStudentId]: { displayName: 'Bình', studentNumber: 'SWB0001', campus: null, picturePath: null, editorObservation: false },
   })
   const mindmap = createMemoryMindmapStore()
   const files = createMemoryStudentFileStore()
@@ -226,6 +226,60 @@ describe('student handler', () => {
       type: 'profile_changed',
       payload: { displayName: true, picture: false },
     }])
+  })
+
+  it('starts editor observation off and keeps it when the student turns it on and off', async () => {
+    const { activity, call } = setup()
+    expect((await call({ event: 'open' })).profile.editorObservation).toBe(false)
+
+    expect((await call({ event: 'profile_changed', editorObservation: true })).profile.editorObservation).toBe(true)
+    expect((await call({ event: 'open' })).profile.editorObservation).toBe(true)
+    await call({ event: 'profile_changed', editorObservation: false })
+    expect((await call({ event: 'open' })).profile.editorObservation).toBe(false)
+    expect(activity.events.map(event => event.payload)).toEqual([
+      { displayName: false, picture: false, editorObservation: true },
+      { displayName: false, picture: false, editorObservation: false },
+    ])
+  })
+
+  it('starts Teacher check-ins on and records each change', async () => {
+    const { activity, call } = setup()
+    expect((await call({ event: 'open' })).profile.teacherCheckIns).toBe(true)
+
+    expect((await call({ event: 'profile_changed', teacherCheckIns: false })).profile.teacherCheckIns).toBe(false)
+    expect((await call({ event: 'open' })).profile.teacherCheckIns).toBe(false)
+    await call({ event: 'profile_changed', teacherCheckIns: true })
+    expect((await call({ event: 'open' })).profile.teacherCheckIns).toBe(true)
+    expect(activity.events.map(event => event.payload)).toEqual([
+      { displayName: false, picture: false, teacherCheckIns: false },
+      { displayName: false, picture: false, teacherCheckIns: true },
+    ])
+  })
+
+  it('refuses a Teacher check-ins setting that is not on or off', async () => {
+    const { activity, call } = setup()
+    await expect(call({ event: 'profile_changed', teacherCheckIns: 'no' })).rejects.toMatchObject({ statusCode: 400 })
+    expect((await call({ event: 'open' })).profile.teacherCheckIns).toBe(true)
+    expect(activity.events).toEqual([])
+  })
+
+  it('refuses an editor observation setting that is not on or off', async () => {
+    const { activity, call } = setup()
+    await expect(call({ event: 'profile_changed', editorObservation: 'yes' })).rejects.toMatchObject({
+      name: 'StudentRequestError',
+      statusCode: 400,
+    })
+    expect((await call({ event: 'open' })).profile.editorObservation).toBe(false)
+    expect(activity.events).toEqual([])
+  })
+
+  it('changes only the signed-in student\'s editor observation', async () => {
+    const { profile, call } = setup()
+    const asBinh = { sessionStudentId: otherStudentId, email: 'binh@example.com' }
+    const state = await call({ event: 'profile_changed', editorObservation: true, studentId }, asBinh)
+    expect(state.profile.editorObservation).toBe(true)
+    expect((await profile.read(otherStudentId)).editorObservation).toBe(true)
+    expect((await profile.read(studentId)).editorObservation).toBe(false)
   })
 
   it('rejects a profile change that tries to set the student number on its own', async () => {

@@ -51,6 +51,11 @@ export interface PathStop {
   here: LecturerStudent[]
 }
 
+// The stop the lecturer chose on "Where each student is now": a PathStop id (a module id, or
+// noModuleOpen for the stop that is not a module), or noStopChosen, when the busiest stop shows.
+export type ChosenStop = PathStop['id']
+export const noStopChosen: ChosenStop = ''
+
 // The stop with the most students, the earlier one when equal.
 export function busiestStop(stops: readonly PathStop[]): PathStop | undefined {
   return stops.reduce<PathStop | undefined>((most, stop) => !most || stop.here.length > most.here.length ? stop : most, undefined)
@@ -59,22 +64,24 @@ export function busiestStop(stops: readonly PathStop[]): PathStop | undefined {
 const studentsPerPage = 10
 
 // A page, counted from 1, of the students at one stop, with the places it covers in the whole list.
-export function studentPage(students: readonly LecturerStudent[], wanted: number) {
-  const pageCount = Math.max(1, Math.ceil(students.length / studentsPerPage))
+export function studentPage<Item>(students: readonly Item[], wanted: number, perPage = studentsPerPage) {
+  const pageCount = Math.max(1, Math.ceil(students.length / perPage))
   const page = Math.min(Math.max(1, wanted), pageCount)
-  const start = (page - 1) * studentsPerPage
-  const shown = students.slice(start, start + studentsPerPage)
+  const start = (page - 1) * perPage
+  const shown = students.slice(start, start + perPage)
   return { page, pageCount, from: shown.length ? start + 1 : 0, to: start + shown.length, students: shown }
 }
 
-// Up to this many pages are all listed.
-const allListed = 7
+// How many pages a picker lists in full, and how many neighbours of the current page it keeps
+// beyond that. A phone keeps fewer, so its picker stays one row of 44px buttons.
+const pageWindow = { wide: { allListed: 7, around: 1 }, phone: { allListed: 5, around: 0 } } as const
 
 // The page numbers to offer; null stands for the ones left out.
-export function pageNumbers(page: number, pageCount: number): (number | null)[] {
+export function pageNumbers(page: number, pageCount: number, screen: keyof typeof pageWindow = 'wide'): (number | null)[] {
+  const { allListed, around } = pageWindow[screen]
   const every = Array.from({ length: pageCount }, (_, index) => index + 1)
   if (pageCount <= allListed) return every
-  const kept = every.filter(number => number === 1 || number === pageCount || Math.abs(number - page) <= 1)
+  const kept = every.filter(number => number === 1 || number === pageCount || Math.abs(number - page) <= around)
   return kept.flatMap((number, index) => index && number - kept[index - 1]! > 1 ? [null, number] : [number])
 }
 

@@ -40,3 +40,13 @@ export {
   parseRecordId,
   type CyberTestRecordsRequest,
 } from './handle-records'
+export {
+  handleMetricsRequest,
+  securityMetricsLimit,
+  securityMetricsWindowDays,
+  type SecurityMetricsRequest,
+} from './handle-metrics'
+export {
+  buildSecurityMetrics,
+  securityMetricsTopWeaknesses,
+} from './security-metrics'

@@ -11,6 +11,8 @@ import type { TeacherRunOverview, TeacherRunTotals } from '../../shared/teacher-
 import type { TeacherRunLog } from '../storage/teacher-run-log'
 import type { CoLearnerRunLog } from '../storage/co-learner-run-log'
 import { verifyShieldEnabled, type VerifyShieldStore } from '../verify-shield'
+import type { AsyncCoLearnerSetting } from '../storage/async-co-learner-setting'
+import type { EventQueue, LearningEventQueueStats } from '../co-learner'
 import { campusRule, isCampus, type Campus } from '../../shared/campus'
 import { isStudentNumber, studentNumberRule } from '../../shared/student-number'
 import type { ModelMode, ModelSettingsView } from '../../shared/model-settings'
@@ -68,6 +70,11 @@ export interface AdminRequest {
   decisions?: DecisionLogStore
   verifyShield?: VerifyShieldStore
   verifyShieldEnv?: string
+  // The Asynchronous Co-learner switch (ADR 0025), off unless saved on.
+  asyncCoLearner?: AsyncCoLearnerSetting
+  // The Learning event queue, when the server is configured with one: its depth, oldest age and
+  // dead letters, and the redrive of the dead letters.
+  learningEvents?: EventQueue
   students?: StudentDirectoryStore
   // Who opened which student's records. Only an administrator reads it (ADR 0009).
   accessLog?: StaffAccessLog
@@ -87,9 +94,18 @@ export interface AdminRequest {
 export interface AdminResponse {
   model: ModelSettingsView
   verifyShieldOn: boolean
-  decisions: DecisionRecord[]
-  // The hash chain, and only whether it still holds. The broken row stays in the database command.
-  chain: DecisionChain
+  asyncCoLearnerOn: boolean
+  // Read only for the `learningEventQueue` and `redriveLearningEvents` events. Null when no queue
+  // is configured, it could not be read, or the call did not ask for it.
+  learningEventQueue: LearningEventQueueStats | null
+  // Why the queue could not be read, when it was asked for and could not be.
+  learningEventQueueMessage: string | null
+  decisions: AdminDecision[]
+  // Why the student filter found nothing, when it named a Student number nobody has; otherwise null.
+  decisionFilterMessage: string | null
+  // The hash chain: verified, or the first decision that no longer matches, so the page can name it.
+  // That decision carries its student's Student number too, looked up like every other.
+  chain: AdminChain
   students: AdminStudent[]
   // The newest staff openings of a student's records; only the access log page asks for them.
   staffAccess: StaffAccessEntry[]
@@ -97,6 +113,16 @@ export interface AdminResponse {
   coLearnerRuns: CoLearnerRunOverview
   teacherRuns: TeacherRunOverview
 }
+
+// A decision as the administrator reads it: the logged row as stored, with the Student number of
+// its student looked up at read time, or null once that student is deleted. The log itself never
+// holds the number, so its rows and hash chain stay as they were. Absent when the student
+// directory cannot be read, so an unknown student is never shown as deleted.
+export type AdminDecision = DecisionRecord & { studentNumber?: string | null }
+
+export type AdminChain =
+  | { status: 'verified' }
+  | (Omit<Extract<DecisionChain, { status: 'broken' }>, 'decision'> & { decision: AdminDecision | null })
 
 // The answer to a role check: reaching it at all means the caller is an administrator.
 export interface AdminRoleResponse {
@@ -159,6 +185,20 @@ export async function handleAdmin(request: AdminRequest): Promise<AdminResponse>
     await request.verifyShield.save(verifyShieldSwitch.enabled)
   }
 
+  const asyncSwitch = switchBody(request.body, 'asyncCoLearner', 'The Asynchronous Co-learner switch is missing.')
+  if (asyncSwitch) {
+    if (!request.asyncCoLearner) throw new AdminRequestError('The Asynchronous Co-learner setting is unavailable.')
+    await request.asyncCoLearner.save(asyncSwitch.enabled)
+  }
+
+  if (asksFor(request.body, 'redriveLearningEvents')) {
+    if (!request.learningEvents) throw new AdminRequestError('No Learning event queue is configured.')
+    await request.learningEvents.redrive()
+  }
+  const queueRead = asksFor(request.body, 'learningEventQueue', 'redriveLearningEvents')
+    ? await readLearningEventQueue(request.learningEvents)
+    : { stats: null, message: null }
+
   const numberChange = studentNumberBody(request.body)
   if (numberChange) {
     if (!request.students) throw new AdminRequestError('The student directory is unavailable.')
@@ -182,14 +222,22 @@ export async function handleAdmin(request: AdminRequest): Promise<AdminResponse>
     if (result === 'not-found') throw new AdminNotFoundError()
   }
 
+  const decisionRead = request.decisions
+    ? await readDecisions(request.decisions, request.students, decisionQuery(request.body))
+    : { decisions: [], message: null }
+
   return {
     model: await present(request.store, request.env),
     verifyShieldOn: verifyShieldEnabled(
       request.verifyShieldEnv ?? 'on',
       request.verifyShield ? await request.verifyShield.read() : null,
     ),
-    decisions: request.decisions ? await request.decisions.list(decisionQuery(request.body)) : [],
-    chain: request.decisions ? await request.decisions.chain() : 'verified',
+    asyncCoLearnerOn: (await request.asyncCoLearner?.read()) === true,
+    learningEventQueue: queueRead.stats,
+    learningEventQueueMessage: queueRead.message,
+    decisions: decisionRead.decisions,
+    decisionFilterMessage: decisionRead.message,
+    chain: request.decisions ? await readChain(request.decisions, request.students) : { status: 'verified' },
     // Only the page that shows each list asks for it; every other call pays no query.
     students: asksFor(request.body, 'students', 'studentNumber', 'campus', 'deleteStudent') && request.students
       ? await request.students.list()
@@ -204,6 +252,46 @@ export async function handleAdmin(request: AdminRequest): Promise<AdminResponse>
       ? await runOverview(request.teacherRuns, request.courses, (request.now ?? (() => new Date()))())
       : { runs: [], totals: { allTime: noTeacherRuns, lastThirtyDays: noTeacherRuns } },
   }
+}
+
+// The decisions the filters ask for, each with its student's Student number. A student filter in
+// the Student number format is turned into that student's account ID first; one that matches
+// nobody reads nothing and says so, as does one that cannot be looked up because the student
+// directory is unavailable. Anything else is taken as an account ID.
+async function readDecisions(
+  log: DecisionLogStore,
+  students: StudentDirectoryStore | undefined,
+  query: DecisionQuery,
+): Promise<{ decisions: AdminDecision[], message: string | null }> {
+  const asNumber = query.studentId?.toUpperCase()
+  if (asNumber !== undefined && isStudentNumber(asNumber)) {
+    if (!students) {
+      return { decisions: [], message: 'The student directory is unavailable, so decisions cannot be found by Student number.' }
+    }
+    const studentId = await students.idOfNumber(asNumber)
+    if (studentId === null) return { decisions: [], message: `No student has the Student number ${asNumber}.` }
+    query = { ...query, studentId }
+  }
+  return { decisions: await withStudentNumbers(await log.list(query), students), message: null }
+}
+
+// The chain check as the log reports it, with the first broken decision's Student number looked up
+// like every listed decision's. The stored row and its hash are left untouched.
+async function readChain(log: DecisionLogStore, students: StudentDirectoryStore | undefined): Promise<AdminChain> {
+  const chain = await log.chain()
+  if (chain.status === 'verified' || !chain.decision) return chain
+  const [decision] = await withStudentNumbers([chain.decision], students)
+  return { ...chain, decision: decision! }
+}
+
+// Each decision with its student's Student number, or null for a deleted student. Without the
+// student directory no number is known, so none is given rather than calling everyone deleted.
+async function withStudentNumbers(rows: DecisionRecord[], students: StudentDirectoryStore | undefined): Promise<AdminDecision[]> {
+  if (!students) return rows
+  const numbers = rows.length > 0
+    ? await students.numbersOf([...new Set(rows.map(row => row.studentId))])
+    : new Map<string, string>()
+  return rows.map(row => ({ ...row, studentNumber: numbers.get(row.studentId) ?? null }))
 }
 
 const staffAccessShown = 200
@@ -283,12 +371,25 @@ function deleteStudentBody(body: unknown): { studentId: string } | null {
   return { studentId: body.studentId.trim() }
 }
 
-function verifyShieldBody(body: unknown): { enabled: boolean } | null {
-  if (typeof body !== 'object' || body === null) return null
-  if (!('event' in body) || body.event !== 'verifyShield') return null
-  if (!('enabled' in body) || typeof body.enabled !== 'boolean') {
-    throw new AdminRequestError('The VerifyShield switch is missing.')
+async function readLearningEventQueue(queue: EventQueue | undefined): Promise<{ stats: LearningEventQueueStats | null, message: string | null }> {
+  if (!queue) return { stats: null, message: 'No Learning event queue is configured.' }
+  try {
+    return { stats: await queue.stats(), message: null }
   }
+  catch (cause) {
+    console.error(`Could not read the Learning event queue: ${cause instanceof Error ? cause.message : String(cause)}`)
+    return { stats: null, message: 'The Learning event queue could not be read.' }
+  }
+}
+
+function verifyShieldBody(body: unknown): { enabled: boolean } | null {
+  return switchBody(body, 'verifyShield', 'The VerifyShield switch is missing.')
+}
+
+function switchBody(body: unknown, event: string, missing: string): { enabled: boolean } | null {
+  if (typeof body !== 'object' || body === null) return null
+  if (!('event' in body) || body.event !== event) return null
+  if (!('enabled' in body) || typeof body.enabled !== 'boolean') throw new AdminRequestError(missing)
   return { enabled: body.enabled }
 }
 

@@ -63,6 +63,10 @@ describe('studentPage', () => {
     expect(studentPage(crowd, 3).students.map(one => one.displayName)).toEqual(['S21', 'S22', 'S23'])
   })
 
+  it('holds as many as a longer list asks for', () => {
+    expect(studentPage(crowd, 2, 20)).toMatchObject({ page: 2, pageCount: 2, from: 21, to: 23 })
+  })
+
   it('stays within the pages there are', () => {
     expect(studentPage(crowd, 9).page).toBe(3)
     expect(studentPage([], 4)).toEqual({ page: 1, pageCount: 1, from: 0, to: 0, students: [] })
@@ -78,6 +82,14 @@ describe('pageNumbers', () => {
     expect(pageNumbers(1, 30)).toEqual([1, 2, null, 30])
     expect(pageNumbers(15, 30)).toEqual([1, null, 14, 15, 16, null, 30])
     expect(pageNumbers(30, 30)).toEqual([1, null, 29, 30])
+  })
+
+  it('on a phone keeps only the ends and the current page, so the picker fits one row', () => {
+    expect(pageNumbers(2, 5, 'phone')).toEqual([1, 2, 3, 4, 5])
+    expect(pageNumbers(1, 9, 'phone')).toEqual([1, null, 9])
+    expect(pageNumbers(4, 9, 'phone')).toEqual([1, null, 4, null, 9])
+    expect(pageNumbers(2, 9, 'phone')).toEqual([1, 2, null, 9])
+    expect(pageNumbers(9, 9, 'phone')).toEqual([1, null, 9])
   })
 })
 

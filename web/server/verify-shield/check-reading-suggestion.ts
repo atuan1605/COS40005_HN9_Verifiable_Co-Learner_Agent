@@ -2,7 +2,7 @@ import type { RuleCheck } from '../../shared/turn'
 
 export const readingSuggestionRuleId = 'reading_suggestion_retrieved'
 
-// A reading suggestion may name only a passage the Co-learner retrieved and
+// A reading suggestion may name only a passage the Teacher retrieved and
 // handed on this turn, so the Teacher can never point at an invented source.
 export function checkReadingSuggestion(passageId: string, handed: readonly string[]): RuleCheck & { decision: 'allow' | 'block' } {
   const passed = handed.includes(passageId)

@@ -18,18 +18,19 @@ flowchart LR
   linkStyle default stroke:#8b949e,stroke-width:1.5px
 
   turn["<b>turn/handle-turn.ts</b>"]:::near
-  contexts["<b>agents/contexts.ts</b>"]:::near
   decisionLog["<b>storage/decision-log.ts</b>"]:::near
   supabaseDecisionLog["<b>storage/supabase-decision-log.ts</b>"]:::near
   analysisStore["<b>storage/mistake-analysis-store.ts</b>"]:::near
+  coLearner["<b>co-learner/learning-context.ts</b>"]:::near
 
-  gather["<b>learning-pattern/gather.ts</b><br/>gatherLearningPattern"]:::comp
+  gather["<b>learning-pattern/gather.ts</b><br/>gatherLearningPattern,<br/>gatherLearningRecords"]:::comp
   pattern["<b>learning-pattern/index.ts</b><br/>learningPattern,<br/>LearningPattern"]:::comp
 
   turn -->|"gatherLearningPattern"| gather
+  coLearner -->|"gatherLearningRecords"| gather
   gather -->|"learningPattern"| pattern
   gather -->|"readCheckedChat"| analysisStore
-  contexts -.->|"type: LearningPattern"| pattern
+  coLearner -.->|"type: LearningPattern"| pattern
   decisionLog -.->|"type: LearningPattern"| pattern
   supabaseDecisionLog -.->|"type: LearningPattern"| pattern
 ```
@@ -66,15 +67,30 @@ Every list is sorted (count descending then id, or id ascending), so the output 
 however the input rows were ordered. Equal timestamps use the source and target order, then activity
 sequence where present. A remaining tie puts a mistake before its resolution.
 
+`weakSpotFailures(records)` reads the same tally and lists each unresolved failure behind a weak spot, oldest
+first, tagged with its provenance: `verified` for a failed Submission or wrong Quiz answer, `provisional` for a
+failed Run or a checked student message. A spot's failures always number its count. The tag is information for
+the Co-learner's Learning context only; it changes no count and never moves mastery.
+
 `gather.ts` (`gatherLearningPattern`) reads the stores and the course's exercises, and calls
 `learningPattern`; the turn and the staff review both use it, so both show the same pattern.
+`gatherLearningRecords` returns the same records unreduced, so the Co-learner derives the pattern and the
+weak-spot failures from one read.
+
+Two of its rules are exported on their own for the staff review's Knowledge Tracing, which splits a
+module's activity at the evidence steps rather than summing it: `hintRung(ruledMove)` (the rung a ruled
+move is, or null) and `materialsStretches(activity)` (each stretch on a module's materials, from and to,
+by the rule above), over `MaterialsActivity` events. The pattern's own totals are built from the same
+two, so the two views never count differently.
 
 ## How the turn uses it
 
 - The Teacher's context carries the whole pattern; the Teacher's propose prompt has a `Learning
   pattern` section naming each weak spot (module, unresolved count, last seen, and the exercise or
   question each sits on), the recurring errors, the attempts per exercise,
-  the hint rungs per module and the seconds on materials per module.
+  the hint rungs per module and the seconds on materials per module. That section is shared with the
+  plan prompt and the render prompt. The propose prompt alone then names each weak-spot failure's
+  provenance, from `weakSpotFailures`, outside that section.
 - The VerifyShield's snapshot carries whether the placed module is a weak spot (`moduleWeakSpot`), so
   a plan may review that module's mistakes.
 - The plan reads the same weak spots: while the module is a weak spot and the plan's latest revision
@@ -97,8 +113,9 @@ to it. A store the turn was not given contributes nothing.
 
 ## Verified imports
 
-- Runtime importers: `turn/handle-turn.ts` (`learningPattern`).
-- Type-only importers: `agents/contexts.ts` (`LearningPattern` on `TeacherContext`),
+- Runtime importers of `gatherLearningPattern`: `turn/handle-turn.ts` for redraws and
+  `co-learner/learning-context.ts` for the Teacher's nested Learning context.
+- Type-only importers include `co-learner/learning-context.ts` (`LearningPattern` on `LearningContext`),
   `storage/decision-log.ts` and `storage/supabase-decision-log.ts` (the snapshot on `DecisionRecord`).
 - Tests: `learning-pattern.test.ts` (the pure function: determinism under reordered input, the
   mistake sources, duplicates, the threshold, same-target resolution, no decay,

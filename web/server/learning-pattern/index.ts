@@ -19,6 +19,19 @@ export interface WeakSpot {
   lastSeen: string
 }
 
+// Where a failure behind a weak spot came from. A failed Submission or a wrong
+// Quiz answer is verified; a failed Run or a student message with a checked
+// Mistake analysis is provisional. Neither tag moves mastery.
+export type FailureProvenance = 'verified' | 'provisional'
+
+// One unresolved failure counted in a weak spot, with its provenance.
+export interface WeakSpotFailure {
+  moduleId: string
+  target: MistakeTarget
+  time: string
+  provenance: FailureProvenance
+}
+
 export interface RecurringError {
   kind: string
   count: number
@@ -80,6 +93,9 @@ export interface LearningPatternRecords {
     moduleId: string
     questionId: string
     correct: boolean
+    // The latest practice answer, when the ledger has one. The pattern still counts the first
+    // answer; Recurring mistakes also treat a right retry as a later right answer.
+    retry?: { time: string, correct: boolean }
   }[]
   activity: readonly {
     id?: number
@@ -102,7 +118,7 @@ export function weakSpotFor(pattern: LearningPattern, moduleId: string): boolean
 
 export function learningPattern(records: LearningPatternRecords): LearningPattern {
   return {
-    weakSpots: unresolvedMistakes(records),
+    weakSpots: unresolvedMistakes(records).weakSpots,
     recurringErrors: recurringErrors(records),
     exerciseAttempts: exerciseAttempts(records.evidence),
     hintRungs: hintRungs(records.decisions),
@@ -141,10 +157,21 @@ interface TargetEvent {
 
 const sourceRank: Record<MistakeSource, number> = { chat: 0, run: 1, submission: 2, quiz: 3 }
 
+const sourceProvenance: Record<MistakeSource, FailureProvenance> = {
+  chat: 'provisional', run: 'provisional', submission: 'verified', quiz: 'verified',
+}
+
+// The unresolved failures behind each weak spot, oldest first, each tagged with
+// its provenance. Read from the same tally as the weak spots, so the failures of
+// a spot always number its count.
+export function weakSpotFailures(records: LearningPatternRecords): WeakSpotFailure[] {
+  return unresolvedMistakes(records).failures
+}
+
 // Each failed Run, failed Submission, wrong Quiz answer and diagnosed message
 // counts once on its target. A pass on that exercise or a right answer to that
 // question clears earlier mistakes there. Two unresolved mistakes make a weak spot.
-function unresolvedMistakes(records: LearningPatternRecords): WeakSpot[] {
+function unresolvedMistakes(records: LearningPatternRecords): { weakSpots: WeakSpot[], failures: WeakSpotFailure[] } {
   const modules = exerciseModules(records)
   const events: TargetEvent[] = []
 
@@ -209,7 +236,7 @@ function unresolvedMistakes(records: LearningPatternRecords): WeakSpot[] {
     || (left.activityOrder ?? 0) - (right.activityOrder ?? 0)
     || Number(left.resolves) - Number(right.resolves))
 
-  const tally = new Map<string, { moduleId: string, target: MistakeTarget, count: number, lastSeen: string }>()
+  const tally = new Map<string, { moduleId: string, target: MistakeTarget, count: number, lastSeen: string, failures: WeakSpotFailure[] }>()
   const seen = new Set<string>()
   for (const event of ordered) {
     if (event.identity !== undefined) {
@@ -217,10 +244,14 @@ function unresolvedMistakes(records: LearningPatternRecords): WeakSpot[] {
       seen.add(event.identity)
     }
     const key = `${event.moduleId}|${targetKey(event.target)}`
-    const entry = tally.get(key) ?? { moduleId: event.moduleId, target: event.target, count: 0, lastSeen: event.time }
-    if (event.resolves) entry.count = 0
+    const entry = tally.get(key) ?? { moduleId: event.moduleId, target: event.target, count: 0, lastSeen: event.time, failures: [] }
+    if (event.resolves) {
+      entry.count = 0
+      entry.failures = []
+    }
     else {
       entry.count += 1
+      entry.failures.push({ moduleId: event.moduleId, target: event.target, time: event.time, provenance: sourceProvenance[event.source] })
       if (!entry.lastSeen || Date.parse(event.time) >= Date.parse(entry.lastSeen)) entry.lastSeen = event.time
     }
     tally.set(key, entry)
@@ -236,7 +267,7 @@ function unresolvedMistakes(records: LearningPatternRecords): WeakSpot[] {
     byModule.set(entry.moduleId, module)
   }
 
-  return [...byModule]
+  const weakSpots = [...byModule]
     .filter(([, module]) => module.count >= 2)
     .map(([moduleId, module]) => ({
       moduleId,
@@ -245,6 +276,12 @@ function unresolvedMistakes(records: LearningPatternRecords): WeakSpot[] {
       lastSeen: module.lastSeen,
     }))
     .sort((left, right) => right.count - left.count || compare(left.moduleId, right.moduleId))
+  const weakModules = new Set(weakSpots.map(spot => spot.moduleId))
+  const failures = [...tally.values()]
+    .filter(entry => weakModules.has(entry.moduleId))
+    .flatMap(entry => entry.failures)
+    .sort((left, right) => Date.parse(left.time) - Date.parse(right.time) || fractionalSecond(left.time) - fractionalSecond(right.time))
+  return { weakSpots, failures }
 }
 
 function targetKey(target: MistakeTarget): string {
@@ -304,10 +341,10 @@ function hintRungs(
   const rungs = new Map<string, Set<number>>()
   for (const decision of decisions) {
     if (!decision.moduleId) continue
-    const rung = /^hint_level_(\d)$/.exec(decision.ruledMove ?? '')?.[1]
-    if (!rung) continue
+    const rung = hintRung(decision.ruledMove)
+    if (rung === null) continue
     const set = rungs.get(decision.moduleId) ?? new Set<number>()
-    set.add(Number(rung))
+    set.add(rung)
     rungs.set(decision.moduleId, set)
   }
   return [...rungs]
@@ -315,20 +352,40 @@ function hintRungs(
     .sort((left, right) => compare(left.moduleId, right.moduleId))
 }
 
+// The hint rung a ruled move is, or null when it is not a hint.
+export function hintRung(ruledMove: string | null): number | null {
+  const rung = /^hint_level_(\d)$/.exec(ruledMove ?? '')?.[1]
+  return rung ? Number(rung) : null
+}
+
 // Time on materials per module: each module_opened starts a stretch on that
 // module's materials, a mode_switched away from materials or another
 // module_opened ends it. A stretch back to materials belongs to the module that
 // is open. The last stretch ends at the last event, so no clock is needed.
 function materialsSeconds(
-  activity: readonly { time: string, type: string, moduleId: string | null, payload: Record<string, unknown> }[],
+  activity: readonly MaterialsActivity[],
 ): ModuleMaterialsSeconds[] {
+  const seconds = new Map<string, number>()
+  for (const stretch of materialsStretches(activity)) {
+    const span = Math.max(0, Math.round((Date.parse(stretch.to) - Date.parse(stretch.from)) / 1000))
+    seconds.set(stretch.moduleId, (seconds.get(stretch.moduleId) ?? 0) + span)
+  }
+  return [...seconds]
+    .map(([moduleId, total]) => ({ moduleId, seconds: total }))
+    .filter(item => item.seconds > 0)
+    .sort((left, right) => compare(left.moduleId, right.moduleId))
+}
+
+export interface MaterialsActivity { time: string, type: string, moduleId: string | null, payload: Record<string, unknown> }
+
+// The stretches on a module's materials, by the rule above, in time order.
+export function materialsStretches(activity: readonly MaterialsActivity[]): { moduleId: string, from: string, to: string }[] {
   const ordered = [...activity]
     .map((event, index) => ({ event, index }))
     .sort((left, right) => Date.parse(left.event.time) - Date.parse(right.event.time) || left.index - right.index)
-  const seconds = new Map<string, number>()
+  const stretches: { moduleId: string, from: string, to: string }[] = []
   const add = (moduleId: string, from: string, to: string) => {
-    const span = Math.max(0, Math.round((Date.parse(to) - Date.parse(from)) / 1000))
-    seconds.set(moduleId, (seconds.get(moduleId) ?? 0) + span)
+    stretches.push({ moduleId, from, to })
   }
 
   let openModule: string | null = null
@@ -353,11 +410,7 @@ function materialsSeconds(
   }
   const last = ordered.at(-1)?.event.time
   if (onMaterialsSince && openModule && last) add(openModule, onMaterialsSince, last)
-
-  return [...seconds]
-    .map(([moduleId, total]) => ({ moduleId, seconds: total }))
-    .filter(item => item.seconds > 0)
-    .sort((left, right) => compare(left.moduleId, right.moduleId))
+  return stretches
 }
 
 function compare(left: string, right: string): number {

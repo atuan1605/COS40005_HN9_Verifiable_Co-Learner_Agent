@@ -7,11 +7,15 @@ export function documentKey(document: Pick<SupplementaryDocument, 'courseId' | '
 
 export function identifyPassages(document: SupplementaryDocument, passages: readonly PassageContent[]): Omit<Passage, 'score'>[] {
   const key = documentKey(document)
-  return passages.map((passage, position) => ({
-    ...passage,
-    id: key + ':' + position,
-    documentId: document.id,
-    documentTitle: document.title,
-    courseId: document.courseId,
-  }))
+  return passages.map((passage, position) => {
+    const access = passage.access ?? document.access
+    return {
+      ...passage,
+      ...(access ? { access: { ...access } } : {}),
+      id: key + ':' + position,
+      documentId: document.id,
+      documentTitle: document.title,
+      courseId: document.courseId,
+    }
+  })
 }

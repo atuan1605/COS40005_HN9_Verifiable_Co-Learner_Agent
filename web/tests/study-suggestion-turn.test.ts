@@ -24,7 +24,8 @@ function session(options: { agents?: ReturnType<typeof createFakeAgents>, unlock
   const unlocks = createMemoryUnlockStore()
   if (options.unlocked) void unlocks.record(student, options.unlocked)
   const agents = options.agents ?? createFakeAgents({ proposal: { type: 'answer_question', scope: gs }, text: 'A plain answer.' })
-  const turnOptions = { activity, studySuggestions, unlocks, evidence: createMemoryEvidenceStore() }
+  let clock = new Date('2026-12-01T09:00:00Z')
+  const turnOptions = { activity, studySuggestions, unlocks, evidence: createMemoryEvidenceStore(), now: () => clock }
   const turn = (body: unknown) => handleTurn({ sessionStudentId: student, body }, conversation, agents, turnOptions)
   return {
     agents,
@@ -36,6 +37,9 @@ function session(options: { agents?: ReturnType<typeof createFakeAgents>, unlock
     open: () => turn({ event: 'open' }),
     turn,
     dismiss: async (key: string) => turn({ event: 'dismiss_study_suggestion', key }),
+    later: (minutes: number) => {
+      clock = new Date(clock.getTime() + minutes * 60_000)
+    },
   }
 }
 
@@ -454,6 +458,7 @@ describe('the study suggestion in the redraw', () => {
       await s.dismiss((await s.open()).studySuggestion!.key)
 
       await fullPass(s) // ends 2; situation 5 on the other exercise is still true
+      s.later(15)
 
       expect((await s.open()).studySuggestion?.sentence).toBe('Submit Join two words so it can be checked.')
     })
@@ -478,8 +483,22 @@ describe('the study suggestion in the redraw', () => {
       await s.open()
 
       for (let run = 0; run < 3; run += 1) await s.log('code_run', { exerciseId: 'say_hello' })
+      s.later(15)
 
       expect((await s.open()).studySuggestion?.sentence).toBe('Submit Say hello so it can be checked.')
+    })
+
+    it('shows no step at all for 15 minutes after any dismissal, then the next one', async () => {
+      const s = session()
+      await twoSituations(s)
+      await s.dismiss((await s.open()).studySuggestion!.key)
+      await fullPass(s) // ends 2; situation 5 on the other exercise is now the step
+
+      s.later(14)
+      expect((await s.open()).studySuggestion).toBeNull()
+
+      s.later(1)
+      expect((await s.open()).studySuggestion?.sentence).toBe('Submit Join two words so it can be checked.')
     })
 
     it('remembers a dismissal for the student and the course, not for the device', async () => {

@@ -61,7 +61,13 @@ it('keeps the staff access log for the server alone, adds rows and refuses a cha
       { opened: 'student_review', module_id: null },
       { opened: 'student_conversation', module_id: 'loops' },
     ])
-    for (const [opened, moduleId] of [['student_conversation', 'null'], ['student_review', `'loops'`]]) {
+    // An opening of one module's Knowledge Tracing keeps the module too.
+    await db.exec(`
+      insert into public.staff_access_log (actor_email, actor_role, student_id, course_id, opened, module_id)
+      values ('lecturer@example.com', 'lecturer', '${an}', 'intro_python', 'knowledge_tracing', 'loops')
+    `)
+    expect((await db.query(`select module_id from public.staff_access_log where opened = 'knowledge_tracing'`)).rows).toEqual([{ module_id: 'loops' }])
+    for (const [opened, moduleId] of [['student_conversation', 'null'], ['knowledge_tracing', 'null'], ['student_review', `'loops'`]]) {
       await expect(db.exec(`
         insert into public.staff_access_log (actor_email, actor_role, student_id, opened, module_id)
         values ('owner@example.com', 'administrator', '${an}', '${opened}', ${moduleId})
@@ -80,7 +86,7 @@ it('keeps the staff access log for the server alone, adds rows and refuses a cha
     // Deleting a student's records completely leaves the record of who looked.
     await db.exec('reset role; set role service_role')
     await db.exec(`delete from public.students where id = '${an}'`)
-    expect((await db.query('select id from public.staff_access_log')).rows).toHaveLength(2)
+    expect((await db.query('select id from public.staff_access_log')).rows).toHaveLength(3)
   }
   finally {
     await db.close()

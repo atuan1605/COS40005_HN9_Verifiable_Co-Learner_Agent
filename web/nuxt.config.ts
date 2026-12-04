@@ -15,10 +15,20 @@ export default defineNuxtConfig({
     lecturerEmails: process.env.LECTURER_EMAILS ?? 'lecturer@example.com',
     // on unless set to off, false, or 0. A saved verify_shield_settings row replaces this.
     verifyShield: 'on',
+    // on unless set to off, false, or 0. Turns Editor snapshot ingestion off for a rollback (ADR 0022).
+    editorSnapshots: 'on',
+    // on unless set to off, false, or 0. Off ignores students' Teacher check-ins switch (Spec 06).
+    teacherCheckIns: 'on',
+    agenticResearch: 'off',
     // Blank runs the local image. The deployed server names the Lambda function in Sydney.
     sandboxFunction: '',
     sandboxRegion: 'ap-southeast-2',
     sandboxImage: 'colearner-sandbox',
+    // The Learning event queue and its dead-letter queue (ADR 0025). Blank means no queue, so the
+    // Asynchronous Co-learner switch has nothing to send to and analysis stays in the turn.
+    learningEventQueueUrl: '',
+    learningEventDeadLetterQueueUrl: '',
+    learningEventDeadLetterQueueArn: '',
     public: {
       supabaseUrl: '',
       supabasePublishableKey: '',

@@ -9,13 +9,18 @@ import WorkingArea from '~/components/workspace/WorkingArea.vue'
 import StudySuggestionToast from '~/components/workspace/StudySuggestionToast.vue'
 import SyllabusPanel from '~/components/workspace/SyllabusPanel.vue'
 import CampusStep from '~/components/workspace/CampusStep.vue'
+import WorkspaceLoading from '~/components/workspace/WorkspaceLoading.vue'
 import type { Campus } from '#shared/campus'
 import type { FinishedRun, StudySuggestionView, PracticeTestResult, QuizSelection, Quote, RedrawState, RunOutput, SubmissionStage, TurnEvent, TurnTrace } from '#shared/turn'
 import { sessionStudentId, studentIdFromAuth } from '#shared/student-id'
 import { createDraftStore } from '~/drafts/store'
+import type { EditorSnapshot } from '~/drafts/editor-snapshot'
 import { type Arrangement, type Point } from '~/mindmap/arrangement'
 import { recordStudentActivity } from '~/activity/record'
 import { clampStudyPanelWidth, initialStudyPanelWidths, resolveWorkspaceLayout, studyPanelBounds, type StudyPanel, workspaceLayoutCookie, workspaceLayoutCookieOptions, workspaceLayoutFrom, workspaceLayouts, type WorkspaceLayoutId } from '~/workspace/layout'
+import { type PhonePanelEvent, phoneMediaQuery, phonePanelAfter } from '~/workspace/phone-panel'
+import { askButtonPlace, type Box, type SelectionEdges } from '~/workspace/ask-button'
+import { tabAfterKey } from '~/workspace/panel-tabs'
 
 interface SubmissionPayload {
   code: string
@@ -26,12 +31,7 @@ definePageMeta({
   middleware: ['signed-in', 'staff-landing', 'workspace-layout'],
 })
 
-async function signOut() {
-  await useNuxtApp().$supabase.auth.signOut()
-  portraitUrl.value = null
-  studyPanelWidths.value = initialStudyPanelWidths()
-  await navigateTo('/sign-in')
-}
+const menuOpen = ref(false)
 
 const route = useRoute()
 const rememberedLayout = useCookie<string | null>(workspaceLayoutCookie, workspaceLayoutCookieOptions)
@@ -50,9 +50,12 @@ watch(layout, (value, previous) => {
   if (previous && value !== previous) void reportActivity({ event: 'layout_switched', layout: value })
 })
 
-const { data, error } = await useFetch<RedrawState>('/turn', {
+// Lazy, so opening the workspace from another page shows its frame at once and
+// fills it when /turn answers; the server still renders it with the state.
+const { data, error } = useFetch<RedrawState>('/turn', {
   method: 'POST',
   body: { event: 'open' },
+  lazy: true,
 })
 
 let suggestionTimer: ReturnType<typeof setTimeout> | undefined
@@ -176,6 +179,8 @@ const pendingRunReviews: { run: FinishedRun, eventId: string }[] = []
 const portraitUrl = useState<string | null>('student-picture-url', () => null)
 // Unknown until the profile opens; null means the student has not chosen one yet.
 const campus = ref<Campus | null | undefined>(undefined)
+// Off until the profile says otherwise (ADR 0022). The workspace sends snapshots only when on.
+const editorObservation = ref(false)
 interface NoteItem {
   id: string
   text: string
@@ -204,8 +209,8 @@ const selectedNoteId = ref('')
 const addingNote = ref(false)
 const noteError = ref('')
 const noteSaved = ref('')
-// The X on the mindmap panel folds it to a reopen button, so more canvas shows.
-const mindmapPanelOpen = ref(true)
+// The Notes panel floats over the map and starts folded to its button, so the map shows whole.
+const mindmapPanelOpen = ref(false)
 const reopenPanelButton = ref<{ $el: HTMLElement } | null>(null)
 const closePanelButton = ref<{ $el: HTMLElement } | null>(null)
 async function setMindmapPanelOpen(open: boolean) {
@@ -261,13 +266,23 @@ const noteToNoteLinks = computed(() => noteLinks.value.flatMap((link) => {
   return target.kind === 'note' ? [{ id: link.id, fromNoteId: link.fromNoteId, toNoteId: target.noteId }] : []
 }))
 const incomingQuote = ref<Quote | null>(null)
-const askButton = ref<{ x: number, y: number, text: string, source: 'agent' | 'materials' } | null>(null)
+const askButton = ref<{ selection: SelectionEdges, viewport: Box, text: string, source: 'agent' | 'materials' } | null>(null)
+// The computer's Ask button is measured once shown, so its place uses its real size.
+const askButtonEl = ref<HTMLElement | null>(null)
+const askButtonSize = ref<Box>({ width: 0, height: 0 })
+const askButtonPosition = computed(() => askButton.value && askButtonPlace(askButton.value.selection, askButtonSize.value, askButton.value.viewport))
+watch(askButtonEl, (element) => {
+  if (element) askButtonSize.value = { width: element.offsetWidth, height: element.offsetHeight }
+})
+// On a phone the Ask bar rises above Practice's pinned Run and Submit bar while it shows.
+const askBarLift = ref(0)
 const sendError = ref('')
 const streamingTeacher = ref('')
 const submissionStage = ref<SubmissionStage | null>(null)
 const submissionProgress = computed(() => {
   if (submissionStage.value === 'testing') return 'Running tests…'
   if (submissionStage.value === 'analysing') return 'Co-learner is talking to Teacher…'
+  if (submissionStage.value === 'checking') return 'Teacher is checking…'
   return ''
 })
 const liveDraft = ref<string | null>(null)
@@ -310,39 +325,60 @@ const panelHandles = computed(() => [
   { panel: 'roadmap' as const, label: 'Resize course roadmap', left: 'var(--roadmap-width)' },
   { panel: 'conversation' as const, label: 'Resize conversation', left: 'calc(100% - var(--conversation-width))' },
 ])
-const mindmapPanelChrome = 'lg:overflow-hidden lg:rounded-2xl lg:bg-paper lg:shadow-[0_0_0_1px_var(--color-ink-200),0px_12px_36px_-6px_rgba(15,23,42,0.12),0px_4px_12px_-2px_rgba(15,23,42,0.04)]'
+const mindmapPanelChrome = 'md:overflow-hidden md:rounded-2xl md:bg-paper md:shadow-[0_0_0_1px_var(--color-ink-200),0px_12px_36px_-6px_rgba(15,23,42,0.12),0px_4px_12px_-2px_rgba(15,23,42,0.04)]'
 const phonePanels = computed(() => layout.value === 'mindmap'
   ? [
-      { id: 'roadmap' as const, name: 'Progress map' },
-      { id: 'notes' as const, name: 'Notes List' },
+      { id: 'roadmap' as const, name: 'Progress map', short: 'Map' },
+      { id: 'notes' as const, name: 'Notes List', short: 'Notes' },
     ]
   : [
-      { id: 'roadmap' as const, name: 'Roadmap' },
-      { id: 'working' as const, name: 'Working area' },
-      { id: 'conversation' as const, name: 'Teacher Conversation' },
+      { id: 'working' as const, name: 'Working area', short: 'Work' },
+      { id: 'conversation' as const, name: 'Teacher Conversation', short: 'Chat' },
     ])
 const phonePanel = ref<(typeof phonePanels.value)[number]['id']>('working')
 
 watch(layout, (value) => {
   if (value === 'mindmap' && (phonePanel.value === 'working' || phonePanel.value === 'conversation')) phonePanel.value = 'roadmap'
-  if (value === 'study' && phonePanel.value === 'notes') phonePanel.value = 'working'
+  if (value === 'study' && (phonePanel.value === 'notes' || phonePanel.value === 'roadmap')) phonePanel.value = 'working'
   selectedMindmapModuleId.value = ''
 })
-const conversationUnread = ref(false)
+// The "Teacher replied" notice under the phone panel tabs.
+const replyNoticeRaised = ref(false)
 const isPhone = ref(false)
 
-function conversationIsOpen() {
-  return !isPhone.value || phonePanel.value === 'conversation'
-}
-
-function noteReply() {
-  if (!conversationIsOpen()) conversationUnread.value = true
+// The phone panel rules decide what Study shows after an event; the page only
+// applies the result. The Mindmap panels are not theirs to switch.
+function applyPhonePanel(event: PhonePanelEvent) {
+  const panel = phonePanel.value
+  if (panel !== 'working' && panel !== 'conversation') return
+  const next = phonePanelAfter({ isPhone: isPhone.value, panel, noticeRaised: replyNoticeRaised.value }, event)
+  phonePanel.value = next.panel
+  replyNoticeRaised.value = next.noticeRaised
 }
 
 function choosePanel(panel: (typeof phonePanels.value)[number]['id']) {
-  phonePanel.value = panel
-  if (panel === 'conversation') conversationUnread.value = false
+  if (panel === 'conversation') applyPhonePanel('conversation-opened')
+  else phonePanel.value = panel
 }
+
+// On phones Study's Learn and Practice sit in the panel tabs beside Chat, the
+// way a coding site puts the problem, the editor and the discussion side by side.
+// The Progress map has no tabs: its notes open as a sheet from the map.
+type PhoneTab = { key: string, name: string, short: string, icon: 'learn' | 'practice' | 'conversation', selected: boolean, choose: () => void }
+const phoneTabs = computed<PhoneTab[]>(() => {
+  // While the Syllabus fills the work panel, neither Learn nor Practice is the one shown.
+  const onWork = phonePanel.value === 'working' && !syllabusOpen.value
+  const mode = (next: 'learn' | 'practice') => () => {
+    syllabusOpen.value = false
+    choosePanel('working')
+    chooseMode(next)
+  }
+  return [
+    { key: 'learn', name: 'Learn', short: 'Learn', icon: 'learn', selected: onWork && workingMode.value === 'learn', choose: mode('learn') },
+    { key: 'practice', name: 'Practice', short: 'Practice', icon: 'practice', selected: onWork && workingMode.value === 'practice', choose: mode('practice') },
+    { key: 'conversation', name: 'Teacher conversation', short: 'Chat', icon: 'conversation', selected: phonePanel.value === 'conversation', choose: () => choosePanel('conversation') },
+  ]
+})
 
 // Opening a module from the Weak spots layout goes back to Study on that module.
 async function openWeakSpotModule(moduleId: string) {
@@ -358,16 +394,56 @@ async function openInLearn() {
 }
 
 const currentModuleName = computed(() => workspace.value?.workingArea.moduleName)
+
+// The phone top bar names what the work panel shows: the Syllabus, the module, or the layout.
+const phoneTitle = computed(() => {
+  const layoutName = workspaceLayouts.find(option => option.id === layout.value)?.name
+  if (layout.value !== 'study') return layoutName
+  if (syllabusOpen.value && phonePanel.value === 'working') return 'Syllabus'
+  return pendingModuleName.value || currentModuleName.value || layoutName
+})
+
+// On phones the course modules live in the menu drawer, and the top bar steps
+// to the previous or next module the student can open.
+const openModules = computed(() => workspace.value?.courseRoadmap.filter(module => module.state !== 'closed') ?? [])
+const adjacentModules = computed(() => {
+  const index = openModules.value.findIndex(module => module.current)
+  return {
+    previous: index > 0 ? openModules.value[index - 1] : undefined,
+    next: index >= 0 ? openModules.value[index + 1] : undefined,
+  }
+})
+
+async function chooseModuleFromMenu(moduleId: string) {
+  menuOpen.value = false
+  phonePanel.value = 'working'
+  if (layout.value !== 'study') await navigateTo(layoutTarget('study'))
+  await selectModule(moduleId)
+}
+
+function openSyllabusFromMenu() {
+  menuOpen.value = false
+  openSyllabus()
+  if (layout.value !== 'study') void navigateTo(layoutTarget('study'))
+}
 const selectedMindmapModuleId = ref('')
 const selectedMindmapModule = computed(() => workspace.value?.courseRoadmap
   .find(module => module.id === selectedMindmapModuleId.value))
 
 async function selectMindmapModule(moduleId: string) {
-  if (selecting.value || sending.value) return
+  if (moduleChangeBlocked.value) return
   selectError.value = ''
   selectedMindmapModuleId.value = moduleId
+  // The panel floats over the map, so opening it on a module costs no layout.
+  mindmapPanelOpen.value = true
   choosePanel('notes')
   await selectModule(moduleId)
+}
+
+// On phones the notes are a sheet over the map, opened from its Notes button.
+function openMindmapNotes() {
+  choosePanel('notes')
+  void setMindmapPanelOpen(true)
 }
 
 function selectMindmapNote(noteId: string) {
@@ -381,17 +457,43 @@ function studyFrame(panel: 'working' | 'conversation') {
     ? 'md:col-start-1 md:row-start-2 lg:col-start-2 lg:row-start-1'
     : 'md:col-start-2 md:row-start-2 lg:col-start-3 lg:row-start-1'
   const display = phonePanel.value === panel ? 'flex' : 'max-md:hidden md:flex'
-  return ['h-full min-h-0 min-w-0 flex-col overflow-hidden', place, display]
+  // Only after the first switch, so the page's first panel doesn't slide in.
+  const slide = phonePanelSwitched.value ? (panel === 'working' ? 'panel-from-left' : 'panel-from-right') : ''
+  return ['h-full min-h-0 min-w-0 flex-col overflow-hidden', place, display, slide]
+}
+
+const phonePanelSwitched = ref(false)
+watch(phonePanel, () => {
+  phonePanelSwitched.value = true
+})
+
+// The phone tabs' underline is one bar that slides to the selected tab.
+const phoneTabIndex = computed(() => phoneTabs.value.findIndex(tab => tab.selected))
+
+// Learn and Practice both show the working panel; the Conversation has its own.
+const phoneTabPanelId = (key: string) => key === 'conversation' ? 'phone-panel-conversation' : 'phone-panel-working'
+const workingTabKey = computed(() => workingMode.value === 'practice' ? 'practice' : 'learn')
+const phoneTabList = ref<HTMLElement | null>(null)
+
+// Arrow keys move between the panel tabs, and the tab they reach opens.
+function onPhoneTabKeydown(event: KeyboardEvent) {
+  const next = tabAfterKey(event.key, phoneTabIndex.value, phoneTabs.value.length)
+  if (next === null) return
+  event.preventDefault()
+  const tab = phoneTabs.value[next]
+  if (!tab) return
+  tab.choose()
+  phoneTabList.value?.querySelector<HTMLElement>(`#phone-tab-${tab.key}`)?.focus()
 }
 
 watch(streamingTeacher, (teacher) => {
-  if (teacher) noteReply()
+  if (teacher) applyPhonePanel('teacher-replied')
 })
 
 watch(() => workspace.value?.conversation, (messages, previous) => {
   if (!messages || !previous || messages.length <= previous.length) return
   const added = messages.slice(previous.length)
-  if (added.some(message => message.author === 'teacher')) noteReply()
+  if (added.some(message => message.author === 'teacher')) applyPhonePanel('teacher-replied')
 })
 
 let phoneMedia: MediaQueryList | undefined
@@ -401,7 +503,7 @@ function syncPhone() {
 }
 
 onMounted(() => {
-  phoneMedia = window.matchMedia('(width < 48rem)')
+  phoneMedia = window.matchMedia(phoneMediaQuery)
   syncPhone()
   phoneMedia.addEventListener('change', syncPhone)
   document.addEventListener('selectionchange', onSelectionChange)
@@ -621,18 +723,20 @@ async function unlinkNotes(linkId: string) {
 
 async function loadPortrait() {
   try {
-    const state = await $fetch<MindmapState & { profile: { pictureUrl: string | null, campus: Campus | null } }>('/api/student', {
+    const state = await $fetch<MindmapState & { profile: { pictureUrl: string | null, campus: Campus | null, editorObservation: boolean } }>('/api/student', {
       method: 'POST',
       body: { event: 'open' },
     })
     portraitUrl.value = state.profile.pictureUrl
     campus.value = state.profile.campus
+    editorObservation.value = state.profile.editorObservation
     savedPositions = state.mindmap.positions
     modulePositions.value = savedPositions
     applyMindmap(state)
   }
   catch {
     portraitUrl.value = null
+    editorObservation.value = false
     arrangementError.value = 'Could not load the arrangement. Reload to try again.'
   }
 }
@@ -704,22 +808,33 @@ function warmModules() {
   prefetchModule(next.id)?.then(() => warmModules()).catch(() => {})
 }
 
-if (data.value) {
-  showWorkspace(data.value)
+// The first state /turn answers with opens the workspace, whether it came with the
+// server's page or arrived after a link from another page.
+let opened = false
+function openWorkspace(state: RedrawState | null | undefined) {
+  if (opened || !state) return
+  opened = true
+  showWorkspace(state)
   if (import.meta.client) {
     void reportActivity({
       event: 'module_opened',
-      moduleId: data.value.workingArea.moduleId,
+      moduleId: state.workingArea.moduleId,
     })
   }
 }
+openWorkspace(data.value)
+// Arriving after mount, the state also starts the module warm-up that mount skipped.
+watch(data, (state) => {
+  openWorkspace(state)
+  warmModules()
+})
 
 if (import.meta.server) {
   const event = useRequestEvent()
   studentId.value = (event && await sessionStudentId(event)) || ''
 }
 else {
-  studentId.value = (await studentIdFromAuth(useNuxtApp().$supabase)) ?? ''
+  void studentIdFromAuth(useNuxtApp().$supabase).then((id) => { studentId.value = id ?? '' })
 }
 
 function openSyllabus() {
@@ -727,57 +842,92 @@ function openSyllabus() {
   phonePanel.value = 'working'
 }
 
+// A module change unlocks as soon as the new module is on screen; its select_module turn
+// (which saves the resume point) is confirmed in the background. Those turns go to the
+// server one at a time, in the order chosen, so the last module chosen is the one saved.
+// `selecting` stays true while any is unconfirmed, so other turns still wait for them.
+let moduleSyncQueue: Promise<void> = Promise.resolve()
+const moduleSyncing = ref(0)
+// The chosen module is not on screen yet (it was not cached), so another change must wait.
+const openingModule = ref(false)
+// The last state the server confirmed, which a failed select rolls back to, rather
+// than to a module the student only passed through on the way.
+let confirmedState: RedrawState | null = null
+const moduleChangeBlocked = computed(() => openingModule.value || sending.value
+  || (selecting.value && moduleSyncing.value === 0))
+
 async function selectModule(moduleId: string) {
   syllabusOpen.value = false
   const current = workspace.value
-  if (!current || selecting.value || sending.value) return
+  if (!current || moduleChangeBlocked.value) return
   const chosen = current.courseRoadmap.find(module => module.id === moduleId)
   if (!chosen || chosen.current || chosen.state === 'closed') return
 
   markPracticeActivity()
   const snapshot = current
+  if (moduleSyncing.value === 0) confirmedState = snapshot
   const modeBeforeSelect = workingMode.value
   const generation = ++selectGeneration
   rememberModule(snapshot)
-  selecting.value = true
-  selectingModuleId.value = moduleId
   selectError.value = ''
-  const cached = moduleViews.get(moduleId)
-  if (cached) {
+
+  function finishOpening() {
+    openingModule.value = false
+    selectingModuleId.value = ''
     pendingModuleId.value = ''
     pendingModuleName.value = ''
+  }
+
+  const cached = moduleViews.get(moduleId)
+  if (cached) {
+    finishOpening()
     showWorkspace(withCurrentModule(cached, moduleId))
   }
   else {
+    openingModule.value = true
+    selectingModuleId.value = moduleId
     pendingModuleId.value = moduleId
     pendingModuleName.value = chosen.name
     workspace.value = withCurrentModule(snapshot, moduleId)
     moduleLoads.get(moduleId)?.then((state) => {
       if (generation !== selectGeneration || pendingModuleId.value !== moduleId) return
       if (state.workingArea.moduleId !== moduleId) return
-      pendingModuleId.value = ''
-      pendingModuleName.value = ''
+      finishOpening()
       showWorkspace(withCurrentModule(state, moduleId))
     }).catch(() => {})
   }
 
+  moduleSyncing.value += 1
+  selecting.value = true
+  const turn = moduleSyncQueue.then(async () => {
+    // A later choice made before this one was sent replaces it: only the latest is saved.
+    if (generation !== selectGeneration) return
+    try {
+      const state = await $fetch<RedrawState>('/turn', {
+        method: 'POST',
+        body: { event: 'select_module', moduleId },
+      })
+      confirmedState = state
+      void reportActivity({ event: 'module_opened', moduleId })
+      if (generation === selectGeneration) showWorkspace(state)
+    }
+    catch {
+      // A failure the student has already moved on from is left to the later choice.
+      if (generation !== selectGeneration) return
+      finishOpening()
+      workingMode.value = modeBeforeSelect
+      showWorkspace(confirmedState ?? snapshot)
+      selectError.value = 'That module could not be opened.'
+    }
+  })
+  moduleSyncQueue = turn
   try {
-    showWorkspace(await $fetch<RedrawState>('/turn', {
-      method: 'POST',
-      body: { event: 'select_module', moduleId },
-    }))
-    void reportActivity({ event: 'module_opened', moduleId })
-  }
-  catch {
-    workingMode.value = modeBeforeSelect
-    showWorkspace(snapshot)
-    selectError.value = 'That module could not be opened.'
+    await turn
   }
   finally {
-    selecting.value = false
-    selectingModuleId.value = ''
-    pendingModuleId.value = ''
-    pendingModuleName.value = ''
+    moduleSyncing.value -= 1
+    if (moduleSyncing.value === 0) selecting.value = false
+    if (generation === selectGeneration) finishOpening()
   }
 }
 
@@ -878,7 +1028,7 @@ async function answerQuiz(answer: QuizSelection) {
   // A quiz turn replaces the whole workspace, so it holds the same lock as a
   // module or exercise select: a stale answer must not land on a newer view.
   if (!current || selecting.value || sending.value) return
-  // A question already answered keeps its first answer and is locked.
+  // A question answered right is locked; one answered only wrongly may be retried.
   const question = current.workingArea.quiz.find(item => item.id === answer.questionId)
   if (!question || (answer.practice ? !question.canPractise : question.result !== null)) return
   let practiceEventId: string | undefined
@@ -888,6 +1038,7 @@ async function answerQuiz(answer: QuizSelection) {
     practiceEventId = pendingQuizPractice.eventId
   }
 
+  applyPhonePanel('quiz-answered')
   selecting.value = true
   answering.value = answer
   selectError.value = ''
@@ -1040,6 +1191,16 @@ function onDraft(code: string) {
   markPracticeActivity()
 }
 
+// Sent only after the editor's own pause and throttle rules (ADR 0022). It carries
+// the hash and the live draft for the Co-learner's in-memory analysis; the server
+// keeps only the hash, and a refused snapshot changes nothing in the workspace.
+function onSnapshot(snapshot: EditorSnapshot) {
+  void $fetch('/api/turn', {
+    method: 'POST',
+    body: { event: 'editor_snapshot', ...snapshot, code: liveDraft.value ?? '' },
+  }).catch(() => {})
+}
+
 function onPasted(characters: number) {
   const exerciseId = workspace.value?.workingArea.exercise.id
   if (!exerciseId || characters < 1) return
@@ -1101,16 +1262,32 @@ function onSelectionChange() {
     return
   }
   const rect = selection.getRangeAt(0).getBoundingClientRect()
-  askButton.value = { x: rect.left, y: rect.bottom + 8, text: selection.toString().trim(), source }
+  // On a phone the Ask bar is pinned at the bottom instead, so only its lift is used.
+  const actions = document.querySelector('[data-practice-actions]')?.getBoundingClientRect()
+  askBarLift.value = actions && actions.height > 0 && actions.top < window.innerHeight ? window.innerHeight - actions.top : 0
+  askButton.value = {
+    selection: { top: rect.top, bottom: rect.bottom, left: rect.left },
+    viewport: { width: window.innerWidth, height: window.innerHeight },
+    text: selection.toString().trim(),
+    source,
+  }
 }
 
-function askQuote() {
+async function askQuote() {
   const ask = askButton.value
   const moduleId = workspace.value?.workingArea.moduleId
   if (!ask || !moduleId) return
   incomingQuote.value = { text: ask.text, source: ask.source, moduleId }
   askButton.value = null
   document.getSelection()?.removeAllRanges()
+  // The Conversation lives in Study, so a Quote asked from another layout goes there.
+  if (layout.value !== 'study') await navigateTo(layoutTarget('study'))
+  applyPhonePanel('quote-asked')
+}
+
+// A keyboard click (no pointer press) asks; a pointer already asked on its press.
+function onAskClick(event: MouseEvent) {
+  if (event.detail === 0) void askQuote()
 }
 
 async function sendMessage(text: string, quote: Quote | null) {
@@ -1143,6 +1320,7 @@ async function submitCode(submission: SubmissionPayload) {
   const area = workspace.value?.workingArea
   if (!area || sending.value || selecting.value) return
   markPracticeActivity()
+  applyPhonePanel('submission-sent')
   if (pendingSubmission?.moduleId !== area.moduleId || pendingSubmission.exerciseId !== area.exercise.id || pendingSubmission.code !== submission.code) {
     pendingSubmission = { moduleId: area.moduleId, exerciseId: area.exercise.id, code: submission.code, attemptId: crypto.randomUUID() }
   }
@@ -1192,8 +1370,9 @@ function initialsOf(name: string): string {
 </script>
 
 <template>
+  <WorkspaceLoading v-if="!workspace && !error" />
   <main
-    v-if="error || !workspace"
+    v-else-if="!workspace"
     class="phone-safe grid min-h-dvh place-items-center bg-default px-6 text-center"
   >
     <p class="max-w-sm text-sm text-balance">
@@ -1210,8 +1389,150 @@ function initialsOf(name: string): string {
     <Teleport v-if="campus === null" to="body">
       <CampusStep @chosen="campus = $event" />
     </Teleport>
-    <header class="phone-safe-top flex min-h-12 shrink-0 flex-wrap items-center justify-between gap-x-2 gap-y-1 border-b border-default bg-default px-6 md:grid md:h-12 md:grid-cols-[1fr_auto_1fr] md:gap-4">
-      <p class="flex shrink-0 items-center gap-3 text-sm font-semibold tracking-tight text-highlighted">
+    <header class="phone-safe-top flex h-14 shrink-0 items-center gap-1 border-b border-default bg-default md:hidden">
+      <button
+        type="button"
+        class="-ml-2 grid size-11 shrink-0 place-items-center rounded-lg text-ink-800 hover:bg-ink-100 active:bg-ink-200"
+        aria-label="Open course menu"
+        aria-haspopup="dialog"
+        :aria-expanded="menuOpen"
+        @click="menuOpen = true"
+      >
+        <svg viewBox="0 0 24 24" class="size-6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+          <path d="M4 7h16M4 12h16M4 17h10" />
+        </svg>
+      </button>
+      <button
+        type="button"
+        class="flex min-h-11 min-w-0 flex-1 flex-col justify-center rounded-lg px-1 text-left hover:bg-ink-100"
+        @click="menuOpen = true"
+      >
+        <span class="block truncate text-base/5 font-semibold text-ink-900">{{ phoneTitle }}</span>
+        <span class="block truncate text-xs text-ink-500">{{ workspace.course }}</span>
+      </button>
+      <div v-if="layout === 'study'" class="-mr-2 flex shrink-0 items-center">
+        <button
+          type="button"
+          class="grid size-11 place-items-center rounded-lg text-ink-700 hover:bg-ink-100 disabled:text-ink-300 disabled:hover:bg-transparent"
+          :aria-label="adjacentModules.previous ? `Previous module: ${adjacentModules.previous.name}` : 'No previous module'"
+          :disabled="!adjacentModules.previous || moduleChangeBlocked"
+          @click="adjacentModules.previous && selectModule(adjacentModules.previous.id)"
+        >
+          <svg viewBox="0 0 24 24" class="size-5" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 6-6 6 6 6" /></svg>
+        </button>
+        <button
+          type="button"
+          class="grid size-11 place-items-center rounded-lg text-ink-700 hover:bg-ink-100 disabled:text-ink-300 disabled:hover:bg-transparent"
+          :aria-label="adjacentModules.next ? `Next module: ${adjacentModules.next.name}` : 'No next module'"
+          :disabled="!adjacentModules.next || moduleChangeBlocked"
+          @click="adjacentModules.next && selectModule(adjacentModules.next.id)"
+        >
+          <svg viewBox="0 0 24 24" class="size-5" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6" /></svg>
+        </button>
+      </div>
+    </header>
+    <USlideover
+      v-model:open="menuOpen"
+      side="left"
+      title="Course menu"
+      description="Pick a module, switch view, or manage your account."
+      :ui="{ content: 'w-[85vw] max-w-sm bg-paper border-r border-ink-300', header: 'sr-only', body: 'p-0 sm:p-0' }"
+    >
+      <template #body>
+        <div class="flex h-full flex-col">
+          <div class="phone-safe-top flex items-center gap-3 border-b border-ink-200 pb-3">
+            <img src="/swinburne-fpt-logo.webp" alt="" width="871" height="705" class="block h-8 w-auto shrink-0">
+            <p class="min-w-0 flex-1 truncate text-sm font-semibold text-highlighted">{{ workspace.course }}</p>
+          </div>
+          <nav aria-label="Workspace layout" class="flex gap-1 border-b border-ink-200 bg-ink-50 p-2">
+            <NuxtLink
+              v-for="option in workspaceLayouts"
+              :key="option.id"
+              :to="layoutTarget(option.id)"
+              class="flex min-h-10 flex-1 items-center justify-center rounded-md px-1 text-center text-sm"
+              :class="layout === option.id ? 'bg-paper font-medium text-ink-900 shadow-[0_1px_2px_rgba(15,23,42,0.08),0_0_0_1px_rgba(15,23,42,0.04)]' : 'text-ink-600 hover:bg-ink-100'"
+              :aria-current="layout === option.id ? 'page' : undefined"
+              @click="menuOpen = false"
+            >{{ option.name }}</NuxtLink>
+          </nav>
+          <div class="flex-1 overflow-y-auto overscroll-contain py-2">
+            <button
+              type="button"
+              class="flex min-h-12 w-full items-center gap-3 px-4 text-left text-sm"
+              :class="syllabusOpen && layout === 'study' ? 'bg-brand-50 font-medium text-ink-900' : 'text-ink-700 hover:bg-ink-100'"
+              @click="openSyllabusFromMenu"
+            >
+              <svg viewBox="0 0 24 24" class="size-5 shrink-0 text-ink-500" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 4h11a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3z" /><path d="M5 17a3 3 0 0 1 3-3h11" /></svg>
+              Course syllabus
+            </button>
+            <ul aria-label="Course modules">
+              <template v-for="(module, index) in workspace.courseRoadmap" :key="module.id">
+                <li
+                  v-if="index === 0 || workspace.courseRoadmap[index - 1]?.part !== module.part"
+                  aria-hidden="true"
+                  class="px-4 pt-4 pb-1 text-xs font-medium text-ink-500"
+                >
+                  {{ module.part }}
+                </li>
+                <li>
+                  <button
+                    type="button"
+                    class="flex min-h-12 w-full items-center gap-3 border-l-4 py-2 pr-4 pl-3 text-left"
+                    :class="[
+                      module.current && !syllabusOpen ? 'border-brand-500 bg-brand-50' : 'border-transparent',
+                      module.state === 'closed' ? 'cursor-not-allowed text-ink-400' : 'text-ink-800 hover:bg-ink-100',
+                    ]"
+                    :disabled="module.state === 'closed' || moduleChangeBlocked"
+                    :aria-current="module.current ? 'true' : undefined"
+                    :aria-busy="selectingModuleId === module.id ? true : undefined"
+                    @click="chooseModuleFromMenu(module.id)"
+                  >
+                    <span
+                      v-if="module.state === 'mastered'"
+                      class="grid size-5 shrink-0 place-items-center rounded-full bg-emerald-600 text-paper"
+                    >
+                      <svg viewBox="0 0 24 24" class="size-3.5" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 5 5 9-10" /></svg>
+                      <span class="sr-only">Mastered:</span>
+                    </span>
+                    <svg v-else-if="module.state === 'closed'" viewBox="0 0 24 24" class="size-5 shrink-0" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" aria-label="Locked:" role="img"><rect x="5" y="11" width="14" height="9" rx="2" /><path d="M8 11V8a4 4 0 0 1 8 0v3" /></svg>
+                    <span
+                      v-else
+                      class="size-5 shrink-0 rounded-full"
+                      :style="{ background: `conic-gradient(var(--color-brand-500) ${Math.round(module.mastery * 360)}deg, var(--color-ink-200) 0)`, mask: 'radial-gradient(circle, transparent 5.5px, #000 6px)' }"
+                      aria-hidden="true"
+                    />
+                    <span class="min-w-0 flex-1 truncate text-sm" :class="module.current && !syllabusOpen ? 'font-medium' : ''">{{ module.name }}</span>
+                    <span v-if="module.state === 'open'" class="shrink-0 text-xs text-ink-500 tabular-nums">{{ Math.round(module.mastery * 100) }}%</span>
+                  </button>
+                </li>
+              </template>
+            </ul>
+          </div>
+          <div class="flex items-center gap-3 border-t border-ink-200 px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
+            <NuxtLink to="/profile" class="-mx-2 flex min-h-11 min-w-0 flex-1 items-center gap-3 rounded-lg px-2 hover:bg-ink-100" @click="menuOpen = false">
+              <img
+                v-if="portraitUrl"
+                :src="portraitUrl"
+                alt=""
+                class="size-9 shrink-0 rounded-full object-cover"
+              >
+              <span
+                v-else
+                class="flex size-9 shrink-0 items-center justify-center rounded-full bg-ink-200 text-xs font-medium text-ink-700"
+                aria-hidden="true"
+              >{{ initialsOf(workspace.displayName) }}</span>
+              <span class="min-w-0">
+                <span class="block truncate text-sm font-medium text-ink-900">{{ workspace.displayName }}</span>
+                <span class="block text-xs text-muted">Your profile</span>
+              </span>
+              <UIcon name="i-lucide-chevron-right" class="ml-auto size-4 shrink-0 text-ink-400" aria-hidden="true" />
+            </NuxtLink>
+          </div>
+        </div>
+      </template>
+    </USlideover>
+    <header class="hidden h-14 shrink-0 grid-cols-[1fr_auto_1fr] items-center gap-4 border-b border-ink-200 bg-paper px-6 md:grid">
+      <p class="flex items-center gap-3 text-sm font-semibold text-ink-900">
         <img
           src="/swinburne-fpt-logo.webp"
           alt=""
@@ -1219,10 +1540,10 @@ function initialsOf(name: string): string {
           height="705"
           class="block h-8 w-auto shrink-0"
         >
-        <span class="max-md:sr-only">Verifiable Co-Learner</span>
+        Verifiable Co-Learner
       </p>
       <nav
-        class="flex items-center rounded-[6px] border border-ink-200/80 bg-ink-100 p-0.5"
+        class="flex items-center gap-1 rounded-lg bg-ink-100 p-1"
         aria-label="Workspace layout"
       >
         <NuxtLink
@@ -1234,68 +1555,111 @@ function initialsOf(name: string): string {
         >
           <a
             :href="href ?? undefined"
-            class="inline-flex min-h-11 min-w-11 items-center justify-center rounded-[4px] px-2.5 py-1 text-xs leading-4 md:inline md:min-h-0 md:min-w-0"
-            :class="layout === option.id ? 'bg-paper font-medium text-ink-900 shadow-[0px_1px_1px_rgba(0,0,0,0.05)]' : 'text-ink-500 hover:bg-paper/60 hover:text-ink-800'"
+            class="rounded-md px-3 py-1 text-sm"
+            :class="layout === option.id ? 'bg-paper font-medium text-ink-900 shadow-[0_1px_2px_rgba(15,23,42,0.08),0_0_0_1px_rgba(15,23,42,0.04)]' : 'text-ink-600 hover:bg-paper/60 hover:text-ink-900'"
             :aria-current="layout === option.id ? 'page' : undefined"
             @click="navigate"
           >{{ option.name }}</a>
         </NuxtLink>
       </nav>
-      <div class="flex shrink-0 items-center gap-2 md:gap-4 md:justify-self-end">
-        <div class="flex items-center gap-2 border-r border-ink-200 pr-2 md:pr-[13px]">
+      <div class="flex items-center justify-self-end">
+        <NuxtLink
+          to="/profile"
+          class="flex items-center gap-2 rounded-md py-1 pr-3 pl-1 text-sm font-medium text-ink-700 hover:bg-ink-100 hover:text-ink-900"
+        >
           <img
             v-if="portraitUrl"
             :src="portraitUrl"
             alt=""
-            class="size-6 shrink-0 rounded-full object-cover"
+            class="size-7 shrink-0 rounded-full object-cover"
             data-navbar-picture
           >
           <span
             v-else
-            class="flex size-6 shrink-0 items-center justify-center rounded-full bg-ink-200 text-[11px] font-medium leading-4 text-ink-700"
+            class="flex size-7 shrink-0 items-center justify-center rounded-full bg-ink-200 text-xs font-medium text-ink-700"
             aria-hidden="true"
             data-navbar-initials
           >{{ initialsOf(workspace.displayName) }}</span>
-          <NuxtLink to="/profile" class="text-xs font-medium leading-4 text-ink-700 underline-offset-2 hover:underline max-md:sr-only">{{ workspace.displayName }}</NuxtLink>
-          <span class="font-mono text-[10px] leading-4 tracking-[0.5px] text-ink-400 uppercase max-md:hidden">Student</span>
-        </div>
-        <UButton
-          type="button"
-          color="neutral"
-          variant="ghost"
-          size="xs"
-          class="min-h-11 min-w-11 px-2 text-xs font-medium text-ink-500 hover:bg-transparent hover:text-ink-900 md:min-h-0 md:min-w-0 md:px-0"
-          @click="signOut"
-        >
-          Sign out
-        </UButton>
+          {{ workspace.displayName }}
+          <UIcon name="i-lucide-chevron-right" class="size-4 text-ink-400" aria-hidden="true" />
+        </NuxtLink>
       </div>
     </header>
     <div
-      v-show="layout !== 'weak-spots'"
-      class="flex shrink-0 border-b border-ink-200 bg-paper md:hidden"
+      v-show="layout === 'study'"
+      class="relative flex shrink-0 border-b border-ink-200 bg-paper px-1 md:hidden [&>button]:flex-1 [&>button]:justify-center"
+      ref="phoneTabList"
       role="tablist"
       aria-label="Panels"
+      @keydown="onPhoneTabKeydown"
     >
       <button
-        v-for="panel in phonePanels"
-        :key="panel.id"
+        v-for="tab in phoneTabs"
+        :key="tab.key"
         type="button"
+        :id="`phone-tab-${tab.key}`"
         role="tab"
-        class="relative min-h-11 min-w-0 flex-1 truncate border-b-2 px-1 text-sm"
-        :class="phonePanel === panel.id ? 'border-brand-600 font-medium text-ink-900' : 'border-transparent font-normal text-ink-500'"
-        :aria-selected="phonePanel === panel.id"
-        @click="choosePanel(panel.id)"
+        :aria-label="tab.name"
+        :aria-controls="phoneTabPanelId(tab.key)"
+        :tabindex="tab.selected || (phoneTabIndex < 0 && tab.key === 'learn') ? 0 : -1"
+        class="relative flex min-h-11 items-center gap-1.5 px-3 text-sm transition-colors duration-200"
+        :class="tab.selected ? 'font-medium text-ink-900' : 'text-ink-500'"
+        :aria-selected="tab.selected"
+        @click="tab.choose()"
       >
-        {{ panel.name }}
+        <svg viewBox="0 0 24 24" class="size-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path v-if="tab.icon === 'practice'" d="m8 8-4 4 4 4M16 8l4 4-4 4M13.5 5l-3 14" />
+          <path v-else-if="tab.icon === 'learn'" d="M4 5.5C6.5 4.5 9.5 4.5 12 6c2.5-1.5 5.5-1.5 8-.5V19c-2.5-1-5.5-1-8 .5-2.5-1.5-5.5-1.5-8-.5zM12 6v13.5" />
+          <path v-else d="M5 5h14a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1h-8l-4 3.5V16H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1z" />
+        </svg>
+        {{ tab.short }}
         <span
-          v-if="panel.id === 'conversation' && conversationUnread"
-          class="absolute top-1.5 right-1.5 size-2 rounded-full bg-brand-600"
-          role="img"
-          aria-label="New reply"
-        />
+          v-if="tab.key === 'conversation' && replyNoticeRaised"
+          class="rounded-full bg-brand-100 px-1.5 text-xs font-medium leading-5 text-brand-800"
+        >New</span>
       </button>
+      <span
+        v-show="phoneTabIndex >= 0"
+        aria-hidden="true"
+        class="pointer-events-none absolute bottom-0 left-1 h-0.5 transition-transform duration-250 ease-out"
+        :style="{ width: `calc((100% - 0.5rem) / ${phoneTabs.length})`, transform: `translateX(${Math.max(phoneTabIndex, 0) * 100}%)` }"
+      >
+        <span class="absolute inset-x-2 inset-y-0 rounded-full bg-brand-600" />
+      </span>
     </div>
+    <!-- The live region stays mounted so a raised notice is announced. -->
+    <div
+      v-show="layout === 'study'"
+      class="shrink-0 md:hidden"
+      aria-live="polite"
+    >
+      <div
+        v-if="replyNoticeRaised"
+        class="flex items-center justify-between gap-3 border-b border-brand-200 bg-brand-50 px-4 py-1.5 text-sm text-ink-900"
+      >
+        <span>The Teacher replied</span>
+        <button
+          type="button"
+          class="min-h-11 rounded-lg px-3 font-medium text-brand-700 hover:bg-brand-100"
+          @click="choosePanel('conversation')"
+        >
+          Open
+        </button>
+      </div>
+    </div>
+    <!-- On phones the Study suggestion sits in the flow under the top bar and panel tabs;
+         on a computer it floats at the bottom right. -->
+    <Transition name="toast" mode="out-in">
+      <StudySuggestionToast
+        v-if="workspace.studySuggestion && campus !== null"
+        :key="workspace.studySuggestion.key"
+        :suggestion="workspace.studySuggestion"
+        :busy="suggestionBusy"
+        :error="suggestionError"
+        @close="closeSuggestion(false)"
+        @follow="closeSuggestion(true)"
+      />
+    </Transition>
     <WeakSpotsBoard
       v-if="layout === 'weak-spots'"
       class="min-h-0 min-w-0 flex-1"
@@ -1308,8 +1672,7 @@ function initialsOf(name: string): string {
       class="min-h-0 min-w-0 flex-1"
       :class="layout === 'study'
         ? 'relative grid grid-cols-1 grid-rows-[minmax(0,1fr)] md:grid-cols-2 md:grid-rows-[auto_minmax(0,1fr)] lg:grid-cols-[var(--roadmap-width)_minmax(0,1fr)_var(--conversation-width)] lg:grid-rows-[minmax(0,1fr)]'
-        : ['relative grid grid-cols-1 grid-rows-[minmax(0,1fr)] overflow-hidden bg-ink-50 md:grid-cols-2 lg:block',
-           mindmapPanelOpen ? 'md:grid-rows-[minmax(17rem,45%)_minmax(0,1fr)]' : 'md:grid-rows-[minmax(0,1fr)]']"
+        : 'relative grid grid-cols-1 grid-rows-[minmax(0,1fr)] overflow-hidden bg-ink-50 md:block'"
       :style="{ '--roadmap-width': `${studyPanelWidths.roadmap}px`, '--conversation-width': `${studyPanelWidths.conversation}px` }"
     >
       <template v-if="layout === 'study'">
@@ -1348,6 +1711,7 @@ function initialsOf(name: string): string {
         :notes="canvasNotes"
         :note-links="noteToNoteLinks"
         :selected-note-id="selectedNoteId"
+        :panel-open="mindmapPanelOpen"
         @select-module="selectMindmapModule"
         @clear-selection="selectedMindmapModuleId = ''"
         @prefetch-module="prefetchModule"
@@ -1372,13 +1736,20 @@ function initialsOf(name: string): string {
         @select-module="selectModule"
         @prefetch-module="prefetchModule"
       />
-      <div v-show="layout === 'study'" :class="studyFrame('working')">
+      <div
+        v-show="layout === 'study'"
+        id="phone-panel-working"
+        :role="isPhone && layout === 'study' ? 'tabpanel' : undefined"
+        :aria-labelledby="isPhone && layout === 'study' ? `phone-tab-${workingTabKey}` : undefined"
+        :class="studyFrame('working')"
+      >
         <SyllabusPanel
           v-if="syllabusOpen"
           :course="workspace.course"
           :description="workspace.courseDescription"
           :modules="workspace.courseRoadmap"
           :mastery-threshold="workspace.masteryThreshold"
+          @close="syllabusOpen = false"
         />
         <WorkingArea
           v-show="!syllabusOpen"
@@ -1386,6 +1757,7 @@ function initialsOf(name: string): string {
           :plan="workspace.learningPlan"
           :plan-pending="planPending"
           :mode="workingMode"
+          :shown="!isPhone || phonePanel === 'working'"
           :student-id="studentId"
           :selecting="selecting"
           :select-error="selectError"
@@ -1395,10 +1767,12 @@ function initialsOf(name: string): string {
           :answering="answering"
           :selecting-exercise-id="selectingExerciseId"
           :expanded="workingAreaExpanded"
+          :editor-observation="editorObservation"
           @update:mode="chooseMode"
           @update:expanded="workingAreaExpanded = $event"
           @select-exercise="selectExercise"
           @draft="onDraft"
+          @snapshot="onSnapshot"
           @run="onRun"
           @run-finished="onRunFinished"
           @pasted="onPasted"
@@ -1411,13 +1785,15 @@ function initialsOf(name: string): string {
         />
       </div>
       <div
-        :role="layout === 'mindmap' ? 'complementary' : undefined"
+        :id="layout === 'study' ? 'phone-panel-conversation' : undefined"
+        :role="layout === 'mindmap' ? 'complementary' : isPhone ? 'tabpanel' : undefined"
         :aria-label="layout === 'mindmap' ? 'Mindmap panel' : undefined"
+        :aria-labelledby="layout === 'study' && isPhone ? 'phone-tab-conversation' : undefined"
         :class="layout === 'study' ? studyFrame('conversation') : [
           mindmapPanelChrome,
           'z-10 min-h-0 min-w-0 flex-col gap-3 overflow-hidden bg-paper p-4',
-          'max-md:absolute max-md:inset-x-0 max-md:bottom-0 max-md:h-[min(75%,36rem)] max-md:rounded-t-2xl max-md:border max-md:border-ink-200',
-          'md:col-span-2 md:row-start-2 lg:absolute lg:top-4 lg:right-4 lg:h-[40rem] lg:max-h-[calc(100%-2rem)] lg:w-[360px]',
+          'max-md:absolute max-md:inset-x-0 max-md:bottom-0 max-md:h-[min(75%,36rem)] max-md:rounded-t-2xl max-md:border max-md:border-ink-200 max-md:pb-[max(1rem,env(safe-area-inset-bottom))]',
+          'md:absolute md:top-4 md:right-4 md:max-h-[min(40rem,calc(100%-2rem))] md:w-[360px]',
           !mindmapPanelOpen ? 'hidden' : phonePanel === 'notes' ? 'flex' : 'max-md:hidden md:flex',
         ]"
       >
@@ -1441,7 +1817,7 @@ function initialsOf(name: string): string {
           <p v-if="selectedMindmapModule?.state === 'closed'" class="text-sm text-ink-600">
             {{ selectedMindmapModule.name }} · {{ selectedMindmapModule.closedReason }}
           </p>
-          <p v-else-if="selecting" role="status" class="text-sm text-ink-600">Opening module…</p>
+          <p v-else-if="openingModule" role="status" class="text-sm text-ink-600">Opening module…</p>
           <p v-else-if="selectError && selectedMindmapModuleId" role="alert" class="text-sm text-ink-600">{{ selectError }}</p>
           <NuxtLink
             v-else
@@ -1490,32 +1866,51 @@ function initialsOf(name: string): string {
         />
       </div>
       <UButton
-        v-if="layout === 'mindmap' && !mindmapPanelOpen"
+        v-if="layout === 'mindmap' && (!mindmapPanelOpen || phonePanel !== 'notes')"
         ref="reopenPanelButton"
         type="button"
         class="absolute top-4 right-4 z-10 min-h-11 rounded-lg bg-accent px-4 text-sm font-medium text-on-accent shadow-md hover:bg-accent-hover"
-        :class="phonePanel === 'notes' ? 'flex' : 'max-md:hidden md:flex'"
+        :class="mindmapPanelOpen ? 'flex md:hidden' : 'flex'"
         aria-label="Open the mindmap panel"
-        @click="setMindmapPanelOpen(true)"
+        @click="openMindmapNotes"
       >
         Notes
       </UButton>
     </div>
-    <StudySuggestionToast
-      v-if="workspace.studySuggestion && campus !== null"
-      :key="workspace.studySuggestion.key"
-      :suggestion="workspace.studySuggestion"
-      :busy="suggestionBusy"
-      :error="suggestionError"
-      @close="closeSuggestion(false)"
-      @follow="closeSuggestion(true)"
-    />
+    <!-- Ask about a Quote. A pointer press (mouse, touch or pen) asks before the
+         tap can clear the selection, and touchstart and mousedown are cancelled too
+         so iOS keeps the selection; a keyboard click covers the rest. On a phone it
+         is a bar above the bottom safe area, clear of the native selection menu,
+         and above Practice's Run and Submit bar while that shows. -->
+    <div
+      v-if="askButton && isPhone"
+      class="fixed inset-x-0 z-30 px-3 pt-2"
+      :class="askBarLift ? 'pb-2' : 'pb-[max(0.75rem,env(safe-area-inset-bottom))]'"
+      :style="{ bottom: `${askBarLift}px` }"
+    >
+      <button
+        type="button"
+        aria-label="Ask the Teacher about the selected text"
+        class="flex min-h-12 w-full items-center justify-center rounded-full bg-accent px-4 text-base hover:bg-accent-hover font-medium text-on-accent shadow-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-600"
+        @pointerdown.prevent="askQuote"
+        @touchstart.prevent
+        @mousedown.prevent
+        @click="onAskClick"
+      >
+        Ask the Teacher
+      </button>
+    </div>
     <button
-      v-if="askButton"
+      v-else-if="askButton"
+      ref="askButtonEl"
       type="button"
-      class="fixed z-30 min-h-11 rounded-full bg-accent px-3 text-sm font-medium text-on-accent shadow-md"
-      :style="{ left: `${askButton.x}px`, top: `${askButton.y}px` }"
-      @mousedown.prevent="askQuote"
+      aria-label="Ask the Teacher about the selected text"
+      class="fixed z-30 min-h-11 rounded-full bg-accent px-3 text-sm font-medium text-on-accent shadow-md hover:bg-accent-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-600"
+      :style="{ left: `${askButtonPosition?.x ?? 0}px`, top: `${askButtonPosition?.y ?? 0}px` }"
+      @pointerdown.prevent="askQuote"
+      @touchstart.prevent
+      @mousedown.prevent
+      @click="onAskClick"
     >
       Ask
     </button>
