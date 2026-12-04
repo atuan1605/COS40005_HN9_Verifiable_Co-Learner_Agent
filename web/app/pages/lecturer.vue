@@ -5,7 +5,6 @@ import type { LecturerCourse, LecturerResponse } from '#shared/lecturer'
 import ClassOverview from '~/components/lecturer/ClassOverview.vue'
 import CourseEditor from '~/components/lecturer/CourseEditor.vue'
 import CourseInsightsPanel from '~/components/lecturer/CourseInsightsPanel.vue'
-import CoursePreviewPanel from '~/components/lecturer/CoursePreviewPanel.vue'
 import LecturerHeader from '~/components/lecturer/LecturerHeader.vue'
 import StudentFilters from '~/components/lecturer/StudentFilters.vue'
 import StudentRoster from '~/components/lecturer/StudentRoster.vue'
@@ -30,8 +29,8 @@ const courses = computed(() => data.value?.courses ?? [])
 const moduleIds = computed(() => courses.value.flatMap(course => course.modules.map(module => module.id)))
 const urlPlace = computed(() => readLecturerPlace(route.query, moduleIds.value))
 const pane = computed(() => urlPlace.value.tab)
-// The Course editor and Preview load a course of their own; the other tabs read the response.
-const readsCourses = computed(() => pane.value !== 'editor' && pane.value !== 'preview')
+// The Course editor loads a course of its own; the other tabs read the response.
+const readsCourses = computed(() => pane.value !== 'editor')
 // Declared after `pane`: the server resolves the title while setup runs.
 const paneLabel = computed(() => lecturerTabs.find(tab => tab.key === pane.value)!.label)
 useHead({ title: () => `${paneLabel.value} · Lecturer` })
@@ -162,7 +161,6 @@ const timeZone = useViewerTimeZone()
       <h1 class="sr-only">{{ paneLabel }}</h1>
 
       <CourseEditor v-if="pane === 'editor'" course-id="intro_python" />
-      <CoursePreviewPanel v-else-if="pane === 'preview'" course-id="intro_python" />
       <template v-else-if="readsCourses">
         <PageLoading v-if="status === 'pending' && !data" label="Opening your courses" />
         <p v-else-if="error?.statusCode === 403" role="alert" class="text-sm text-default">

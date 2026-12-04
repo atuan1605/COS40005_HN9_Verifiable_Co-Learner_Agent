@@ -1,7 +1,9 @@
 <script setup lang="ts">
 import type { CourseSpec } from '../../../server/course'
 import type { MaterialBlock } from '#shared/turn'
+import { coursePreview } from '#shared/course-preview'
 import { shrinkImage } from '../../utils/shrink-image'
+import CoursePreviewPanel from './CoursePreviewPanel.vue'
 import { removeBlock, restoreBlock, useUndoOffer, type RemovedBlock } from '~/lecturer/block-undo'
 import { editorSteps, moveItem, newBlock, newBlocks, panelOutOfView, placeholderImageUrl, renamePart, stepGaps, totalGaps, type EditorStep } from '~/lecturer/course-editor'
 
@@ -14,12 +16,20 @@ type Editable<T> = T extends readonly (infer Item)[]
 // The Course editor: an outline of the course on the left, and on the right the course details
 // or one module, edited a step at a time (Details, Materials, Quiz, Exercises, Hints). Back and
 // Next walk the steps and then on to the next module, so the whole course can be edited in order.
+// The panel's Edit | Preview switch shows the chosen module as a student meets it instead, built
+// from the draft being edited, so the preview always matches what is on screen, unsaved changes
+// included. The outline chooses the module in both views.
 const props = defineProps<{ courseId: string }>()
 
 const spec = ref<Editable<CourseSpec> | null>(null)
 // The module open on the right; empty for the course details.
 const moduleId = ref('')
 const step = ref<EditorStep>('details')
+const view = ref<'edit' | 'preview'>('edit')
+const views = [
+  { key: 'edit', label: 'Edit', icon: 'i-lucide-pencil' },
+  { key: 'preview', label: 'Preview', icon: 'i-lucide-eye' },
+] as const
 const message = ref('')
 const errorMessage = ref('')
 const busy = ref(false)
@@ -199,8 +209,23 @@ function scrollToPanel() {
 function openModule(id: string, at: EditorStep = 'details') {
   moduleId.value = id
   step.value = at
+  // The course details have no preview, so opening them goes back to editing.
+  if (!id) view.value = 'edit'
   scrollToPanel()
 }
+
+// Preview needs a module: from the course details it opens the first one.
+function showView(key: 'edit' | 'preview') {
+  if (key === 'preview' && !selected.value && spec.value?.modules[0]) moduleId.value = spec.value.modules[0].id
+  view.value = key
+  scrollToPanel()
+}
+
+// The chosen module as a student meets it, from the draft as it stands. Built only while shown.
+const previewModule = computed(() => {
+  if (view.value !== 'preview' || !spec.value || !selected.value) return null
+  return coursePreview(spec.value as CourseSpec, true).modules[selectedIndex.value] ?? null
+})
 
 function openStep(key: EditorStep) {
   step.value = key
@@ -485,8 +510,37 @@ const card = 'flex flex-col gap-4 rounded-xl border border-default bg-default p-
       </nav>
 
       <div ref="panelTop" class="course-editor-panel flex min-w-0 flex-col gap-6">
+        <!-- The switch sits on the panel it changes. -->
+        <div class="inline-flex self-start rounded-lg border border-default bg-default p-1 shadow-xs" role="group" aria-label="Editor view">
+          <button
+            v-for="item in views"
+            :key="item.key"
+            type="button"
+            class="inline-flex min-h-11 items-center gap-2 rounded-md px-4 text-sm transition-colors md:min-h-8"
+            :class="view === item.key ? 'bg-brand-50 font-medium text-brand-800' : 'text-ink-700 hover:bg-ink-50'"
+            :aria-pressed="view === item.key"
+            :disabled="item.key === 'preview' && !spec.modules.length"
+            @click="showView(item.key)"
+          >
+            <UIcon :name="item.icon" class="size-4" aria-hidden="true" />
+            {{ item.label }}
+          </button>
+        </div>
+
+        <!-- Preview: the chosen module as a student meets it -->
+        <template v-if="view === 'preview' && selected">
+          <header>
+            <p class="text-xs font-medium tracking-wide text-ink-500 uppercase">Preview · Module {{ selectedIndex + 1 }} of {{ spec.modules.length }} · {{ selected.part }}</p>
+            <h2 class="text-xl font-semibold tracking-tight text-highlighted [overflow-wrap:anywhere]">{{ selected.name || 'Untitled module' }}</h2>
+            <p class="mt-1 text-sm text-muted">
+              As a student sees it{{ dirty ? ', with your unsaved changes' : '' }}. Nothing here is saved, and no agent takes part.
+            </p>
+          </header>
+          <CoursePreviewPanel v-if="previewModule" :module="previewModule" />
+        </template>
+
         <!-- Course details -->
-        <template v-if="!selected">
+        <template v-else-if="!selected">
           <header>
             <p class="text-xs font-medium tracking-wide text-ink-500 uppercase">Course</p>
             <h2 class="text-xl font-semibold tracking-tight text-highlighted">Course details</h2>
@@ -798,7 +852,7 @@ const card = 'flex flex-col gap-4 rounded-xl border border-default bg-default p-
         </template>
 
         <!-- Back and Next walk the steps, then on through the modules. -->
-        <div class="flex items-center justify-between gap-3 border-t border-default pt-4">
+        <div v-if="view === 'edit'" class="flex items-center justify-between gap-3 border-t border-default pt-4">
           <button
             v-if="previous"
             type="button"

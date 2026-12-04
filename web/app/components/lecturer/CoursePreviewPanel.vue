@@ -1,43 +1,32 @@
 <script setup lang="ts">
-import type { CoursePreview } from '#shared/lecturer'
+import type { CoursePreviewModule } from '#shared/lecturer'
 import type { CurrentExercise } from '#shared/turn'
 import MaterialBlocks from '../workspace/MaterialBlocks.vue'
 import PracticePanel from '../workspace/PracticePanel.vue'
 
-const props = defineProps<{ courseId: string }>()
-const preview = ref<CoursePreview | null>(null)
-const moduleId = ref('')
+// The Course editor's Preview of one module: its materials and exercises as a student meets them,
+// with the quiz, the hint ladder and the tests' feedback marked Teacher only. The editor picks the
+// module in its outline and builds it from the draft being edited, unsaved changes included.
+// Nothing here is saved, and no agent takes part.
+const props = defineProps<{ module: CoursePreviewModule }>()
 const exerciseId = ref('')
+watch(() => props.module.id, () => { exerciseId.value = '' })
 
-const module = computed(() => preview.value?.modules.find(item => item.id === moduleId.value) ?? null)
-const exercise = computed((): CurrentExercise | null => {
-  const chosen = module.value?.exercises.find(item => item.id === exerciseId.value) ?? module.value?.exercises[0]
-  if (!chosen) return null
-  return chosen
-})
+const exercise = computed((): CurrentExercise | null =>
+  props.module.exercises.find(item => item.id === exerciseId.value) ?? props.module.exercises[0] ?? null)
 const exercisesWithTestFeedback = computed(() =>
-  module.value?.exercises.filter(item => item.tests.some(test => test.feedback)) ?? [],
-)
+  props.module.exercises.filter(item => item.tests.some(test => test.feedback)))
 
-function choiceFeedbackOf(question: CoursePreview['modules'][number]['quiz'][number], index: number): string | undefined {
+function choiceFeedbackOf(question: CoursePreviewModule['quiz'][number], index: number): string | undefined {
   return question.choiceFeedback?.[index as 0 | 1 | 2 | 3]
 }
-
-onMounted(async () => {
-  preview.value = await $fetch<CoursePreview>(`/api/lecturer/spec?courseId=${props.courseId}&preview=1`)
-  moduleId.value = preview.value.modules.find(item => item.available)?.id ?? preview.value.modules[0]?.id ?? ''
-  exerciseId.value = preview.value.modules[0]?.exercises[0]?.id ?? ''
-})
 </script>
 
 <template>
-  <section v-if="preview && module" class="flex flex-col gap-6 rounded-lg border border-default bg-default p-4 md:p-8" aria-label="Course preview">
-    <p class="text-sm text-ink-600">{{ preview.draft ? 'Unpublished draft.' : 'Published course.' }} Nothing here is saved, and no agent takes part.</p>
-    <label class="text-sm">Module
-      <select v-model="moduleId" class="mt-1 min-h-11 w-full rounded-sm border border-ink-300 px-3">
-        <option v-for="item in preview.modules" :key="item.id" :value="item.id">{{ item.name }}</option>
-      </select>
-    </label>
+  <section class="flex flex-col gap-6 rounded-xl border border-default bg-default p-4 shadow-xs md:p-8" :aria-label="`Preview of ${module.name}`">
+    <p v-if="!module.available" class="text-sm text-muted">
+      This module has no content yet, so students see only its name on the roadmap.
+    </p>
     <MaterialBlocks :blocks="module.materials" />
     <div v-if="module.quiz.length" class="flex flex-col gap-3">
       <h2 class="text-sm font-semibold">Quiz <span class="rounded-full bg-amber-100 px-2 py-0.5 text-xs text-amber-900">Teacher only</span></h2>
