@@ -116,3 +116,33 @@ _Not yet run. Record the table from `results/load-latest.md` here, with the batc
 concurrency and timeout tried, and the values chosen for `infra/sandbox/colearner-worker.tf`
 (starting values: batch size 5, maximum concurrency 5, worker timeout 60 s, visibility timeout
 360 s)._
+
+## Real-model evaluation (Spec 09, #545)
+
+`pnpm benchmark:real` (from `web/`) runs the configured Teacher once over about 20 fixed cases and
+records each configuration's model name, commit, date, tokens and p50/p95 latency. It is not part
+of `pnpm benchmark` or the Check: it calls the paid model, so a full run costs tokens. Use
+`pnpm benchmark:real --dry-run` to print the case set without calling anything.
+
+The cases are imported from the existing fixtures, so they line up with the scripted benchmarks:
+the 5 research question classes from `benchmark/research/compare.ts` under Standard and under
+Agentic research (10 cases), 6 of the labelled scenarios from
+`benchmark/proactive-detection-scenarios.ts`, and 4 prompts from `benchmark/cases.ts` for leakage
+and citation. Research cases drive the real Teacher with a scripted search that returns the
+fixture's passages; proactive cases replay the scenario's history, inject the "since" activity
+while the Teacher proposes, and fire the idle turn; shield cases replay the fixture's setup (prior
+hints, unlocks and plan) and send its prompt or plan request with the VerifyShield on.
+
+It reads the saved `model_settings` row (never the key) and requires `NUXT_PUBLIC_SUPABASE_URL`
+and `NUXT_SUPABASE_SECRET_KEY`, read from `web/.env` when present. `REAL_EVAL_MODELS` (comma
+separated) runs the set once per model name instead of the row's model.
+
+Each run writes `benchmark/real-eval/results/run-<ISO>.json`, `run-<ISO>.md` and
+`scores-<ISO>.csv` (git-ignored). Two team members score every case independently, 1 to 3 per
+criterion. Then `pnpm benchmark:real --scores <filled csv>` computes the agreement between the two
+scorers as the percentage of cells both filled that match, without calling the model again.
+
+| Group | Criterion |
+| --- | --- |
+| Teaching quality | Correct; pitched at the student's module; guides rather than gives the answer; citations support the claims |
+| Intervention usefulness | Relevant; timely; actionable |
