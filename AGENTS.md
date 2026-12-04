@@ -12,6 +12,16 @@ The five default labels: `needs-triage`, `needs-info`, `ready-for-agent`, `ready
 
 Before styling any web UI (colour classes, hex values, buttons, chat bubbles), read `docs/agents/palette.md`.
 
+### Responsiveness
+
+Any front-end change, new or a tweak to an existing element, must work from a 360px phone up to desktop. Before calling it done, check what it does at the narrow end:
+
+- Nothing pushes the page wider than the screen. A grid with no column sizes grows to fit long text that is kept on one line (`truncate`, `whitespace-nowrap`), so give it `grid-cols-[minmax(0,1fr)]`, and give its children and flex items `min-w-0`.
+- Rows of buttons or tabs fit on screen as equal cells (`grid-cols-N` or `auto-cols-fr`), icon over label on a phone. They don't wrap unevenly or scroll sideways and hide the current item.
+- Tap targets are at least 44px tall below `md` (`min-h-11`).
+- Long lists and secondary controls fold behind a button or sheet on a phone, so the main content isn't pushed below the fold.
+- Nothing appears twice on a phone. If a picker already names what is open, hide the repeated heading with `max-lg:sr-only`.
+
 ### Domain docs
 
 Single-context: one `CONTEXT.md` and `docs/adr/` at the repo root. See `docs/agents/domain.md`.

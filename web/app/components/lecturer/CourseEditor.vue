@@ -4,6 +4,7 @@ import type { MaterialBlock } from '#shared/turn'
 import { coursePreview } from '#shared/course-preview'
 import { shrinkImage } from '../../utils/shrink-image'
 import CoursePreviewPanel from './CoursePreviewPanel.vue'
+import CourseOutline from './CourseOutline.vue'
 import { removeBlock, restoreBlock, useUndoOffer, type RemovedBlock } from '~/lecturer/block-undo'
 import { editorSteps, moveItem, newBlock, newBlocks, panelOutOfView, placeholderImageUrl, renamePart, stepGaps, totalGaps, type EditorStep } from '~/lecturer/course-editor'
 
@@ -18,7 +19,8 @@ type Editable<T> = T extends readonly (infer Item)[]
 // Next walk the steps and then on to the next module, so the whole course can be edited in order.
 // The panel's Edit | Preview switch shows the chosen module as a student meets it instead, built
 // from the draft being edited, so the preview always matches what is on screen, unsaved changes
-// included. The outline chooses the module in both views.
+// included. The outline chooses the module in both views; on a phone it is a sheet behind a
+// Select module button, so the panel sits right under it.
 const props = defineProps<{ courseId: string }>()
 
 const spec = ref<Editable<CourseSpec> | null>(null)
@@ -192,7 +194,7 @@ const savedTime = new Intl.DateTimeFormat('en', { timeStyle: 'short' })
 // ---- Walking the course
 
 // Choosing a module or step brings the panel's top into view when it is hidden, above under the
-// pinned header and save bar, or below the screen (on a phone the outline sits above the panel).
+// pinned header and save bar, or below the screen.
 // The panel's scroll margin, set in CSS, is how much the pinned bars cover.
 const panelTop = useTemplateRef<HTMLElement>('panelTop')
 function scrollToPanel() {
@@ -212,6 +214,17 @@ function openModule(id: string, at: EditorStep = 'details') {
   // The course details have no preview, so opening them goes back to editing.
   if (!id) view.value = 'edit'
   scrollToPanel()
+}
+
+// The phone's outline sheet; choosing from it, or adding a module, closes it on the panel.
+const outlineOpen = ref(false)
+function chooseFromOutline(id: string, hasContent: boolean) {
+  outlineOpen.value = false
+  openModule(id, hasContent ? step.value : 'details')
+}
+function addFromOutline() {
+  outlineOpen.value = false
+  addModule()
 }
 
 // Preview needs a module: from the course details it opens the first one.
@@ -415,6 +428,7 @@ const labelClass = 'flex flex-col gap-1.5'
 const labelText = 'text-sm font-medium text-ink-800'
 const helpText = 'text-xs text-muted'
 const iconButton = 'inline-flex size-11 items-center justify-center rounded-md text-ink-500 hover:bg-ink-100 hover:text-highlighted disabled:pointer-events-none disabled:opacity-30 md:size-8'
+const stepperArrow = 'flex w-11 shrink-0 items-center justify-center text-ink-700 transition-colors hover:bg-ink-50 hover:text-highlighted disabled:pointer-events-none disabled:text-ink-300 md:w-9'
 const card = 'flex flex-col gap-4 rounded-xl border border-default bg-default p-4 shadow-xs md:p-5'
 </script>
 
@@ -434,16 +448,13 @@ const card = 'flex flex-col gap-4 rounded-xl border border-default bg-default p-
         </span>
         <span v-if="lastSaved && !dirty" class="hidden min-w-0 truncate text-xs text-muted sm:inline">Saved at {{ savedTime.format(lastSaved) }}</span>
       </div>
-      <div class="flex items-center gap-2">
-        <UDropdownMenu :items="moreActions" :content="{ align: 'end' }">
-          <button type="button" :class="iconButton" aria-label="More course actions" :disabled="busy">
-            <UIcon name="i-lucide-ellipsis" class="size-5" aria-hidden="true" />
-          </button>
-        </UDropdownMenu>
+      <!-- Save draft and Publish share the row on a phone; the menu of rarer actions comes last. A
+           disabled button goes plain grey, so a faded Publish doesn't still read as the main action. -->
+      <div class="flex w-full items-center gap-2 md:w-auto">
         <input ref="importInput" type="file" accept="application/json,.json" class="sr-only" tabindex="-1" aria-hidden="true" @change="importFile">
         <button
           type="button"
-          class="inline-flex min-h-11 items-center gap-2 rounded-md border border-default bg-default px-3 text-sm font-medium text-highlighted hover:bg-ink-50 disabled:opacity-50 md:min-h-9"
+          class="inline-flex min-h-11 flex-1 items-center justify-center gap-2 rounded-md border border-default bg-default px-3 text-sm font-medium text-highlighted hover:bg-ink-50 disabled:pointer-events-none disabled:border-ink-200 disabled:bg-transparent disabled:text-ink-400 md:min-h-9 md:flex-none"
           :disabled="busy || !dirty"
           title="Save draft (Ctrl+S)"
           @click="save('save')"
@@ -453,13 +464,18 @@ const card = 'flex flex-col gap-4 rounded-xl border border-default bg-default p-
         </button>
         <button
           type="button"
-          class="inline-flex min-h-11 items-center gap-2 rounded-md bg-accent px-4 text-sm font-medium text-on-accent hover:bg-accent-hover disabled:opacity-50 md:min-h-9"
+          class="inline-flex min-h-11 flex-1 items-center justify-center gap-2 rounded-md bg-accent px-4 text-sm font-medium text-on-accent shadow-xs hover:bg-accent-hover disabled:pointer-events-none disabled:bg-ink-200 disabled:text-ink-500 disabled:shadow-none md:min-h-9 md:flex-none"
           :disabled="busy || (!dirty && !hasDraft)"
           @click="save('publish')"
         >
           <UIcon name="i-lucide-send" class="size-4" aria-hidden="true" />
           Publish
         </button>
+        <UDropdownMenu :items="moreActions" :content="{ align: 'end' }">
+          <button type="button" :class="iconButton" class="shrink-0 border border-default bg-default" aria-label="More course actions" :disabled="busy">
+            <UIcon name="i-lucide-ellipsis" class="size-5" aria-hidden="true" />
+          </button>
+        </UDropdownMenu>
       </div>
     </div>
 
@@ -469,54 +485,55 @@ const card = 'flex flex-col gap-4 rounded-xl border border-default bg-default p-
       {{ errorMessage }}
     </p>
 
-    <div class="grid items-start gap-6 lg:grid-cols-[18rem_minmax(0,1fr)]">
-      <!-- The outline: course details, then every module in course order under its part. -->
-      <nav class="flex flex-col gap-1 rounded-xl border border-default bg-default p-2 shadow-xs lg:sticky lg:top-[calc(var(--pinned-header-height)+var(--save-bar-height)+1.25rem)] lg:max-h-[calc(100dvh-10rem)] lg:overflow-y-auto" aria-label="Course outline">
+    <div class="grid grid-cols-[minmax(0,1fr)] items-start gap-6 lg:grid-cols-[18rem_minmax(0,1fr)]">
+      <!-- On a phone the outline is a sheet behind the module picker, so the panel isn't pushed
+           below a screen of module names: pick a module (or scroll to Add module), and the sheet
+           closes on the editor and preview. From lg it sits beside the panel. -->
+      <div class="min-w-0 lg:hidden">
+        <!-- The open module: its number, its part and its name, the whole card the button that
+             opens the outline. -->
         <button
           type="button"
-          class="flex min-h-11 items-center gap-2 rounded-md px-3 text-left text-sm font-medium md:min-h-9"
-          :class="!selected ? 'bg-brand-50 text-brand-800' : 'text-ink-700 hover:bg-ink-50'"
-          :aria-current="!selected ? 'step' : undefined"
-          @click="openModule('')"
+          class="flex w-full items-center gap-3 rounded-xl border border-default bg-default p-3 text-left shadow-xs transition-colors hover:border-brand-300 hover:bg-brand-50/50"
+          aria-haspopup="dialog"
+          :aria-label="`Select module. Open: ${selected ? `module ${selectedIndex + 1} of ${spec.modules.length}, ${selected.name || 'Untitled module'}` : 'course details'}`"
+          @click="outlineOpen = true"
         >
-          <UIcon name="i-lucide-settings-2" class="size-4 shrink-0" aria-hidden="true" />
-          Course details
+          <span class="flex size-11 shrink-0 flex-col items-center justify-center rounded-lg bg-brand-50 text-brand-800">
+            <template v-if="selected">
+              <span class="text-base/5 font-semibold tabular-nums">{{ selectedIndex + 1 }}</span>
+              <span class="text-[0.625rem]/3 text-brand-700 tabular-nums">of {{ spec.modules.length }}</span>
+            </template>
+            <UIcon v-else name="i-lucide-settings-2" class="size-5" aria-hidden="true" />
+          </span>
+          <span class="flex min-w-0 flex-1 flex-col gap-0.5">
+            <span class="truncate text-xs font-medium tracking-wide text-ink-500 uppercase">{{ selected ? selected.part : 'Course' }}</span>
+            <span class="line-clamp-2 text-sm/5 font-semibold text-highlighted [overflow-wrap:anywhere]">{{ selected ? selected.name || 'Untitled module' : 'Course details' }}</span>
+          </span>
+          <span class="grid size-8 shrink-0 place-items-center rounded-full border border-default text-ink-500">
+            <UIcon name="i-lucide-chevron-down" class="size-4" aria-hidden="true" />
+          </span>
         </button>
-        <template v-for="item in outline" :key="item.module.id">
-          <p v-if="item.heading !== null" class="mt-3 px-3 pb-1 text-xs font-medium tracking-wide text-ink-500 uppercase [overflow-wrap:anywhere]">
-            {{ item.heading }}<span v-if="item.orphan" class="normal-case text-amber-800"> · not a part</span>
-          </p>
-          <button
-            type="button"
-            class="flex min-h-11 items-center gap-2.5 rounded-md px-3 py-1.5 text-left text-sm md:min-h-9"
-            :class="item.module.id === moduleId ? 'bg-brand-50 font-medium text-brand-800' : 'text-ink-700 hover:bg-ink-50'"
-            :aria-current="item.module.id === moduleId ? 'step' : undefined"
-            @click="openModule(item.module.id, item.module.content ? step : 'details')"
-          >
-            <span class="w-5 shrink-0 text-right text-xs tabular-nums text-ink-500">{{ item.number }}</span>
-            <span class="min-w-0 flex-1 truncate">{{ item.module.name || 'Untitled module' }}</span>
-            <span v-if="!item.module.content" class="shrink-0 text-xs text-ink-500">No content</span>
-            <span
-              v-else-if="item.gaps"
-              class="shrink-0 rounded-full bg-amber-100 px-1.5 text-xs font-medium tabular-nums text-amber-900"
-              :aria-label="`${item.gaps} empty ${item.gaps === 1 ? 'field' : 'fields'}`"
-            >{{ item.gaps }}</span>
-          </button>
-        </template>
-        <button type="button" class="mt-2 flex min-h-11 items-center gap-2 rounded-md px-3 text-sm font-medium text-brand-700 hover:bg-brand-50 md:min-h-9" @click="addModule">
-          <UIcon name="i-lucide-plus" class="size-4" aria-hidden="true" />
-          Add module{{ selected ? ' after this one' : '' }}
-        </button>
+        <UDrawer v-model:open="outlineOpen" title="Course outline" description="Choose a module to edit or preview, or add one at the end." :ui="{ body: 'p-2' }">
+          <template #body>
+            <nav aria-label="Course outline">
+              <CourseOutline :items="outline" :module-id="moduleId" :details-open="!selected" @choose="chooseFromOutline" @add="addFromOutline" />
+            </nav>
+          </template>
+        </UDrawer>
+      </div>
+      <nav class="hidden rounded-xl border border-default bg-default p-2 shadow-xs lg:sticky lg:top-[calc(var(--pinned-header-height)+var(--save-bar-height)+1.25rem)] lg:block lg:max-h-[calc(100dvh-10rem)] lg:overflow-y-auto" aria-label="Course outline">
+        <CourseOutline :items="outline" :module-id="moduleId" :details-open="!selected" @choose="chooseFromOutline" @add="addFromOutline" />
       </nav>
 
       <div ref="panelTop" class="course-editor-panel flex min-w-0 flex-col gap-6">
-        <!-- The switch sits on the panel it changes. -->
-        <div class="inline-flex self-start rounded-lg border border-default bg-default p-1 shadow-xs" role="group" aria-label="Editor view">
+        <!-- The switch sits on the panel it changes; on a phone it spans the width under the picker. -->
+        <div class="-mt-3 flex rounded-lg border border-default bg-default p-1 shadow-xs lg:mt-0 lg:inline-flex lg:self-start" role="group" aria-label="Editor view">
           <button
             v-for="item in views"
             :key="item.key"
             type="button"
-            class="inline-flex min-h-11 items-center gap-2 rounded-md px-4 text-sm transition-colors md:min-h-8"
+            class="inline-flex min-h-11 flex-1 items-center justify-center gap-2 rounded-md px-4 text-sm transition-colors md:min-h-8 lg:flex-none"
             :class="view === item.key ? 'bg-brand-50 font-medium text-brand-800' : 'text-ink-700 hover:bg-ink-50'"
             :aria-pressed="view === item.key"
             :disabled="item.key === 'preview' && !spec.modules.length"
@@ -530,9 +547,9 @@ const card = 'flex flex-col gap-4 rounded-xl border border-default bg-default p-
         <!-- Preview: the chosen module as a student meets it -->
         <template v-if="view === 'preview' && selected">
           <header>
-            <p class="text-xs font-medium tracking-wide text-ink-500 uppercase">Preview · Module {{ selectedIndex + 1 }} of {{ spec.modules.length }} · {{ selected.part }}</p>
-            <h2 class="text-xl font-semibold tracking-tight text-highlighted [overflow-wrap:anywhere]">{{ selected.name || 'Untitled module' }}</h2>
-            <p class="mt-1 text-sm text-muted">
+            <p class="text-xs font-medium tracking-wide text-ink-500 uppercase max-lg:sr-only">Preview · Module {{ selectedIndex + 1 }} of {{ spec.modules.length }} · {{ selected.part }}</p>
+            <h2 class="text-xl font-semibold tracking-tight text-highlighted [overflow-wrap:anywhere] max-lg:sr-only">{{ selected.name || 'Untitled module' }}</h2>
+            <p class="mt-1 text-sm text-muted max-lg:mt-0">
               As a student sees it{{ dirty ? ', with your unsaved changes' : '' }}. Nothing here is saved, and no agent takes part.
             </p>
           </header>
@@ -541,7 +558,7 @@ const card = 'flex flex-col gap-4 rounded-xl border border-default bg-default p-
 
         <!-- Course details -->
         <template v-else-if="!selected">
-          <header>
+          <header class="max-lg:sr-only">
             <p class="text-xs font-medium tracking-wide text-ink-500 uppercase">Course</p>
             <h2 class="text-xl font-semibold tracking-tight text-highlighted">Course details</h2>
           </header>
@@ -589,25 +606,23 @@ const card = 'flex flex-col gap-4 rounded-xl border border-default bg-default p-
         <!-- One module, a step at a time -->
         <template v-else>
           <header class="flex flex-col gap-4">
-            <div>
+            <div class="max-lg:sr-only">
               <p class="text-xs font-medium tracking-wide text-ink-500 uppercase">Module {{ selectedIndex + 1 }} of {{ spec.modules.length }} · {{ selected.part }}</p>
               <h2 class="text-xl font-semibold tracking-tight text-highlighted [overflow-wrap:anywhere]">{{ selected.name || 'Untitled module' }}</h2>
             </div>
-            <ol v-if="steps.length > 1" class="flex gap-1 overflow-x-auto rounded-xl border border-default bg-default p-1 shadow-xs" aria-label="Module steps">
-              <li v-for="(item, index) in steps" :key="item.key" class="flex-1">
+            <ol v-if="steps.length > 1" class="grid auto-cols-fr grid-flow-col gap-1 rounded-xl border border-default bg-default p-1 shadow-xs" aria-label="Module steps">
+              <li v-for="item in steps" :key="item.key" class="min-w-0">
                 <button
                   type="button"
-                  class="flex min-h-11 w-full items-center justify-center gap-2 rounded-lg px-3 text-sm whitespace-nowrap md:min-h-10"
+                  class="flex min-h-14 w-full flex-col items-center justify-center gap-1 rounded-lg px-1 text-xs whitespace-nowrap sm:min-h-11 sm:flex-row sm:gap-2 sm:px-3 sm:text-sm md:min-h-10"
                   :class="step === item.key ? 'bg-brand-50 font-medium text-brand-800' : 'text-ink-700 hover:bg-ink-50'"
                   :aria-current="step === item.key ? 'step' : undefined"
                   @click="openStep(item.key)"
                 >
-                  <span
-                    class="grid size-5 shrink-0 place-items-center rounded-full text-xs font-semibold tabular-nums"
-                    :class="step === item.key ? 'bg-accent text-on-accent' : gaps?.[item.key] ? 'bg-amber-100 text-amber-900' : 'bg-ink-100 text-ink-700'"
-                  >
-                    <UIcon v-if="gaps && !gaps[item.key] && step !== item.key" name="i-lucide-check" class="size-3" aria-hidden="true" />
-                    <template v-else>{{ index + 1 }}</template>
+                  <!-- The step's icon; an amber dot on it while the step has empty fields. -->
+                  <span class="relative shrink-0">
+                    <UIcon :name="item.icon" class="size-5 sm:size-4" :class="step === item.key ? 'text-brand-700' : 'text-ink-500'" aria-hidden="true" />
+                    <span v-if="gaps?.[item.key]" class="absolute -top-0.5 -right-1 size-2 rounded-full bg-amber-500 ring-2 ring-white" aria-hidden="true" />
                   </span>
                   {{ item.label }}
                   <span v-if="gaps?.[item.key]" class="sr-only">, {{ gaps[item.key] }} empty</span>
@@ -641,17 +656,36 @@ const card = 'flex flex-col gap-4 rounded-xl border border-default bg-default p-
                 <h3 class="text-sm font-semibold text-highlighted">Position in the course</h3>
                 <p :class="helpText">Students meet modules in this order.</p>
               </div>
-              <div class="flex flex-wrap gap-2">
-                <button type="button" class="inline-flex min-h-11 items-center gap-2 rounded-md border border-default px-3 text-sm text-ink-800 hover:bg-ink-50 disabled:opacity-40 md:min-h-9" :disabled="selectedIndex === 0" @click="moveModule(-1)">
-                  <UIcon name="i-lucide-arrow-up" class="size-4" aria-hidden="true" />Move earlier
-                </button>
-                <button type="button" class="inline-flex min-h-11 items-center gap-2 rounded-md border border-default px-3 text-sm text-ink-800 hover:bg-ink-50 disabled:opacity-40 md:min-h-9" :disabled="selectedIndex === spec.modules.length - 1" @click="moveModule(1)">
-                  <UIcon name="i-lucide-arrow-down" class="size-4" aria-hidden="true" />Move later
-                </button>
-                <button type="button" class="inline-flex min-h-11 items-center gap-2 rounded-md px-3 text-sm text-rose-700 hover:bg-rose-50 sm:ml-auto md:min-h-9" @click="removeModule">
-                  <UIcon name="i-lucide-trash-2" class="size-4" aria-hidden="true" />Remove module
-                </button>
+              <!-- Where the module sits, between the arrows that move it, and what it sits between. -->
+              <div class="flex flex-col gap-2">
+                <div class="flex h-11 w-full items-stretch overflow-hidden rounded-md border border-default bg-default sm:w-72 md:h-9">
+                  <button type="button" :class="stepperArrow" class="border-r border-default" :disabled="selectedIndex === 0" aria-label="Move earlier" title="Move earlier" @click="moveModule(-1)">
+                    <UIcon name="i-lucide-arrow-up" class="size-4" aria-hidden="true" />
+                  </button>
+                  <span class="flex flex-1 items-center justify-center text-sm text-ink-700 tabular-nums" aria-live="polite">
+                    Module&nbsp;<span class="font-semibold text-highlighted">{{ selectedIndex + 1 }}</span>&nbsp;of {{ spec.modules.length }}
+                  </span>
+                  <button type="button" :class="stepperArrow" class="border-l border-default" :disabled="selectedIndex === spec.modules.length - 1" aria-label="Move later" title="Move later" @click="moveModule(1)">
+                    <UIcon name="i-lucide-arrow-down" class="size-4" aria-hidden="true" />
+                  </button>
+                </div>
+                <dl class="grid grid-cols-[auto_minmax(0,1fr)] gap-x-2 gap-y-0.5 text-xs">
+                  <dt class="text-muted">After</dt>
+                  <dd class="truncate text-ink-700">{{ spec.modules[selectedIndex - 1]?.name || '— first in the course' }}</dd>
+                  <dt class="text-muted">Before</dt>
+                  <dd class="truncate text-ink-700">{{ spec.modules[selectedIndex + 1]?.name || '— last in the course' }}</dd>
+                </dl>
               </div>
+            </div>
+            <!-- Removing stands apart from the module's settings, as the one action that loses work. -->
+            <div class="flex flex-col gap-3 rounded-xl border border-rose-200 p-4 sm:flex-row sm:items-center sm:justify-between md:p-5">
+              <div>
+                <h3 class="text-sm font-semibold text-highlighted">Remove this module</h3>
+                <p :class="helpText">It leaves the draft at once; students keep seeing it until you publish.</p>
+              </div>
+              <button type="button" class="inline-flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-md border border-rose-200 bg-default px-3 text-sm font-medium text-rose-700 hover:bg-rose-50 md:min-h-9" @click="removeModule">
+                <UIcon name="i-lucide-trash-2" class="size-4" aria-hidden="true" />Remove module
+              </button>
             </div>
             <p v-if="!selected.content" class="flex items-start gap-2 rounded-md border border-default bg-ink-50 px-3 py-2 text-sm text-ink-700">
               <UIcon name="i-lucide-lock" class="mt-0.5 size-4 shrink-0" aria-hidden="true" />
@@ -744,18 +778,22 @@ const card = 'flex flex-col gap-4 rounded-xl border border-default bg-default p-
                 Undo
               </button>
             </p>
-            <div class="flex flex-wrap items-center gap-2 rounded-xl border border-dashed border-ink-300 p-3">
-              <span class="px-1 text-sm text-muted">Add a block</span>
-              <button
-                v-for="kind in blockKinds"
-                :key="kind.type"
-                type="button"
-                class="inline-flex min-h-11 items-center gap-2 rounded-md border border-default bg-default px-3 text-sm font-medium text-ink-800 hover:border-brand-300 hover:bg-brand-50 md:min-h-9"
-                @click="addBlock(kind.type)"
-              >
-                <UIcon :name="kind.icon" class="size-4 text-ink-500" aria-hidden="true" />
-                {{ kind.label }}
-              </button>
+            <!-- On a phone the label takes its own row and the four kinds share the next evenly, icon
+                 over label; from sm they all sit in one row. -->
+            <div class="flex flex-col gap-2 rounded-xl border border-dashed border-ink-300 p-3 sm:flex-row sm:flex-wrap sm:items-center" role="group" aria-labelledby="add-block-label">
+              <span id="add-block-label" class="px-1 text-sm text-muted">Add a block</span>
+              <div class="grid grid-cols-4 gap-2 sm:flex sm:flex-wrap">
+                <button
+                  v-for="kind in blockKinds"
+                  :key="kind.type"
+                  type="button"
+                  class="inline-flex min-h-14 min-w-0 flex-col items-center justify-center gap-1 rounded-md border border-default bg-default px-1 text-xs font-medium text-ink-800 hover:border-brand-300 hover:bg-brand-50 sm:min-h-11 sm:flex-row sm:gap-2 sm:px-3 sm:text-sm md:min-h-9"
+                  @click="addBlock(kind.type)"
+                >
+                  <UIcon :name="kind.icon" class="size-5 shrink-0 text-ink-500 sm:size-4" aria-hidden="true" />
+                  {{ kind.label }}
+                </button>
+              </div>
             </div>
           </template>
 
