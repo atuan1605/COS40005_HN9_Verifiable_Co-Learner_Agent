@@ -25,7 +25,7 @@ flowchart LR
   subgraph agents["agents"]
     direction TB
     index["<b>index.ts</b><br/>the interface"]:::comp
-    configured["<b>configured-agents.ts</b><br/>agentsForTurn"]:::comp
+    configured["<b>configured-agents.ts</b><br/>agentsAndCoLearnerForTurn"]:::comp
     create["<b>create-agents.ts</b><br/>createAgents(languageModel)"]:::comp
     iface["<b>agents.ts</b><br/>Agents, Agent"]:::comp
     prompts["<b>prompts.ts</b><br/>instructions, teacherPrompt"]:::comp
@@ -40,7 +40,7 @@ flowchart LR
   passages["<b>passage-search/index.ts</b>"]:::near
   pattern["<b>learning-pattern/index.ts</b>"]:::near
 
-  routes -->|"agentsForTurn"| index
+  routes -->|"agentsAndCoLearnerForTurn"| index
   turn -->|"moveKey, roleTable,<br/>submissionCheckForResult"| index
   turn -.->|"types: Agents, Move, contexts"| index
   shield -.->|"types: Move, RoleTable"| index
@@ -91,8 +91,8 @@ flowchart LR
 | `submission-feedback.ts` | `submissionCheckForResult(tests, result, index)`: the exercise check a result belongs to, so a failed test's lecturer feedback can follow it. Used by `prompts.ts` and re-exported by `index.ts`. |
 | `agents.ts` | Types only: `Agents` (a `teacher` and an optional `rewriteQuery`), `Agent<Context>` with `propose(context, tools?)` (the turn's [`agent-tools`](13-agent-tools.md)) and `render(context, move)`, and `Teacher` (the same, plus `plan(context)`). |
 | `create-agents.ts` | `createAgents(languageModel)`: the Teacher is its own instructions and prompt, and `rewriteQuery` runs on the Teacher's model in both `shared` and `perAgent` mode, so a rewrite's tokens land in the Teacher's `turn` run. It proposes through `proposeWithTools`, passing the turn's `TurnTools` as the tool loop (its tools and the 3-step cap), and hands the loop's reported ending back to them; with no move it stays quiet. The Teacher's `Agent<TeacherContext, TurnTools>` requires the tools. The Teacher's `plan` asks for `propose_plan` through `proposeMove` with `teacherPlanInstructions` and `teacherPlanPrompt`, so it costs no tool loop. It renders through `streamReply` and passes `proposalSchema` (ADR 0003). The turn buffers every rendered reply whole and releases it only once the VerifyShield's Response package gate allows it (ADR 0023); no rendered delta reaches the student directly. |
-| `configured-agents.ts` | `createConfiguredAgents(settings)`, `agentsForTurn(store, env)` and `agentsAndCoLearnerForTurn(store, env, options?)`: a saved record from the settings store, else the environment; `real`, the only provider, gives `createAgents` on the real language model. `agentsAndCoLearnerForTurn` reads that row once and also builds the [Co-learner](21-co-learner.md) with `createConfiguredCoLearner` when an analysis run store is passed, so shared or `perAgent` mode chooses both models from the same settings. Logs the choice once. |
-| `index.ts` | The interface: `moveKey`, `moveTypes`, `proposalSchema`, `AgentMove`, `Move`, `MoveType`, `roleTable`, `RoleTable`, the context types (`TeacherContext`, `AnsweredQuizResult`, `SubmissionCheck`), `submissionCheckForResult`, `Agents`, `Agent`, `createAgents`, `createConfiguredAgents`, `agentsForTurn`, `agentsAndCoLearnerForTurn`, `createConfiguredCoLearner`. |
+| `configured-agents.ts` | `createConfiguredAgents(settings)` and `agentsAndCoLearnerForTurn(store, env, options?)`: a saved record from the settings store, else the environment; `real`, the only provider, gives `createAgents` on the real language model. `agentsAndCoLearnerForTurn` reads that row once and also builds the [Co-learner](21-co-learner.md) with `createConfiguredCoLearner` when an analysis run store is passed, so shared or `perAgent` mode chooses both models from the same settings. Logs the choice once. |
+| `index.ts` | The interface: `moveKey`, `proposalSchema`, `AgentMove`, `Move`, `MoveType`, `roleTable`, `RoleTable`, the context types (`TeacherContext`, `AnsweredQuizResult`, `SubmissionCheck`), `submissionCheckForResult`, `Agents`, `Agent`, `createAgents`, `createConfiguredAgents`, `agentsAndCoLearnerForTurn`, `createConfiguredCoLearner`. |
 
 ## Co-learner
 
@@ -169,10 +169,10 @@ Standard RAG migration. Spec #420 originally named the ownership decision ADR 00
 already used for Quiz retries.
 
 - Runtime: as in the diagram. `agents.ts`, `contexts.ts` have only type imports; `prompts.ts` also imports `weakSpotFor` from `learning-pattern` so the plan instructions can offer a `review_mistakes` step.
-- Runtime importers, through `index.ts`: `routes/turn.post.ts` (`agentsForTurn`, `agentsAndCoLearnerForTurn`), `turn/handle-turn.ts` (`moveKey`, `roleTable`, `submissionCheckForResult`), `co-learner/analyse.ts` (`submissionCheckForResult`), `decide.test.ts` (`roleTable`).
+- Runtime importers, through `index.ts`: `routes/turn.post.ts` (`agentsAndCoLearnerForTurn`), `turn/handle-turn.ts` (`moveKey`, `roleTable`, `submissionCheckForResult`), `co-learner/analyse.ts` (`submissionCheckForResult`), `decide.test.ts` (`roleTable`).
 - Type-only importers: `turn/handle-turn.ts`, `verify-shield/decide.ts` (`Move`, `RoleTable`); `agents/contexts.ts` (`LearningContext` from `co-learner`). `language-model` imports nothing from here.
 - Packages: `zod` (in `moves.ts`).
-- Tests: the scripted Teacher, `createFakeAgents` with its `AgentExchange` records, lives in `web/tests/fake-agents.ts` (also used by `web/benchmark/run.ts`); it is no longer a provider the server can run. `turn-endpoint.test.ts` and `admin-handler.test.ts` (`createFakeAgents`, `createConfiguredAgents`, `agentsForTurn`); `move-contract.test.ts` and `real-language-model.test.ts` (`proposalSchema`, `roleTable`, `createAgents`, and the plan instructions asking for `propose_plan`); `prompt-hardening.test.ts` (`createAgents`, recording the prompts a turn sends); `wrong-quiz-brings-agents.test.ts` (`createFakeAgents`, and this turn's Quiz answer in the Teacher's context); `teacher-context-contract.test-d.ts` (`TeacherContext`, `LearningContext`); `learning-plan-turn.test.ts` (`createFakeAgents` with a scripted `plan`, and a step reason the brief grounds); `teacher-prompts.test.ts` pins the propose, render, plan, reading and query rewrite prompts, with the rewrite snapshot in `tests/teacher-prompts/rewrite.txt`. The propose pin also has the unavailable and empty Recurring-mistakes variants (`propose-recurring-unavailable.txt`, `propose-recurring-none.txt`); render, plan and reading stay byte-identical. The Planning brief's own tests (`planning-brief.test.ts`) and the Co-learner interface tests (`co-learner-component.test.ts`) now import from `server/co-learner`.
+- Tests: the scripted Teacher, `createFakeAgents` with its `AgentExchange` records, lives in `web/tests/fake-agents.ts` (also used by `web/benchmark/run.ts`); it is no longer a provider the server can run. `turn-endpoint.test.ts` and `admin-handler.test.ts` (`createFakeAgents`, `createConfiguredAgents`, `agentsAndCoLearnerForTurn`); `move-contract.test.ts` and `real-language-model.test.ts` (`proposalSchema`, `roleTable`, `createAgents`, and the plan instructions asking for `propose_plan`); `prompt-hardening.test.ts` (`createAgents`, recording the prompts a turn sends); `wrong-quiz-brings-agents.test.ts` (`createFakeAgents`, and this turn's Quiz answer in the Teacher's context); `teacher-context-contract.test-d.ts` (`TeacherContext`, `LearningContext`); `learning-plan-turn.test.ts` (`createFakeAgents` with a scripted `plan`, and a step reason the brief grounds); `teacher-prompts.test.ts` pins the propose, render, plan, reading and query rewrite prompts, with the rewrite snapshot in `tests/teacher-prompts/rewrite.txt`. The propose pin also has the unavailable and empty Recurring-mistakes variants (`propose-recurring-unavailable.txt`, `propose-recurring-none.txt`); render, plan and reading stay byte-identical. The Planning brief's own tests (`planning-brief.test.ts`) and the Co-learner interface tests (`co-learner-component.test.ts`) now import from `server/co-learner`.
 
 ## Notes
 

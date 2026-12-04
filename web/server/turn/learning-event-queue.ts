@@ -1,7 +1,7 @@
 import { createSqsEventQueue, type EventQueue } from '../co-learner'
 import type { AsyncCoLearnerSetting } from '../storage/async-co-learner-setting'
 
-export interface LearningEventQueueConfig {
+interface LearningEventQueueConfig {
   sandboxRegion: string
   learningEventQueueUrl: string
   learningEventDeadLetterQueueUrl: string

@@ -50,10 +50,6 @@ export interface PlanningBriefInput {
   approaches: readonly { moduleId: string, exerciseId: string }[]
 }
 
-export function planningBrief(input: PlanningBriefInput): PlanningBrief {
-  return buildPlanningBrief(input)
-}
-
 export function buildPlanningBrief(input: PlanningBriefInput): PlanningBrief {
   const modules = new Map(input.modules.map(module => [module.id, module]))
   const records = new Set<string>()

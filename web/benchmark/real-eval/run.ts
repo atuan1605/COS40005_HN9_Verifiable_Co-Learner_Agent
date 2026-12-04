@@ -2,7 +2,7 @@
 // drives the real configured Teacher once per case over a fixed set drawn from the existing
 // fixtures, and writes a metrics report plus a two-scorer rubric sheet. It is not part of
 // `pnpm benchmark` or the Check: it calls the paid model. See benchmark/README.md.
-import { execSync } from 'node:child_process'
+import { execFileSync } from 'node:child_process'
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { createMemoryActivityLog } from '../../server/activity-recorder'
 import type { Agents } from '../../server/agents'
@@ -460,7 +460,9 @@ function mistakeRow(time: string, id: string): MistakeRecordRow {
 
 function commitHash(): string {
   try {
-    return execSync('git rev-parse --short HEAD', { encoding: 'utf8' }).trim()
+    // No shell: execSync goes through COMSPEC, which is broken on some Windows machines and
+    // made the runner record 'unknown' (Project B evaluation, section 7).
+    return execFileSync('git', ['rev-parse', '--short', 'HEAD'], { encoding: 'utf8' }).trim()
   }
   catch {
     return 'unknown'

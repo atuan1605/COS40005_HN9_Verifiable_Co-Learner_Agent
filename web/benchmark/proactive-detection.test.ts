@@ -249,7 +249,6 @@ function silentCoLearner(): CoLearner {
   return {
     async analyseEvidence() { return null },
     async analyseMessage() { return null },
-    learningContext: async () => { throw new Error('The benchmark does not build a Learning context.') },
     readMastery: async () => { throw new Error('The benchmark does not read mastery.') },
   }
 }

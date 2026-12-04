@@ -19,11 +19,11 @@ export interface ResearchConfig {
 export const defaultResearchConfig: ResearchConfig = { k: 5, threshold: 0.8, maxRewrites: 2, maxPassages: 3 }
 
 // The research decision: search the course documents, or answer directly.
-export type ResearchDecision = 'direct' | 'standard'
+type ResearchDecision = 'direct' | 'standard'
 
 // The classification a search is stored with. These values are the ones the
 // decision log already holds; they do not change with the decision's names.
-export type ResearchClassification = 'needs_reading' | 'no_retrieval'
+type ResearchClassification = 'needs_reading' | 'no_retrieval'
 
 export interface ResearchRound {
   query: string
@@ -41,7 +41,7 @@ export interface ResearchResult {
 
 // The server-bound scope of one research operation: the course to search and
 // the module the student is on, which names the rewrite widening.
-export interface ResearchScope {
+interface ResearchScope {
   courseId: string
   moduleName: string
 }
