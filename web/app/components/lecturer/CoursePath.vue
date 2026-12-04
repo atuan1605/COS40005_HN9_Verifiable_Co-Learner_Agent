@@ -112,13 +112,18 @@ watch(() => props.students, () => {
         <div class="shrink-0">
           <h4 class="line-clamp-2 text-base font-semibold text-highlighted [overflow-wrap:anywhere]">{{ current.number ? `${current.number}. ` : '' }}{{ current.name }}</h4>
           <!-- The range and the arrows that change it sit together, at the top of the list. -->
-          <div class="mt-1 flex items-center justify-between gap-3">
+          <div class="mt-1 flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
             <p v-if="current.number" class="text-sm text-muted">{{ current.here.length }} working here, {{ current.mastered }} mastered it</p>
             <p v-else class="text-sm text-muted">{{ studentCountText(current.here.length) }}</p>
-            <div v-if="shown.pageCount > 1" class="-my-2 flex shrink-0 items-center gap-1">
-              <span class="text-xs text-muted tabular-nums" aria-live="polite">{{ shown.from }}–{{ shown.to }} of {{ current.here.length }}</span>
-              <PagePicker :model-value="shown.page" :page-count="shown.pageCount" label="Pages of students" arrows-only @update:model-value="page = $event" />
-            </div>
+            <PagePicker
+              class="shrink-0 sm:-my-1.5"
+              :model-value="shown.page"
+              :page-count="shown.pageCount"
+              :range="`${shown.from}–${shown.to} of ${current.here.length}`"
+              label="Pages of students"
+              arrows-only
+              @update:model-value="page = $event"
+            />
           </div>
         </div>
 
