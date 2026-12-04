@@ -152,12 +152,12 @@ A fingerprint of the student's records in one course that the Learning context w
 _Avoid_: revision, snapshot id
 
 **Learning event**:
-A request for the Co-learner to analyse one piece of evidence or one student message, queued instead of run inside the Teacher's turn. It names what to analyse and never carries the content itself. The same evidence makes only one Learning event; one that keeps failing for reasons other than the model is set aside as dead for the administrator to re-run.
+A request for the Co-learner to analyse one piece of evidence or one student message, queued instead of run inside the Teacher's turn. It names what to analyse and never carries the content itself. The same evidence is analysed only once, however often its Learning event arrives; one that keeps failing for reasons other than the model is set aside as dead for the administrator to re-run.
 _Avoid_: job, task, message
 
-**Outbox**:
-Where Learning events wait until the Co-learner processes them, in order of arrival, a few at a time.
-_Avoid_: queue table, inbox
+**Learning event queue**:
+Where Learning events wait until the Co-learner processes them, a few at a time and not necessarily in order of arrival. Learning events that keep failing move to a dead-letter queue the administrator can inspect and send back.
+_Avoid_: outbox, job queue
 
 **Co-learner run log**:
 One entry per Co-learner run: its source and target, how long the model call and the VerifyShield check took, the tokens used, whether it ended `ok`, timed out or was blocked, the checked analysis, and the raw output: what the model returned before the VerifyShield screened it, which may quote code or an answer the check removed. It keeps no prompt or student message. Staff (the owning lecturer and the administrator) read one student's runs, raw output included, on the **Staff review**, which writes the **Staff access log**; the administrator also sees the latest runs of every student, with their raw output, on the **Agents page**, with no student named and no checked analysis.
