@@ -63,6 +63,10 @@ describe('studentPage', () => {
     expect(studentPage(crowd, 3).students.map(one => one.displayName)).toEqual(['S21', 'S22', 'S23'])
   })
 
+  it('holds as many as a longer list asks for', () => {
+    expect(studentPage(crowd, 2, 20)).toMatchObject({ page: 2, pageCount: 2, from: 21, to: 23 })
+  })
+
   it('stays within the pages there are', () => {
     expect(studentPage(crowd, 9).page).toBe(3)
     expect(studentPage([], 4)).toEqual({ page: 1, pageCount: 1, from: 0, to: 0, students: [] })

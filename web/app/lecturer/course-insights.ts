@@ -64,11 +64,11 @@ export function busiestStop(stops: readonly PathStop[]): PathStop | undefined {
 const studentsPerPage = 10
 
 // A page, counted from 1, of the students at one stop, with the places it covers in the whole list.
-export function studentPage(students: readonly LecturerStudent[], wanted: number) {
-  const pageCount = Math.max(1, Math.ceil(students.length / studentsPerPage))
+export function studentPage<Item>(students: readonly Item[], wanted: number, perPage = studentsPerPage) {
+  const pageCount = Math.max(1, Math.ceil(students.length / perPage))
   const page = Math.min(Math.max(1, wanted), pageCount)
-  const start = (page - 1) * studentsPerPage
-  const shown = students.slice(start, start + studentsPerPage)
+  const start = (page - 1) * perPage
+  const shown = students.slice(start, start + perPage)
   return { page, pageCount, from: shown.length ? start + 1 : 0, to: start + shown.length, students: shown }
 }
 

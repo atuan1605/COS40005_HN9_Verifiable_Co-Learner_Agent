@@ -1,11 +1,14 @@
 <script setup lang="ts">
 import type { LecturerCourse, LecturerStudent } from '#shared/lecturer'
 import ModuleRing from '~/components/lecturer/ModuleRing.vue'
+import PagePicker from '~/components/lecturer/PagePicker.vue'
 import StudentPortrait from '~/components/lecturer/StudentPortrait.vue'
 import { carriedFrom } from '~/lecturer/place'
+import { studentPage } from '~/lecturer/course-insights'
 import { currentModule } from '~/lecturer/student-filters'
 
-// A course's enrolled students, sorted on the page.
+// A course's enrolled students, sorted on the page and shown a page at a time. The page is the
+// lecturer's place, kept in the URL by the page, so Back from a Staff review returns to it.
 const props = defineProps<{
   course: LecturerCourse
   // The enrolled students the tab's filters leave.
@@ -13,6 +16,9 @@ const props = defineProps<{
   // The lecturer's place, carried to the Staff review so its Back link returns here.
   from: string
 }>()
+const page = defineModel<number>('page', { required: true })
+// Enough rows to compare at a glance, few enough that the page picker stays near them.
+const studentsPerPage = 25
 
 const enrolledDate = new Intl.DateTimeFormat('en', {
   dateStyle: 'medium',
@@ -24,6 +30,7 @@ const sort = ref<{ key: StudentSortKey, asc: boolean }>({ key: 'displayName', as
 
 function toggleSort(key: StudentSortKey) {
   sort.value = { key, asc: sort.value.key === key ? !sort.value.asc : true }
+  page.value = 1
 }
 
 function ariaSort(key: StudentSortKey): 'none' | 'ascending' | 'descending' {
@@ -45,6 +52,23 @@ const sorted = computed(() => {
   return [...rows.value].sort((left, right) => order(left.student, right.student) * (asc ? 1 : -1))
 })
 
+const shown = computed(() => studentPage(sorted.value, page.value, studentsPerPage))
+
+// Other filters leave other students, so the list starts again from its first page.
+watch(() => props.students.map(student => student.studentNumber).join(), () => { page.value = 1 })
+
+// Choosing a page from the picker under the list shows the new page from its top.
+const roster = useTemplateRef<HTMLElement>('roster')
+function choosePage(next: number) {
+  page.value = next
+  nextTick(() => {
+    const top = roster.value
+    if (!top || top.getBoundingClientRect().top >= 0) return
+    const instant = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    top.scrollIntoView({ block: 'start', behavior: instant ? 'instant' : 'smooth' })
+  })
+}
+
 function enrolledText(value: string): string {
   const parsed = new Date(value)
   if (Number.isNaN(parsed.getTime())) return value
@@ -56,14 +80,15 @@ const sortButton = 'inline-flex min-h-11 items-center gap-1 rounded-sm hover:tex
 
 <template>
   <section
-    class="overflow-hidden rounded-xl border border-default bg-default shadow-xs"
+    ref="roster"
+    class="scroll-mt-[calc(var(--pinned-header-height)+1rem)] overflow-hidden rounded-xl border border-default bg-default shadow-xs"
     data-testid="course-students"
     :aria-labelledby="`roster-${course.id}`"
   >
     <div class="flex flex-wrap items-center justify-between gap-x-6 gap-y-2 px-4 py-3 md:px-5">
       <h3 :id="`roster-${course.id}`" class="text-sm font-semibold text-highlighted">
         Students
-        <span class="ml-1 font-normal text-muted tabular-nums" data-testid="overview-student-count">
+        <span class="ml-1 font-normal text-muted tabular-nums" data-testid="overview-student-count" aria-live="polite">
           {{ students.length === course.students.length ? course.students.length : `${students.length} of ${course.students.length}` }}
         </span>
       </h3>
@@ -115,7 +140,7 @@ const sortButton = 'inline-flex min-h-11 items-center gap-1 rounded-sm hover:tex
       </thead>
       <tbody class="max-md:block">
         <tr
-          v-for="{ student, moduleName } in sorted"
+          v-for="{ student, moduleName } in shown.students"
           :key="student.studentNumber"
           class="border-t border-default first:border-t-0 hover:bg-ink-50/60 max-md:grid max-md:grid-cols-[1fr_auto] max-md:gap-x-3 max-md:px-4 max-md:py-3"
         >
@@ -166,5 +191,12 @@ const sortButton = 'inline-flex min-h-11 items-center gap-1 rounded-sm hover:tex
         </tr>
       </tbody>
     </table>
+    <div
+      v-if="students.length && shown.pageCount > 1"
+      class="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-t border-default px-4 py-3 md:px-5"
+    >
+      <p class="text-sm text-muted tabular-nums">Showing {{ shown.from }}–{{ shown.to }} of {{ students.length }}</p>
+      <PagePicker :model-value="shown.page" :page-count="shown.pageCount" label="Pages of students" @update:model-value="choosePage" />
+    </div>
   </section>
 </template>

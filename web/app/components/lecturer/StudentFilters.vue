@@ -31,17 +31,25 @@ const progressChips = [{ key: '', name: 'All', range: '' }, ...progressGroupRang
 const chipRow = ref<HTMLElement>()
 onMounted(() => chipRow.value?.querySelector('[aria-pressed="true"]')?.scrollIntoView({ block: 'nearest', inline: 'nearest' }))
 
+// Clear goes away once it has worked, so focus moves to the search rather than being lost.
+const searchInput = useTemplateRef<HTMLInputElement>('searchInput')
+function clearFilters() {
+  filters.value = { ...noFilters }
+  searchInput.value?.focus()
+}
+
 const selectClass = 'min-h-11 w-full min-w-0 rounded-md border border-default bg-default pr-8 pl-3 text-base/6 text-default md:min-h-9 md:text-sm/5'
 </script>
 
 <template>
   <div class="flex flex-col gap-3 rounded-xl border border-default bg-default p-4 shadow-xs" role="search" aria-label="Filter students">
-    <div class="grid grid-cols-[minmax(0,1fr)] gap-3 sm:grid-cols-2 lg:grid-cols-[minmax(16rem,2fr)_repeat(2,minmax(0,1fr))_auto]">
+    <div class="grid grid-cols-[minmax(0,1fr)] gap-3 sm:grid-cols-2 lg:grid-cols-[minmax(16rem,2fr)_repeat(2,minmax(0,1fr))]">
       <div class="flex gap-2 sm:contents">
         <label class="relative block min-w-0 flex-1 sm:col-span-2 lg:col-span-1">
           <span class="sr-only">Search students</span>
           <UIcon name="i-lucide-search" class="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-ink-500" aria-hidden="true" />
           <input
+            ref="searchInput"
             :value="filters.search"
             type="search"
             autocomplete="off"
@@ -73,35 +81,38 @@ const selectClass = 'min-h-11 w-full min-w-0 rounded-md border border-default bg
           <option v-for="module in modules" :key="module.id" :value="module.id">{{ module.name }}</option>
           <option :value="noModuleOpen">No module open</option>
         </select>
-        <button
-          type="button"
-          class="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-md px-3 text-sm font-medium text-ink-700 hover:bg-ink-50 hover:text-highlighted disabled:invisible max-lg:disabled:hidden md:min-h-9"
-          :disabled="!filtering"
-          @click="filters = { ...noFilters }"
-        >
-          <UIcon name="i-lucide-x" class="size-4" aria-hidden="true" />
-          Clear {{ activeCount === 1 ? 'filter' : `${activeCount} filters` }}
-        </button>
       </div>
     </div>
 
-    <!-- Each chip's tap target is the full 44px row; the pill drawn inside it is smaller. -->
-    <div ref="chipRow" class="chip-scroll -mx-4 flex items-center gap-1.5 overflow-x-auto px-4" role="group" aria-label="Course progress">
-      <button
-        v-for="chip in progressChips"
-        :key="chip.key"
-        type="button"
-        class="group flex min-h-11 shrink-0 items-center md:min-h-9"
-        :aria-pressed="filters.group === chip.key"
-        @click="set('group', chip.key)"
-      >
-        <span
-          class="inline-flex h-8 items-center gap-1.5 rounded-full border px-3 text-sm whitespace-nowrap transition-colors"
-          :class="filters.group === chip.key ? 'border-brand-500 bg-brand-50 font-medium text-brand-800' : 'border-default text-ink-700 group-hover:bg-ink-50'"
+    <!-- The chips, then Clear at the row's end once any filter is set. Each chip's tap target is the
+         full 44px row; the pill drawn inside it is smaller. -->
+    <div class="flex items-center gap-2">
+      <div ref="chipRow" class="chip-scroll -ml-4 flex min-w-0 flex-1 items-center gap-1.5 overflow-x-auto pl-4" :class="filtering ? '' : '-mr-4'" role="group" aria-label="Course progress">
+        <button
+          v-for="chip in progressChips"
+          :key="chip.key"
+          type="button"
+          class="group flex min-h-11 shrink-0 items-center md:min-h-9"
+          :aria-pressed="filters.group === chip.key"
+          @click="set('group', chip.key)"
         >
-          {{ chip.name }}
-          <span v-if="chip.range" class="text-xs tabular-nums" :class="filters.group === chip.key ? 'text-brand-700' : 'text-ink-500'">{{ chip.range }}</span>
-        </span>
+          <span
+            class="inline-flex h-8 items-center gap-1.5 rounded-full border px-3 text-sm whitespace-nowrap transition-colors"
+            :class="filters.group === chip.key ? 'border-brand-500 bg-brand-50 font-medium text-brand-800' : 'border-default text-ink-700 group-hover:bg-ink-50'"
+          >
+            {{ chip.name }}
+            <span v-if="chip.range" class="text-xs tabular-nums" :class="filters.group === chip.key ? 'text-brand-700' : 'text-ink-500'">{{ chip.range }}</span>
+          </span>
+        </button>
+      </div>
+      <button
+        v-if="filtering"
+        type="button"
+        class="inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-md px-2 text-sm font-medium text-brand-700 hover:bg-brand-50 hover:text-brand-800 md:min-h-8"
+        @click="clearFilters"
+      >
+        <UIcon name="i-lucide-x" class="size-4" aria-hidden="true" />
+        Clear<span class="max-sm:sr-only"> {{ activeCount === 1 ? 'filter' : `${activeCount} filters` }}</span>
       </button>
     </div>
   </div>

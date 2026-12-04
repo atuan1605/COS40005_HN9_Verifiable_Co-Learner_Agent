@@ -10,8 +10,8 @@ export interface LecturerPlace {
   tab: LecturerTab
   // Shared by the Students and Insights tabs; other tabs carry none.
   filters: StudentFilterValues
-  // On Insights, the stop chosen in "Where each student is now" and its page of students, counted
-  // from 1.
+  // On Insights, the stop chosen in "Where each student is now". The page, counted from 1, is of
+  // that stop's students on Insights and of the student list on Students.
   stop: ChosenStop
   page: number
 }
@@ -27,25 +27,19 @@ export function readLecturerPlace(query: PlaceQuery, moduleIds: readonly string[
   const tab = lecturerTabOf(query.tab)
   if (!carriesFilters(tab)) return { ...lecturerHome, tab }
   const filters = readStudentFilters(query, moduleIds)
-  if (tab !== 'insights') return { ...lecturerHome, tab, filters }
+  const pageText = queryText(query.page)
+  const page = /^[1-9]\d{0,5}$/.test(pageText) ? Number(pageText) : 1
+  if (tab !== 'insights') return { ...lecturerHome, tab, filters, page }
   const stop = queryText(query.stop)
-  const page = queryText(query.page)
-  return {
-    tab,
-    filters,
-    stop: stop === noModuleOpen || moduleIds.includes(stop) ? stop : noStopChosen,
-    page: /^[1-9]\d{0,5}$/.test(page) ? Number(page) : 1,
-  }
+  return { tab, filters, stop: stop === noModuleOpen || moduleIds.includes(stop) ? stop : noStopChosen, page }
 }
 
 export function lecturerPlaceQuery({ tab, filters, stop, page }: LecturerPlace): Record<string, string> {
   const query: Record<string, string> = tab === lecturerHome.tab ? {} : { tab }
   if (!carriesFilters(tab)) return query
   Object.assign(query, studentFiltersQuery(filters))
-  if (tab === 'insights') {
-    if (stop !== noStopChosen) query.stop = stop
-    if (page > 1) query.page = String(page)
-  }
+  if (tab === 'insights' && stop !== noStopChosen) query.stop = stop
+  if (page > 1) query.page = String(page)
   return query
 }
 

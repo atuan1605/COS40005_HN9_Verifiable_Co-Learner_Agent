@@ -26,9 +26,20 @@ describe('the lecturer place in the URL', () => {
       .toEqual({ module: 'none' })
   })
 
-  it('keeps the chosen module and page only on Insights', () => {
-    expect(lecturerPlaceQuery({ tab: 'students', filters: noFilters, stop: 'm1', page: 2 })).toEqual({})
-    expect(readLecturerPlace({ stop: 'm1', page: '2' }, moduleIds)).toEqual({ tab: 'students', filters: noFilters, stop: '', page: 1 })
+  it('keeps the chosen module only on Insights', () => {
+    expect(lecturerPlaceQuery({ tab: 'students', filters: noFilters, stop: 'm1', page: 1 })).toEqual({})
+    expect(readLecturerPlace({ stop: 'm1' }, moduleIds)).toEqual({ tab: 'students', filters: noFilters, stop: '', page: 1 })
+  })
+
+  it('a link to a later page of the student list opens that page', () => {
+    const place: LecturerPlace = { tab: 'students', filters: { ...noFilters, campus: 'Hanoi' }, stop: '', page: 4 }
+    expect(lecturerPlaceQuery(place)).toEqual({ campus: 'Hanoi', page: '4' })
+    expect(readLecturerPlace(lecturerPlaceQuery(place), moduleIds)).toEqual(place)
+  })
+
+  it('leaves the page off the tabs that have no list', () => {
+    expect(lecturerPlaceQuery({ tab: 'settings', filters: noFilters, stop: '', page: 3 })).toEqual({ tab: 'settings' })
+    expect(readLecturerPlace({ tab: 'editor', page: '3' }, moduleIds).page).toBe(1)
   })
 
   it('leaves the filters off the tabs that have none', () => {
