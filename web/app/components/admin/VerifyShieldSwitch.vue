@@ -15,6 +15,7 @@ const emit = defineEmits<{ saved: [] }>()
 
 const shown = ref(props.on)
 watch(() => props.on, (value) => { shown.value = value })
+const toast = useToast()
 const switching = ref(false)
 const switchError = ref('')
 const confirm = ref<InstanceType<typeof AdminDialog> | null>(null)
@@ -31,12 +32,14 @@ async function save(enabled: boolean) {
   switching.value = true
   try {
     await $fetch('/api/admin', { method: 'POST', body: { event: 'verifyShield', enabled } })
+    toast.add({ title: `VerifyShield turned ${enabled ? 'on' : 'off'}`, color: 'success' })
   }
   catch (caught) {
     // The parent reads the setting again, but an unchanged prop fires no watch, so the
     // switch goes back to what it showed before by itself.
     shown.value = props.on
     switchError.value = messageFrom(caught, 'The setting could not be saved.')
+    toast.add({ title: switchError.value, color: 'error' })
   }
   finally {
     switching.value = false

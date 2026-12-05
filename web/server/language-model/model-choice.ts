@@ -14,8 +14,9 @@ type ModelRole = 'teacher' | 'coLearner'
 
 export type ModelChoice = { kind: 'real', apiKey: string, baseUrl: string, model: string }
 
-// The only address a production server may call. A saved record that names
-// another host would send students' prompts there.
+// DeepSeek's address, the default. The owner may name any other
+// OpenAI-compatible host; production only insists that it is https, so
+// students' prompts never travel in clear text.
 export const approvedModelAddress = 'https://api.deepseek.com'
 
 // Production locks the address unless a caller says otherwise. Tests pass the
@@ -34,8 +35,8 @@ export function resolveModelChoice(settings: ModelSettings, options?: { producti
 
   if (provider === 'real') {
     const address = baseUrl(required(settings.baseUrl, 'base URL'))
-    if (options?.production && address !== approvedModelAddress) {
-      throw new Error(`The model address must be ${approvedModelAddress}.`)
+    if (options?.production && !isHttpsUrl(address)) {
+      throw new Error('The model address must be an https:// URL.')
     }
     return {
       kind: 'real',
@@ -67,6 +68,15 @@ function required(value: string, field: string): string {
 // The client appends /chat/completions itself, so the base URL is the root the
 // provider documents. DeepSeek's is https://api.deepseek.com. A trailing slash
 // would make that path miss.
+function isHttpsUrl(value: string): boolean {
+  try {
+    return new URL(value).protocol === 'https:'
+  }
+  catch {
+    return false
+  }
+}
+
 function baseUrl(value: string): string {
   return value.replace(/\/+$/, '')
 }

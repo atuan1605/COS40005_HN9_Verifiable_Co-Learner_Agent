@@ -23,7 +23,8 @@ export async function handleStaffConversation(request: StaffConversationRequest)
     throw new StaffReviewError(404, 'Module not found')
   }
 
-  await request.accessLog.record({ actorEmail: email, actorRole, studentId: student.id, courseId, opened: 'student_conversation', moduleId })
+  // Only lecturers are logged; the owner's own visits are not tracked.
+  if (actorRole === 'lecturer') await request.accessLog.record({ actorEmail: email, actorRole, studentId: student.id, courseId, opened: 'student_conversation', moduleId })
 
   const conversations = await request.store.conversations(student.id, courseId, moduleId)
   const messages = conversations.find(conversation => conversation.moduleId === moduleId)?.messages ?? []
