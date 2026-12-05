@@ -10,6 +10,7 @@ const emit = defineEmits<{ saved: [] }>()
 
 const shown = ref(props.on)
 watch(() => props.on, (value) => { shown.value = value })
+const toast = useToast()
 const switching = ref(false)
 const switchError = ref('')
 
@@ -21,10 +22,12 @@ async function toggle() {
   switching.value = true
   try {
     await $fetch('/api/admin', { method: 'POST', body: { event: 'asyncCoLearner', enabled } })
+    toast.add({ title: `Co-learner analysis turned ${enabled ? 'on' : 'off'}`, color: 'success' })
   }
   catch (caught) {
     shown.value = props.on
     switchError.value = messageFrom(caught, 'The setting could not be saved.')
+    toast.add({ title: switchError.value, color: 'error' })
   }
   finally {
     switching.value = false

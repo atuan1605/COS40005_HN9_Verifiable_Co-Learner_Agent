@@ -30,7 +30,8 @@ export interface StaffReviewRequest extends ReviewAccessRequest {
 export async function handleStaffReview(request: StaffReviewRequest): Promise<StaffReview> {
   const { email, student, actorRole, courseId, ownsCourse } = await reviewAccess(request)
 
-  await request.accessLog.record({ actorEmail: email, actorRole, studentId: student.id, courseId, opened: 'student_review' })
+  // Only lecturers are logged; the owner's own visits are not tracked.
+  if (actorRole === 'lecturer') await request.accessLog.record({ actorEmail: email, actorRole, studentId: student.id, courseId, opened: 'student_review' })
 
   const course = await request.courses.course(courseId)
   const [events, submissions, conversations, plans, learningPattern, storedMistakes, storedRuns] = await Promise.all([

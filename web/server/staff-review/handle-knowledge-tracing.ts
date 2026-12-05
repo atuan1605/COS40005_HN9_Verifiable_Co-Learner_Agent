@@ -30,7 +30,8 @@ export async function handleKnowledgeTracing(request: KnowledgeTracingRequest): 
   const moduleId = request.moduleId.trim()
   if (moduleId === '') throw new StaffReviewError(404, 'Module not found')
 
-  await request.accessLog.record({ actorEmail: email, actorRole, studentId: student.id, courseId, opened: 'knowledge_tracing', moduleId })
+  // Only lecturers are logged; the owner's own visits are not tracked.
+  if (actorRole === 'lecturer') await request.accessLog.record({ actorEmail: email, actorRole, studentId: student.id, courseId, opened: 'knowledge_tracing', moduleId })
 
   const [course, evidence, thresholdChanges, events, decisions, mistakes, conversations] = await Promise.all([
     request.courses.course(courseId),

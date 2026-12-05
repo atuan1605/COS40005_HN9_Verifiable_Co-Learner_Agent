@@ -65,6 +65,7 @@ const modelFields = computed(() => ({
 }))
 
 useHead({ title: 'Settings' })
+const toast = useToast()
 
 async function save() {
   saveError.value = ''
@@ -75,9 +76,11 @@ async function save() {
     apiKey.value = ''
     await refresh()
     savedNotice.value = 'Saved. The next turn uses these settings.'
+    toast.add({ title: 'LLM settings saved', description: 'The next turn uses them.', color: 'success' })
   }
   catch (caught) {
     saveError.value = messageFrom(caught, 'The settings could not be saved.')
+    toast.add({ title: saveError.value, color: 'error' })
   }
   finally {
     saving.value = false

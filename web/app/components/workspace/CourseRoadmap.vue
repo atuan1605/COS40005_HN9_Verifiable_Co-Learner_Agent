@@ -2,7 +2,6 @@
 import type { ProgressView, RoadmapModule } from '#shared/turn'
 import { courseProgress } from '#shared/course-progress'
 import { groupByPart } from '~/workspace/course-parts'
-import ProgressPanel from './ProgressPanel.vue'
 
 const props = defineProps<{
   // The course's name, shown as the panel's heading.
@@ -58,11 +57,12 @@ function ringStyle(module: RoadmapModule) {
 <template>
   <aside aria-label="Course roadmap" class="h-full min-h-0 min-w-0 flex-col border-r border-ink-200 bg-ink-50 md:max-lg:block md:max-lg:h-auto md:max-lg:overflow-x-auto md:max-lg:overflow-y-hidden md:max-lg:border-r-0 md:max-lg:border-b lg:flex">
     <div class="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto p-4 md:max-lg:w-max md:max-lg:min-w-full md:max-lg:flex-none md:max-lg:flex-row md:max-lg:items-center md:max-lg:gap-6 md:max-lg:overflow-visible md:max-lg:py-3 lg:gap-6 lg:px-3 lg:pt-0">
-      <!-- The course and how far through it the student is. On lg it keeps h-14, like its neighbours. -->
-      <div class="flex flex-col gap-2 md:max-lg:w-44 md:max-lg:shrink-0 lg:sticky lg:top-0 lg:z-10 lg:-mx-3 lg:h-14 lg:shrink-0 lg:justify-center lg:gap-1.5 lg:border-b lg:border-ink-200 lg:bg-paper lg:px-4">
-        <!-- The span truncates: a heading's global text-wrap: balance would undo it. -->
-        <h2 class="text-sm font-semibold text-ink-900" :title="course">
-          <span class="block truncate">{{ course }}</span>
+      <!-- The course and how far through it the student is. On lg it is at least h-14, like its
+           neighbours, and grows so a long course name is shown whole rather than cut off. -->
+      <div class="flex flex-col gap-2 md:max-lg:w-44 md:max-lg:shrink-0 lg:sticky lg:top-0 lg:z-10 lg:-mx-3 lg:min-h-14 lg:shrink-0 lg:justify-center lg:py-2 lg:gap-1.5 lg:border-b lg:border-ink-200 lg:bg-paper lg:px-4">
+        <!-- Wraps over up to two lines; the hover title keeps any rest of a very long name. -->
+        <h2 class="text-sm/5 font-semibold text-ink-900" :title="course">
+          <span class="line-clamp-2 break-words">{{ course }}</span>
         </h2>
         <div class="flex items-center gap-2">
           <div
@@ -193,7 +193,6 @@ function ringStyle(module: RoadmapModule) {
           </li>
         </template>
       </ul>
-      <ProgressPanel :progress="progress" />
     </div>
   </aside>
 </template>

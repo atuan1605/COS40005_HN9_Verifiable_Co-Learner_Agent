@@ -111,7 +111,7 @@ describe('staff review handler', () => {
     const review = await result
 
     expect(review.student.studentNumber).toBe('SWB0002')
-    expect(parts.accessLog.rows).toHaveLength(1)
+    expect(parts.accessLog.rows).toHaveLength(0)
   })
 
   it('tells an administrator a student number does not exist', async () => {
@@ -130,7 +130,7 @@ describe('staff review handler', () => {
     expect(parts.accessLog.rows).toEqual([])
   })
 
-  it('writes who, which student, what and when on every opening', async () => {
+  it('writes who, which student, what and when on every lecturer opening, and never the owner', async () => {
     const parts = setup()
 
     await open('lecturer@example.com', 'SWB0001', parts).result
@@ -138,7 +138,6 @@ describe('staff review handler', () => {
 
     expect(parts.accessLog.rows).toMatchObject([
       { actorEmail: 'lecturer@example.com', actorRole: 'lecturer', studentId: 'an-id', courseId: 'intro_python', opened: 'student_review' },
-      { actorEmail: 'owner@example.com', actorRole: 'administrator', studentId: 'an-id', opened: 'student_review' },
     ])
     expect(parts.accessLog.rows.every(row => !Number.isNaN(Date.parse(row.time)))).toBe(true)
   })
@@ -148,7 +147,7 @@ describe('staff review handler', () => {
     const failing = { ...parts.accessLog, record: async () => { throw new Error('log down') } }
 
     await expect(handleStaffReview({
-      email: 'owner@example.com',
+      email: 'lecturer@example.com',
       adminEmails,
       lecturerEmails,
       studentNumber: 'SWB0001',
@@ -241,7 +240,6 @@ describe('one conversation of a student', () => {
 
   it.each([
     { email: 'lecturer@example.com', actorRole: 'lecturer' },
-    { email: 'owner@example.com', actorRole: 'administrator' },
   ])('logs the opening by the $actorRole with the module', async ({ email, actorRole }) => {
     const { result, parts } = openConversation(email, 'SWB0001', 'loops')
     await result
@@ -249,6 +247,13 @@ describe('one conversation of a student', () => {
     expect(parts.accessLog.rows).toMatchObject([
       { actorEmail: email, actorRole, studentId: 'an-id', courseId: 'intro_python', opened: 'student_conversation', moduleId: 'loops' },
     ])
+  })
+
+  it('does not log the owner opening a conversation', async () => {
+    const { result, parts } = openConversation('owner@example.com', 'SWB0001', 'loops')
+    await result
+
+    expect(parts.accessLog.rows).toEqual([])
   })
 
   it('lets an administrator open any student, with no messages where there are none', async () => {
@@ -781,7 +786,6 @@ describe('reading the staff access log', () => {
     const answer = await read('owner@example.com', parts.accessLog)
 
     expect(answer.staffAccess.map(entry => [entry.actorEmail, entry.studentNumber, entry.opened])).toEqual([
-      ['owner@example.com', 'SWB0001', 'student_review'],
       ['lecturer@example.com', 'SWB0001', 'student_review'],
     ])
   })

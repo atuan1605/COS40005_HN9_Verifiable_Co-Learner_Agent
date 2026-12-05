@@ -212,7 +212,7 @@ describe('admin handler', () => {
     expect(calls.every(call => call.model === 'deepseek-chat')).toBe(true)
   })
 
-  it('refuses a saved model address other than the approved one in production', async () => {
+  it('refuses a plain http model address in production', async () => {
     const store = createMemoryModelSettingsStore()
 
     await expect(handleAdmin(ownerRequest({
@@ -222,24 +222,24 @@ describe('admin handler', () => {
         event: 'save',
         provider: 'real',
         apiKey: savedKey,
-        baseUrl: 'https://example.test',
+        baseUrl: 'http://example.test',
         modelName: 'deepseek-chat',
       },
-    }))).rejects.toMatchObject({ statusCode: 400, message: expect.stringMatching(/https:\/\/api\.deepseek\.com/) })
+    }))).rejects.toMatchObject({ statusCode: 400, message: expect.stringMatching(/https:\/\/ URL/) })
 
     expect(await store.read()).toBeNull()
   })
 
-  it('does not call a saved address other than the approved one in production', async () => {
+  it('does not call a saved plain http address in production', async () => {
     const store = createMemoryModelSettingsStore()
     await store.save({
       provider: 'real',
       apiKey: savedKey,
-      baseUrl: 'https://example.test',
+      baseUrl: 'http://example.test',
       modelName: 'deepseek-chat',
     })
 
-    await expect(agentsAndCoLearnerForTurn(store, realEnv, { production: true })).rejects.toThrow(/https:\/\/api\.deepseek\.com/)
+    await expect(agentsAndCoLearnerForTurn(store, realEnv, { production: true })).rejects.toThrow(/https:\/\/ URL/)
   })
 
   it('refuses to save a real model with a blank model name', async () => {

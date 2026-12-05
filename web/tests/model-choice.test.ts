@@ -107,18 +107,18 @@ describe('language model choice', () => {
     })
   })
 
-  it('refuses a saved model address other than the approved one in production', () => {
-    expect(() => resolveModelChoice(settings({
+  it('accepts any https model address in production and refuses plain http', () => {
+    expect(resolveModelChoice(settings({
       provider: 'real',
-      baseUrl: 'https://example.test',
-    }), { production: true })).toThrow(/The model address must be https:\/\/api\.deepseek\.com\./)
-    expect(() => resolveModelChoice(settings({
-      provider: 'real',
-      baseUrl: 'https://api.deepseek.com/v1',
-    }), { production: true })).toThrow(/https:\/\/api\.deepseek\.com/)
+      baseUrl: 'https://example.test/v1/',
+    }), { production: true }).baseUrl).toBe('https://example.test/v1')
     expect(() => resolveModelChoice(settings({
       provider: 'real',
       baseUrl: 'http://api.deepseek.com',
-    }), { production: true })).toThrow(/https:\/\/api\.deepseek\.com/)
+    }), { production: true })).toThrow(/https:\/\/ URL/)
+    expect(() => resolveModelChoice(settings({
+      provider: 'real',
+      baseUrl: 'not a url',
+    }), { production: true })).toThrow(/https:\/\/ URL/)
   })
 })
