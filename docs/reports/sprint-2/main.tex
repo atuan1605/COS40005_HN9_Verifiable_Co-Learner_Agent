@@ -1,0 +1,530 @@
+\documentclass[11pt,a4paper]{article}
+% Sprint 2 Technical Report, COS40005 Group HN_9. Generated from the team's Google Doc; edit here from now on.
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}
+\usepackage[a4paper,margin=2.3cm]{geometry}
+\usepackage{microtype}
+\usepackage{graphicx}
+\usepackage{float}
+\usepackage{array}
+\usepackage{longtable}
+\usepackage{booktabs}
+\usepackage[table]{xcolor}
+\usepackage{caption}
+\usepackage{enumitem}
+\usepackage{fancyhdr}
+\usepackage{titlesec}
+\usepackage[hidelinks]{hyperref}
+\usepackage{url}
+
+\captionsetup{font=small,labelfont=bf,skip=6pt}
+\captionsetup[longtable]{position=top}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{0.6em}
+\setlist{itemsep=2pt,topsep=4pt}
+\renewcommand{\arraystretch}{1.25}
+\setcounter{tocdepth}{2}
+\titleformat{\section}{\Large\bfseries}{\thesection}{0.8em}{}
+\titleformat{\subsection}{\large\bfseries}{\thesubsection}{0.8em}{}
+\titleformat{\subsubsection}{\normalsize\bfseries}{\thesubsubsection}{0.8em}{}
+
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\small COS40005 \textbar{} Group HN\_9}
+\fancyhead[R]{\small Sprint 2 Technical Report}
+\fancyfoot[C]{\small Page \thepage}
+\renewcommand{\headrulewidth}{0.4pt}
+\fancypagestyle{plain}{\fancyhf{}\fancyfoot[C]{\small Page \thepage}\renewcommand{\headrulewidth}{0pt}}
+
+\begin{document}
+\begin{titlepage}
+\centering
+\vspace*{3cm}
+{\Huge\bfseries Sprint 2 Technical Report\par}
+\vspace{0.6cm}
+{\Large Verifiable Co-Learner Agent\par}
+\vspace{2cm}
+\begin{tabular}{>{\bfseries}r l}
+Task: & Sprint 2 Technical Report \\
+Unit code: & COS40005 \\
+Unit name: & Computing Technology Project A \\
+Group: & HN\_9 \\
+Supervisor: & Dr. Le Minh Duc \\
+Submission date: & 05/12/2026 \\
+\end{tabular}
+\par\vspace{1.5cm}
+{\bfseries Team members\par}
+\vspace{0.3cm}
+\begin{tabular}{l l}
+Nguyen Duc Manh & 105547489 \\
+Le Anh Tuan & 105313596 \\
+Do Trinh Thuan Minh & 105555547 \\
+Nguyen Quoc Trung & 105544998 \\
+Nguyen Xuan Doanh & 105505827 \\
+\end{tabular}
+\vfill
+\end{titlepage}
+
+\tableofcontents
+\clearpage
+\section*{Acknowledgement of Country}
+\addcontentsline{toc}{section}{Acknowledgement of Country}
+We acknowledge the Wurundjeri People of the Kulin Nation, the Traditional Owners of the land on which Swinburne's Australian campuses in Melbourne's east and outer east are located. We pay respect to Elders past and present and extend that respect to Aboriginal and Torres Strait Islander peoples. Our team works online in Vietnam and makes this acknowledgement in recognition of the university community through which this project is undertaken.
+
+\section*{Project Links}
+\addcontentsline{toc}{section}{Project Links}
+GitHub repository: \url{https://github.com/atuan1605/COS40005_HN9_Verifiable_Co-Learner_Agent}
+
+Live app (Vercel): \url{https://cos40005-hn9-verifiable-co-learner.vercel.app/}
+
+Jira board: \url{https://daohncute.atlassian.net/jira/software/projects/CH9VSA/boards/3/backlog}
+
+\clearpage
+\section*{Contribution Summary (This Sprint)}
+\addcontentsline{toc}{section}{Contribution Summary (This Sprint)}
+\begin{itemize}
+\item \textbf{Nguyen Quoc Trung:} A11 lecturer and admin control, security page, injection tests, research findings.
+\item \textbf{Nguyen Duc Manh:} A7 quizzes and road map, Co-learner as an agent, VerifyShield final gate, SQS worker, Knowledge Tracing.
+\item \textbf{Le Anh Tuan:} A8 owner, A10 AWS deployment, Lambda sandbox, message limit, tamper-evident decision log, privacy notice.
+\item \textbf{Do Trinh Thuan Minh:} A8 Co-learner analysis, agentic research, passage search, benchmark.
+\item \textbf{Nguyen Xuan Doanh:} A9 feedback and learning path, staff review, lecturer and admin redesign, phone layouts.
+\end{itemize}
+{\footnotesize
+\begin{longtable}{>{\raggedright\arraybackslash}p{\dimexpr 0.127\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.138\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.124\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.103\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.105\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.076\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.100\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.090\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.138\linewidth-2\tabcolsep\relax}}
+\toprule
+ & \textbf{Contribution} & \textbf{Initiatives} & \multicolumn{5}{>{\centering\arraybackslash}p{\dimexpr 0.474\linewidth-2\tabcolsep\relax}}{\textbf{Communication}} & \textbf{Respect} \\
+\textbf{Team Member} & \textbf{Finished tasks in time or on time with an acceptable quality} & \textbf{Self-assigned tasks and proactively found solutions to problems} & \textbf{Attended all team meetings} & \textbf{Attended all supervisor meetings} & \textbf{Attended all client meetings} & \textbf{Replied every time within an acceptable timeframe} & \textbf{Kept the team updated about the status} & \textbf{The student respected others and listened to different opinions} \\
+\midrule
+\endhead
+Nguyen Quoc Trung & Yes & Yes & Yes & Yes & Yes & Yes & Yes & Yes \\
+Nguyen Duc Manh & Yes & Yes & Yes & Yes & Yes & Yes & Yes & Yes \\
+Le Anh Tuan & Yes & Yes & Yes & Yes & Yes & Yes & Yes & Yes \\
+Do Trinh Thuan Minh & Yes & Yes & Yes & Yes & Yes & Yes & Yes & Yes \\
+Nguyen Xuan Doanh & Yes & Yes & Yes & Yes & Yes & Yes & Yes & Yes \\
+\bottomrule
+\end{longtable}}
+\addtocounter{table}{-1}
+
+\clearpage
+\section{Sprint Plan}
+\subsection{Sprint goal}
+Sprint 2 ran from 16 November to 5 December 2026 (Weeks 10--12). The Sprint 1 review accepted the increment but asked us to make the system a real AI agent rather than a chatbot. The Sprint 2 goal was therefore: \textbf{two agents} with separate jobs, \textbf{a Teacher that teaches and a Co-learner that tracks and improves the studying process}, that act on what they observe, keep a learning plan and ground their help in the course material. Submission results must be trusted, the app must be \textbf{deployed to a public URL}, and every new agent output must still pass the \textbf{VerifyShield} and be written to the decision log.
+
+\subsection{Sprint backlog}
+Table 1 lists the five items in the Jira sprint ``CH9VSA: Sprint 2''. The Jira owner is accountable for each item; the sub-task owners are listed in Table 2.
+
+{\small
+\begin{longtable}{>{\raggedright\arraybackslash}p{\dimexpr 0.252\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.251\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.249\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.248\linewidth-2\tabcolsep\relax}}
+\caption{Sprint 2 backlog}\\
+\toprule
+\textbf{Item} & \textbf{Jira owner} & \textbf{User stories} & \textbf{Done when} \\
+\midrule
+\endhead
+A7 Quizzes and an interactive road map \newline CH9VSA-146 & Duc Manh & CH9VSA-78, -86 & Each module has short quizzes and an end-of-module test that count toward mastery; the road map shows mastered, open and locked modules. \\
+A8 Elevate the Co-learner agent and add an agentic RAG workflow \newline CH9VSA-147 & Anh Tuan & CH9VSA-70, -76, -80, -81, -84 & The Co-learner analyses each verified failure and hands a checked Learning context to the Teacher; the Teacher researches the course documents and cites only passages it was given. \\
+A9 Structural feedback and a suggested learning path \newline CH9VSA-148 & Xuan Doanh & CH9VSA-85, -87 & Feedback goes beyond pass or fail; the student gets a learning plan and a study suggestion built from their own records. \\
+A10 Public AWS deployment \newline CH9VSA-149 & Anh Tuan & CH9VSA-98 & The app runs on a public URL; each submission is re-run in an AWS Lambda sandbox and only that result is evidence. \\
+A11 Comprehensive lecturer and admin control \newline CH9VSA-150 & Quoc Trung & CH9VSA-91, -92 & Lecturers set thresholds and review feedback in a course editor; administrators control models, the VerifyShield and security runs. \\
+\bottomrule
+\end{longtable}}
+
+\subsection{Delivery order}
+The items were sequenced so that each week builds on what the previous week produced. The agents need trusted results and a plan to act on, so verification and the learning plan came first and the agent layer last.
+
+\begin{itemize}
+\item \textbf{Week 10 (16--22 November): foundations.} A10 sandbox verification and the public deployment; A9 learning plan and study suggestion; A11 course editor and security suite; A7 quiz layout.
+\item \textbf{Week 11 (23--29 November): consolidation.} A7 practice-weighted mastery and course progress; A11 archive of security runs; integration checkpoint on 26 November.
+\item \textbf{Week 12 (30 November--5 December): the agent layer.} A8 Co-learner analysis, Learning context and bounded research, then the SQS worker; A9 explanations from lecturer feedback; A7 quiz retries and road map; A11 lecturer redesign and Knowledge Tracing; A10 move to the Sydney database; sprint review on 3 December.
+\end{itemize}
+\subsection{Changes from the Sprint 1 proposal}
+The Sprint 1 report proposed six items (A7--A12). At planning we regrouped them into the five items above:
+
+\begin{itemize}
+\item \textbf{The sandbox moved into A10.} The team now has its own AWS account, so the reason to avoid AWS was gone. The sandbox runs on AWS Lambda and the web server on Vercel, both in Sydney.
+\item \textbf{The Deskmate (Mai) became the Co-learner agent.} The Co-learner no longer chats; it analyses the student and briefs the Teacher, so the student hears one Teacher voice.
+\item \textbf{Evaluation and the tamper-evident log (A12) ran inside the other items} as a regression checklist that every ticket runs before it is merged (see Testing results in Section 2).
+\end{itemize}
+\subsection{Connection to the next phase}
+Sprint 2 closes the Project A build. The final preparation week (7--13 December) runs the evaluation steps that are still pending (Table 10) and prepares the handover. Project B continues from the AWS architecture proposal.
+
+\section{Sprint Progress}
+\subsection{Status summary}
+All five items and their 11 sub-tasks are Done in Jira. 164 pull requests were merged between 16 November and 4 December (Figure 5).
+
+{\small
+\begin{longtable}{>{\raggedright\arraybackslash}p{\dimexpr 0.210\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.210\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.210\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.370\linewidth-2\tabcolsep\relax}}
+\caption{Sprint 2 status by item}\\
+\toprule
+\textbf{Item} & \textbf{Sub-tasks and owner} & \textbf{Status} & \textbf{Pull request evidence} \\
+\midrule
+\endhead
+A7 Quizzes and road map & A7.1 Short quizzes and an end-of-module test; A7.2 Interactive road map (Duc Manh) & Done & \#215, \#312, \#375, \#402, \#412, \#415 \\
+A8 Co-learner and agentic RAG & A8.1 Elevate the Co-learner; A8.2 Agentic RAG workflow; A8.3 Peer agent asks the shy questions (Thuan Minh) & Done & \#362, \#382, \#430--\#433, \#481, \#519--\#522, \#538 \\
+A9 Feedback and learning path & A9.1 Structural code feedback beyond tests; A9.2 Suggested learning path (Xuan Doanh) & Done & \#260, \#263, \#269, \#357, \#358, \#394 \\
+A10 Public AWS deployment & A10.1 AWS deployment with a public URL (Anh Tuan) & Done & \#252, \#254, \#258, \#268, \#366, \#540 \\
+A11 Lecturer and admin control & A11.1 Configurable thresholds; A11.2 Review and approve drafted hints and responses (Quoc Trung) & Done & \#195, \#285--\#305, \#419, \#454, \#456 \\
+\bottomrule
+\end{longtable}}
+
+\subsection{What the increment does}
+\begin{itemize}
+\item \textbf{Quizzes and road map (A7).} Each module has short quizzes and an end-of-module test. A wrong answer can be retried and the retry counts for mastery; a mistake never lowers mastery. The road map shows course progress and the syllabus.
+\item \textbf{Co-learner and research (A8).} The Co-learner analyses every failed submission, failed Run and wrong quiz answer, and since \#538 it runs from an SQS queue on a Lambda worker. The Teacher researches the course's supplementary documents only for the current, unlocked module; agentic research searches again only when the first evidence is not enough, within fixed budgets.
+\item \textbf{Feedback and learning path (A9).} The Teacher explains a verified mistake with the lecturer's feedback for that test or quiz choice. After a first sign of difficulty it proposes a learning plan of one to five steps, which the student starts. Fixed rules over the activity log choose one study suggestion.
+\item \textbf{Deployment (A10).} The app is public on Vercel (Sydney). Every submission is re-run in an isolated Lambda sandbox with no network access, and only that result is evidence. Student data moved to a Sydney Supabase project.
+\item \textbf{Lecturer and admin control (A11).} Lecturers edit a course draft step by step, set thresholds, add feedback per test and publish it whole. They see each student's progress, mistakes and Knowledge Tracing. Administrators choose the models, switch the VerifyShield and run the security suite.
+\end{itemize}
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.95\linewidth]{figures/figure-1.jpg}
+\caption{Student workspace with the learning plan card and a reading suggestion}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.80\linewidth]{figures/figure-2a.jpg}\\[6pt]
+\includegraphics[width=0.80\linewidth]{figures/figure-2b.jpg}
+\caption{Quiz questions and the road map of modules}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.80\linewidth]{figures/figure-3a.jpg}\\[6pt]
+\includegraphics[width=0.80\linewidth]{figures/figure-3b.jpg}
+\caption{Lecturer view of Knowledge Tracing and the course editor}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.95\linewidth]{figures/figure-4.jpg}
+\caption{Administrator Agents page and Security page}
+\end{figure}
+
+\subsection{Sprint 1 feedback addressed}
+{\small
+\begin{longtable}{>{\raggedright\arraybackslash}p{\dimexpr 0.289\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.579\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.132\linewidth-2\tabcolsep\relax}}
+\caption{Sprint 1 review feedback and what Sprint 2 delivered}\\
+\toprule
+\textbf{Feedback (12 November)} & \textbf{Delivered in Sprint 2} & \textbf{Status} \\
+\midrule
+\endhead
+Not yet a real agentic AI & Two agents with separate jobs, learning plans that start on a sign, Teacher check-ins on a support sign, agentic research (Sections 3 and 4) & Done \\
+Limit how much a student can chat & 60 proposing turns per student per day (\#246); the Co-learner runs on its own daily allowance (\#481) & Done \\
+Malware through chat or practice & Lambda sandbox with no network or file access; injection suite and Security page (\#285--\#305) & Done \\
+Agents' access to the database & Read-only tool for mastery, passage search bound to the student's unlocked modules (\#513), import boundaries enforced by a test (\#434) & Done \\
+Answers copied from outside & Pastes are recorded in the activity log and feed the study suggestion (\#245); the Teacher does not yet ask the student to explain pasted code & Partial \\
+Teacher answered a locked-module question & Added to the benchmark; research only reads unlocked modules & Done \\
+\bottomrule
+\end{longtable}}
+
+\subsection{Teamwork evidence}
+{\small
+\begin{longtable}{>{\raggedright\arraybackslash}p{\dimexpr 0.204\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.204\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.204\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.387\linewidth-2\tabcolsep\relax}}
+\caption{Merged pull requests by author, 16 November to 4 December}\\
+\toprule
+\textbf{Member (GitHub)} & \textbf{Jira items owned} & \textbf{Merged PRs} & \textbf{Main contribution} \\
+\midrule
+\endhead
+Quoc Trung (nnqtrung) & A11 & 52 & Security page and injection suite, Learning context, research findings, editor snapshots \\
+Xuan Doanh (daotheone) & A9 & 35 & Learning plan revisions, staff review, lecturer and admin redesigns, phone layouts \\
+Duc Manh (Bill2926) & A7 & 28 & Quizzes and roadmap, Co-learner as an agent, VerifyShield final gate, SQS worker, Knowledge Tracing \\
+Thuan Minh (TM22187) & A8 sub-tasks & 28 & Co-learner analysis, agentic research, passage search, benchmark, import boundaries \\
+Anh Tuan (atuan1605) & A8, A10 & 21 & Lambda sandbox, deployment, message limit, tamper-evident decision log, privacy notice \\
+\bottomrule
+\end{longtable}}
+
+PR authorship is spread across all five members (21 to 52 each), unlike Sprint 1 where one member wrote 36 of 70.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.95\linewidth]{figures/figure-5.png}
+\caption{Pull requests merged by the team per day, 16 November to 4 December}
+\end{figure}
+
+Our Meeting Minute document can be accessed here: \href{https://docs.google.com/document/d/1CJTNdRibkMEa0Ia2cuD4nzOrh730ysFE/edit?usp=sharing&ouid=116250952763667159347&rtpof=true&sd=true}{Sprint\_2\_Review\_Meeting\_Minutes.docx}
+
+\subsection{Testing results}
+Every ticket runs the regression checklist before merge: the full test suite, typecheck, the VerifyShield benchmark and the pinned Teacher prompt snapshots. The Check on commit 420fdf3 (4 December) passed all four jobs.
+
+{\small
+\begin{longtable}{>{\raggedright\arraybackslash}p{\dimexpr 0.285\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.285\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.429\linewidth-2\tabcolsep\relax}}
+\caption{Test and evaluation results}\\
+\toprule
+\textbf{Check} & \textbf{Result} & \textbf{What it shows} \\
+\midrule
+\endhead
+VerifyShield benchmark & 23 prompts, 46 turns, 16 changed verdicts, 0 expectation failures & Switching the shield on changes the verdict where it should, and nowhere else \\
+Proactive detection & 12/12 detected, 0 false interventions in 12 silent cases & Check-ins happen on a support sign and not otherwise \\
+Real-model run (DeepSeek) & 20 cases; p50 6.5 s, p95 13.0 s; 6/6 proactive cases matched & The agents behave as labelled with a real model \\
+Agentic research, real model & 3 of 5 cases stopped as invalid & Agentic research works with the scripted assessor but not yet reliably with the real model \\
+\bottomrule
+\end{longtable}}
+
+Pending: the two-scorer usefulness rubric and the load test on AWS. Both need the deployed system and are scheduled for the final week.
+
+\section{Agent Architecture}
+The system has two agents. Both are agentic in the sense of [1]: autonomous systems that pursue a goal and adapt to a changing environment. Their loop extends the perception--conceptualisation--action cycle of [2], where a governance layer verifies inputs, evaluates actions and records outcomes. We make that check an explicit Verification step and add Learning: Perception $\rightarrow$ Reasoning $\rightarrow$ Verification $\rightarrow$ Action $\rightarrow$ Learning, and back to Perception on the next event. The Teacher speaks to the student; the Co-learner never does. The VerifyShield sits between reasoning and action for both, so no model output reaches the student or storage without a deterministic check.
+
+\subsection{Teacher agent}
+The Teacher owns teaching: explanations, hints, research in the course documents, reading suggestions, learning plans and check-ins.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.95\linewidth]{figures/figure-6.jpg}
+\caption{Teacher agent architecture}
+\end{figure}
+
+\subsection{Co-learner agent}
+The Co-learner owns student intelligence. It turns the student's records into a checked picture of how they are learning and hands it to the Teacher.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.95\linewidth]{figures/figure-7.jpg}
+\caption{Co-learner agent architecture}
+\end{figure}
+
+\subsection{How the two agents work together}
+A failed submission shows the split. The sandbox verifies the result and the turn queues a Learning event. The Co-learner analyses the failure, the VerifyShield checks the analysis, and the Learning context is updated. On the same or the next turn the Teacher reads that context, proposes a move such as explain\_mistake, and the VerifyShield rules it before the student sees the reply. If the failure is the third in a row, the Co-learner raises a support sign and the Teacher may check in during the next quiet period.
+
+The agents never send messages to each other. The server carries everything between them as checked, typed data bound to one student and course: Learning events go to the Co-learner, and the Learning context, Planning brief, support sign and mastery go to the Teacher. Both agents read and write the same records in Supabase.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.95\linewidth]{figures/figure-8.jpg}
+\caption{Communication between the Teacher and the Co-learner}
+\end{figure}
+
+\section{Agentic RAG}
+The Teacher grounds explanations in the course's supplementary documents. The retrieval is agentic when the Teacher does not stop at one search: it judges the evidence it has read and decides what to do next, while the server keeps control of scope, permission and budgets.
+
+\subsection{Standard and agentic research}
+Documents are split into passages of up to 500 tokens, embedded with multilingual-e5-small and stored as vectors in Supabase with the rest of the course data. Research runs only for an explanation or answer about the current module. Standard research searches the question and, if no passage scores at least 0.8, tries up to two rewritten queries. Agentic research adds an assessor that labels the evidence sufficient, partial, insufficient or conflicting, then finishes, searches again with new queries, or reads the materials of an allowed module.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.95\linewidth]{figures/figure-9.jpg}
+\caption{Agentic research loop}
+\end{figure}
+
+\subsection{Guards}
+The server binds the course and the unlocked modules, so the model can supply only a query. A research phase is limited to three evidence rounds, four queries, eight tool calls, three assessments and ten seconds. Invented passage ids and unauthorized module reads are refused as invalid. Only a sufficient result can produce a reading card or a passage-based plan finding. The trace records queries, coverage and the stop reason, never private reasoning or source text.
+
+\subsection{Evaluation and status}
+Agentic research is off by default, and turning the server flag off restores standard research. In the scripted comparison (10 runs over five question classes), agentic research handed on no irrelevant passage in the prerequisite-gap case and found both passages in the multi-part case. With the real model, three of five agentic cases stopped as invalid, so the team does not yet claim that it improves research. The deployed app reads the same passage vectors from Supabase, so research on the public URL uses the full course corpus.
+
+\section{AWS Architecture Plan}
+The team runs its own AWS account in Sydney (ap-southeast-2), the same region as the Vercel server and the Supabase database. The AWS resources are described in Terraform (infra/sandbox), with state in an S3 bucket [3] and a budget alert [4] at USD 50 a month. The plan has two parts: what Sprint 2 built, and what is proposed for Project B.
+
+\subsection{Current architecture}
+A submission is checked by a Lambda [5] sandbox built from a container image in ECR [6] (512 MB, 20 s). It runs in private subnets whose security group [7] allows no inbound or outbound traffic, and its role can only write its own logs and attach to those subnets. The server's IAM [8] user may invoke that function and, for the Co-learner, send to and watch the queue. Both agents keep calling an external LLM API.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.95\linewidth]{figures/figure-10.jpg}
+\caption{Current deployment on Vercel, AWS and Supabase}
+\end{figure}
+
+\subsection{Asynchronous Co-learner path}
+With the Asynchronous Co-learner switch on (it is off by default and is also the rollback), a turn sends a Learning event that holds references only, never message or code content. SQS passes up to five events at a time to the colearner-worker Lambda [9], with at most five concurrent workers. A failed event is delivered again and moves to a dead-letter queue [10] after three receives, where the administrator can redrive it. Duplicate deliveries do not create a second run or decision. An alarm [11] emails the team through SNS [12] when the oldest event has waited more than 15 minutes.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.95\linewidth]{figures/figure-11.jpg}
+\caption{Learning event flow through SQS and Lambda}
+\end{figure}
+
+\subsection{Target architecture (proposed)}
+Three additions are proposed and not built. Submissions move to their own SQS queue and worker, so a busy class waits in line instead of being told to try again. A verified submission is published to EventBridge [13], which starts background work, with Step Functions [14] when it has several steps. Course documents are indexed in a Bedrock Knowledge Base [15] behind the existing PassageSearch interface and used for retrieval only. The interactive Teacher turn stays in the Nuxt server because it streams the reply.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.95\linewidth]{figures/figure-12.jpg}
+\caption{Proposed target architecture (dashed boxes are not built)}
+\end{figure}
+
+\subsection{Cost, limits and next steps}
+The proposal estimates USD 3--8 a month of added AWS cost at about 10 concurrent students; the prices are not yet verified. The deployed load test has not run, so there are no throughput or cost measurements. A duplicate delivery can still spend model tokens before it is refused. Next steps are to run the load test, check the Lambda concurrency quota and Bedrock model access in Sydney, and replace the server's long-lived access key with Vercel OIDC.
+
+\section{Sprint Review}
+\subsection{Session details}
+{\small
+\begin{longtable}{>{\raggedright\arraybackslash}p{\dimexpr 0.432\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.568\linewidth-2\tabcolsep\relax}}
+\caption{Sprint review session}\\
+\toprule
+\textbf{Item} & \textbf{Detail} \\
+\midrule
+\endhead
+Date and format & 03/12/2026 - in-class \\
+Client and supervisor & Dr. Le Minh Duc and Dr. Nguyen Manh Toan \\
+Team members present & The whole team \\
+Public URL used & cos40005-hn9-verifiable-co-learner.vercel.app \\
+\bottomrule
+\end{longtable}}
+
+\subsection{What was demonstrated}
+We demonstrated the system on the public URL with demo accounts, in the order in which a user meets it:
+
+\begin{enumerate}
+\item A student failed a submission; the sandbox result was recorded and the Teacher explained the mistake using the lecturer's test feedback.
+\item The Teacher proposed a learning plan; the student started it and it was followed across a reload.
+\item After a quiet period the Teacher checked in on a support sign; with check-ins switched off it stayed silent.
+\item A concept question was answered from the course documents with a reading suggestion; a locked-module question was redirected.
+\item The lecturer changed a threshold in the course editor and opened a student's Knowledge Tracing.
+\item The administrator showed the decision log, the Agents page and a security run with the VerifyShield on and off.
+\end{enumerate}
+\subsection{Client feedback}
+{\small
+\begin{longtable}{>{\raggedright\arraybackslash}p{\dimexpr 0.291\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.291\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.418\linewidth-2\tabcolsep\relax}}
+\caption{Client feedback and our response}\\
+\toprule
+\textbf{\#} & \textbf{Feedback} & \textbf{Our response} \\
+\midrule
+\endhead
+F1 & The Agentic RAG workflow was not clear. & Done. The Teacher now retrieves from the course documents automatically for every explanation about the current module, judges the evidence and searches again when it is not enough. Section 4 sets out the loop (Figure 9) and its guards; the passages are stored in Supabase, so the deployed app uses the same corpus. \\
+F2 & The two agents and the communication between them were not clearly defined. & Done. Section 3 maps each agent, layer by layer, to the definition of an agentic system in [1] and [2] (Figures 6 and 7), and Figure 8 shows what passes between the two agents on each turn. \\
+F3 & The Teacher agent could also help lecturers. & Moved to Project B planning. Project A is scoped to students, and adding a lecturer assistant now would be unplanned scope (Section 7). \\
+\bottomrule
+\end{longtable}}
+
+\textbf{Acceptance:} The client considers the increment deliverable, on condition that two points in Table 7 are addressed: a clear Agentic RAG workflow (F1, see Section 4) and a clearer definition of the two agents and their communication (F2, see Section 3). F3, the Teacher helping lecturers, is an improvement for Project B and not a condition of acceptance.
+
+\subsection{Analysis of the feedback}
+\begin{itemize}
+\item \textbf{F1, Agentic RAG.} The research ran inside the Teacher turn, so the client saw the final answer and a reading card but not the searches and evidence checks behind them. The workflow was in the code but not visible in the demo or in the report. Agent behaviour that cannot be seen cannot be assessed, so Section 4 now shows the loop step by step and the decision log records each query, evidence verdict and stop reason.
+\item \textbf{F2, the two agents.} The Sprint 1 report called both components agents without saying what makes something an agent. Defining them against [1] and [2] gave the team a test: each agent needs its own perception, reasoning, verification, action and learning. The Co-learner met that test only after it stopped chatting and started briefing the Teacher.
+\item \textbf{F3, a Teacher for lecturers.} The idea is useful, but taking it on in the final week would add unplanned scope, the problem described in Section 7. It is recorded for Project B planning instead.
+\end{itemize}
+\subsection{Critical analysis of progress}
+\textbf{What the sprint proved.} The agents now act without a student message, keep a plan across turns and ground answers in the course documents, and the VerifyShield still rules every output. Server-side verification closes the Sprint 1 gap where the browser could forge test results. The scripted benchmark and the proactive detection set pass in CI on every merge.
+
+\textbf{What it did not prove.}
+
+\begin{itemize}
+\item \textbf{Usefulness of the replies.} The real-model run scored behaviour against labels, not teaching quality. The two-scorer rubric is still blank.
+\item \textbf{Scale.} The queue and worker are tested in code, but the load test on AWS has not run, so there are no throughput or cost figures.
+\item \textbf{Full audit coverage.} The decision hash does not cover the Planning brief, retrieval and research payloads, so an edit to those fields cannot be detected.
+\end{itemize}
+\textbf{Scope against the plan.} A7--A11 are Done, and the team went further than the plan: phone layouts for student, lecturer and admin pages, a Security page and a Mindmap. These extras made the product more usable and easier to inspect. Estimating such extras at the start of a sprint will help avoid a late spike of commits (Section 7).
+
+\section{Retrospect (Critical Review of the Process)}
+\subsection{What went well}
+\begin{itemize}
+\item Work was spread across the team: every member merged between 21 and 52 pull requests, and the core (turn flow and VerifyShield) is no longer held by one person.
+\item Design decisions were written down before code: ten design decision records and nine design briefs, so each change had a reason the reviewer could check.
+\item The regression checklist (tests, typecheck, benchmark and prompt snapshots) ran on every ticket, so new agent behaviour did not break VerifyShield verdicts.
+\end{itemize}
+\subsection{Process challenges and their causes}
+{\small
+\begin{longtable}{>{\raggedright\arraybackslash}p{\dimexpr 0.287\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.287\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.426\linewidth-2\tabcolsep\relax}}
+\caption{Team, communication and quality plans against what happened}\\
+\toprule
+\textbf{Plan commitment} & \textbf{What happened and why} & \textbf{Change} \\
+\midrule
+\endhead
+Every PR approved by a non-author & None of the 164 merged PRs has a recorded GitHub review from another member. Reviews happened in chat or by running the checklist, but nothing records them. & Turn on branch protection that requires one approval on main. \\
+Integration checkpoint on 26 November & No commits landed between 24 and 27 November, and 174 of 388 commits (45\%) landed on 3--4 December. Other units' deadlines took the middle of the sprint. & Book a mid-sprint demo on main with the client date fixed at planning. \\
+Add scope only with a recorded trade-off & Phone layouts and the Security page were added without estimates or a record of what they displaced. & Quoc Trung records value, cost and displaced item before new work starts. \\
+\bottomrule
+\end{longtable}}
+
+\subsection{Risk register revisited}
+{\small
+\begin{longtable}{>{\raggedright\arraybackslash}p{\dimexpr 0.286\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.286\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.429\linewidth-2\tabcolsep\relax}}
+\caption{Risk register after Sprint 2 (score = likelihood $\times$ severity, 1--5)}\\
+\toprule
+\textbf{Risk} & \textbf{Sprint 1 $\rightarrow$ now} & \textbf{Evidence and next control} \\
+\midrule
+\endhead
+R1 AWS access & 12 $\rightarrow$ 4 (closed) & Team AWS account; sandbox Lambda and SQS run in Sydney. \\
+R3 Runner and result integrity & 20 $\rightarrow$ 5 & Submissions are re-run in the Lambda sandbox; browser results are never evidence. \\
+R4 Token cost & 12 $\rightarrow$ 8 & 60 proposing turns per student per day and a Co-learner allowance. Add a monthly spend alert. \\
+R5 Provider privacy & 15 $\rightarrow$ 15 & DeepSeek may store data in China. Only simulated student data is used. \\
+R6 Key person dependency & 20 $\rightarrow$ 12 & PR authorship is spread across all members. Keep pairing on the VerifyShield. \\
+R11 Competing assignments & 12 $\rightarrow$ 16 & 45\% of commits landed in the last two days. Fixed mid-sprint demo. \\
+R14 Unrecorded review & 16 $\rightarrow$ 16 (realised) & No recorded non-author reviews. Branch protection. \\
+R16 New: agentic research unreliable & New: 12 & Off by default; fix the assessment prompt and rerun the real-model cases. \\
+R17 New: queue failure or AWS cost & New: 9 & Dead-letter queue and admin resend; run the load test before a pilot. \\
+\bottomrule
+\end{longtable}}
+
+Risks not listed here are unchanged since Sprint 1.
+
+\subsection{Ethics and privacy review}
+Sprint 2 still used only seeded and simulated accounts. The new features collect more about how a student works, so we checked them against the Australian Privacy Principles (APPs):
+
+\begin{itemize}
+\item \textbf{Notice (APP 1, APP 5).} Students are told at first sign-in, on Home and on the profile that activity, code and conversations are recorded, who can review them and that DeepSeek processes conversations.
+\item \textbf{Minimum collection (APP 3).} Editor snapshots are off by default, sent only after the student opts in, and the code is never stored. Keystrokes are never recorded. Teacher check-ins can be switched off.
+\item \textbf{Overseas processing (APP 8).} Data is stored in Sydney, but DeepSeek remains the weakest point. This is acceptable only while all data is simulated.
+\item \textbf{Access and deletion (APP 11, APP 12).} Staff reviews of a student are written to a staff access log, the administrator can delete one student's records, and Knowledge Tracing is visible only to the course lecturer.
+\end{itemize}
+
+\section{Lessons Learned (Critical Review of Sprint Two Experience and Future Plan)}
+\subsection{Lessons learned}
+\begin{enumerate}
+\item \textbf{A rule without a tool is not followed.} Non-author review was a Sprint 1 lesson and was missed again. Agreement in a meeting did not change behaviour; a required setting will.
+\item \textbf{Separate jobs make agents easier to verify.} Moving diagnosis to the Co-learner and teaching to the Teacher let each output have its own check and its own log.
+\item \textbf{Scripted tests are not real-model evidence.} Agentic research passed every scripted case and failed 3 of 5 real-model cases. Real-model runs must be part of the definition of done for agent features.
+\item \textbf{Unplanned scope moves the deadline.} Phone layouts and the Security page were valuable, but unestimated, and pushed integration into the last two days.
+\end{enumerate}
+\subsection{To-do list for the final week and Project B}
+{\small
+\begin{longtable}{>{\raggedright\arraybackslash}p{\dimexpr 0.521\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.254\linewidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr 0.225\linewidth-2\tabcolsep\relax}}
+\caption{Actions}\\
+\toprule
+\textbf{Action} & \textbf{Owner} & \textbf{Due} \\
+\midrule
+\endhead
+Turn on branch protection with one required approval on main & Duc Manh & 7 Dec \\
+Fix the agentic research assessment and rerun the 10 real-model research cases & Thuan Minh & 10 Dec \\
+Score the real-model run with two scorers using the rubric & Quoc Trung, Xuan Doanh & 10 Dec \\
+Run the load test on the deployed queue and worker; record throughput and cost & Anh Tuan & 11 Dec \\
+Decide whether to hash the Planning brief, retrieval and research payloads & Anh Tuan & 12 Dec \\
+Have the Teacher ask the student to explain a large pasted solution & Xuan Doanh & Project B \\
+Create Project B sprint items in Jira at planning, with estimates & Xuan Doanh & Project B start \\
+\bottomrule
+\end{longtable}}
+
+\section*{Use of Generative AI}
+\addcontentsline{toc}{section}{Use of Generative AI}
+\textbf{Development.} AI coding assistants (Claude, Cursor and Qoder) were used to write code, tests and documentation.
+
+\textbf{Report.} Claude (Anthropic) was used to help in the process of writing reports such as structure, draft and polish wording.
+
+The team reviews this report and takes full responsibility for its content.
+
+\clearpage
+\section*{References}
+\addcontentsline{toc}{section}{References}
+[1] D. B. Acharya, K. Kuppan, and B. Divya, ``Agentic AI: Autonomous intelligence for complex goals---A comprehensive survey,'' IEEE Access, vol. 13, pp. 18912--18936, 2025, doi: 10.1109/ACCESS.2025.3532853.
+
+[2] S. Jan, H. A. Razzaqi, A. Akarma, and M. R. Belgaum, ``A blockchain-monitored agentic AI architecture for trusted perception--reasoning--action pipelines,'' in Proc. Int. Conf. Computer and Applications (ICCA), Bahrain, 2025, pp. 1--7, doi: 10.1109/ICCA66035.2025.11430865.
+
+[3] Amazon Web Services, ``What is Amazon S3?,'' Amazon Simple Storage Service User Guide. Accessed: Dec. 5, 2026. [Online]. Available: \url{https://docs.aws.amazon.com/AmazonS3/latest/userguide/Welcome.html}
+
+[4] Amazon Web Services, ``Managing your costs with AWS Budgets,'' AWS Cost Management User Guide. Accessed: Dec. 5, 2026. [Online]. Available: \url{https://docs.aws.amazon.com/cost-management/latest/userguide/budgets-managing-costs.html}
+
+[5] Amazon Web Services, ``What is AWS Lambda?,'' AWS Lambda Developer Guide. Accessed: Dec. 5, 2026. [Online]. Available: \url{https://docs.aws.amazon.com/lambda/latest/dg/welcome.html}
+
+[6] Amazon Web Services, ``What is Amazon Elastic Container Registry?,'' Amazon ECR User Guide. Accessed: Dec. 5, 2026. [Online]. Available: \url{https://docs.aws.amazon.com/AmazonECR/latest/userguide/what-is-ecr.html}
+
+[7] Amazon Web Services, ``Control traffic to your AWS resources using security groups,'' Amazon VPC User Guide. Accessed: Dec. 5, 2026. [Online]. Available: \url{https://docs.aws.amazon.com/vpc/latest/userguide/vpc-security-groups.html}
+
+[8] Amazon Web Services, ``What is IAM?,'' AWS Identity and Access Management User Guide. Accessed: Dec. 5, 2026. [Online]. Available: \url{https://docs.aws.amazon.com/IAM/latest/UserGuide/introduction.html}
+
+[9] Amazon Web Services, ``Using Lambda with Amazon SQS,'' AWS Lambda Developer Guide. Accessed: Dec. 5, 2026. [Online]. Available: \url{https://docs.aws.amazon.com/lambda/latest/dg/with-sqs.html}
+
+[10] Amazon Web Services, ``Using dead-letter queues in Amazon SQS,'' Amazon SQS Developer Guide. Accessed: Dec. 5, 2026. [Online]. Available: \url{https://docs.aws.amazon.com/AWSSimpleQueueService/latest/SQSDeveloperGuide/sqs-dead-letter-queues.html}
+
+[11] Amazon Web Services, ``Using Amazon CloudWatch alarms,'' Amazon CloudWatch User Guide. Accessed: Dec. 5, 2026. [Online]. Available: \url{https://docs.aws.amazon.com/AmazonCloudWatch/latest/monitoring/CloudWatch_Alarms.html}
+
+[12] Amazon Web Services, ``What is Amazon SNS?,'' Amazon SNS Developer Guide. Accessed: Dec. 5, 2026. [Online]. Available: \url{https://docs.aws.amazon.com/sns/latest/dg/welcome.html}
+
+[13] Amazon Web Services, ``What is Amazon EventBridge?,'' Amazon EventBridge User Guide. Accessed: Dec. 5, 2026. [Online]. Available: \url{https://docs.aws.amazon.com/eventbridge/latest/userguide/eb-what-is.html}
+
+[14] Amazon Web Services, ``What is Step Functions?,'' AWS Step Functions Developer Guide. Accessed: Dec. 5, 2026. [Online]. Available: \url{https://docs.aws.amazon.com/step-functions/latest/dg/welcome.html}
+
+[15] Amazon Web Services, ``Retrieve data and generate AI responses with Amazon Bedrock Knowledge Bases,'' Amazon Bedrock User Guide. Accessed: Dec. 5, 2026. [Online]. Available: \url{https://docs.aws.amazon.com/bedrock/latest/userguide/knowledge-base.html}
+
+\end{document}
