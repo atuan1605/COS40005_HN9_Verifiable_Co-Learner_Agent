@@ -372,3 +372,7 @@ export const studentMasteryTool = 'get_student_mastery'
 
 // The most steps an agent may take in one tool loop; reaching it means no move that turn.
 export const maxToolSteps = 3
+
+// The fixed words stored when the Teacher cannot answer. The conversation shows them as an
+// error line rather than a chat bubble.
+export const teacherFallback = 'The Teacher could not answer just now. Please try again.'

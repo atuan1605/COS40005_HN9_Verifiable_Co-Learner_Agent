@@ -46,6 +46,9 @@ const moduleId = props.moduleId
 const draft = ref(drafts.read(props.exercise.id) ?? props.exercise.starterCode)
 const status = ref<'idle' | 'loading' | 'running' | 'checking' | 'stopped' | 'failed'>('idle')
 const outcome = ref<RunResult | null>(null)
+// What the example calls gave on the last Run: the draft only defines a function, so
+// without them Run would have nothing to show.
+const examples = ref<TestReport | null>(null)
 const submission = ref<TestReport | null>(null)
 const pythonReady = ref(false)
 // Which button started the current run, so only that one shows a spinner.
@@ -207,6 +210,7 @@ watch(() => props.exercise.id, (next, previous) => {
     enteringStarter: props.exercise.starterCode,
   })
   outcome.value = null
+  examples.value = null
   submission.value = null
   status.value = 'idle'
   view.value = practiceViewAfter(view.value, 'exercise-switched')
@@ -238,6 +242,7 @@ async function onRun() {
   lastReport.value = 'run'
   const generation = ++runGeneration
   outcome.value = null
+  examples.value = null
   status.value = pythonReady.value ? 'running' : 'loading'
 
   try {
@@ -252,7 +257,11 @@ async function onRun() {
     status.value = 'running'
     const result = await handle.result
     if (!alive || generation !== runGeneration) return
+    // A draft that does not run has no examples to show beside its error.
+    const checked = result.error ? null : await runner.runTests(draft.value, props.exercise.tests).result
+    if (!alive || generation !== runGeneration) return
     outcome.value = result
+    examples.value = checked
     status.value = 'idle'
     finishRun(
       props.exercise.id,
@@ -340,6 +349,7 @@ function onStop() {
   runGeneration += 1
   pythonReady.value = false
   outcome.value = null
+  examples.value = null
   status.value = 'stopped'
   runner?.stop()
   if (reportRun) finishRun(props.exercise.id, 'stopped')
@@ -512,7 +522,7 @@ function onStop() {
         <!-- A long statement scrolls inside its box on a wider screen, so the editor stays in view. -->
         <p
           id="exercise-statement-text"
-          class="text-[13px] max-md:text-sm leading-5 text-ink-700 md:min-h-0 md:overflow-y-auto"
+          class="text-[13px] max-md:text-sm leading-5 whitespace-pre-wrap break-words text-ink-700 md:min-h-0 md:overflow-y-auto"
           :class="statementOpen ? '' : 'md:hidden'"
         >
           <InlineText
@@ -613,17 +623,35 @@ function onStop() {
         class="space-y-3"
         :class="lastReport === 'submit' ? 'order-last mt-6' : ''"
       >
-        <div>
+        <div v-if="examples">
+          <h3 class="text-sm font-medium">
+            Example cases
+          </h3>
+          <ol class="mt-1 space-y-2">
+            <li
+              v-for="(test, index) in examples.results"
+              :key="test.name"
+              class="rounded-md bg-elevated px-3 py-2 font-mono text-sm break-words"
+            >
+              <p>Input: {{ exercise.tests[index]?.expression }}</p>
+              <p>Expected: {{ test.expected }}</p>
+              <p :class="test.passed ? 'text-success' : 'text-error'">
+                Output: {{ test.actual }} ({{ test.passed ? 'matches' : 'differs' }})
+              </p>
+            </li>
+          </ol>
+        </div>
+        <div v-if="outcome.stdout">
           <h3 class="text-sm font-medium">
             Printed output
           </h3>
-          <pre class="mt-1 min-h-10 overflow-x-auto whitespace-pre-wrap rounded-md bg-elevated px-3 py-2 font-mono text-sm">{{ outcome.stdout }}</pre>
+          <pre class="mt-1 overflow-x-auto whitespace-pre-wrap rounded-md bg-elevated px-3 py-2 font-mono text-sm">{{ outcome.stdout }}</pre>
         </div>
-        <div>
+        <div v-if="outcome.stderr">
           <h3 class="text-sm font-medium">
             Error output
           </h3>
-          <pre class="mt-1 min-h-10 overflow-x-auto whitespace-pre-wrap rounded-md bg-elevated px-3 py-2 font-mono text-sm">{{ outcome.stderr }}</pre>
+          <pre class="mt-1 overflow-x-auto whitespace-pre-wrap rounded-md bg-elevated px-3 py-2 font-mono text-sm">{{ outcome.stderr }}</pre>
         </div>
         <p
           v-if="outcome.error"

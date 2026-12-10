@@ -7,6 +7,15 @@ import type { LanguageModel, ModelTokenUsage, ProposalSchema, ToolLoop, ToolLoop
 const proposalTool = 'propose'
 const answerThroughTool = `Answer only by calling the ${proposalTool} tool, never with words.`
 
+// The tool definition carries the schema, but some models still shape the arguments their own way
+// (`{"answer_question": {...}}`), so the shape is spelled out in words too.
+function toolShape(schema: z.ZodType): string {
+  return [
+    `The arguments of the ${proposalTool} tool must match this JSON Schema exactly:`,
+    JSON.stringify(z.toJSONSchema(schema)),
+  ].join(' ')
+}
+
 // A request refused because of its tool_choice, rather than its key, model or anything else.
 function refusesToolChoice(error: unknown): boolean {
   return APICallError.isInstance(error) && error.statusCode === 400 && /tool_choice/i.test(error.message)
@@ -126,7 +135,7 @@ export function createProviderLanguageModel(model: ProviderModel): LanguageModel
       const ask = (choice: 'required' | 'auto') => generateText({
         model,
         // A model free to choose is told which tool holds its answer.
-        instructions: choice === 'auto' ? `${instructions} ${answerThroughTool}` : instructions,
+        instructions: [instructions, ...(choice === 'auto' ? [answerThroughTool] : []), toolShape(schema)].join(' '),
         prompt,
         tools: {
           ...ownTools,
@@ -138,31 +147,40 @@ export function createProviderLanguageModel(model: ProviderModel): LanguageModel
         // A model that answers with words instead of calling the tool is reported, not talked to
         // again: that is the answer the administrator needs to see.
         toolChoice: choice,
+        // Choosing a move is classification, so the same question should get the same one.
+        temperature: 0,
         // The loop ends at the tool call, so a proposal costs one call. The cap bounds a model that
         // keeps calling other tools before it answers with this one; no move comes back when it is hit.
         stopWhen: [hasToolCall(proposalTool), stepCountIs(maxSteps)],
         maxRetries: 0,
       })
-      let answer
-      try {
-        answer = await ask(toolChoice)
+      const once = async () => {
+        try {
+          return await ask(toolChoice)
+        }
+        catch (error) {
+          if (toolChoice !== 'required' || !refusesToolChoice(error)) throw error
+          // Remembered, so later proposals from this model are not refused first.
+          toolChoice = 'auto'
+          return ask(toolChoice)
+        }
       }
-      catch (error) {
-        if (toolChoice !== 'required' || !refusesToolChoice(error)) throw error
-        // Remembered, so later proposals from this model are not refused first.
-        toolChoice = 'auto'
-        answer = await ask(toolChoice)
+      // Some models often shape the tool input wrongly, so a call that breaks the schema is asked
+      // for again, three times in all. The third is reported rather than passed on as a move.
+      for (let attempt = 1; ; attempt++) {
+        const answer = await once()
+        count(answer.totalUsage)
+        const { toolCalls, steps } = answer
+        const call = toolCalls.find(toolCall => toolCall.toolName === proposalTool)
+        // No move: the cap is reached only when every step was spent; a loop that ended sooner (the
+        // provider interrupting the reply) is a different end, and not reported as the cap.
+        if (!call) return { proposal: null, ended: steps.length >= maxSteps ? 'step_cap' : 'stopped' }
+        // The provider parses the tool input against the schema it was given, but the answer it
+        // hands back is only typed as unknown text, so it is read through the schema here.
+        const parsed = schema.safeParse(call.input)
+        if (parsed.success) return { proposal: parsed.data.proposal, ended: 'proposed' }
+        if (attempt === 3) throw parsed.error
       }
-      count(answer.totalUsage)
-      const { toolCalls, steps } = answer
-      // The provider parses the tool input against the schema it was given, but the answer it hands
-      // back is only typed as unknown text, so it is read through the schema here. A tool call that
-      // breaks the schema is reported rather than passed on as a move.
-      const call = toolCalls.find(toolCall => toolCall.toolName === proposalTool)
-      // No move: the cap is reached only when every step was spent; a loop that ended sooner (the
-      // provider interrupting the reply) is a different end, and not reported as the cap.
-      if (!call) return { proposal: null, ended: steps.length >= maxSteps ? 'step_cap' : 'stopped' }
-      return { proposal: schema.parse(call.input).proposal, ended: 'proposed' }
     },
 
     async* streamReply(instructions, prompt) {

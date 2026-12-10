@@ -37,6 +37,8 @@ export interface TeacherContext {
   // the prompt by the one adapter in prompts.ts. The student's chosen text is set here only.
   quizAnswer: (AnsweredQuizResult & { questionId: string }) | null
   materials: ModuleMaterials
+  // Titles of the course's Extra Materials, absent when it has none.
+  extraMaterials?: readonly string[]
   hintLadder: readonly string[]
   // The module the student is on, and what a learning plan may point at: every
   // exercise and quiz question of the module, not only the one in hand.
