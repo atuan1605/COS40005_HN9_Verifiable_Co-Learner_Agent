@@ -47,6 +47,25 @@ const lastIndex = computed(() => blocks.value.length - 1)
         v-else-if="block.type === 'codeblock'"
         class="max-w-full min-w-0 overflow-x-auto rounded-[6px] border border-ink-950/10 bg-paper/70 px-3 py-2 font-mono text-[12px] leading-5 whitespace-pre"
       ><code>{{ block.value }}</code></pre>
+      <!-- A table wider than the screen scrolls inside its own box. -->
+      <div v-else-if="block.type === 'table'" class="max-w-full min-w-0 overflow-x-auto rounded-[6px] border border-ink-200 bg-paper">
+        <table class="w-full border-collapse text-left">
+          <thead class="bg-ink-100 text-ink-900">
+            <tr>
+              <th v-for="(cell, column) in block.header" :key="column" scope="col" class="px-3 py-2 font-semibold">
+                <ChatInline :nodes="cell" />
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr v-for="(row, rowIndex) in block.rows" :key="rowIndex" class="border-t border-ink-200">
+              <td v-for="(cell, column) in row" :key="column" class="px-3 py-2 align-top">
+                <ChatInline :nodes="cell" />
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
       <component
         :is="block.ordered ? 'ol' : 'ul'"
         v-else

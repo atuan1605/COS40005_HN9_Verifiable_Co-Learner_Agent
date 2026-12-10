@@ -151,3 +151,15 @@ describe('emphasis around inline code', () => {
     ])
   })
 })
+
+describe('parseChatMarkdown tables', () => {
+  it('reads a table, keeping a pipe inside code in its cell', () => {
+    expect(parseChatMarkdown('| Operator | Meaning |\n|---|---|\n| `a | b` | or |')).toEqual([
+      {
+        type: 'table',
+        header: [[{ type: 'text', value: 'Operator' }], [{ type: 'text', value: 'Meaning' }]],
+        rows: [[[{ type: 'code', value: 'a | b' }], [{ type: 'text', value: 'or' }]]],
+      },
+    ])
+  })
+})

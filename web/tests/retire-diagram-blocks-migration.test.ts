@@ -92,7 +92,10 @@ it('leaves a course with no diagrams as it was', async () => {
     before = await stored(db)
   })
   try {
-    expect(await stored(db)).toEqual(before)
+    // A later migration adds the Extra Materials; the rest is untouched.
+    const { spec, draft } = await stored(db)
+    const { extraMaterials: _added, ...rest } = spec as Spec & { extraMaterials?: unknown }
+    expect({ spec: rest, draft }).toEqual(before)
   }
   finally {
     await db.close()

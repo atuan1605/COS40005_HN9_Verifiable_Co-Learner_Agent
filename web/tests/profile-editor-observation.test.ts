@@ -5,11 +5,10 @@ const profile = readFileSync(new URL('../app/pages/profile.vue', import.meta.url
 const activity = readFileSync(new URL('../app/components/review/LatestActivityTable.vue', import.meta.url), 'utf8')
 
 describe('editor observation on the profile', () => {
-  it('shows the switch with the DeepSeek notice and saves the new setting', () => {
+  it('shows the switch with the Co-learner notice and saves the new setting', () => {
     expect(profile).toContain('role="switch"')
     expect(profile).toContain('aria-label="Editor observation"')
-    expect(profile).toContain('your draft code is sent after a pause in typing and analysed by DeepSeek')
-    expect(profile).toContain('It is never kept and never changes your mastery.')
+    expect(profile).toContain('your draft code is sent after a pause in typing and analysed by the Co-learner Agent')
     expect(profile).toMatch(/event: 'profile_changed', editorObservation: next/)
   })
 

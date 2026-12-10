@@ -8,6 +8,7 @@ import MindmapCanvas from '~/components/workspace/MindmapCanvas.vue'
 import WorkingArea from '~/components/workspace/WorkingArea.vue'
 import StudySuggestionToast from '~/components/workspace/StudySuggestionToast.vue'
 import SyllabusPanel from '~/components/workspace/SyllabusPanel.vue'
+import ExtraMaterialsPanel from '~/components/workspace/ExtraMaterialsPanel.vue'
 import CampusStep from '~/components/workspace/CampusStep.vue'
 import WorkspaceLoading from '~/components/workspace/WorkspaceLoading.vue'
 import type { Campus } from '#shared/campus'
@@ -157,8 +158,9 @@ onBeforeUnmount(() => {
 })
 const studentId = ref('')
 const selecting = ref(false)
-// The Syllabus takes the middle column until a module is chosen; it is only a view, so no turn is sent.
-const syllabusOpen = ref(false)
+// A course page (the Syllabus or the Extra Materials) takes the middle column until a module
+// is chosen; it is only a view, so no turn is sent.
+const coursePage = ref<'syllabus' | 'extras' | null>(null)
 const toast = useToast()
 const selectError = ref('')
 const pendingModuleId = ref('')
@@ -266,7 +268,7 @@ const noteToNoteLinks = computed(() => noteLinks.value.flatMap((link) => {
   return target.kind === 'note' ? [{ id: link.id, fromNoteId: link.fromNoteId, toNoteId: target.noteId }] : []
 }))
 const incomingQuote = ref<Quote | null>(null)
-const askButton = ref<{ selection: SelectionEdges, viewport: Box, text: string, source: 'agent' | 'materials' } | null>(null)
+const askButton = ref<{ selection: SelectionEdges, viewport: Box, text: string, source: 'agent' | 'materials', image: boolean } | null>(null)
 // The computer's Ask button is measured once shown, so its place uses its real size.
 const askButtonEl = ref<HTMLElement | null>(null)
 const askButtonSize = ref<Box>({ width: 0, height: 0 })
@@ -290,6 +292,8 @@ const latestRun = ref<RunOutput | null>(null)
 const workingAreaExpanded = ref(true)
 // Session-only column widths: never saved or logged, reset on sign-out.
 const studyPanelWidths = useState('study-panel-widths', initialStudyPanelWidths)
+// On a laptop the burger folds the course roadmap away; kept for the session like the widths.
+const roadmapCollapsed = useState('study-roadmap-collapsed', () => false)
 let panelDrag: { panel: StudyPanel, startX: number, startWidth: number } | null = null
 
 function setPanelWidth(panel: StudyPanel, value: number) {
@@ -324,7 +328,7 @@ function nudgePanelWidth(panel: StudyPanel, event: KeyboardEvent) {
 const panelHandles = computed(() => [
   { panel: 'roadmap' as const, label: 'Resize course roadmap', left: 'var(--roadmap-width)' },
   { panel: 'conversation' as const, label: 'Resize conversation', left: 'calc(100% - var(--conversation-width))' },
-])
+].filter(handle => !(handle.panel === 'roadmap' && roadmapCollapsed.value)))
 const mindmapPanelChrome = 'md:overflow-hidden md:rounded-2xl md:bg-paper md:shadow-[0_0_0_1px_var(--color-ink-200),0px_12px_36px_-6px_rgba(15,23,42,0.12),0px_4px_12px_-2px_rgba(15,23,42,0.04)]'
 const phonePanels = computed(() => layout.value === 'mindmap'
   ? [
@@ -367,9 +371,9 @@ function choosePanel(panel: (typeof phonePanels.value)[number]['id']) {
 type PhoneTab = { key: string, name: string, short: string, icon: 'learn' | 'practice' | 'conversation', selected: boolean, choose: () => void }
 const phoneTabs = computed<PhoneTab[]>(() => {
   // While the Syllabus fills the work panel, neither Learn nor Practice is the one shown.
-  const onWork = phonePanel.value === 'working' && !syllabusOpen.value
+  const onWork = phonePanel.value === 'working' && !coursePage.value
   const mode = (next: 'learn' | 'practice') => () => {
-    syllabusOpen.value = false
+    coursePage.value = null
     choosePanel('working')
     chooseMode(next)
   }
@@ -399,7 +403,7 @@ const currentModuleName = computed(() => workspace.value?.workingArea.moduleName
 const phoneTitle = computed(() => {
   const layoutName = workspaceLayouts.find(option => option.id === layout.value)?.name
   if (layout.value !== 'study') return layoutName
-  if (syllabusOpen.value && phonePanel.value === 'working') return 'Syllabus'
+  if (coursePage.value && phonePanel.value === 'working') return coursePage.value === 'syllabus' ? 'Syllabus' : 'Extra Materials'
   return pendingModuleName.value || currentModuleName.value || layoutName
 })
 
@@ -424,6 +428,11 @@ async function chooseModuleFromMenu(moduleId: string) {
 function openSyllabusFromMenu() {
   menuOpen.value = false
   openSyllabus()
+  if (layout.value !== 'study') void navigateTo(layoutTarget('study'))
+}
+function openExtrasFromMenu() {
+  menuOpen.value = false
+  openExtras()
   if (layout.value !== 'study') void navigateTo(layoutTarget('study'))
 }
 const selectedMindmapModuleId = ref('')
@@ -515,6 +524,7 @@ onMounted(() => {
   syncPhone()
   phoneMedia.addEventListener('change', syncPhone)
   document.addEventListener('selectionchange', onSelectionChange)
+  document.addEventListener('click', onImageClick)
   warmModules()
   void loadPortrait()
 })
@@ -523,6 +533,7 @@ onBeforeUnmount(() => {
   clearTimeout(noteSavedTimer)
   phoneMedia?.removeEventListener('change', syncPhone)
   document.removeEventListener('selectionchange', onSelectionChange)
+  document.removeEventListener('click', onImageClick)
 })
 
 type ArrangementChange =
@@ -846,7 +857,12 @@ else {
 }
 
 function openSyllabus() {
-  syllabusOpen.value = true
+  coursePage.value = 'syllabus'
+  phonePanel.value = 'working'
+}
+
+function openExtras() {
+  coursePage.value = 'extras'
   phonePanel.value = 'working'
 }
 
@@ -865,7 +881,7 @@ const moduleChangeBlocked = computed(() => openingModule.value || sending.value
   || (selecting.value && moduleSyncing.value === 0))
 
 async function selectModule(moduleId: string) {
-  syllabusOpen.value = false
+  coursePage.value = null
   const current = workspace.value
   if (!current || moduleChangeBlocked.value) return
   const chosen = current.courseRoadmap.find(module => module.id === moduleId)
@@ -1259,7 +1275,8 @@ watch([sending, selecting], reviewPendingRun)
 function onSelectionChange() {
   const selection = document.getSelection()
   if (!selection || selection.isCollapsed || selection.toString().trim() === '') {
-    askButton.value = null
+    // A tapped image is not a text selection, so an empty one leaves its button.
+    if (!askButton.value?.image) askButton.value = null
     return
   }
   const node = selection.anchorNode
@@ -1269,15 +1286,32 @@ function onSelectionChange() {
     askButton.value = null
     return
   }
-  const rect = selection.getRangeAt(0).getBoundingClientRect()
+  showAskButton(selection.getRangeAt(0).getBoundingClientRect(), selection.toString().trim(), source, false)
+}
+
+// A tap on a materials image offers the same Ask button. The Teacher reads text
+// only, so the Quote carries the image's description.
+function onImageClick(event: MouseEvent) {
+  const image = event.target instanceof Element ? event.target.closest('[data-quote-image]') : null
+  if (!image) {
+    if (askButton.value?.image) askButton.value = null
+    return
+  }
+  document.getSelection()?.removeAllRanges()
+  const alt = image.getAttribute('data-quote-image') || 'no description'
+  showAskButton(image.getBoundingClientRect(), `Image: ${alt}`, 'materials', true)
+}
+
+function showAskButton(rect: DOMRect, text: string, source: 'agent' | 'materials', image: boolean) {
   // On a phone the Ask bar is pinned at the bottom instead, so only its lift is used.
   const actions = document.querySelector('[data-practice-actions]')?.getBoundingClientRect()
   askBarLift.value = actions && actions.height > 0 && actions.top < window.innerHeight ? window.innerHeight - actions.top : 0
   askButton.value = {
     selection: { top: rect.top, bottom: rect.bottom, left: rect.left },
     viewport: { width: window.innerWidth, height: window.innerHeight },
-    text: selection.toString().trim(),
+    text,
     source,
+    image,
   }
 }
 
@@ -1467,11 +1501,20 @@ function initialsOf(name: string): string {
             <button
               type="button"
               class="flex min-h-12 w-full items-center gap-3 px-4 text-left text-sm"
-              :class="syllabusOpen && layout === 'study' ? 'bg-brand-50 font-medium text-ink-900' : 'text-ink-700 hover:bg-ink-100'"
+              :class="coursePage === 'syllabus' && layout === 'study' ? 'bg-brand-50 font-medium text-ink-900' : 'text-ink-700 hover:bg-ink-100'"
               @click="openSyllabusFromMenu"
             >
               <svg viewBox="0 0 24 24" class="size-5 shrink-0 text-ink-500" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 4h11a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3z" /><path d="M5 17a3 3 0 0 1 3-3h11" /></svg>
               Course syllabus
+            </button>
+            <button
+              type="button"
+              class="flex min-h-12 w-full items-center gap-3 px-4 text-left text-sm"
+              :class="coursePage === 'extras' && layout === 'study' ? 'bg-brand-50 font-medium text-ink-900' : 'text-ink-700 hover:bg-ink-100'"
+              @click="openExtrasFromMenu"
+            >
+              <UIcon name="i-lucide-folder-open" class="size-5 shrink-0 text-ink-500" aria-hidden="true" />
+              Extra Materials
             </button>
             <ul aria-label="Course modules">
               <template v-for="(module, index) in workspace.courseRoadmap" :key="module.id">
@@ -1487,7 +1530,7 @@ function initialsOf(name: string): string {
                     type="button"
                     class="flex min-h-12 w-full items-center gap-3 border-l-4 py-2 pr-4 pl-3 text-left"
                     :class="[
-                      module.current && !syllabusOpen ? 'border-brand-500 bg-brand-50' : 'border-transparent',
+                      module.current && !coursePage ? 'border-brand-500 bg-brand-50' : 'border-transparent',
                       module.state === 'closed' ? 'cursor-not-allowed text-ink-400' : 'text-ink-800 hover:bg-ink-100',
                     ]"
                     :disabled="module.state === 'closed' || moduleChangeBlocked"
@@ -1509,7 +1552,7 @@ function initialsOf(name: string): string {
                       :style="{ background: `conic-gradient(var(--color-brand-500) ${Math.round(module.mastery * 360)}deg, var(--color-ink-200) 0)`, mask: 'radial-gradient(circle, transparent 5.5px, #000 6px)' }"
                       aria-hidden="true"
                     />
-                    <span class="min-w-0 flex-1 truncate text-sm" :class="module.current && !syllabusOpen ? 'font-medium' : ''">{{ module.name }}</span>
+                    <span class="min-w-0 flex-1 truncate text-sm" :class="module.current && !coursePage ? 'font-medium' : ''">{{ module.name }}</span>
                     <span v-if="module.state === 'open'" class="shrink-0 text-xs text-ink-500 tabular-nums">{{ Math.round(module.mastery * 100) }}%</span>
                   </button>
                 </li>
@@ -1541,6 +1584,16 @@ function initialsOf(name: string): string {
     </USlideover>
     <header class="hidden h-14 shrink-0 grid-cols-[1fr_auto_1fr] items-center gap-4 border-b border-ink-200 bg-paper px-6 md:grid">
       <p class="flex items-center gap-3 text-sm font-semibold text-ink-900">
+        <button
+          v-if="layout === 'study'"
+          type="button"
+          class="-ml-2 hidden size-9 items-center justify-center rounded-md text-ink-700 hover:bg-ink-100 hover:text-ink-900 lg:inline-flex"
+          :aria-label="roadmapCollapsed ? 'Show course modules' : 'Hide course modules'"
+          :aria-expanded="!roadmapCollapsed"
+          @click="roadmapCollapsed = !roadmapCollapsed"
+        >
+          <UIcon name="i-lucide-menu" class="size-5" aria-hidden="true" />
+        </button>
         <img
           src="/swinburne-fpt-logo.webp"
           alt=""
@@ -1681,7 +1734,7 @@ function initialsOf(name: string): string {
       :class="layout === 'study'
         ? 'relative grid grid-cols-1 grid-rows-[minmax(0,1fr)] md:grid-cols-2 md:grid-rows-[auto_minmax(0,1fr)] lg:grid-cols-[var(--roadmap-width)_minmax(0,1fr)_var(--conversation-width)] lg:grid-rows-[minmax(0,1fr)]'
         : 'relative grid grid-cols-1 grid-rows-[minmax(0,1fr)] overflow-hidden bg-ink-50 md:block'"
-      :style="{ '--roadmap-width': `${studyPanelWidths.roadmap}px`, '--conversation-width': `${studyPanelWidths.conversation}px` }"
+      :style="{ '--roadmap-width': `${roadmapCollapsed ? 0 : studyPanelWidths.roadmap}px`, '--conversation-width': `${studyPanelWidths.conversation}px` }"
     >
       <template v-if="layout === 'study'">
         <div
@@ -1732,12 +1785,14 @@ function initialsOf(name: string): string {
       <CourseRoadmap
         v-else
         class="md:col-span-2 md:row-start-1 lg:col-span-1 lg:col-start-1 lg:row-start-1"
-        :class="phonePanel === 'roadmap' ? 'max-md:flex' : 'max-md:hidden'"
+        :class="[phonePanel === 'roadmap' ? 'max-md:flex' : 'max-md:hidden', { 'lg:invisible lg:overflow-hidden': roadmapCollapsed }]"
         :course="workspace.course"
         :modules="workspace.courseRoadmap"
         :mastery-threshold="workspace.masteryThreshold"
         :progress="workspace.progress"
-        :syllabus-open="syllabusOpen"
+        :syllabus-open="coursePage === 'syllabus'"
+        :extras-open="coursePage === 'extras'"
+        @open-extras="openExtras"
         :pending-module-id="pendingModuleId"
         :selecting-module-id="selectingModuleId"
         @open-syllabus="openSyllabus"
@@ -1752,15 +1807,20 @@ function initialsOf(name: string): string {
         :class="studyFrame('working')"
       >
         <SyllabusPanel
-          v-if="syllabusOpen"
+          v-if="coursePage === 'syllabus'"
           :course="workspace.course"
           :description="workspace.courseDescription"
           :modules="workspace.courseRoadmap"
           :mastery-threshold="workspace.masteryThreshold"
-          @close="syllabusOpen = false"
+          @close="coursePage = null"
+        />
+        <ExtraMaterialsPanel
+          v-if="coursePage === 'extras'"
+          :files="workspace.courseExtraMaterials ?? []"
+          @close="coursePage = null"
         />
         <WorkingArea
-          v-show="!syllabusOpen"
+          v-show="!coursePage"
           :area="workspace.workingArea"
           :plan="workspace.learningPlan"
           :plan-pending="planPending"
@@ -1774,6 +1834,7 @@ function initialsOf(name: string): string {
           :submission-progress="submissionProgress"
           :answering="answering"
           :selecting-exercise-id="selectingExerciseId"
+          :passed-exercise-ids="workspace.progress.completedExercises.map(exercise => exercise.exerciseId)"
           :expanded="workingAreaExpanded"
           :editor-observation="editorObservation"
           @update:mode="chooseMode"
@@ -1898,7 +1959,7 @@ function initialsOf(name: string): string {
     >
       <button
         type="button"
-        aria-label="Ask the Teacher about the selected text"
+        aria-label="Ask the Teacher about the selection"
         class="flex min-h-12 w-full items-center justify-center rounded-full bg-accent px-4 text-base hover:bg-accent-hover font-medium text-on-accent shadow-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-600"
         @pointerdown.prevent="askQuote"
         @touchstart.prevent
@@ -1912,7 +1973,7 @@ function initialsOf(name: string): string {
       v-else-if="askButton"
       ref="askButtonEl"
       type="button"
-      aria-label="Ask the Teacher about the selected text"
+      aria-label="Ask the Teacher about the selection"
       class="fixed z-30 min-h-11 rounded-full bg-accent px-3 text-sm font-medium text-on-accent shadow-md hover:bg-accent-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-600"
       :style="{ left: `${askButtonPosition?.x ?? 0}px`, top: `${askButtonPosition?.y ?? 0}px` }"
       @pointerdown.prevent="askQuote"

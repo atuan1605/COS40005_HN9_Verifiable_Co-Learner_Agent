@@ -123,9 +123,9 @@ const secondaryButton = 'inline-flex min-h-11 items-center justify-center rounde
           </NuxtLink>
         </nav>
       </div>
-      <!-- Phones: the same section links as a sideways-scrolling row under the header. -->
-      <nav aria-label="Sections" class="flex gap-1 overflow-x-auto border-t border-default/80 px-2 text-sm md:hidden">
-        <a v-for="link in sectionLinks" :key="link.href" :href="link.href" class="inline-flex min-h-11 shrink-0 items-center whitespace-nowrap rounded-sm px-3 text-muted hover:bg-ink-100 hover:text-highlighted">
+      <!-- Phones: the same section links as a row of equal cells under the header. -->
+      <nav aria-label="Sections" class="grid grid-cols-4 border-t border-default/80 px-2 text-sm md:hidden">
+        <a v-for="link in sectionLinks" :key="link.href" :href="link.href" class="inline-flex min-h-11 min-w-0 items-center justify-center whitespace-nowrap rounded-sm text-muted hover:bg-ink-100 hover:text-highlighted">
           {{ link.label }}
         </a>
       </nav>
@@ -304,7 +304,7 @@ const secondaryButton = 'inline-flex min-h-11 items-center justify-center rounde
                   <a
                     v-if="person.handle"
                     :href="`https://github.com/${person.handle}`"
-                    class="flex min-h-14 w-full items-center justify-between gap-4 px-6 py-3 transition hover:bg-ink-50"
+                    class="flex min-h-14 w-full items-center justify-between gap-4 px-6 py-3 transition hover:bg-ink-50 max-sm:flex-col max-sm:items-stretch max-sm:justify-center max-sm:gap-0.5"
                   >
                     <span class="min-w-0">
                       <span class="block truncate text-base font-semibold text-highlighted">{{ person.name ?? person.handle }}</span>

@@ -11,6 +11,8 @@ const props = defineProps<{
   progress: ProgressView
   // Whether the Syllabus is open in the middle column.
   syllabusOpen?: boolean
+  // The same for the Extra Materials.
+  extrasOpen?: boolean
   pendingModuleId?: string
   // The module a select turn is opening, marked busy for assistive tech.
   selectingModuleId?: string
@@ -18,6 +20,7 @@ const props = defineProps<{
 
 const emit = defineEmits<{
   openSyllabus: []
+  openExtras: []
   selectModule: [moduleId: string]
   prefetchModule: [moduleId: string]
 }>()
@@ -99,6 +102,22 @@ function ringStyle(module: RoadmapModule) {
           >
             <svg viewBox="0 0 24 24" class="size-5 shrink-0 text-ink-500" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 4h11a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3z" /><path d="M5 17a3 3 0 0 1 3-3h11" /></svg>
             Syllabus
+          </button>
+        </li>
+        <li
+          class="md:max-lg:shrink-0"
+          :aria-current="extrasOpen ? 'true' : undefined"
+        >
+          <button
+            type="button"
+            class="flex min-h-10 w-full cursor-pointer items-center gap-3 rounded-md px-2.5 text-left text-sm whitespace-nowrap"
+            :class="extrasOpen
+              ? 'bg-paper font-semibold text-ink-900 shadow-[0_0_0_1px_var(--color-brand-300),0_1px_2px_rgba(15,23,42,0.06)]'
+              : 'font-medium text-ink-700 hover:bg-ink-100 hover:text-ink-900'"
+            @click="emit('openExtras')"
+          >
+            <UIcon name="i-lucide-folder-open" class="size-5 shrink-0 text-ink-500" aria-hidden="true" />
+            Extra Materials
           </button>
         </li>
         <template

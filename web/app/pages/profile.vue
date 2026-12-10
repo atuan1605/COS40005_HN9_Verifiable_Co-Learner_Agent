@@ -360,8 +360,7 @@ async function sendPicture(file: File) {
                 </span>
               </div>
               <p class="text-xs leading-4 text-ink-500">
-                While this is on, your draft code is sent after a pause in typing and analysed by DeepSeek.
-                It is never kept and never changes your mastery.
+                While this is on, your draft code is sent after a pause in typing and analysed by the Co-learner Agent.
               </p>
               <p v-if="observationError" role="alert" class="text-sm text-rose-700">{{ observationError }}</p>
             </div>
@@ -401,7 +400,6 @@ async function sendPicture(file: File) {
               </div>
               <p class="text-xs leading-4 text-ink-500">
                 While this is on, the Teacher may check in once after three quiet minutes in Practice mode.
-                It offers help but never gives a hint unasked.
               </p>
               <p v-if="checkInsError" role="alert" class="text-sm text-rose-700">{{ checkInsError }}</p>
             </div>

@@ -979,7 +979,7 @@ onUnmounted(() => {
         <span class="relative block h-1 w-4 rounded-full bg-ink-200" aria-hidden="true">
           <span class="absolute -inset-y-1 left-1/2 w-0.5 -translate-x-1/2 rounded-full bg-ink-700" />
         </span>
-        Mastered at {{ thresholdPercent }}%
+        Mastered threshold
       </p>
     </div>
 

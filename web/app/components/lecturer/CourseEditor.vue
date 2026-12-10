@@ -4,6 +4,7 @@ import type { MaterialBlock } from '#shared/turn'
 import { coursePreview } from '#shared/course-preview'
 import { shrinkImage } from '../../utils/shrink-image'
 import CoursePreviewPanel from './CoursePreviewPanel.vue'
+import PdfViewer from '../workspace/PdfViewer.vue'
 import CourseOutline from './CourseOutline.vue'
 import { removeBlock, restoreBlock, useUndoOffer, type RemovedBlock } from '~/lecturer/block-undo'
 import { editorSteps, moveItem, newBlock, newBlocks, panelOutOfView, placeholderImageUrl, renamePart, stepGaps, totalGaps, type EditorStep } from '~/lecturer/course-editor'
@@ -392,6 +393,46 @@ async function uploadImage(event: Event, block: Extract<MaterialBlock, { type: '
   }
 }
 
+// ---- Extra Materials
+
+// The PDF open in the editor's viewer, or '' for none.
+const viewing = ref('')
+
+async function uploadMaterial(event: Event) {
+  const input = event.target as HTMLInputElement
+  const file = input.files?.[0]
+  input.value = ''
+  if (!file || !spec.value) return
+  errorMessage.value = ''
+  message.value = ''
+  if (file.type !== 'application/pdf' || file.size > 4 * 1024 * 1024) {
+    errorMessage.value = 'Use a PDF of 4 MB or smaller.'
+    return
+  }
+  busy.value = true
+  try {
+    const base64 = await new Promise<string>((resolve, reject) => {
+      const reader = new FileReader()
+      reader.onload = () => resolve(String(reader.result).split(',')[1] ?? '')
+      reader.onerror = () => reject(reader.error)
+      reader.readAsDataURL(file)
+    })
+    const { url } = await $fetch<{ url: string }>('/api/lecturer/image', { method: 'POST', body: { courseId: props.courseId, image: { contentType: file.type, base64 } } })
+    spec.value.extraMaterials = [...spec.value.extraMaterials ?? [], { title: file.name.replace(/\.pdf$/i, ''), url }]
+    message.value = 'File uploaded. Save the draft, then publish for students to see it.'
+  }
+  catch (error) {
+    errorMessage.value = serverMessage(error, 'The file could not be uploaded.')
+  }
+  finally {
+    busy.value = false
+  }
+}
+
+function removeExtraMaterial(index: number) {
+  spec.value?.extraMaterials?.splice(index, 1)
+}
+
 // ---- Feedback
 
 type ChoiceFeedback = Partial<Record<0 | 1 | 2 | 3, string>>
@@ -566,6 +607,34 @@ const card = 'flex flex-col gap-4 rounded-xl border border-default bg-default p-
             <label :class="labelClass">
               <span :class="labelText">Course title</span>
               <input v-model="spec.title" :class="inputClass">
+            </label>
+          </div>
+          <div :class="card">
+            <div>
+              <h3 class="text-base font-semibold text-highlighted">Extra Materials</h3>
+              <p :class="helpText">PDFs students read beside the modules, up to 4 MB each. The Teacher does not search a new file until it has been indexed.</p>
+            </div>
+            <p v-if="!spec.extraMaterials?.length" class="text-sm text-muted">No files yet.</p>
+            <ol v-else class="flex flex-col gap-2">
+              <li v-for="(material, index) in spec.extraMaterials" :key="material.url" class="flex min-w-0 flex-col gap-2">
+                <div class="flex min-w-0 items-center gap-2">
+                  <input v-model="material.title" :class="inputClass" :aria-label="`File ${index + 1} title`">
+                  <button type="button" :class="iconButton" :aria-label="`View file ${index + 1}`" :aria-expanded="viewing === material.url" @click="viewing = viewing === material.url ? '' : material.url">
+                    <UIcon :name="viewing === material.url ? 'i-lucide-eye-off' : 'i-lucide-eye'" class="size-4" aria-hidden="true" />
+                  </button>
+                  <button type="button" :class="iconButton" :aria-label="`Remove file ${index + 1}`" @click="removeExtraMaterial(index)">
+                    <UIcon name="i-lucide-trash-2" class="size-4" aria-hidden="true" />
+                  </button>
+                </div>
+                <div v-if="viewing === material.url" class="max-h-[70dvh] min-w-0 overflow-y-auto rounded-lg bg-ink-100 p-3">
+                  <PdfViewer :src="material.url" />
+                </div>
+              </li>
+            </ol>
+            <label class="inline-flex min-h-11 w-full cursor-pointer items-center justify-center gap-2 rounded-md border border-default bg-default px-3 text-sm font-medium text-highlighted hover:bg-ink-50 focus-within:ring-2 focus-within:ring-brand-500 sm:w-auto sm:self-start md:min-h-9">
+              <UIcon name="i-lucide-upload" class="size-4" aria-hidden="true" />
+              Upload PDF
+              <input type="file" accept="application/pdf" class="sr-only" :disabled="busy" @change="uploadMaterial">
             </label>
           </div>
           <div :class="card">

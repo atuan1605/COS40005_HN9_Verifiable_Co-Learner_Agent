@@ -387,7 +387,7 @@ watch(() => props.sending, (sending) => {
               </p>
               <blockquote
                 v-if="row.kind === 'bubble' && row.quote"
-                class="mb-2 border-l-2 border-current/30 pl-2 text-xs/5 opacity-80"
+                class="mb-2 border-l-2 border-current/30 pl-2 text-xs/5 whitespace-pre-wrap opacity-80"
               >{{ row.quote.text }}</blockquote>
               <p v-if="row.author === 'student'">
                 {{ row.text }}
