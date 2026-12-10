@@ -20,6 +20,10 @@
     ],
     "expectedHours": 30
   },
+  "extraMaterials": [
+    { "title": "How to install Python", "url": "/extra-materials/how-to-install-python.pdf" },
+    { "title": "History of Python", "url": "/extra-materials/history-of-python.pdf" }
+  ],
   "parts": [
     "Part 1: First programs",
     "Part 2: Choices and loops",

@@ -2692,6 +2692,7 @@ function composeState(
     displayName,
     course: placement.course.title,
     courseDescription: placement.course.description,
+    courseExtraMaterials: placement.course.extraMaterials,
     courseRoadmap: presentedRoadmap(placement.course, standing),
     masteryThreshold: placement.course.masteryThreshold,
     weakSpots: weakSpotTexts(weakSpotCards),

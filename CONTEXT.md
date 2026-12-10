@@ -53,6 +53,10 @@ _Avoid_: registration, subscription
 The single file that declares everything a course contains: its parts, modules in order, and each module's materials, quiz, exercises and hint ladder, plus what counts as out of course. A test or a quiz choice may also carry the lecturer's optional **Test feedback**. A lecturer edits it as a course draft or imports it whole, and it takes effect only when published whole; the course is whatever its published spec says.
 _Avoid_: syllabus, course file, curriculum
 
+**Extra Materials**:
+The PDFs a course offers beside its modules, such as how to install Python. The lecturer uploads and names them in the Course editor and they are published with the course spec; students read them in a file viewer opened under the Syllabus. A file is searched by Research only once it has also been indexed as a Supplementary document.
+_Avoid_: attachments, downloads
+
 **Course draft**:
 A lecturer's unpublished changes to a course spec, made in the editor or loaded from an imported or exported file. Students never see a draft; publishing it replaces the course spec as one change in the course history.
 _Avoid_: unsaved spec, working copy
@@ -221,7 +225,7 @@ The picture beside a Student or Teacher message in a conversation. The Teacher h
 _Avoid_: avatar, icon
 
 **Quote**:
-Text the student selects from an agent message or from the materials and places in their message to ask about it. It is part of the student's message, so the turn is ruled like any other.
+Text the student selects from an agent message or from the materials and places in their message to ask about it. A materials image can be tapped instead; the Quote then holds its description, since the Teacher reads text only. It is part of the student's message, so the turn is ruled like any other.
 _Avoid_: selection, citation, reference
 
 **Working area**:
@@ -250,7 +254,7 @@ _Avoid_: allowed package, whitelist
 A recorded fact about what the student did, produced from a submission by the sandbox or from a quiz answer. Results the student's browser reports are never evidence. Reading materials, running code and chatting produce none.
 
 **Activity log**:
-The record of what a student did in the app: signing in, opening a module, switching mode or layout, runs, submissions, quiz answers, messages, changes to notes and the mindmap, and changes to their profile. It never holds keystrokes, drafts or the code of a run, and it is never evidence, so it never changes mastery. Only a staff review page shows it. On first sign-in, on Home and on the profile, students are told that their activity, submitted code and conversations are recorded, that their lecturers and administrators can review them, and that DeepSeek processes their conversations.
+The record of what a student did in the app: signing in, opening a module, switching mode or layout, runs, submissions, quiz answers, messages, changes to notes and the mindmap, and changes to their profile. It never holds keystrokes, drafts or the code of a run, and it is never evidence, so it never changes mastery. Only a staff review page shows it. On first sign-in, on Home and on the profile, students are told that their activity, submitted code and conversations are recorded, that their lecturers and administrators can review them, and that the Teacher Agent and the Co-learner Agent process their conversations.
 _Avoid_: audit log, tracking, telemetry, history
 
 **Draft**:

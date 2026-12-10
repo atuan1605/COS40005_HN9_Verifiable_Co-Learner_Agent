@@ -118,6 +118,12 @@ export interface RuleCheck {
   reasonCode: string
 }
 
+// A PDF a student reads beside the modules.
+export interface ExtraMaterial {
+  title: string
+  url: string
+}
+
 export interface Quote {
   text: string
   source: 'agent' | 'materials'
@@ -327,6 +333,8 @@ export interface WeakSpotCard {
 export interface RedrawState {
   displayName: string
   course: string
+  // The course's Extra Materials, when its spec lists any.
+  courseExtraMaterials?: readonly ExtraMaterial[]
   // The course's description for the Syllabus, when its spec has one.
   courseDescription?: CourseDescription
   courseRoadmap: RoadmapModule[]

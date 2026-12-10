@@ -35,11 +35,11 @@ describe('Home on phones', () => {
     expect(contrast(token(step!), token('ink-100'))).toBeGreaterThanOrEqual(3)
   })
 
-  it('shows every section link in a sideways-scrolling row below 48rem, each 44px tall', () => {
+  it('shows every section link in equal cells below 48rem, each 44px tall', () => {
     const row = home.match(/<nav aria-label="Sections"[^>]*>[\s\S]*?<\/nav>/)?.[0]
     expect(row).toBeDefined()
     expect(row).toMatch(/md:hidden/)
-    expect(row).toMatch(/overflow-x-auto/)
+    expect(row).toMatch(/grid-cols-4/)
     expect(row).toMatch(/min-h-11/)
   })
 

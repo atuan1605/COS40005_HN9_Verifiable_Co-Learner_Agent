@@ -13,6 +13,8 @@ async function main() {
   const supabase = createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false } })
   const results = await ingestDocuments({
     manifestPath,
+    // A second argument names the folder the manifest's files are in.
+    ...(process.argv[3] ? { documentsDirectory: resolve(process.argv[3]) } : {}),
     dataDirectory: directory,
     async writeRecord(record) {
       const { error } = await supabase.from('supplementary_documents').upsert({

@@ -50,6 +50,7 @@ const courseSpec = z.strictObject({
     languages: z.array(z.string().min(1)).min(1),
     expectedHours: z.number().positive().max(1000),
   }).optional(),
+  extraMaterials: z.array(z.strictObject({ title: z.string().trim().min(1), url: z.string().min(1) })).optional(),
   parts: z.array(z.string()),
   modules: z.array(z.strictObject({
     id: z.string().min(1),

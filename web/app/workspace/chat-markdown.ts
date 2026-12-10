@@ -1,5 +1,5 @@
 // The small slice of Markdown a teacher reply uses: paragraphs,
-// inline code, bold, italic, bullet and numbered lists, and fenced code. It
+// inline code, bold, italic, bullet and numbered lists, tables, and fenced code. It
 // produces a tree, never HTML, so a reply cannot inject markup. Every rule
 // degrades to plain text while a reply is still streaming in, so a half-typed
 // `code span or **bold never flashes or throws. A heading in a reply stays
@@ -17,11 +17,21 @@ export type BlockNode =
   | { type: 'heading', level: number, children: InlineNode[] }
   | { type: 'codeblock', language: string, value: string }
   | { type: 'list', ordered: boolean, items: InlineNode[][] }
+  | { type: 'table', header: InlineNode[][], rows: InlineNode[][][] }
 
 const fence = /^\s*```\s*([\w+-]*)\s*$/
 const bullet = /^\s*[-*+]\s+(.*)$/
 const numbered = /^\s*\d+[.)]\s+(.*)$/
 const heading = /^\s{0,3}(#{1,6})\s+(.*)$/
+// The |---|:--:| line under a table's header row.
+const divider = /^\s*\|?\s*:?-+:?\s*(\|\s*:?-+:?\s*)*\|?\s*$/
+
+// A pipe inside `code`, or written \|, is part of its cell.
+function tableCells(line: string): string[] {
+  return line.trim().replace(/^\|/, '').replace(/(?<!\\)\|$/, '')
+    .split(/(?<!\\)\|(?=(?:[^`]*`[^`]*`)*[^`]*$)/)
+    .map(cell => cell.trim().replaceAll('\\|', '|'))
+}
 
 export function parseChatMarkdown(source: string, options?: { headings?: boolean }): BlockNode[] {
   const lines = source.replace(/\r\n?/g, '\n').split('\n')
@@ -67,6 +77,25 @@ export function parseChatMarkdown(source: string, options?: { headings?: boolean
       endParagraph()
       endList()
       continue
+    }
+
+    const next = lines[index + 1] ?? ''
+    if (line.includes('|') && next.includes('|') && divider.test(next)) {
+      const header = tableCells(line)
+      if (header.length === tableCells(next).length) {
+        endParagraph()
+        endList()
+        const rows: InlineNode[][][] = []
+        index += 2
+        while ((lines[index] ?? '').includes('|')) {
+          const cells = tableCells(lines[index] ?? '')
+          rows.push(header.map((_, column) => parseInline(cells[column] ?? '')))
+          index += 1
+        }
+        index -= 1
+        blocks.push({ type: 'table', header: header.map(parseInline), rows })
+        continue
+      }
     }
 
     const bulletMatch = bullet.exec(line)

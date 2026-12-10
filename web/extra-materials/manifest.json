@@ -1,0 +1,20 @@
+{
+  "documents": [
+    {
+      "id": "how-to-install-python",
+      "courseId": "intro_python",
+      "title": "How to install Python on Windows, macOS and Linux",
+      "authors": ["Verifiable Co-Learner team"],
+      "access": { "moduleId": "getting_started", "studentVisible": true },
+      "file": "how-to-install-python.pdf"
+    },
+    {
+      "id": "history-of-python",
+      "courseId": "intro_python",
+      "title": "The history of Python",
+      "authors": ["Verifiable Co-Learner team"],
+      "access": { "moduleId": "getting_started", "studentVisible": true },
+      "file": "history-of-python.pdf"
+    }
+  ]
+}

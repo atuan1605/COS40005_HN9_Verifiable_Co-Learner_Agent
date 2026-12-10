@@ -23,6 +23,7 @@ const props = defineProps<{
   answering?: { questionId: string, choice: number } | null
   // The exercise being opened, if any.
   selectingExerciseId?: string
+  passedExerciseIds?: readonly string[]
   // The student's editor observation choice (ADR 0022).
   editorObservation: boolean
   floating?: boolean
@@ -228,7 +229,7 @@ watch(() => props.mode, (mode) => {
               @request="emit('requestPlan')"
             />
 
-            <MaterialBlocks :blocks="area.materials" />
+            <MaterialBlocks :blocks="area.materials" askable />
 
             <p v-if="answering && submissionProgress" role="status" class="text-sm text-ink-600 md:hidden">
               {{ submissionProgress }}
@@ -261,6 +262,7 @@ watch(() => props.mode, (mode) => {
               :active="shownMode === 'practice'"
               :selecting="selecting"
               :selecting-exercise-id="selectingExerciseId"
+              :passed-exercise-ids="passedExerciseIds"
               :select-error="selectError"
               :submitting="submitting"
               :editor-observation="editorObservation"

@@ -6,6 +6,8 @@ import PythonExample from './PythonExample.vue'
 
 defineProps<{
   blocks: readonly MaterialBlock[]
+  // The student can tap an image to ask about it, as with selected text.
+  askable?: boolean
 }>()
 </script>
 
@@ -23,11 +25,20 @@ defineProps<{
           <p class="font-mono text-[11px] leading-[16.5px] text-ink-500">Example</p>
           <p class="font-mono text-[10px] leading-[15px] text-ink-400">Python</p>
         </div>
-        <PythonExample :code="block.code" />
+        <PythonExample :code="block.code" data-quote-source="materials" />
       </div>
       <!-- A white card in both themes, so a diagram drawn for paper stays readable on ink. -->
       <div v-else-if="block.type === 'image'" class="min-w-0 max-w-full overflow-hidden rounded-[8px] border border-ink-200 bg-white p-3" data-material-image>
-        <img :src="block.url" :alt="block.alt" class="mx-auto block h-auto max-w-full">
+        <component
+          :is="askable ? 'button' : 'div'"
+          :type="askable ? 'button' : undefined"
+          :data-quote-image="askable ? block.alt : undefined"
+          :title="askable ? 'Ask about this image' : undefined"
+          class="block w-full"
+          :class="askable ? 'cursor-pointer rounded-[6px] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-600' : ''"
+        >
+          <img :src="block.url" :alt="block.alt" class="mx-auto block h-auto max-w-full">
+        </component>
       </div>
       <MaterialVideo v-else :url="block.url" :title="block.title" />
     </template>

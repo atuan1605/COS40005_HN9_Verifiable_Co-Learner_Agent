@@ -4,6 +4,7 @@ import { createDraftStore, draftAfterSwitch } from '~/drafts/store'
 import { snapshotDue, snapshotPauseMs, type EditorSnapshot, type SnapshotMemory } from '~/drafts/editor-snapshot'
 import { RunStopped, type PythonRunner, type RunResult, type TestReport } from '~/python/runner'
 import BusySpinner from '../BusySpinner.vue'
+import LoadingShapes from '../LoadingShapes.vue'
 import InlineText from './InlineText.vue'
 import PythonEditor from './PythonEditor.vue'
 import { phoneMediaQuery } from '~/workspace/phone-panel'
@@ -19,6 +20,9 @@ const props = defineProps<{
   selecting: boolean
   // The exercise being opened, shown with a spinner on its chip.
   selectingExerciseId?: string
+  // The exercises with a verified pass, ticked in the picker. They stay open to
+  // practise again.
+  passedExerciseIds?: readonly string[]
   selectError: string
   submitting: boolean
   // The student's editor observation choice (ADR 0022). Off sends nothing.
@@ -307,7 +311,15 @@ async function onSubmit() {
 
 // The phone exercise picker steps through the exercises in course order.
 const exerciseIndex = computed(() => props.exercises.findIndex(choice => choice.id === props.exercise.id))
-const exerciseItems = computed(() => props.exercises.map((choice, index) => ({ label: `${index + 1}. ${choice.title}`, value: choice.id })))
+function passed(exerciseId: string): boolean {
+  return props.passedExerciseIds?.includes(exerciseId) ?? false
+}
+const exerciseItems = computed(() => props.exercises.map((choice, index) => ({
+  label: `${index + 1}. ${choice.title}`,
+  value: choice.id,
+  icon: passed(choice.id) ? 'i-lucide-circle-check' : 'i-lucide-circle',
+  ui: { itemLeadingIcon: passed(choice.id) ? 'text-emerald-600' : 'text-ink-300' },
+})))
 const openingTitle = computed(() => props.exercises.find(choice => choice.id === props.selectingExerciseId)?.title ?? '')
 
 function stepExercise(step: -1 | 1) {
@@ -380,11 +392,20 @@ function onStop() {
 
     <div
       id="practice-view-problem"
-      class="flex flex-col gap-4 max-md:pt-2 max-md:pb-4 md:max-h-[40%] md:min-h-0 md:shrink-0"
+      class="flex flex-col gap-4 max-md:relative max-md:grow max-md:pt-2 max-md:pb-4 md:max-h-[40%] md:min-h-0 md:shrink-0"
       :class="viewClass('problem')"
       :role="isPhone ? 'tabpanel' : undefined"
       :aria-labelledby="isPhone ? 'practice-tab-problem' : undefined"
     >
+      <!-- A phone picks the exercise here, with the editor hidden, so the loading
+           screen covers this view too. -->
+      <div
+        v-if="selectingExerciseId"
+        class="page-loading absolute inset-0 z-[5] flex items-center justify-center bg-paper md:hidden"
+        role="status"
+      >
+        <LoadingShapes :label="`Opening ${openingTitle}…`" />
+      </div>
       <div class="flex flex-col gap-2">
         <!-- On phones one picker of fixed height holds any number of exercises,
              with previous and next beside it, in place of the wrapping chips. -->
@@ -424,6 +445,10 @@ function onStop() {
         </div>
         <p class="text-xs text-ink-500 md:hidden" aria-live="polite">
           {{ openingTitle ? `Opening ${openingTitle}…` : `Exercise ${exerciseIndex + 1} of ${exercises.length}` }}
+          <span v-if="!openingTitle && passed(exercise.id)" class="ml-1 inline-flex items-center gap-1 align-bottom font-medium text-emerald-700">
+            <UIcon name="i-lucide-circle-check" class="size-4" aria-hidden="true" />
+            Done
+          </span>
         </p>
         <div
           class="flex flex-wrap items-center gap-2 max-md:hidden"
@@ -441,6 +466,10 @@ function onStop() {
             @click="chooseExercise(choice.id)"
           >
             <span class="inline-flex items-center gap-1.5">
+              <template v-if="passed(choice.id)">
+                <UIcon name="i-lucide-circle-check" class="size-4 shrink-0 text-emerald-600" aria-hidden="true" />
+                <span class="sr-only">Done:</span>
+              </template>
               {{ choice.title }}
               <BusySpinner v-if="selectingExerciseId === choice.id" />
             </span>
@@ -513,13 +542,23 @@ function onStop() {
       <p class="text-xs leading-4 font-semibold text-ink-800 max-md:sr-only">
         Draft
       </p>
-      <div class="mt-2 grow overflow-hidden rounded-[8px] border border-ink-200 bg-paper shadow-[0px_1px_2px_0px_rgba(0,0,0,0.04)] max-md:mt-0 max-md:min-h-60 md:min-h-0">
+      <div class="relative isolate mt-2 grow overflow-hidden rounded-[8px] border border-ink-200 bg-paper shadow-[0px_1px_2px_0px_rgba(0,0,0,0.04)] max-md:mt-0 max-md:min-h-60 md:min-h-0">
         <PythonEditor
           :key="exercise.id"
           v-model="draft"
           :active="active && (!isPhone || view === 'code')"
           @pasted="emit('pasted', $event)"
         />
+        <!-- The next exercise's loading screen covers the editor only. isolate
+             above keeps its z-index inside the box, over CodeMirror's own layers. -->
+        <div
+          v-if="selectingExerciseId"
+          class="page-loading absolute inset-0 z-[300] flex items-center justify-center bg-paper"
+          role="status"
+          data-exercise-loading
+        >
+          <LoadingShapes :label="`Opening ${openingTitle}…`" />
+        </div>
       </div>
     </div>
 

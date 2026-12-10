@@ -175,9 +175,11 @@ export async function handleCourseSpec(request: CourseSpecRequest & CourseSpecAc
 
 const imageExtensions: Record<string, string> = { 'image/webp': 'webp', 'image/png': 'png', 'image/jpeg': 'jpg' }
 const imageLimit = 2 * 1024 * 1024
+// An Extra Material. Base64 of it still fits the host's request limit.
+const pdfLimit = 4 * 1024 * 1024
 
-// Stores an image the lecturer picked for a materials block and returns the
-// address the block keeps. Only the course's lecturer may add to its folder.
+// Stores an image the lecturer picked for a materials block, or a PDF for the Extra
+// Materials, and returns the address the spec keeps. Only the course's lecturer may add to its folder.
 export async function handleCourseImage(request: LecturerIdentity & {
   store: Pick<LecturerStore, 'exportSpec'>
   images: CourseImageStore
@@ -189,11 +191,16 @@ export async function handleCourseImage(request: LecturerIdentity & {
   const image = request.image
   const contentType = typeof image === 'object' && image !== null && 'contentType' in image && typeof image.contentType === 'string' ? image.contentType : ''
   const base64 = typeof image === 'object' && image !== null && 'base64' in image && typeof image.base64 === 'string' ? image.base64 : ''
-  const extension = imageExtensions[contentType]
+  const pdf = contentType === 'application/pdf'
+  const extension = pdf ? 'pdf' : imageExtensions[contentType]
   if (!extension) throw Object.assign(new Error('Use a JPEG, PNG or WebP image.'), { statusCode: 400 })
   const bytes = new Uint8Array(Buffer.from(base64, 'base64'))
-  if (bytes.length === 0) throw Object.assign(new Error('The image is empty.'), { statusCode: 400 })
-  if (bytes.length > imageLimit) throw Object.assign(new Error('The image must be 2 MB or smaller.'), { statusCode: 400 })
+  if (pdf) {
+    if (Buffer.from(bytes.subarray(0, 5)).toString() !== '%PDF-') throw Object.assign(new Error('Use a PDF file.'), { statusCode: 400 })
+    if (bytes.length > pdfLimit) throw Object.assign(new Error('The PDF must be 4 MB or smaller.'), { statusCode: 400 })
+  }
+  else if (bytes.length === 0) throw Object.assign(new Error('The image is empty.'), { statusCode: 400 })
+  else if (bytes.length > imageLimit) throw Object.assign(new Error('The image must be 2 MB or smaller.'), { statusCode: 400 })
   return { url: await request.images.put(defaultCourseId, `${crypto.randomUUID()}.${extension}`, { bytes, contentType }) }
 }
 
