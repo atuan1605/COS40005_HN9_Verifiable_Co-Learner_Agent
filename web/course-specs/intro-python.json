@@ -75,7 +75,7 @@
           {
             "id": "say_hello",
             "title": "Say hello",
-            "statement": "Write hello(name) so it returns a greeting: Hello, then a space, then the name. Put a comment above the return that says what the function does.",
+            "statement": "Complete `hello(name)` so that it returns a greeting made of the word `Hello`, a comma, one space, and the name.\nAlso write a comment above the `return` that says what the function does.\n\nInput\n• `name` (str): the person to greet\n\nOutput\n• str: `Hello, <name>`\n\nExample 1\nInput: `hello(\"An\")`\nOutput: `\"Hello, An\"`\n\nExample 2\nInput: `hello(\"Mai\")`\nOutput: `\"Hello, Mai\"`\n\nConstraints\n• `name` is not empty\n• Return the text. Do not print it",
             "starterCode": "def hello(name):\n    pass\n",
             "tests": [
               {
@@ -102,7 +102,7 @@
           {
             "id": "join_words",
             "title": "Join two words",
-            "statement": "Write join_words(first, second) so it returns the two words with a space between them.",
+            "statement": "Complete `join_words(first, second)` so that it returns both words joined by exactly one space.\n\nInput\n• `first` (str): the first word\n• `second` (str): the second word\n\nOutput\n• str: `<first> <second>`\n\nExample 1\nInput: `join_words(\"Hello\", \"An\")`\nOutput: `\"Hello An\"`\n\nExample 2\nInput: `join_words(\"Python\", \"program\")`\nOutput: `\"Python program\"`\n\nConstraints\n• Both words are not empty\n• No space before the first word or after the second",
             "starterCode": "def join_words(first, second):\n    pass\n",
             "tests": [
               {
@@ -129,7 +129,7 @@
           {
             "id": "sign_the_program",
             "title": "Sign the program",
-            "statement": "Write sign_off(name) so it returns the name followed by \" wrote this program\".",
+            "statement": "Complete `sign_off(name)` so that it returns the name followed by ` wrote this program`.\n\nInput\n• `name` (str): the author\n\nOutput\n• str: `<name> wrote this program`\n\nExample 1\nInput: `sign_off(\"An\")`\nOutput: `\"An wrote this program\"`\n\nExample 2\nInput: `sign_off(\"Mai\")`\nOutput: `\"Mai wrote this program\"`\n\nConstraints\n• `name` is not empty\n• Exactly one space before `wrote`",
             "starterCode": "def sign_off(name):\n    pass\n",
             "tests": [
               {
@@ -265,7 +265,7 @@
           {
             "id": "total_cost",
             "title": "Total cost",
-            "statement": "Write total_cost(price, count) so it returns the price multiplied by the count.",
+            "statement": "Complete `total_cost(price, count)` so that it returns the cost of buying `count` items that each cost `price`.\n\nInput\n• `price` (int): the cost of one item\n• `count` (int): how many items\n\nOutput\n• int: `price` multiplied by `count`\n\nExample 1\nInput: `total_cost(4, 3)`\nOutput: `12`\n\nExample 2\nInput: `total_cost(10, 1)`\nOutput: `10`\n\nConstraints\n• `price` >= 0 and `count` >= 0",
             "starterCode": "def total_cost(price, count):\n    pass\n",
             "tests": [
               {
@@ -292,7 +292,7 @@
           {
             "id": "whole_number",
             "title": "Whole number",
-            "statement": "Write whole_number(text) so it returns the text as a whole number. \"12\" becomes 12.",
+            "statement": "Complete `whole_number(text)` so that it converts text made of digits into a whole number.\n\nInput\n• `text` (str): digits only, such as `\"12\"`\n\nOutput\n• int: the number written in `text`\n\nExample 1\nInput: `whole_number(\"12\")`\nOutput: `12`\n\nExample 2\nInput: `whole_number(\"0\")`\nOutput: `0`\n\nConstraints\n• `text` is a valid whole number of 0 or more",
             "starterCode": "def whole_number(text):\n    pass\n",
             "tests": [
               {
@@ -319,7 +319,7 @@
           {
             "id": "old_enough",
             "title": "Old enough",
-            "statement": "Write old_enough(age) so it returns True when the age is 18 or more, and False otherwise.",
+            "statement": "Complete `old_enough(age)` so that it says whether a person is at least 18.\n\nInput\n• `age` (int): the age in years\n\nOutput\n• bool: `True` when `age` is 18 or more, otherwise `False`\n\nExample 1\nInput: `old_enough(18)`\nOutput: `True`\n\nExample 2\nInput: `old_enough(17)`\nOutput: `False`\n\nConstraints\n• `age` >= 0\n• Return a bool, not a string",
             "starterCode": "def old_enough(age):\n    pass\n",
             "tests": [
               {
@@ -456,7 +456,7 @@
           {
             "id": "hours_in_seconds",
             "title": "Hours in seconds",
-            "statement": "Write hours_in_seconds(hours) so it returns how many seconds are in that many hours.",
+            "statement": "Complete `hours_in_seconds(hours)` so that it converts hours into seconds.\n\nInput\n• `hours` (int): a number of whole hours\n\nOutput\n• int: the same time in seconds\n\nExample 1\nInput: `hours_in_seconds(1)`\nOutput: `3600`\n\nExample 2\nInput: `hours_in_seconds(2)`\nOutput: `7200`\n\nConstraints\n• `hours` >= 0\n• 1 hour = 60 minutes, 1 minute = 60 seconds",
             "starterCode": "def hours_in_seconds(hours):\n    pass\n",
             "tests": [
               {
@@ -483,7 +483,7 @@
           {
             "id": "last_digit",
             "title": "Last digit",
-            "statement": "Write last_digit(number) so it returns the last digit of a whole number.",
+            "statement": "Complete `last_digit(number)` so that it returns the rightmost digit of a whole number.\n\nInput\n• `number` (int): a whole number\n\nOutput\n• int: the last digit, from 0 to 9\n\nExample 1\nInput: `last_digit(123)`\nOutput: `3`\n\nExample 2\nInput: `last_digit(40)`\nOutput: `0`\n\nConstraints\n• `number` >= 0",
             "starterCode": "def last_digit(number):\n    pass\n",
             "tests": [
               {
@@ -510,7 +510,7 @@
           {
             "id": "average_of",
             "title": "Average of two",
-            "statement": "Write average_of(first, second) so it returns the decimal average of the two numbers.",
+            "statement": "Complete `average_of(first, second)` so that it returns the average of two numbers.\n\nInput\n• `first` (int): the first number\n• `second` (int): the second number\n\nOutput\n• float: the average, which may have a decimal part\n\nExample 1\nInput: `average_of(2, 4)`\nOutput: `3.0`\n\nExample 2\nInput: `average_of(1, 2)`\nOutput: `1.5`\n\nConstraints\n• The result is always a float, for example `10.0` and not `10`",
             "starterCode": "def average_of(first, second):\n    pass\n",
             "tests": [
               {
@@ -652,7 +652,7 @@
           {
             "id": "sign_of",
             "title": "Sign of a number",
-            "statement": "Write sign_of(number) so it returns \"positive\", \"negative\", or \"zero\".",
+            "statement": "Complete `sign_of(number)` so that it names the sign of a number.\n\nInput\n• `number` (int): any whole number\n\nOutput\n• str: `positive`, `negative` or `zero`\n\nExample 1\nInput: `sign_of(3)`\nOutput: `\"positive\"`\n\nExample 2\nInput: `sign_of(-2)`\nOutput: `\"negative\"`\n\nConstraints\n• `zero` is returned only when `number` is 0",
             "starterCode": "def sign_of(number):\n    pass\n",
             "tests": [
               {
@@ -679,7 +679,7 @@
           {
             "id": "ticket",
             "title": "Ticket",
-            "statement": "Write ticket(age) so it returns \"child\" under 12, \"student\" from 12 to 17, and \"adult\" from 18.",
+            "statement": "Complete `ticket(age)` so that it returns the ticket type for an age.\n• under 12: `child`\n• 12 to 17: `student`\n• 18 or more: `adult`\n\nInput\n• `age` (int): the age in years\n\nOutput\n• str: `child`, `student` or `adult`\n\nExample 1\nInput: `ticket(10)`\nOutput: `\"child\"`\n\nExample 2\nInput: `ticket(15)`\nOutput: `\"student\"`\n\nConstraints\n• `age` >= 0",
             "starterCode": "def ticket(age):\n    pass\n",
             "tests": [
               {
@@ -706,7 +706,7 @@
           {
             "id": "marked_result",
             "title": "Marked result",
-            "statement": "Write result(score, submitted) so it returns \"missing\" when submitted is false, \"pass\" when the score is 50 or more, and \"fail\" otherwise.",
+            "statement": "Complete `result(score, submitted)` so that it returns the result of a paper. Apply the rules in this order:\n1. not submitted: `missing`\n2. score 50 or more: `pass`\n3. otherwise: `fail`\n\nInput\n• `score` (int): the mark\n• `submitted` (bool): whether the paper was handed in\n\nOutput\n• str: `missing`, `pass` or `fail`\n\nExample 1\nInput: `result(80, True)`\nOutput: `\"pass\"`\n\nExample 2\nInput: `result(40, True)`\nOutput: `\"fail\"`\n\nConstraints\n• 0 <= `score` <= 100",
             "starterCode": "def result(score, submitted):\n    pass\n",
             "tests": [
               {
@@ -856,7 +856,7 @@
           {
             "id": "sum_of_a_list",
             "title": "Sum of a list",
-            "statement": "Add up every number in a list. Use a `for` loop, and create the total before the loop so it survives every pass.",
+            "statement": "Complete `total(ds)` so that it returns the sum of all numbers in the list `ds`.\n\nInput\n• `ds` (list of int): the numbers to add\n\nOutput\n• int: the sum, or 0 for an empty list\n\nExample 1\nInput: `total([1, 2, 3])`\nOutput: `6`\n\nExample 2\nInput: `total([10])`\nOutput: `10`\n\nConstraints\n• The list may be empty\n• Use a `for` loop and create the total before the loop",
             "starterCode": "def total(ds):\n    pass\n",
             "tests": [
               {
@@ -883,7 +883,7 @@
           {
             "id": "count_the_even_numbers",
             "title": "Count the even numbers",
-            "statement": "Count how many numbers in a list are even. Use a `for` loop.",
+            "statement": "Complete `count_even(ds)` so that it returns how many numbers in `ds` are even.\n\nInput\n• `ds` (list of int): the numbers to check\n\nOutput\n• int: the number of even values\n\nExample 1\nInput: `count_even([1, 2, 3, 4])`\nOutput: `2`\n\nExample 2\nInput: `count_even([2, 4, 6])`\nOutput: `3`\n\nConstraints\n• Use a `for` loop",
             "starterCode": "def count_even(ds):\n    pass\n",
             "tests": [
               {
@@ -910,7 +910,7 @@
           {
             "id": "count_the_items",
             "title": "Count the items",
-            "statement": "Count how many items are in a list. Use a `for` loop, and start the count at zero before the loop.",
+            "statement": "Complete `count_items(ds)` so that it returns how many items the list `ds` has.\n\nInput\n• `ds` (list): any list\n\nOutput\n• int: the number of items\n\nExample 1\nInput: `count_items([1, 2, 3])`\nOutput: `3`\n\nExample 2\nInput: `count_items([10])`\nOutput: `1`\n\nConstraints\n• The list may be empty\n• Use a `for` loop and start the count at 0 before it",
             "starterCode": "def count_items(ds):\n    pass\n",
             "tests": [
               {
@@ -1060,7 +1060,7 @@
           {
             "id": "first_character",
             "title": "First character",
-            "statement": "Write first_character(word) so it returns the first character of the word.",
+            "statement": "Complete `first_character(word)` so that it returns the first character of a word.\n\nInput\n• `word` (str): a word\n\nOutput\n• str: one character\n\nExample 1\nInput: `first_character(\"Python\")`\nOutput: `\"P\"`\n\nExample 2\nInput: `first_character(\"An\")`\nOutput: `\"A\"`\n\nConstraints\n• `word` has at least one character",
             "starterCode": "def first_character(word):\n    pass\n",
             "tests": [
               {
@@ -1087,7 +1087,7 @@
           {
             "id": "shout",
             "title": "Shout",
-            "statement": "Write shout(word) so it returns the word in uppercase.",
+            "statement": "Complete `shout(word)` so that it returns the word with every letter in uppercase.\n\nInput\n• `word` (str): a word\n\nOutput\n• str: the word in uppercase\n\nExample 1\nInput: `shout(\"hello\")`\nOutput: `\"HELLO\"`\n\nExample 2\nInput: `shout(\"Python\")`\nOutput: `\"PYTHON\"`\n\nConstraints\n• `word` is not empty",
             "starterCode": "def shout(word):\n    pass\n",
             "tests": [
               {
@@ -1114,7 +1114,7 @@
           {
             "id": "greeting",
             "title": "Greeting",
-            "statement": "Write greeting(name) so it returns Hello, then a space, then the name. Use an f-string.",
+            "statement": "Complete `greeting(name)` so that it returns `Hello, <name>`, built with an f-string.\n\nInput\n• `name` (str): the person to greet\n\nOutput\n• str: `Hello, <name>`\n\nExample 1\nInput: `greeting(\"An\")`\nOutput: `\"Hello, An\"`\n\nExample 2\nInput: `greeting(\"Mai\")`\nOutput: `\"Hello, Mai\"`\n\nConstraints\n• `name` is not empty\n• Use an f-string",
             "starterCode": "def greeting(name):\n    pass\n",
             "tests": [
               {
@@ -1242,7 +1242,7 @@
           {
             "id": "doubled",
             "title": "Doubled",
-            "statement": "Write double(number) so it returns the number multiplied by two.",
+            "statement": "Complete `double(number)` so that it returns the number multiplied by two.\n\nInput\n• `number` (int): any whole number\n\nOutput\n• int: twice the number\n\nExample 1\nInput: `double(4)`\nOutput: `8`\n\nExample 2\nInput: `double(0)`\nOutput: `0`\n\nConstraints\n• `number` may be negative or 0",
             "starterCode": "def double(number):\n    pass\n",
             "tests": [
               {
@@ -1269,7 +1269,7 @@
           {
             "id": "welcome_message",
             "title": "Welcome message",
-            "statement": "Write welcome(name) so it returns \"Welcome, \" then the name, then an exclamation mark.",
+            "statement": "Complete `welcome(name)` so that it returns `Welcome, <name>!`.\n\nInput\n• `name` (str): the person to welcome\n\nOutput\n• str: `Welcome, <name>!`\n\nExample 1\nInput: `welcome(\"An\")`\nOutput: `\"Welcome, An!\"`\n\nExample 2\nInput: `welcome(\"Mai\")`\nOutput: `\"Welcome, Mai!\"`\n\nConstraints\n• `name` is not empty\n• Keep the comma, the space and the exclamation mark",
             "starterCode": "def welcome(name):\n    pass\n",
             "tests": [
               {
@@ -1296,7 +1296,7 @@
           {
             "id": "is_long",
             "title": "Is the word long?",
-            "statement": "Write is_long(word) so it returns True when the word has more than five characters, and False otherwise. Use len().",
+            "statement": "Complete `is_long(word)` so that it says whether a word has more than five characters.\n\nInput\n• `word` (str): a word\n\nOutput\n• bool: `True` when the length is above 5, otherwise `False`\n\nExample 1\nInput: `is_long(\"elephant\")`\nOutput: `True`\n\nExample 2\nInput: `is_long(\"cat\")`\nOutput: `False`\n\nConstraints\n• A word of exactly 5 characters gives `False`\n• Use `len()`",
             "starterCode": "def is_long(word):\n    pass\n",
             "tests": [
               {
@@ -1451,7 +1451,7 @@
           {
             "id": "second_item",
             "title": "Second item",
-            "statement": "Write second_item(values) so it returns the item at index 1 of the list.",
+            "statement": "Complete `second_item(values)` so that it returns the item at index 1 of a list.\n\nInput\n• `values` (list): a list of items\n\nOutput\n• the second item, of the same type as in the list\n\nExample 1\nInput: `second_item([\"a\", \"b\", \"c\"])`\nOutput: `\"b\"`\n\nExample 2\nInput: `second_item([4, 5, 6])`\nOutput: `5`\n\nConstraints\n• The list has at least 2 items",
             "starterCode": "def second_item(values):\n    pass\n",
             "tests": [
               {
@@ -1478,7 +1478,7 @@
           {
             "id": "with_appended",
             "title": "Append a copy",
-            "statement": "Write with_appended(values, item) so it returns a new list with every item of values and item at the end. Do not change the list that was passed in.",
+            "statement": "Complete `with_appended(values, item)` so that it returns a new list holding every item of `values`, followed by `item`.\n\nInput\n• `values` (list): the original list\n• `item`: the value to add at the end\n\nOutput\n• list: a new list\n\nExample 1\nInput: `with_appended([1], 2)`\nOutput: `[1, 2]`\n\nExample 2\nInput: `with_appended([], \"x\")`\nOutput: `['x']`\n\nConstraints\n• `values` may be empty\n• Do not change the list that was passed in",
             "starterCode": "def with_appended(values, item):\n    pass\n",
             "tests": [
               {
@@ -1505,7 +1505,7 @@
           {
             "id": "average",
             "title": "Average",
-            "statement": "Write average(values) so it returns the mean of the numbers as a decimal number.",
+            "statement": "Complete `average(values)` so that it returns the mean of the numbers.\n\nInput\n• `values` (list of int): the numbers\n\nOutput\n• float: the sum divided by the count\n\nExample 1\nInput: `average([2, 4])`\nOutput: `3.0`\n\nExample 2\nInput: `average([1])`\nOutput: `1.0`\n\nConstraints\n• The list has at least 1 number",
             "starterCode": "def average(values):\n    pass\n",
             "tests": [
               {
@@ -1655,7 +1655,7 @@
           {
             "id": "longest_string",
             "title": "The longest string",
-            "statement": "Write longest(words) so it returns the longest string in the list. When two are equally long, return the first one. The list is never empty.",
+            "statement": "Complete `longest(words)` so that it returns the longest string in the list.\nWhen several are equally long, return the first of them.\n\nInput\n• `words` (list of str): the words to compare\n\nOutput\n• str: the longest word\n\nExample 1\nInput: `longest([\"hi\", \"hello\", \"hey\"])`\nOutput: `\"hello\"`\n\nExample 2\nInput: `longest([\"abc\", \"xyz\", \"a\"])`\nOutput: `\"abc\"`\n\nConstraints\n• The list has at least 1 word",
             "starterCode": "def longest(words):\n    pass\n",
             "tests": [
               {
@@ -1682,7 +1682,7 @@
           {
             "id": "count_in_matrix",
             "title": "Count in a matrix",
-            "statement": "Write count_in_matrix(matrix, item) so it returns how many times item appears in the list of lists matrix.",
+            "statement": "Complete `count_in_matrix(matrix, item)` so that it returns how many times `item` appears in a list of lists.\n\nInput\n• `matrix` (list of lists): the rows to search\n• `item`: the value to count\n\nOutput\n• int: the number of times `item` appears\n\nExample 1\nInput: `count_in_matrix([[1, 2, 1], [0, 3, 4], [1, 0, 0]], 1)`\nOutput: `3`\n\nExample 2\nInput: `count_in_matrix([[2, 2], [2, 2]], 5)`\nOutput: `0`\n\nConstraints\n• A row may be empty",
             "starterCode": "def count_in_matrix(matrix, item):\n    pass\n",
             "tests": [
               {
@@ -1709,7 +1709,7 @@
           {
             "id": "remove_smallest",
             "title": "Remove the smallest",
-            "statement": "Write remove_smallest(numbers) so it removes the smallest number from the list it is given. It changes that list and returns nothing.",
+            "statement": "Complete `remove_smallest(numbers)` so that it removes the smallest number from the list it is given.\nIf the smallest value appears more than once, remove only the first one.\n\nInput\n• `numbers` (list of int): the list to change\n\nOutput\n• nothing (`None`): the list itself is changed\n\nExample 1\nInput: `numbers = [3, 1, 2]; remove_smallest(numbers)`\nOutput: `numbers is now [3, 2]`\n\nExample 2\nInput: `numbers = [2, 7, 2]; remove_smallest(numbers)`\nOutput: `numbers is now [7, 2]`\n\nConstraints\n• The list has at least 1 number\n• Do not create or return a new list",
             "starterCode": "def remove_smallest(numbers):\n    pass\n",
             "tests": [
               {
@@ -1845,7 +1845,7 @@
           {
             "id": "age_of",
             "title": "Age of a name",
-            "statement": "Write age_of(ages, name) so it returns the value stored under name in the dictionary ages.",
+            "statement": "Complete `age_of(ages, name)` so that it returns the age stored under `name`.\n\nInput\n• `ages` (dict): names mapped to ages\n• `name` (str): the name to look up\n\nOutput\n• int: the stored age\n\nExample 1\nInput: `age_of({\"An\": 17}, \"An\")`\nOutput: `17`\n\nExample 2\nInput: `age_of({\"Mai\": 18}, \"Mai\")`\nOutput: `18`\n\nConstraints\n• `name` is always a key of `ages`",
             "starterCode": "def age_of(ages, name):\n    pass\n",
             "tests": [
               {
@@ -1872,7 +1872,7 @@
           {
             "id": "total_ages",
             "title": "Total of the values",
-            "statement": "Write total_ages(ages) so it returns the sum of every value in the dictionary.",
+            "statement": "Complete `total_ages(ages)` so that it returns the sum of all values in the dictionary.\n\nInput\n• `ages` (dict): names mapped to ages\n\nOutput\n• int: the total of the values\n\nExample 1\nInput: `total_ages({\"An\": 17, \"Mai\": 18})`\nOutput: `35`\n\nExample 2\nInput: `total_ages({})`\nOutput: `0`\n\nConstraints\n• An empty dictionary gives 0",
             "starterCode": "def total_ages(ages):\n    pass\n",
             "tests": [
               {
@@ -1899,7 +1899,7 @@
           {
             "id": "oldest_person",
             "title": "The oldest person",
-            "statement": "Write oldest(people) so it returns the name of the oldest person. Each person is a tuple of a name and an age. The list is never empty.",
+            "statement": "Complete `oldest(people)` so that it returns the name of the oldest person.\n\nInput\n• `people` (list of tuples): each tuple is `(name, age)`\n\nOutput\n• str: the name only\n\nExample 1\nInput: `oldest([(\"Ann\", 31), (\"Ben\", 45), (\"Cai\", 22)])`\nOutput: `\"Ben\"`\n\nExample 2\nInput: `oldest([(\"Dan\", 80), (\"Eve\", 20)])`\nOutput: `\"Dan\"`\n\nConstraints\n• The list has at least 1 person",
             "starterCode": "def oldest(people):\n    pass\n",
             "tests": [
               {

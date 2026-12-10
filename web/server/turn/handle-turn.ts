@@ -5,7 +5,7 @@ import { defaultResearchConfig, researchDecision, researchFindingsFor, researchO
 import { materialsText } from '../../shared/materials'
 import type { PassageSearch } from '../passage-search'
 import { readingSuggestionRuleId, ruleResponsePackage, type ResponsePackageGate, type ResponsePackageVerdict, type RuleCheck } from '../verify-shield'
-import { passageRecord, type ReadingSuggestion, type ResearchFindings, type RetrievalRecord } from '../../shared/turn'
+import { teacherFallback, passageRecord, type ReadingSuggestion, type ResearchFindings, type RetrievalRecord } from '../../shared/turn'
 import { moveKey, roleTable, submissionCheckForResult, type Agents, type AnsweredQuizResult, type Move, type ReadingPassage, type SubmissionCheck, type TeacherContext } from '../agents'
 import { buildPlanningBrief, learningContext, planningBriefMove, readMastery, type ActivityAnalysis, type BriefModule, type ChatAnalysis, type CoLearner, type EventQueue, type EvidenceAnalysis, type LearningEvent, learningEventSchemaVersion, type PlanningBrief, recordedSign, supportSign, type RecordedSign, type SupportSign } from '../co-learner'
 import { canonicalModuleId, defaultCourseId, presentedRoadmap, redirectText, roadmapForStanding, studyModule, type Course, type Exercise, type StudyModule } from '../course'
@@ -49,7 +49,6 @@ import type { TeacherRunOutcome } from '../../shared/teacher-run-log'
 import { chatWork, recordDiagnosticActivity } from './mistake-analysis'
 import type { MistakeAnalysis } from '../../shared/mistake-analysis'
 
-const teacherFallback = 'The Teacher could not answer just now. Please try again.'
 const dailyTurnLimitNotice = `You have used your ${dailyProposingTurnLimit} turns for today. The Teacher will answer again tomorrow.`
 const runReviewFallback = 'Start with the error shown for this Run. Check what the message points to before trying again.'
 const quizReviewFallback = 'Read the question again and compare what your chosen answer does with what the question asks.'
@@ -2432,6 +2431,7 @@ async function teacherContext(
     exercises: placement.module.exercises.map(exercise => ({ id: exercise.id, title: exercise.title })),
     quiz: placement.module.quiz.map(question => ({ id: question.id, prompt: question.prompt })),
     materials: placement.module.materials.map(block => ({ ...block })),
+    ...(placement.course.extraMaterials?.length ? { extraMaterials: placement.course.extraMaterials.map(item => item.title) } : {}),
     hintLadder: [...placement.module.hintLadder],
     exercise: {
       id: placement.exercise.id,

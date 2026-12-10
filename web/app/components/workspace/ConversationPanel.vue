@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { type ConversationMessage, type Quote, type ReadingSuggestion, type TurnTrace } from '#shared/turn'
+import { teacherFallback, type ConversationMessage, type Quote, type ReadingSuggestion, type TurnTrace } from '#shared/turn'
 import { bubbleClass, eventClass, metaClass, nameClass, portraitClass, portraitSrc } from '~/workspace/message-style'
 import { dateMessages } from '~/workspace/conversation-dates'
 import { messageBoxEnterKeyHint, messageBoxHeight, messageBoxKeyAction, type Pointer } from '~/workspace/message-box'
@@ -187,6 +187,12 @@ const rows = computed(() => {
   return shown
 })
 
+// A message the Teacher answered with nothing at all would otherwise look ignored.
+const unanswered = computed(() => {
+  const last = props.messages.at(-1)
+  return !props.sending && !props.sendError && !props.notice && last?.author === 'student'
+})
+
 watch(() => [rows.value.length, props.streamingTeacher, props.sending] as const, () => {
   nextTick(scrollToNewest)
 })
@@ -308,7 +314,14 @@ watch(() => props.sending, (sending) => {
           :class="row.kind === 'event' ? 'justify-center' : row.author === 'student' ? 'justify-end' : 'justify-start'"
         >
           <p
-            v-if="row.kind === 'event'"
+            v-if="row.kind === 'bubble' && row.author === 'teacher' && row.text === teacherFallback"
+            class="text-sm text-rose-600"
+            data-teacher-error
+          >
+            {{ row.text }}
+          </p>
+          <p
+            v-else-if="row.kind === 'event'"
             :class="eventClass"
           >
             {{ row.name }} · {{ row.text }}<template v-if="row.time">
@@ -421,6 +434,20 @@ watch(() => props.sending, (sending) => {
         </li>
         </template>
       </ol>
+      <p
+        v-if="unanswered"
+        role="alert"
+        class="mt-5 text-sm text-rose-600"
+      >
+        The Teacher is not responding. Please try again.
+      </p>
+      <p
+        v-if="sendError"
+        role="alert"
+        class="mt-5 text-sm text-rose-600"
+      >
+        {{ sendError }}
+      </p>
     </div>
 
     <form
@@ -480,13 +507,6 @@ watch(() => props.sending, (sending) => {
         class="mt-2 text-xs text-ink-500"
       >
         {{ notice }}
-      </p>
-      <p
-        v-if="sendError"
-        role="alert"
-        class="mt-2 text-sm text-rose-600"
-      >
-        {{ sendError }}
       </p>
     </form>
   </section>

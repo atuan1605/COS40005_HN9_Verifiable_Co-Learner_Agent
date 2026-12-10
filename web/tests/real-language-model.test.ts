@@ -246,12 +246,43 @@ describe('a proposal asked for as a tool call', () => {
     expect(sent.responseFormat).toBeUndefined()
   })
 
+  it('also spells the shape of the tool arguments out in the instructions', async () => {
+    const bodies: { messages: { role: string, content: string }[] }[] = []
+    vi.stubGlobal('fetch', async (input: RequestInfo | URL, init?: RequestInit) => {
+      const request = input instanceof Request ? input : new Request(input, init)
+      bodies.push(await request.json())
+      return Response.json({ id: 'chatcmpl-test', choices: [{ message: callProposing(validProposal), finish_reason: 'tool_calls' }] })
+    })
+
+    await model().proposeWithTools('Propose one move.', 'The student is stuck.', proposalSchema, { tools: [], maxSteps: 3 })
+
+    const system = bodies[0]!.messages.filter(message => message.role === 'system').map(message => message.content).join('\n')
+    expect(system).toContain('Propose one move. The arguments of the propose tool must match this JSON Schema exactly:')
+    expect(system).toContain('"explain_concept"')
+  })
+
   it('stops as soon as the tool has answered, so one call is enough', async () => {
     const provider = scriptedToolProvider([callProposing(validProposal)])
 
     await model().proposeWithTools('Propose one move.', 'The student is stuck on a loop.', proposalSchema, { tools: [], maxSteps: 3 })
 
     expect(provider.requests()).toHaveLength(1)
+  })
+
+  it('asks again when the tool call breaks the schema, and uses the well formed one', async () => {
+    const broken = callProposing('{"proposal": {"answer_question": {"scope": "loops"}}}')
+    const provider = scriptedToolProvider([broken, broken, callProposing(validProposal)])
+
+    await expect(model().proposeWithTools('Propose one move.', 'The student is stuck.', proposalSchema, { tools: [], maxSteps: 3 })).resolves.toEqual({ proposal: { type: 'explain_concept', scope: 'getting_started' }, ended: 'proposed' })
+    expect(provider.requests()).toHaveLength(3)
+  })
+
+  it('gives up after three tool calls that break the schema', async () => {
+    const broken = callProposing('{"proposal": {"move": "answer_question", "scope": "loops"}}')
+    const provider = scriptedToolProvider([broken, broken, broken])
+
+    await expect(model().proposeWithTools('Propose one move.', 'The student is stuck.', proposalSchema, { tools: [], maxSteps: 3 })).rejects.toThrow()
+    expect(provider.requests()).toHaveLength(3)
   })
 
   it('answers no move when the tool call carries none', async () => {
@@ -330,8 +361,8 @@ describe('a provider that will not be made to call a tool', () => {
     await model().proposeWithTools('Propose one move.', 'The student is stuck.', proposalSchema, { tools: [], maxSteps: 3 })
 
     const system = (index: number) => bodies[index]!.messages.filter(message => message.role === 'system').map(message => message.content).join('\n')
-    expect(system(0)).not.toContain('propose tool')
-    expect(system(1)).toContain('propose tool')
+    expect(system(0)).not.toContain('Answer only by calling the propose tool')
+    expect(system(1)).toContain('Answer only by calling the propose tool')
   })
 
   it('lets the model choose from then on, so later proposals cost one call', async () => {
@@ -403,10 +434,11 @@ describe('what the student sees', () => {
     expect(provider.teacherCalls()).toBe(1)
   })
 
-  it('gets the fallback message when the Teacher\'s tool call breaks the schema', async () => {
-    const provider = teacherProvider(['{"proposal": {"type": "write_the_solution"}}', validProposal])
+  it('gets the fallback message when three of the Teacher\'s tool calls break the schema', async () => {
+    const broken = '{"proposal": {"type": "write_the_solution"}}'
+    const provider = teacherProvider([broken, broken, broken, validProposal])
 
     expect(await askTheTeacher()).toEqual(['The Teacher could not answer just now. Please try again.'])
-    expect(provider.teacherCalls()).toBe(1)
+    expect(provider.teacherCalls()).toBe(3)
   })
 })

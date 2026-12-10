@@ -399,6 +399,15 @@ function formatRun(run: TeacherContext['runOutput']): string {
   ].join('\n')
 }
 
+// Without these the Teacher takes a question the reading covers for one outside the course.
+function extraMaterialLines(context: TeacherContext): string[] {
+  if (!context.extraMaterials?.length) return []
+  return [
+    `This course also teaches its Extra Materials: ${context.extraMaterials.join('; ')}. Everything on those subjects is covered by this course, including background questions such as names, origins, dates, versions and setup. Answer such a question with answer_question and scope ${context.moduleId}. It is not out_of_course, and it is not a reason for no proposal.`,
+    '',
+  ]
+}
+
 export function teacherPrompt(context: TeacherContext, move?: Move): string {
   const run = context.runOutput
   // A test's feedback is the lecturer's note on failing it, so only a test that
@@ -413,6 +422,8 @@ export function teacherPrompt(context: TeacherContext, move?: Move): string {
     'Module materials',
     materialsText(context.materials),
     '',
+    // Only the proposal needs this: it names a move, which a reply would otherwise repeat.
+    ...(move ? [] : extraMaterialLines(context)),
     ...hintLadderLines(context.hintLadder, move),
     ...learningPatternLines(context),
     ...(move ? [] : proposeLearningStateLines(context)),
