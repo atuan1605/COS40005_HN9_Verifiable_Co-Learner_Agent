@@ -7,6 +7,8 @@ import PdfViewer from './PdfViewer.vue'
 // It only reads, so it sends no turn.
 const props = defineProps<{
   files: readonly ExtraMaterial[]
+  // The file and page a reading suggestion card asked to open.
+  target?: { url: string, page: number | null } | null
 }>()
 
 const emit = defineEmits<{
@@ -21,6 +23,24 @@ const desk = ref<HTMLElement | null>(null)
 watch(openUrl, () => {
   if (desk.value) desk.value.scrollTop = 0
 })
+
+const openAt = ref<{ page: number } | null>(null)
+watch(() => props.target, (target) => {
+  if (!target) return
+  openUrl.value = target.url
+  openAt.value = { page: target.page ?? 1 }
+}, { immediate: true })
+
+// A file the student picks starts at its top, not at an earlier card's page.
+function chooseFile(url: string) {
+  openAt.value = null
+  openUrl.value = url
+}
+
+function showPage(sheet: HTMLElement) {
+  const box = desk.value
+  if (box) box.scrollTop += sheet.getBoundingClientRect().top - box.getBoundingClientRect().top - 8
+}
 </script>
 
 <template>
@@ -55,7 +75,7 @@ watch(openUrl, () => {
           :class="file.url === openFile.url ? 'border-brand-300 bg-paper text-ink-900' : 'border-transparent text-ink-600 hover:bg-ink-100 hover:text-ink-900'"
           :aria-pressed="file.url === openFile.url"
           :title="file.title"
-          @click="openUrl = file.url"
+          @click="chooseFile(file.url)"
         >
           <UIcon name="i-lucide-file-text" class="size-4 shrink-0" aria-hidden="true" />
           <span class="min-w-0 truncate text-sm font-medium">{{ file.title }}</span>
@@ -76,8 +96,8 @@ watch(openUrl, () => {
           Download
         </a>
       </div>
-      <div ref="desk" class="min-h-0 min-w-0 flex-1 overflow-x-hidden overflow-y-auto bg-ink-100 p-3 md:p-6">
-        <PdfViewer :key="openFile.url" :src="openFile.url" />
+      <div ref="desk" class="min-h-0 min-w-0 flex-1 overflow-x-hidden overflow-y-auto bg-ink-100 p-3 [scrollbar-gutter:stable] md:p-6">
+        <PdfViewer :key="openFile.url" :src="openFile.url" :open-at="openAt" @show-page="showPage" />
       </div>
     </template>
   </section>
