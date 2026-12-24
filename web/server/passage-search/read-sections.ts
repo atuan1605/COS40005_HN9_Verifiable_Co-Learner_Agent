@@ -2,49 +2,8 @@ import { readFile } from 'node:fs/promises'
 import type { PassageContent } from './types'
 
 // A file arrives as its path on a developer's machine, or as its bytes on the server.
-export async function readSections(source: string | Uint8Array, extension: string, title: string): Promise<PassageContent[]> {
-  const read = async () => typeof source === 'string' ? await readFile(source) : Buffer.from(source)
-  if (extension === '.pdf') return pdfSections(await read(), title)
-  if (extension === '.md' || extension === '.markdown') return markdownSections((await read()).toString('utf8'), title)
-  if (extension === '.txt') return [{ text: (await read()).toString('utf8'), section: title, page: null }]
-  throw new Error('Unsupported document format. Use PDF, Markdown or text.')
-}
-
-function markdownSections(source: string, title: string): PassageContent[] {
-  const sections: PassageContent[] = []
-  let section = title
-  let lines: string[] = []
-  let fence = ''
-  let canUnderline = false
-  const startSection = (heading: string) => {
-    sections.push({ text: lines.join('\n'), section, page: null })
-    section = heading
-    lines = []
-  }
-
-  for (const line of source.split(/\r?\n/)) {
-    const marker = line.match(/^ {0,3}(`{3,}|~{3,})(.*)$/)
-    if (marker) {
-      const run = marker[1]!
-      if (!fence) fence = run
-      else if (run[0] === fence[0] && run.length >= fence.length && !marker[2]?.trim()) fence = ''
-      lines.push(line)
-      canUnderline = false
-      continue
-    }
-    const atx = !fence && line.match(/^ {0,3}#{1,6}\s+(.+)$/)?.[1]?.replace(/\s+#+\s*$/, '').trim()
-    const previous = lines.at(-1)?.trim()
-    const setext: boolean = canUnderline && Boolean(previous) && /^ {0,3}(=+|-+)\s*$/.test(line)
-    if (atx) startSection(atx)
-    else if (setext && previous) {
-      lines.pop()
-      startSection(previous)
-    }
-    else lines.push(line)
-    canUnderline = !fence && !atx && !setext && Boolean(line.trim()) && !/^ {0,3}[-*_]{3,}\s*$/.test(line)
-  }
-  sections.push({ text: lines.join('\n'), section, page: null })
-  return sections
+export async function readSections(source: string | Uint8Array, title: string): Promise<PassageContent[]> {
+  return pdfSections(typeof source === 'string' ? await readFile(source) : Buffer.from(source), title)
 }
 
 async function pdfSections(file: Buffer, title: string): Promise<PassageContent[]> {

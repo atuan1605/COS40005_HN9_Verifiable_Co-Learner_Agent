@@ -100,9 +100,11 @@ scope and permission and makes the model's only freedom an assessment of evidenc
 - Only passages actually shown and module contents actually read may support the answer. Invented
   ids, unauthorized module reads and non-assessment actions are refused as `invalid`, and the run
   hands nothing on.
-- Conflicting passages are removed from support. An `insufficient`, `partial` or `conflicting`
-  result hands nothing on, so the Teacher states uncertainty and no reading card or passage-grounded
-  plan finding is built from it.
+- Conflicting passages are removed from support. An `insufficient`, `partial`, `conflicting` or
+  `budget` stop builds no passage-grounded plan finding. A Find still answers from the supported
+  passages, or else the best that reached the threshold, with a reading card, and the Teacher is
+  told to state that the coverage is incomplete (Spec 10, #560). Only no passage at all reads as
+  "nothing found".
 - The hard ceilings are three evidence rounds, four queries, eight tool calls, three assessments
   and a ten-second phase deadline. A server override can reduce these values but never raise them.
   Each assessment may request at most 512 output tokens, with the research abort signal and no

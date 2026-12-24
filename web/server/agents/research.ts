@@ -1,4 +1,4 @@
-import type { AuthorizedPassageSearch, Passage, PassageSearch } from '../passage-search'
+import type { CoursePassageSearch, Passage, PassageSearch } from '../passage-search'
 import { adaptiveResearch, type AdaptiveResearchOptions, type AdaptiveResearchTrace, type ResearchModuleContent } from './adaptive-research'
 import type { ReadingSuggestion, ResearchFindings } from '../../shared/turn'
 import { passageFindingId, passageFindingText, passageRecord } from '../../shared/turn'
@@ -32,8 +32,11 @@ export interface ResearchResult {
   moduleContents?: ResearchModuleContent[]
   classification: ResearchClassification
   rounds: ResearchRound[]
-  // The passages above the threshold handed to the Teacher, best first.
+  // The passages above the threshold handed to the Teacher, best first. Adaptive research hands on
+  // those its assessment found to support the answer.
   passages: Passage[]
+  // Adaptive research only: the best passages above the threshold, whatever the assessment made of them.
+  cleared?: Passage[]
 }
 
 // The server-bound scope of one research operation: the course to search and
@@ -86,7 +89,7 @@ export class ResearchSearchFailed extends Error {
 
 // The search adaptive research is given: bound to the course by the server, so an action supplies a
 // query and never a course. Extra Materials are open to the whole course, whatever is unlocked.
-function courseSearch(search: PassageSearch, courseId: string): AuthorizedPassageSearch {
+function courseSearch(search: PassageSearch, courseId: string): CoursePassageSearch {
   return {
     async search(query, limit) {
       const found = await search.search(courseId, query, limit)

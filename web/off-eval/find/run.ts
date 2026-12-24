@@ -6,6 +6,7 @@ import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { defaultResearchConfig } from '../../server/agents'
 import { createEdgeEmbed, readSections, splitPassages } from '../../server/passage-search'
+import type { ExtraMaterial } from '../../shared/turn'
 import { findQuestions } from './questions'
 import { measureFindQuality, renderFindQuality, type FindDocument } from './score'
 
@@ -15,10 +16,10 @@ async function main() {
   const secretKey = process.env.NUXT_SUPABASE_SECRET_KEY
   if (!url || !secretKey) throw new Error('Set NUXT_PUBLIC_SUPABASE_URL and NUXT_SUPABASE_SECRET_KEY for the project with the embed function.')
 
-  const spec = JSON.parse(readFileSync('course-specs/intro-python.json', 'utf8')) as { extraMaterials: { title: string, url: string }[] }
+  const spec = JSON.parse(readFileSync('course-specs/intro-python.json', 'utf8')) as { extraMaterials: ExtraMaterial[] }
   const documents: FindDocument[] = []
   for (const file of spec.extraMaterials) {
-    const sections = await readSections(join('public', file.url), '.pdf', file.title)
+    const sections = await readSections(join('public', file.url), file.title)
     documents.push({ ...file, passages: sections.flatMap(splitPassages) })
   }
 

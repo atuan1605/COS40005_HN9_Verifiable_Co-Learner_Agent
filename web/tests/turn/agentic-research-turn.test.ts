@@ -101,12 +101,30 @@ it('records the simple enabled route as Standard and replaces an invented readin
 const notFound = [{ type: 'text', author: 'teacher', delta: 'I couldn\'t find anything about that in the Extra Materials.' }]
 const couldNotSearch = [{ type: 'text', author: 'teacher', delta: 'I couldn\'t search the Extra Materials just now. Please try again.' }]
 
-it.each(['partial', 'conflicting', 'insufficient'] as const)('hands nothing on from %s research and says nothing was found', async coverage => {
+it.each(['partial', 'conflicting', 'insufficient'] as const)('answers from the passages of %s research and tells the Teacher it is incomplete', async coverage => {
   const turn = await ask(async input => ({ ...assessed(input), coverage }))
-  expect(turn.record?.retrieval?.adaptive).toMatchObject({ coverage, stopReason: coverage === 'partial' ? 'insufficient' : coverage })
+  const stopReason = coverage === 'partial' ? 'insufficient' : coverage
+  expect(turn.rendered?.research).toMatchObject({ coverage, stopReason })
+  expect(turn.record?.retrieval?.handed).toHaveLength(1)
+  expect(turn.record?.retrieval?.suggestion).toMatchObject({ verdict: 'allow' })
+  expect(turn.events.filter(event => event.type === 'text')).toEqual([{ type: 'text', author: 'teacher', delta: 'A program has instructions.' }])
+})
+
+it.each([
+  ['supports none', () => []],
+  ['finds conflicting', (input: ResearchAssessmentInput) => input.passages.map(passage => passage.id)],
+] as const)('answers from the passages above the threshold when the assessment %s of them', async (_, conflicting) => {
+  const turn = await ask(async input => ({ ...assessed(input), coverage: 'conflicting', supportingPassageIds: [], conflictingPassageIds: conflicting(input) }))
+  expect(turn.rendered?.passages).toHaveLength(config.maxPassages)
+  expect(turn.record?.retrieval?.handed).toHaveLength(config.maxPassages)
+  expect(turn.record?.reasonCode).not.toBe('NO_PASSAGE_ABOVE_THRESHOLD')
+})
+
+it('says nothing was found only when no passage cleared the threshold', async () => {
+  const turn = await ask(async input => ({ ...assessed(input), coverage: 'insufficient' }), { retrieval: { ...config, threshold: 1.1 } })
   expect(turn.events.filter(event => event.type === 'text')).toEqual(notFound)
   expect(turn.team.exchanges).toEqual([])
-  expect(turn.record?.retrieval).toMatchObject({ handed: [], suggestion: null })
+  expect(turn.record).toMatchObject({ reasonCode: 'NO_PASSAGE_ABOVE_THRESHOLD', retrieval: { handed: [], suggestion: null } })
 })
 
 it.each([
@@ -141,10 +159,11 @@ it('keeps a failed query truthful in the existing retrieval audit row', async ()
   expect(turn.events.filter(event => event.type === 'text')).toEqual(couldNotSearch)
 })
 
-it('does not turn partly supported research into a reading card when the shared budget ends', async () => {
+it('answers from partly supported research when the shared budget ends', async () => {
   const turn = await ask(async input => ({ ...assessed(input), coverage: 'partial', next: { type: 'search', queries: ['sequence'] } }), { agenticResearch: { limits: { assessments: 1 } } })
   expect(turn.record?.retrieval?.adaptive).toMatchObject({ stopReason: 'budget', assessments: 1, searchQueries: 1 })
-  expect(turn.team.exchanges.some(exchange => exchange.phase === 'reading')).toBe(false)
+  expect(turn.record?.retrieval?.handed).toHaveLength(1)
+  expect(turn.record?.retrieval?.suggestion).toMatchObject({ verdict: 'allow' })
 })
 
 it('reads public materials through an allowed module action without exposing its quiz or solutions', async () => {
@@ -159,9 +178,8 @@ it('reads public materials through an allowed module action without exposing its
   expect(seen[0]!.allowedModules.map(module => module.id)).not.toContain('loops')
   expect(seen[1]!.moduleContents[0]).toEqual({ id: moduleId, title: expect.any(String), text: expect.any(String) })
   expect(JSON.stringify(seen.map(({ allowedModules, moduleContents }) => ({ allowedModules, moduleContents })))).not.toMatch(/referenceSolution|correctIndex|hintLadder/)
-  // A Find answers from Extra Materials, so module content alone finds nothing.
-  expect(turn.events.filter(event => event.type === 'text')).toEqual(notFound)
-  expect(turn.team.exchanges).toEqual([])
+  // A Find answers from Extra Materials: the passages that cleared the threshold, though the assessor supported none.
+  expect(turn.record?.retrieval?.handed).toHaveLength(config.maxPassages)
 })
 
 it('keeps final disclosure protection with research enabled and move checks disabled', async () => {

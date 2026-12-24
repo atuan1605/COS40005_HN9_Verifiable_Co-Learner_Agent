@@ -44,8 +44,8 @@ export interface ExtraMaterialIndex extends PassageSearch {
 
 // The only search capability handed to adaptive research: its course is bound
 // by the server, so an action supplies a query, never a course.
-export interface AuthorizedPassageSearch {
+export interface CoursePassageSearch {
   search: (query: string, limit: number) => Promise<Passage[]>
 }
 
-export type Embed = (texts: readonly string[], kind: 'query' | 'passage') => Promise<number[][]>
+export type Embed = (texts: readonly string[]) => Promise<number[][]>

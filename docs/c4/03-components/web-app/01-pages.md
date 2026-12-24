@@ -159,7 +159,7 @@ flowchart LR
   progressPie -->|"progressGroups"| overviewH
   roster -->|"StudentPortrait"| portrait
   lecturer ==>|"middleware: signed-in"| mw
-  lecturer ==>|"GET and POST /api/lecturer and /api/lecturer/spec"| server
+  lecturer ==>|"GET and POST /api/lecturer, /api/lecturer/spec and /api/lecturer/materials"| server
   signin ==>|"GET /api/staff-role, POST /api/student"| server
   signup ==>|"POST /api/sign-in-code,<br/>POST /api/student"| server
 

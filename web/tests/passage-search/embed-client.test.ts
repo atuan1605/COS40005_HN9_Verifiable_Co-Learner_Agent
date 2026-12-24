@@ -16,7 +16,7 @@ it('sends texts to the embed function in small batches, with the key in the apik
   })
   const texts = Array.from({ length: 9 }, (_, index) => String(index))
 
-  expect(await embed(texts, 'passage')).toEqual(texts.map(text => vector(Number(text))))
+  expect(await embed(texts)).toEqual(texts.map(text => vector(Number(text))))
   expect(requests.map(request => request.texts.length)).toEqual([4, 4, 1])
   expect(requests[0]!.url).toBe('https://project.supabase.co/functions/v1/embed')
   expect(requests[0]!.headers.get('apikey')).toBe('sb_secret_test')
@@ -28,7 +28,7 @@ it.each([
   ['answers with no vectors', async () => Response.json({ embeddings: [] })],
   ['answers with a short vector', async () => Response.json({ embeddings: [[1, 2]] })],
 ])('fails when the function %s, without naming the key', async (_, fetch) => {
-  const failure = await createEdgeEmbed({ ...options, fetch })(['loops'], 'query').then(() => null, (error: Error) => error)
+  const failure = await createEdgeEmbed({ ...options, fetch })(['loops']).then(() => null, (error: Error) => error)
   expect(failure).toBeInstanceOf(Error)
   expect(failure!.message).not.toContain('sb_secret_test')
 })
