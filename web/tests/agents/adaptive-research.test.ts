@@ -7,7 +7,7 @@ const scope = { courseId: 'python', moduleName: 'Loops' }
 
 async function corpus() {
   const search = createMemoryPassageSearch()
-  await search.indexDocument({ id: 'notes', courseId: 'python', title: 'Notes', authors: [], access: { moduleId: 'loops', studentVisible: true } },
+  await search.indexDocument({ id: 'notes', courseId: 'python', title: 'Notes' },
     [{ text: 'question a b c loop evidence', section: 'Loop', page: 1 }])
   return search
 }
@@ -19,7 +19,7 @@ const assessment = (overrides: Partial<ResearchAssessment> = {}): ResearchAssess
 describe('evidence-dependent Teacher research', () => {
   it.each([false, true])('chooses another query only when initial coverage is missing (initially complete: %s)', async (complete) => {
     const search = createMemoryPassageSearch()
-    const document = { courseId: 'python', title: 'Notes', authors: [], access: { moduleId: 'loops', studentVisible: true } }
+    const document = { courseId: 'python', title: 'Notes' }
     await search.indexDocument({ ...document, id: 'loops' }, [{ text: complete ? 'A loop visits each index value.' : 'A loop repeats work.', section: 'Loop', page: 1 }])
     await search.indexDocument({ ...document, id: 'indices' }, [{ text: 'An index identifies a value.', section: 'Index', page: 2 }])
     const seen: ResearchAssessmentInput[] = []
@@ -135,7 +135,7 @@ describe('evidence-dependent Teacher research', () => {
       async assess(input) {
         if (++calls > 1) throw new Error('Assessment failed')
         const supported = input.passages.map(passage => passage.id)
-        await store.indexDocument({ id: 'notes', courseId: 'python', title: 'Replacement', authors: [], access: { moduleId: 'loops', studentVisible: true } },
+        await store.indexDocument({ id: 'notes', courseId: 'python', title: 'Replacement' },
           [{ text: 'replacement UNASSESSED NEW EVIDENCE', section: 'New', page: 2 }])
         return assessment({ supportingPassageIds: supported, next: { type: 'search', queries: ['replacement'] } })
       },
@@ -198,7 +198,7 @@ describe('evidence-dependent Teacher research', () => {
 
   it('minimizes learning state and bounds excerpts while preserving data/instruction separation', async () => {
     const store = await corpus()
-    await store.indexDocument({ id: 'large', courseId: 'python', title: 'Large', authors: [], access: { moduleId: 'loops', studentVisible: true } },
+    await store.indexDocument({ id: 'large', courseId: 'python', title: 'Large' },
       [{ text: 'question '.repeat(1000), section: 'Text', page: 1 }])
     const withExtraFields = { ...store, async search(...args: Parameters<typeof store.search>) {
       return (await store.search(...args)).map(passage => ({ ...passage, rawDraft: 'SECRET' }))

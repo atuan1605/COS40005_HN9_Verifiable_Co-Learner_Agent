@@ -183,3 +183,8 @@ export function isChoiceIndex(choice: number): boolean {
 function isLearningEventId(value: unknown): value is string {
   return typeof value === 'string' && /^[\da-f]{8}-[\da-f]{4}-4[\da-f]{3}-[89ab][\da-f]{3}-[\da-f]{12}$/i.test(value)
 }
+
+// The question of a Find: a message that starts with `/find` and a space. Null for any other message.
+export function findQuestion(text: string): string | null {
+  return /^\/find\s+(\S[\s\S]*)$/.exec(text)?.[1] ?? null
+}

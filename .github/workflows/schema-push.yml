@@ -27,3 +27,8 @@ jobs:
         env:
           SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
         run: supabase db push --include-all --project-ref itqerroaegphqacmivhv --yes
+      # After the migrations, so the function never runs ahead of its tables.
+      - name: Deploy the embed Edge Function
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+        run: supabase functions deploy embed --project-ref itqerroaegphqacmivhv --use-api

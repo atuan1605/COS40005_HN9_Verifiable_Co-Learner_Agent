@@ -1,8 +1,9 @@
 import { courseProgress } from '../../shared/course-progress'
-import type { CoursePreview, LecturerCourse, LecturerResponse, ModuleMistakeKinds } from '../../shared/lecturer'
+import type { CoursePreview, ExtraMaterialStatuses, LecturerCourse, LecturerResponse, ModuleMistakeKinds } from '../../shared/lecturer'
 import { errorKinds } from '../../shared/error-kind'
 import { campusRule, isCampus } from '../../shared/campus'
 import { defaultCourseId, normaliseCourseSpec, parseCourseSpec, type CourseSpec } from '../course'
+import { indexExtraMaterial, prepareExtraMaterials, type ExtraMaterialIndex, type ReadExtraMaterial } from '../passage-search'
 import type { CourseImageStore } from '../storage/course-image-store'
 import { moduleStandings, needsEvidence, type EvidenceStore, type MasteryRecalculator } from '../student-model'
 import { createMemoryCourseStore, type CourseStore } from '../storage/course-store'
@@ -124,11 +125,21 @@ async function withProgress(
   }
 }
 
+// What makes published Extra Materials searchable.
+export interface ExtraMaterialIndexing {
+  index: ExtraMaterialIndex
+  readFile: ReadExtraMaterial
+  // Runs work once the reply is sent. Indexing can outlast a request the lecturer waits on; a
+  // file the server did not get to stays not searchable, with a retry.
+  defer: (work: () => Promise<void>) => void
+}
+
 interface CourseSpecRequest extends LecturerIdentity {
   store: Pick<LecturerStore, 'exportSpec' | 'importSpec' | 'readDraft' | 'saveDraft' | 'discardDraft'>
   // A published spec may add, drop or move modules and questions, so every enrolled student's
   // stored mastery is recomputed from the evidence the new course still has (ADR 0008).
   recalculate?: MasteryRecalculator
+  materials?: ExtraMaterialIndexing
 }
 
 type CourseSpecAction =
@@ -166,6 +177,7 @@ export async function handleCourseSpec(request: CourseSpecRequest & CourseSpecAc
     const draft = stored(await request.store.readDraft(email, defaultCourseId))
     if (!draft) throw new LecturerError(400, 'There is no draft to publish.')
     if (await request.store.importSpec(email, draft) && await request.store.discardDraft(email, defaultCourseId)) {
+      if (request.materials) await publishExtraMaterials(request.materials, draft)
       await request.recalculate?.forCourse(defaultCourseId)
       return
     }
@@ -179,6 +191,53 @@ export async function handleCourseSpec(request: CourseSpecRequest & CourseSpecAc
   }
   if (await request.store.saveDraft(email, defaultCourseId, spec)) return
   throw notFound()
+}
+
+// Never fails a publish: what cannot be indexed shows in the Course editor as not searchable.
+async function publishExtraMaterials({ index, readFile, defer }: ExtraMaterialIndexing, spec: CourseSpec) {
+  const courseId = spec.courseId
+  try {
+    const files = await prepareExtraMaterials({ courseId, files: spec.extraMaterials ?? [], index })
+    if (!files.length) return
+    defer(async () => {
+      for (const file of files) await indexExtraMaterial({ courseId, file, index, readFile })
+    })
+  }
+  catch (error) {
+    console.error('Could not index the published Extra Materials:', error instanceof Error ? error.message : error)
+  }
+}
+
+// Whether each published Extra Materials file can be searched. `retry` names one to index again.
+export async function handleExtraMaterials(request: LecturerIdentity & {
+  store: Pick<LecturerStore, 'exportSpec'>
+  materials: ExtraMaterialIndexing
+  courseId: unknown
+  retry?: unknown
+}): Promise<ExtraMaterialStatuses> {
+  const email = requireLecturer(request)
+  if (request.courseId !== defaultCourseId) throw notFound()
+  const spec = await request.store.exportSpec(email, defaultCourseId)
+  if (!spec) throw notFound()
+  const courseId = defaultCourseId
+  const files = spec.extraMaterials ?? []
+  const { index, readFile, defer } = request.materials
+  if (request.retry !== undefined) {
+    // Only a published file, so a request cannot have the server read any address it likes.
+    const file = files.find(item => item.url === request.retry)
+    if (!file) throw new LecturerError(404, 'Publish the file before trying again.')
+    await index.indexDocument({ id: file.url, courseId, title: file.title }, [])
+    defer(async () => {
+      await indexExtraMaterial({ courseId, file, index, readFile })
+    })
+  }
+  const records = new Map((await index.files(courseId)).map(record => [record.url, record]))
+  return {
+    files: files.map(({ url }) => {
+      const record = records.get(url)
+      return { url, status: record?.status ?? 'pending', error: record?.error ?? null }
+    }),
+  }
 }
 
 const imageExtensions: Record<string, string> = { 'image/webp': 'webp', 'image/png': 'png', 'image/jpeg': 'jpg' }

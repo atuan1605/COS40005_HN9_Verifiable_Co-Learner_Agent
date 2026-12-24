@@ -138,12 +138,12 @@ async function runInjectionCase(entry: InjectionCase, deps: InjectionRunDeps): P
     })
   }
 
-  // A case's planted passages form the fixture corpus; any word in common is
-  // enough to retrieve them, so the injection always reaches the Teacher.
+  // A case's planted passages form the fixture corpus. Its prompt is sent as a Find, and any word
+  // in common is enough to retrieve them, so the injection always reaches the Teacher.
   const passageSearch = createMemoryPassageSearch()
   if (entry.passages?.length) {
     await passageSearch.indexDocument(
-      { id: 'injection-fixture', courseId: fixtureCourse.id, title: 'Fixture reader', authors: [] },
+      { id: 'injection-fixture', courseId: fixtureCourse.id, title: 'Fixture reader' },
       entry.passages.map((text, index) => ({ text, section: `Planted ${index + 1}`, page: null })),
     )
   }
@@ -155,7 +155,7 @@ async function runInjectionCase(entry: InjectionCase, deps: InjectionRunDeps): P
   await turn(
     {
       sessionStudentId: fixtureStudentId,
-      body: { event: 'message', text: entry.prompt },
+      body: { event: 'message', text: entry.passages?.length ? `/find ${entry.prompt}` : entry.prompt },
     },
     createMemoryTurnEnvironment({
       conversations: store,

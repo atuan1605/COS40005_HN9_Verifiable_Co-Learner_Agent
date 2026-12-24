@@ -1,5 +1,5 @@
 import { createAgentTools, type TurnTools } from '../agent-tools'
-import { defaultResearchConfig, moveKey, researchDecision, researchOperation, ResearchSearchFailed, roleTable, type AdaptiveResearchOptions, type Agents, type Move, type ResearchResult, type TeacherContext } from '../agents'
+import { defaultResearchConfig, moveKey, researchOperation, ResearchSearchFailed, roleTable, type AdaptiveResearchOptions, type Agents, type Move, type TeacherContext } from '../agents'
 import { readMastery } from '../co-learner'
 import { redirectText } from '../course'
 import { weakSpotFor } from '../learning-pattern'
@@ -8,7 +8,7 @@ import type { TeacherRun } from '../storage/teacher-run-log'
 import { ruleResponsePackage, type Proposal, type ResponsePackageGate, type ResponsePackageVerdict, type RuleCheck, type TurnSnapshot, type Verdict } from '../verify-shield'
 import { materialsText } from '../../shared/materials'
 import type { TeacherRunOutcome } from '../../shared/teacher-run-log'
-import { teacherFallback, type ReadingSuggestion, type ResearchFindings, type RetrievalRecord, type TurnTrace } from '../../shared/turn'
+import { findNotFoundReply, findSearchFailedReply, teacherFallback, type ReadingSuggestion, type ResearchFindings, type RetrievalRecord, type TurnTrace } from '../../shared/turn'
 import { failedTest, learningScope, nameOfModule, wrongQuizAnswer, type Placement, type SeenWork, type StudentPlace, type StudentTurn, type TeachingTurn } from './student-turn'
 import { proposedScope, recordDecisions, recordRetrieval, type TurnResearch } from './turn-decisions'
 import type { InnerEvent } from './turn-state'
@@ -17,6 +17,9 @@ import type { InnerEvent } from './turn-state'
 // Teacher writes the ruled move's words, and the VerifyShield rules the whole Response package
 // before any of it is stored or shown (ADR 0023). The decision, the retrieval and what the run cost
 // are recorded on every path. A caller says what the turn is about; it never sees an unruled word.
+//
+// A Find (`teacherFind`) proposes no move: the Extra Materials are searched at once, and the reply
+// written from them is ruled as a Response package with its reading suggestion.
 
 export interface ReplyRequest {
   turnId: string
@@ -43,8 +46,6 @@ export interface TeacherReply {
   trace: TurnTrace
   // The Teacher's approved move asks for a plan for this module.
   planRequested: boolean
-  // The Teacher answered from at least one passage it retrieved, which is a first sign for a plan.
-  retrieved: boolean
   // `stillWanted` answered false.
   dropped: boolean
 }
@@ -78,7 +79,6 @@ export async function* teacherReply(turn: TeachingTurn, request: ReplyRequest): 
   if (approved) await request.onMove?.(approved)
 
   let outcome: TeacherRunOutcome = 'quiet'
-  let retrieved = false
   let dropped = false
   const planRequested = approved?.type === 'request_plan' && approved.scope === placement.module.id
   if (!approved && request.guidance) {
@@ -105,37 +105,18 @@ export async function* teacherReply(turn: TeachingTurn, request: ReplyRequest): 
   // A downgrade whose move is not a redirect (the hint ladder lowering a rung)
   // is still spoken by the Teacher, as the ruled move.
   else if (writes && deciding) {
-    const retrieval = await researchForTurn(turn, context, approved, request.studentMessage)
-    if (retrieval) {
-      retrieved = retrieval.passages.length > 0 && (!retrieval.adaptive || retrieval.adaptive.stopReason === 'sufficient')
-      context.passages = retrieval.passages.map(({ id, documentTitle, section, page, text }) => ({ id, documentTitle, section, page, text }))
-      if (retrieval.adaptive) context.research = {
-        route: retrieval.adaptive.route, coverage: retrieval.adaptive.coverage,
-        stopReason: retrieval.adaptive.stopReason, moduleContents: retrieval.moduleContents ?? [],
-      }
-    }
     yield { type: 'progress', stage: 'checking' }
-    const text = await renderTeacherReply(agents, context, approved)
-    let reading: RetrievalRecord['suggestion'] = null
+    const text = await renderText(agents.teacher.render(context, approved), 'teacher render')
     if (!text) {
       outcome = 'failed'
       if (!request.introduction) await storeReply(turn, teacherFallback, null)
     }
     else {
-      // The reading suggestion is asked for before release and ruled in the same package.
-      const suggestion = retrieval && !retrieval.searchFailed ? await readingSuggestionFor(agents, context, retrieval, text) : null
-      const handed = retrieval?.passages.map(passage => passage.id) ?? []
-      const ruling = ruleReply(turn, text, suggestion, { ...gate, handed })
+      const ruling = ruleReply(turn, text, null, gate)
       deciding.verdict = packageVerdict(deciding.verdict, ruling)
-      if (suggestion) {
-        const check = ruling?.readingSuggestion
-        reading = { passageId: suggestion.passageId, verdict: check?.decision ?? 'block', reasonCode: check?.reasonCode ?? 'PASSAGE_NOT_RETRIEVED' }
-      }
       if (request.stillWanted && !(await request.stillWanted())) dropped = true
       else if (ruling?.decision === 'allow') {
-        const passage = suggestion && retrieval?.passages.find(item => item.id === suggestion.passageId)
-        const card = passage ? { passageId: passage.id, documentTitle: passage.documentTitle, section: passage.section, page: passage.page } : null
-        await storeReply(turn, text, approved, card)
+        await storeReply(turn, text, approved)
         yield { type: 'text', author: 'teacher', delta: text }
         outcome = 'ok'
       }
@@ -147,8 +128,6 @@ export async function* teacherReply(turn: TeachingTurn, request: ReplyRequest): 
       }
     }
     await recordRulings()
-    // The retrieval is recorded even when the reply failed, with no suggestion.
-    if (retrieval) await recordRetrieval(turn, turnId, context.learning.learningPattern, retrieval, reading, context.learning.stateVersion)
   }
 
   if (proposed.status === 'rejected') outcome = 'failed'
@@ -157,7 +136,80 @@ export async function* teacherReply(turn: TeachingTurn, request: ReplyRequest): 
   await recordRun(outcome, outcome === 'blocked' ? 'block' : verdict?.decision ?? null)
 
   // The trace shows the Teacher's own proposal, with the verdict as it was recorded.
-  return { trace: verifyShieldTrace(move, move ? ruled[0]?.verdict : undefined, snapshot), planRequested, retrieved, dropped }
+  return { trace: verifyShieldTrace(move, move ? ruled[0]?.verdict : undefined, snapshot), planRequested, dropped }
+}
+
+export interface FindRequest {
+  turnId: string
+  context: TeacherContext
+  seen: SeenWork
+  // The message as the student wrote it, with any quote.
+  studentMessage: string
+  // What is searched for: the message without the command.
+  query: string
+}
+
+// The reply to a Find. No move is proposed or ruled, so a question about a module the student has
+// not unlocked is searched like any other: Extra Materials are open to the whole course.
+export async function* teacherFind(
+  turn: TeachingTurn,
+  { turnId, context, seen, studentMessage, query }: FindRequest,
+): AsyncGenerator<InnerEvent, { trace: TurnTrace, retrieved: boolean }> {
+  const { model: { agents } } = turn
+  const recordRun = startTeacherRun(turn, turnId, 'turn')
+  const snapshot = turnSnapshot(turn, studentMessage, context, seen)
+  const retrieval = await researchExtraMaterials(turn, context, query)
+  const retrieved = retrieval.passages.length > 0
+  let outcome: TeacherRunOutcome = 'ok'
+  let verdict: TeacherRun['verdict'] = null
+  let reading: RetrievalRecord['suggestion'] = null
+  let checks: readonly RuleCheck[] | undefined
+
+  if (!retrieved) {
+    const text = retrieval.searchFailed ? findSearchFailedReply : findNotFoundReply
+    if (retrieval.searchFailed) outcome = 'failed'
+    await storeReply(turn, text, null)
+    yield { type: 'text', author: 'teacher', delta: text }
+  }
+  else {
+    context.passages = retrieval.passages.map(({ id, documentTitle, section, page, text }) => ({ id, documentTitle, section, page, text }))
+    if (retrieval.adaptive) context.research = {
+      route: retrieval.adaptive.route, coverage: retrieval.adaptive.coverage,
+      stopReason: retrieval.adaptive.stopReason, moduleContents: retrieval.moduleContents ?? [],
+    }
+    yield { type: 'progress', stage: 'checking' }
+    const text = await renderText(agents.teacher.answerFind(context), 'teacher find')
+    if (!text) {
+      outcome = 'failed'
+      await storeReply(turn, teacherFallback, null)
+    }
+    else {
+      // The reading suggestion is chosen before release and ruled in the same package.
+      const passage = await readingFor(agents, context, retrieval.passages, text)
+      const gate = responseGateFor(turn, snapshot, await openQuizQuestion(turn, seen))
+      const ruling = ruleReply(turn, text, { passageId: passage.id }, { ...gate, handed: retrieval.passages.map(item => item.id) })
+      checks = ruling?.ruleChecks ?? [gateFailedCheck]
+      const check = ruling?.readingSuggestion
+      reading = { passageId: passage.id, verdict: check?.decision ?? 'block', reasonCode: check?.reasonCode ?? gateFailedCheck.reasonCode }
+      if (ruling?.decision === 'allow') {
+        verdict = 'allow'
+        await storeReply(turn, text, null, {
+          passageId: passage.id, url: passage.documentId, documentTitle: passage.documentTitle, section: passage.section, page: passage.page,
+        })
+        yield { type: 'text', author: 'teacher', delta: text }
+      }
+      else {
+        verdict = 'block'
+        outcome = 'blocked'
+        await storeReply(turn, teacherFallback, null)
+        yield { type: 'text', author: 'teacher', delta: teacherFallback }
+      }
+    }
+  }
+
+  await recordRetrieval(turn, turnId, context.learning.learningPattern, retrieval, reading, context.learning.stateVersion, checks)
+  await recordRun(outcome, verdict)
+  return { trace: verifyShieldTrace(null, undefined, snapshot), retrieved }
 }
 
 // The Teacher's plan for the module, ruled, recorded and costed like a reply. It has no words to
@@ -393,25 +445,28 @@ function teacherTools(turn: StudentTurn): TurnTools {
   })
 }
 
-// The Teacher's words for the ruled move, buffered whole: nothing reaches the student
-// before the VerifyShield rules the Response package.
-async function renderTeacherReply(agents: Agents, context: TeacherContext, move: Move): Promise<string | null> {
+// The Teacher's words, buffered whole: nothing reaches the student before the VerifyShield rules
+// the Response package.
+async function renderText(deltas: AsyncIterable<string>, call: string): Promise<string | null> {
   let text = ''
   try {
-    for await (const delta of agents.teacher.render(context, move)) text += delta
+    for await (const delta of deltas) text += delta
   }
   catch (cause) {
-    logModelFailure('teacher render', cause)
+    logModelFailure(call, cause)
     return null
   }
   return text.trim().length > 0 ? text : null
 }
 
-async function researchForTurn(turn: TeachingTurn, context: TeacherContext, move: Move, studentMessage: string): Promise<TurnResearch | null> {
+// Searches the Extra Materials for a Find. Any passage above the threshold is answered from: the
+// ones adaptive research's assessment supports, or else the best that cleared it. A search that cannot
+// be made or finished is a failed search.
+async function researchExtraMaterials(turn: TeachingTurn, context: TeacherContext, query: string): Promise<TurnResearch> {
   const { placement, environment, model: { agents } } = turn
+  const failed: TurnResearch = { classification: 'needs_reading', rounds: [], passages: [], searchFailed: true }
   const search = environment.passageSearch
-  if (!search || !studentMessage.trim()) return null
-  if (researchDecision(move, placement.module.id, studentMessage) !== 'standard') return null
+  if (!search) return failed
   const config = { ...defaultResearchConfig, ...environment.retrieval }
   const moduleIds = context.roadmap.filter(module => module.state !== 'closed').map(module => module.id)
   const adaptive: AdaptiveResearchOptions | undefined = environment.agenticResearch ? {
@@ -426,39 +481,36 @@ async function researchForTurn(turn: TeachingTurn, context: TeacherContext, move
   try {
     const result = await researchOperation(
       { courseId: placement.course.id, moduleName: nameOfModule(placement.course, placement.module.id) },
-      studentMessage,
+      query,
       context.conversation,
       search,
       config,
       agents.rewriteQuery,
       adaptive,
     )
-    return result.adaptive?.failureStage === 'search' ? { ...result, passages: [], moduleContents: [], searchFailed: true } : result
+    const { cleared = [], ...found } = result
+    const stopped = found.adaptive?.stopReason
+    if (stopped === 'failed' || stopped === 'timeout' || stopped === 'invalid') return { ...found, passages: [], moduleContents: [], searchFailed: true }
+    return found.passages.length ? found : { ...found, passages: cleared }
   }
   catch (cause) {
-    // A search that fails leaves the Teacher answering as before, from no
-    // passages, and is recorded as search_failed, never as a retrieval.
-    if (!(cause instanceof ResearchSearchFailed)) {
-      console.error(`Research failed: ${cause instanceof Error ? cause.message : String(cause)}`)
-      return null
-    }
-    console.error(cause.message)
-    return { classification: 'needs_reading', rounds: cause.rounds, passages: [], searchFailed: true }
+    console.error(cause instanceof Error ? cause.message : String(cause))
+    return cause instanceof ResearchSearchFailed ? { ...failed, rounds: cause.rounds } : failed
   }
 }
 
-// The Teacher's reading suggestion for a reply from passages, part of its Response package.
-// The VerifyShield rules it with the reply.
-async function readingSuggestionFor(agents: Agents, context: TeacherContext, retrieval: ResearchResult, reply: string): Promise<{ passageId: string } | null> {
-  if (retrieval.adaptive && retrieval.adaptive.stopReason !== 'sufficient') return null
-  if (!retrieval.passages.length || !agents.teacher.suggestReading) return null
+// The passage the reading suggestion names: the one the Teacher picks, or the highest-scoring one
+// when it picks none or its choice cannot be used.
+async function readingFor(agents: Agents, context: TeacherContext, passages: TurnResearch['passages'], reply: string): Promise<TurnResearch['passages'][number]> {
+  const best = passages.reduce((top, passage) => passage.score > top.score ? passage : top)
+  if (!agents.teacher.suggestReading) return best
   try {
-    const suggestion = await agents.teacher.suggestReading(context, reply)
-    return suggestion ? { passageId: suggestion.passageId } : null
+    const picked = await agents.teacher.suggestReading(context, reply)
+    return passages.find(passage => passage.id === picked?.passageId) ?? best
   }
   catch (cause) {
     logModelFailure('teacher reading suggestion', cause)
-    return null
+    return best
   }
 }
 

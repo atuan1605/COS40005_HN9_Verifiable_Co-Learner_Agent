@@ -41,6 +41,8 @@ function html(markdown: string): string {
     .brand { display: flex; align-items: center; justify-content: space-between; border-bottom: 3px solid #dc2d27; padding-bottom: 10px; margin-bottom: 18px; }
     .brand img { height: 58px; }
     .brand span { font-size: 9pt; color: #6c757d; }
+    /* Without pre-wrap, Chrome drops the space where a wrapped heading breaks in the outline. */
+    h1, h2, h3 { white-space: pre-wrap; }
     h1 { font-size: 22pt; line-height: 1.2; margin: 0 0 12px; }
     h2 { font-size: 14pt; margin: 22px 0 6px; break-after: avoid; }
     h3 { font-size: 12pt; margin: 16px 0 4px; break-after: avoid; }

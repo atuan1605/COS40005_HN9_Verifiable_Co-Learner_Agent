@@ -39,7 +39,7 @@ Then fill in `web/.env`:
 |---|---|
 | `NUXT_PUBLIC_SUPABASE_URL` | The Supabase project URL. Already set to the team's Sydney project, `itqerroaegphqacmivhv`. |
 | `NUXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | The project's publishable key, from the Supabase dashboard under Project Settings, API Keys. |
-| `NUXT_SUPABASE_SECRET_KEY` | The project's secret key, from the same page. Server only: never commit it and never prefix it with `NUXT_PUBLIC_`. |
+| `NUXT_SUPABASE_SECRET_KEY` | The project's secret key (`sb_secret_…`, not the legacy `service_role` JWT), from the same page. Server only: never commit it and never prefix it with `NUXT_PUBLIC_`. |
 | `NUXT_MODEL` | `real`, the only provider: an OpenAI-compatible language model. A blank value means `real`. |
 | `NUXT_MODEL_API_KEY` | Your model provider's API key. Required. |
 | `NUXT_MODEL_BASE_URL`, `NUXT_MODEL_NAME` | The provider's base URL and model name. Default to DeepSeek. |
@@ -85,21 +85,18 @@ The schema and the demo accounts live in [`supabase/`](supabase/). To build them
 
 3. In `web/.env`, set `NUXT_PUBLIC_SUPABASE_URL` to `https://<your-project-ref>.supabase.co` and fill in that project's publishable and secret keys.
 
-### Prepare supplementary documents
+### Search the Extra Materials
 
-From `web`, copy `rag-manifest.example.json` to `.rag/manifest.json` and place the PDF, Markdown or plain-text files in `.rag/documents/`. Update each manifest entry with the course id, a stable document id within that course, the title, authors and the path relative to the documents folder. Keep the same document id when replacing a file. The `RAG_DATA_DIR` environment variable changes the data directory.
+A student types `/find` and a question to search the course's Extra Materials. Publishing a course in the editor indexes its files; nothing needs to run on a developer machine. The index is in the Supabase database, and the vectors come from the `embed` Edge Function, which the schema push workflow deploys after the migrations. For a project of your own, deploy it with `supabase functions deploy embed --project-ref <your-project-ref>`.
 
-Apply the supplementary documents migration to your configured Supabase project, then run `pnpm rag:ingest`. The command reads the existing `NUXT_PUBLIC_SUPABASE_URL` and `NUXT_SUPABASE_SECRET_KEY` environment settings. The first ingest downloads multilingual-e5-small. LanceDB and the model cache stay under the git-ignored `web/.rag/` folder by default. A failed ingest reports the document and exits with an error. Retry with the same manifest after fixing the failure.
+`NUXT_SUPABASE_SECRET_KEY` must be a secret key that starts with `sb_secret_`. The legacy `service_role` JWT is refused by the function.
 
-The development server starts without supplementary material and logs a warning when the index is missing. PDF bookmarks or larger visible headings supply section names. Markdown and text have no page number. A failed replacement clears the document's previous passages. The command locks the local corpus while it indexes and records the result.
+Once, after the first deploy (and after seeding or changing a course some other way than publishing it), run from `web/`:
 
-For the authorized research path, a manifest document may declare `"access": {"moduleId": "loops", "studentVisible": true}`.
-The document owner must classify the entire file accurately: split a file covering different access scopes before
-assigning a module. Reference solutions or restricted teaching material must use `studentVisible: false`.
-Missing access metadata grants no access on this path, and a locked module is excluded before ranking. The existing
-course-only search remains unchanged until the Agentic research rollout enables the authorized path. Re-ingest
-classified documents to populate the access columns; old on-disk passages stay unclassified. Ingest adds the local
-index columns without removing other documents. No Supabase schema change is required for these local permissions.
+```bash
+pnpm extra-materials:index   # indexes the published files that are not yet searchable
+pnpm off-eval:find           # measures the score threshold with the deployed function
+```
 
 ## Checking your setup
 

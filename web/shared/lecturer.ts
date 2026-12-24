@@ -47,6 +47,19 @@ export interface LecturerResponse {
   courses: LecturerCourse[]
 }
 
+// Whether the Teacher can search a published Extra Materials file. Pending: not indexed yet, or
+// the server stopped before it got there.
+export interface ExtraMaterialStatus {
+  url: string
+  status: 'ready' | 'failed' | 'pending'
+  // Why a failed file could not be indexed, in words for the lecturer.
+  error: string | null
+}
+
+export interface ExtraMaterialStatuses {
+  files: ExtraMaterialStatus[]
+}
+
 export interface CoursePreviewModule {
   id: string
   name: string

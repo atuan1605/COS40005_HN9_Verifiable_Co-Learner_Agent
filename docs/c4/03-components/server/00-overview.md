@@ -42,8 +42,7 @@ flowchart LR
     pattern["<b>learning-pattern</b><br/>Weak spots, errors,<br/>attempts, rungs, study time"]:::comp
     plan["<b>learning-plan</b><br/>Plan steps, titles,<br/>the plan in force"]:::comp
     suggestion["<b>study-suggestion</b><br/>The one next step<br/>from the activity log"]:::comp
-    passage["<b>passage-search</b><br/>Indexes supplementary documents<br/>and searches their passages"]:::comp
-    startup["<b>Nitro startup plugin</b><br/>Checks for a local corpus in development"]:::comp
+    passage["<b>passage-search</b><br/>Indexes the Extra Materials<br/>and searches their passages"]:::comp
     shared["<b>shared</b><br/>Session helpers, types"]:::comp
   end
 
@@ -52,8 +51,8 @@ flowchart LR
   auth["<b>Supabase Auth</b>"]:::ext
   db[("<b>Postgres</b>")]:::db
   llm["<b>LLM provider</b>"]:::ext
-  ingest["<b>rag:ingest</b><br/>Local developer command"]:::near
-  corpus[("<b>LanceDB</b><br/>Local passage index")]:::db
+  indexCommand["<b>extra-materials:index</b><br/>Developer command"]:::near
+  embed["<b>embed</b><br/>Supabase Edge Function, gte-small"]:::ext
 
   spa ==>|"POST /turn, POST /api/student,<br/>POST /api/submission, POST /api/admin/* (one per area),<br/>GET /api/admin/security-suite,<br/>POST /api/admin/security-run,<br/>GET and DELETE /api/admin/security-records"| routes
   routes -->|"handleTurn, streamTurn"| turn
@@ -75,6 +74,7 @@ flowchart LR
   student -->|"isNoteColour"| shared
   storage -->|"activityPayload"| activity
   lecturer -.->|"LecturerStore"| storage
+  lecturer -->|"indexes Extra Materials"| passage
   routes -->|"agentsAndCoLearnerForTurn"| agents
   routes -->|"createSupabase...Store"| storage
   routes -->|"verifyShieldForTurn"| shield
@@ -112,11 +112,11 @@ flowchart LR
   agents -->|"materialsText"| shared
   agents -->|"createRealLanguageModel,<br/>resolveModelChoice"| lm
   lm -->|"AI SDK, HTTPS"| llm
-  startup -->|"hasLocalCorpus"| passage
   agents -->|"Teacher research:<br/>search"| passage
-  ingest -->|"ingestDocuments"| passage
-  ingest -->|"upsert supplementary_documents"| db
-  passage -->|"Local vector reads and writes"| corpus
+  indexCommand -->|"indexExtraMaterials"| passage
+  turn -->|"createSupabasePassageSearch"| passage
+  passage ==>|"Texts to vectors, HTTPS"| embed
+  passage -->|"supabase-js, secret key"| db
 
   style server fill:none,stroke:#8b949e,stroke-dasharray:5 4
 ```

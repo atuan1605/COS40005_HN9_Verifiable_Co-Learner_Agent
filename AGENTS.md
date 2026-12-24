@@ -39,6 +39,20 @@ TypeScript conventions. Folders and files are `kebab-case`; classes, interfaces,
 
 After modifying code, always update accordingly to docs/c4 if needed that strictly follow c4-architecture convention (e.g. if changes only little affect in function-level then there no need to update context or containers)
 
+### Git branches
+
+A new branch must never track `main`: a push from it, or the editor's Sync button, then goes straight to `main`, where `schema-push` applies pending migrations to the shared Supabase project.
+
+- Create it with `git switch --no-track -c <branch> origin/main`. Without `--no-track`, git sets `origin/main` as its upstream.
+- Check with `git status -sb` that the first line does not show `...origin/main` before handing the branch over.
+- Publish it with `git push -u origin <branch>`, and reach `main` only through a pull request.
+
 ### Testing
 
-Every ticket in spec #420 runs the regression checklist before it commits: the full suite and typecheck, OffEval, and the pinned Teacher prompt snapshots. See `docs/agents/testing.md`.
+Test only what you changed. The full suite runs once, after the work is merged together.
+
+- While working on a ticket, and before committing it, run the tests that cover the files you changed (`pnpm vitest run tests/<folder>` or the single file) and `pnpm typecheck`. Do not run the full `pnpm test`. This applies to every subagent: say so in its prompt.
+- Once every ticket is merged into the integration branch, whoever merges runs the regression checklist once, before the pull request: the full suite and typecheck, OffEval, and the pinned Teacher prompt snapshots. Work with a single ticket runs it once at the end.
+- After fixing a failure, rerun only the failing files.
+
+See `docs/agents/testing.md`.

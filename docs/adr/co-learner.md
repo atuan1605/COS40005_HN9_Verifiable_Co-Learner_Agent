@@ -32,7 +32,7 @@ The same review lists that student's Co-learner run log: for each run, the sourc
 
 ## 0017. The Co-learner gathers and analyses for the Teacher, and a plan starts on a sign
 
-*status: accepted; amends: 0014*
+*status: accepted; amends: 0014; when the documents are searched is superseded by 0026*
 
 ADR 0014 gave the Co-learner one job: diagnosing a verified failure. It now also stands between the student's records and the Teacher. When the student asks about a concept in an unlocked module, it decides whether the course's supplementary documents may help, searches them, judges the passages and hands the best ones to the Teacher, who answers and may add a reading suggestion that names one of them. Before the Teacher proposes or revises a learning plan, it writes a Planning brief: findings from the student's verified records in any unlocked module and from passages, each naming its source. Every plan step carries a reason that points to one of those findings. The VerifyShield refuses a reason or a reading suggestion with no such source. The Teacher is still the only voice the student hears.
 

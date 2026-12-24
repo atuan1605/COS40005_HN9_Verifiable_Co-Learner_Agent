@@ -2,6 +2,8 @@
 import { messageFrom } from '../../admin/message'
 import type { CourseSpec } from '../../../server/course'
 import type { MaterialBlock } from '#shared/turn'
+import type { ExtraMaterialStatus, ExtraMaterialStatuses } from '#shared/lecturer'
+import { materialSearch } from '~/lecturer/material-search'
 import { coursePreview } from '#shared/course-preview'
 import { shrinkImage } from '../../utils/shrink-image'
 import CoursePreviewPanel from './CoursePreviewPanel.vue'
@@ -72,6 +74,8 @@ async function load(): Promise<boolean> {
     savedSnapshot.value = JSON.stringify(spec.value)
     if (moduleId.value && !spec.value.modules.some(module => module.id === moduleId.value)) moduleId.value = ''
     if (!moduleId.value) moduleId.value = spec.value.modules[0]?.id ?? ''
+    statusChecks = 0
+    checkSearch()
     return true
   }
   catch (error) {
@@ -427,6 +431,46 @@ function removeExtraMaterial(index: number) {
   spec.value?.extraMaterials?.splice(index, 1)
 }
 
+// ---- Whether the Teacher can search each published file
+
+const searchStatus = ref<ExtraMaterialStatus[] | null>(null)
+// The file being sent for another try.
+const retrying = ref('')
+// A file is indexed after the reply to Publish, so a file not indexed yet is asked about again
+// for a few minutes.
+let statusChecks = 0
+let statusTimer: ReturnType<typeof setTimeout> | undefined
+let closed = false
+
+async function checkSearch(retry?: string) {
+  clearTimeout(statusTimer)
+  try {
+    const { files } = retry === undefined
+      ? await $fetch<ExtraMaterialStatuses>(`/api/lecturer/materials?courseId=${props.courseId}`)
+      : await $fetch<ExtraMaterialStatuses>('/api/lecturer/materials', { method: 'POST', body: { courseId: props.courseId, url: retry } })
+    searchStatus.value = files
+    clearTimeout(statusTimer)
+    if (!closed && files.some(file => file.status === 'pending') && ++statusChecks < 75) statusTimer = setTimeout(checkSearch, 4000)
+  }
+  catch (error) {
+    // Without an answer the editor says nothing about search; only a retry the lecturer asked for is reported.
+    if (retry !== undefined) errorMessage.value = messageFrom(error, 'The file could not be tried again.')
+  }
+}
+
+async function retrySearch(url: string) {
+  errorMessage.value = ''
+  retrying.value = url
+  statusChecks = 0
+  await checkSearch(url)
+  retrying.value = ''
+}
+
+onBeforeUnmount(() => {
+  closed = true
+  clearTimeout(statusTimer)
+})
+
 // ---- Feedback
 
 type ChoiceFeedback = Partial<Record<0 | 1 | 2 | 3, string>>
@@ -606,10 +650,10 @@ const card = 'flex flex-col gap-4 rounded-xl border border-default bg-default p-
           <div :class="card">
             <div>
               <h3 class="text-base font-semibold text-highlighted">Extra Materials</h3>
-              <p :class="helpText">PDFs students read beside the modules, up to 4 MB each. The Teacher does not search a new file until it has been indexed.</p>
+              <p :class="helpText">PDFs students read beside the modules, up to 4 MB each. The Teacher can search a file after you publish it.</p>
             </div>
             <p v-if="!spec.extraMaterials?.length" class="text-sm text-muted">No files yet.</p>
-            <ol v-else class="flex flex-col gap-2">
+            <ol v-else class="flex flex-col gap-4">
               <li v-for="(material, index) in spec.extraMaterials" :key="material.url" class="flex min-w-0 flex-col gap-2">
                 <div class="flex min-w-0 items-center gap-2">
                   <input v-model="material.title" :class="inputClass" :aria-label="`File ${index + 1} title`">
@@ -620,6 +664,25 @@ const card = 'flex flex-col gap-4 rounded-xl border border-default bg-default p-
                     <UIcon name="i-lucide-trash-2" class="size-4" aria-hidden="true" />
                   </button>
                 </div>
+                <template v-for="search in [materialSearch(searchStatus, material.url)]" :key="0">
+                  <div v-if="search" class="flex min-w-0 flex-col items-start gap-1 sm:flex-row sm:items-center sm:justify-between sm:gap-3" role="status">
+                    <p class="min-w-0 text-xs [overflow-wrap:anywhere]" :class="search.class">
+                      <span class="font-medium">{{ search.text }}</span>
+                      <span v-if="search.detail" class="ml-1">{{ search.detail }}</span>
+                    </p>
+                    <button
+                      v-if="search.retry"
+                      type="button"
+                      class="inline-flex min-h-11 shrink-0 items-center gap-2 rounded-md border border-default bg-default px-3 text-sm font-medium text-highlighted hover:bg-ink-50 disabled:pointer-events-none disabled:opacity-50 md:min-h-8"
+                      :disabled="retrying !== ''"
+                      :aria-label="`Retry file ${index + 1}`"
+                      @click="retrySearch(material.url)"
+                    >
+                      <UIcon name="i-lucide-rotate-cw" class="size-4" aria-hidden="true" />
+                      Retry
+                    </button>
+                  </div>
+                </template>
                 <div v-if="viewing === material.url" class="max-h-[70dvh] min-w-0 overflow-y-auto rounded-lg bg-ink-100 p-3">
                   <PdfViewer :src="material.url" />
                 </div>

@@ -147,10 +147,12 @@ export interface ConversationMessage {
   readingSuggestion?: ReadingSuggestion
 }
 
-// A passage of the supplementary documents the Teacher suggests reading:
+// A passage of the Extra Materials the Teacher suggests reading:
 // one retrieved this turn, as the VerifyShield checked.
 export interface ReadingSuggestion {
   passageId: string
+  // The Extra Materials file to open. Absent on a suggestion stored before files were named.
+  url?: string
   documentTitle: string
   section: string
   page: number | null
@@ -330,7 +332,7 @@ export interface LearningPlanStepView {
   // Why the step is there, in the student's words, or null when the plan or the
   // step carries no grounded reason.
   reason: string | null
-  // On a materials step: the passage of the supplementary documents to read,
+  // On a materials step: the passage of the Extra Materials to read,
   // as the VerifyShield checked it against the research findings, or null.
   reading: ReadingSuggestion | null
 }
@@ -430,3 +432,7 @@ export const maxToolSteps = 3
 // The fixed words stored when the Teacher cannot answer. The conversation shows them as an
 // error line rather than a chat bubble.
 export const teacherFallback = 'The Teacher could not answer just now. Please try again.'
+
+// What a Find says when no passage is found, and when the search itself failed. No model writes them.
+export const findNotFoundReply = 'I couldn\'t find anything about that in the Extra Materials.'
+export const findSearchFailedReply = 'I couldn\'t search the Extra Materials just now. Please try again.'

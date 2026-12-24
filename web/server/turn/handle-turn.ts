@@ -15,11 +15,11 @@ import { agreePlan, ensurePlan, prepareRevision, reviseTurnPlan } from './learni
 import { chatWork, recordDiagnosticActivity } from './mistake-analysis'
 import type { PlanStep } from '../learning-plan'
 import { failedTest, canTeach, hanoiCalendarDay, noSeenWork, planStateFor, studentRecords, studyStepFor, teacherContext, teacherContextWithRecords, turnClock, wrongQuizAnswer, type Placement, type SeenWork, type StudentTurn, type TeachingTurn } from './student-turn'
-import { teacherReply } from './teacher-reply'
+import { teacherFind, teacherReply } from './teacher-reply'
 import { recordPlanningBrief } from './turn-decisions'
 import type { TurnEnvironment, TurnModel } from './turn-environment'
 import { SignInRequiredError, UnknownExerciseError } from './turn-errors'
-import { isChoiceIndex, isDismissStudySuggestion, isEditorSnapshotRequest, isIdle, isMessage, isModuleEvent, isOpenEvent, isPlanStart, isPreviewModule, isQuizAnswer, isRunFinished, isSelectExercise, isSelectModule, isSubmission, messageDraft, messageQuote, messageRun } from './turn-request'
+import { findQuestion, isChoiceIndex, isDismissStudySuggestion, isEditorSnapshotRequest, isIdle, isMessage, isModuleEvent, isOpenEvent, isPlanStart, isPreviewModule, isQuizAnswer, isRunFinished, isSelectExercise, isSelectModule, isSubmission, messageDraft, messageQuote, messageRun } from './turn-request'
 import { composeState, presentedPlan, quizEventText, redrawn, studySuggestionFor, submissionSummary, type InnerEvent } from './turn-state'
 
 const dailyTurnLimitNotice = `You have used your ${dailyProposingTurnLimit} turns for today. The Teacher will answer again tomorrow.`
@@ -394,6 +394,11 @@ async function* turnBody(
     }).catch(() => {
       console.error('Could not record the message activity.')
     })
+    const question = findQuestion(text)
+    if (question !== null) {
+      yield* answerFind(turn, quote ? `${question}\n${quote.text}` : question, quote ? `${quote.text}\n${text}` : text, flags)
+      return
+    }
     // While the agreed plan asks for the student's approach, their next message is it.
     const asking = await planStateFor(turn)
     const approachStep = asking?.plan.agreedAt ? asking.plan.steps[asking.progress.currentStep] : undefined
@@ -508,7 +513,7 @@ async function* answer(
   // revision still stands.
   if (!reply.dropped) await applyRevision()
 
-  if (!context.plan && !reply.dropped && (reply.planRequested || failedTest(seen) || wrongQuizAnswer(seen) || reply.retrieved)) {
+  if (!context.plan && !reply.dropped && (reply.planRequested || failedTest(seen) || wrongQuizAnswer(seen))) {
     const plan = await ensurePlan(turn, { context, seen })
     if (reply.planRequested) {
       const text = plan && !plan.allStepsRetired ? 'I added a learning plan to the Learn panel.' : planFallback
@@ -521,6 +526,22 @@ async function* answer(
   const state = await redrawn(turn, { pattern: context.learning.learningPattern, trace: reply.trace })
   scheduleChatAnalysis(turn, seen, context, turnId)
   yield state
+}
+
+// The student's Find. It takes one of the daily turns like any other question, and a passage found
+// is a first sign for a learning plan. It is no approach and no work for the Co-learner to read.
+async function* answerFind(turn: TeachingTurn, query: string, studentMessage: string, flags: TurnFlags): AsyncGenerator<InnerEvent> {
+  if (!(await proposingTurnAllowed(turn))) {
+    flags.notice = dailyTurnLimitNotice
+    yield await redrawn(turn)
+    return
+  }
+  await awaitPendingSubmission(turn)
+  const seen = noSeenWork()
+  const context = await teacherContext(turn, seen)
+  const reply = yield* teacherFind(turn, { turnId: crypto.randomUUID(), context, seen, studentMessage, query })
+  if (!context.plan && reply.retrieved) await ensurePlan(turn, { context, seen })
+  yield await redrawn(turn, { pattern: context.learning.learningPattern, trace: reply.trace })
 }
 
 // The Teacher speaks to a student who has gone quiet, spending the Support sign that allowed it.
