@@ -5,7 +5,7 @@ import AdminPageTitle from '~/components/admin/AdminPageTitle.vue'
 import TablePager from '~/components/admin/TablePager.vue'
 import { matchesSearch, usePager } from '~/admin/pager'
 import { clockText, dayText } from '~/admin/time'
-import type { AdminPayload } from '~/admin/decisions'
+import type { AdminStaffAccess } from '#shared/admin'
 import type { StaffAccessEntry } from '#shared/staff-review'
 import { refusedRead } from '~/admin/message'
 
@@ -15,7 +15,7 @@ useHead({ title: 'Staff access log' })
 const requestFetch = useRequestFetch()
 const { data, error, refresh } = useAsyncData(
   'product-owner-staff-access',
-  () => requestFetch<AdminPayload>('/api/admin', { method: 'POST', body: { event: 'staffAccessLog' } }),
+  () => requestFetch<AdminStaffAccess>('/api/admin/staff-access', { method: 'POST' }),
   { lazy: true },
 )
 

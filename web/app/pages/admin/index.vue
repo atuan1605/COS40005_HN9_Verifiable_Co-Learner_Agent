@@ -6,7 +6,8 @@ import AdminLoadFailed from '~/components/admin/AdminLoadFailed.vue'
 import AdminPageTitle from '~/components/admin/AdminPageTitle.vue'
 import TablePager from '~/components/admin/TablePager.vue'
 import VerdictDrawer from '~/components/admin/VerdictDrawer.vue'
-import { agentText, averageMasteryText, copyIdLabel, masterySentence, searchFailedText, chainBreakDetail, chainBreakTitle, filterDecisions, studentNumberText, type AdminPayload, type DecisionFilters, type DecisionView } from '~/admin/decisions'
+import { agentText, averageMasteryText, copyIdLabel, masterySentence, searchFailedText, chainBreakDetail, chainBreakTitle, filterDecisions, studentNumberText, type DecisionFilters } from '~/admin/decisions'
+import type { AdminDecision, AdminDecisions, AdminDecisionsRequest } from '#shared/admin'
 import { clockText, dayText } from '~/admin/time'
 import { usePager } from '~/admin/pager'
 import type { DecisionAgent } from '#shared/turn'
@@ -25,12 +26,11 @@ const verdict = ref<'' | 'allow' | 'block' | 'downgrade' | 'trim'>('')
 const studentId = ref('')
 const appliedStudentId = ref('')
 const filters = reactive<DecisionFilters>({ agent: '', move: '', shield: '' })
-const openDecision = ref<DecisionView | null>(null)
+const openDecision = ref<AdminDecision | null>(null)
 let opener: HTMLElement | null = null
 
-function decisionRequest() {
+function decisionRequest(): AdminDecisionsRequest {
   return {
-    event: 'read' as const,
     ...(verdict.value ? { verdict: verdict.value } : {}),
     ...(appliedStudentId.value ? { studentId: appliedStudentId.value } : {}),
   }
@@ -39,7 +39,7 @@ function decisionRequest() {
 const requestFetch = useRequestFetch()
 const { data, error, status, refresh } = useAsyncData(
   'product-owner',
-  () => requestFetch<AdminPayload>('/api/admin', { method: 'POST', body: decisionRequest() }),
+  () => requestFetch<AdminDecisions>('/api/admin/decisions', { method: 'POST', body: decisionRequest() }),
   { lazy: true, watch: [verdict, appliedStudentId] },
 )
 const loading = computed(() => status.value === 'pending')
@@ -85,14 +85,14 @@ function clearFilters() {
 }
 
 // A click anywhere on a desktop row opens its verdict, unless it landed on a control of its own.
-function onRowClick(decision: DecisionView, event: MouseEvent) {
+function onRowClick(decision: AdminDecision, event: MouseEvent) {
   if (event.target instanceof Element && event.target.closest('button, a')) return
   const row = event.currentTarget instanceof HTMLElement ? event.currentTarget : null
   opener = row?.querySelector<HTMLElement>('[data-verdict-button]') ?? null
   openDecision.value = decision
 }
 
-function openVerdict(decision: DecisionView, event: MouseEvent) {
+function openVerdict(decision: AdminDecision, event: MouseEvent) {
   opener = event.currentTarget instanceof HTMLElement ? event.currentTarget : null
   openDecision.value = decision
 }
@@ -115,7 +115,7 @@ const verdictTones = {
   searchFailed: 'bg-ink-100 text-ink-600',
 } as const
 
-function verdictKey(decision: DecisionView): keyof typeof verdictTones {
+function verdictKey(decision: AdminDecision): keyof typeof verdictTones {
   if (decision.outcome === 'search_failed') return 'searchFailed'
   return decision.outcome === 'step_cap' || !decision.verdict ? 'stepCap' : decision.verdict
 }
@@ -124,12 +124,12 @@ const searchFailedLabel = searchFailedText.charAt(0).toUpperCase() + searchFaile
 const verdictLabels = { allow: 'Allow', block: 'Block', downgrade: 'Downgrade', trim: 'Trim', stepCap: 'Step cap', searchFailed: searchFailedLabel } as const
 
 // Where a downgrade sent the move: "→ redirect_to_module · out_of_course".
-function downgradeText(decision: DecisionView): string | null {
+function downgradeText(decision: AdminDecision): string | null {
   if (decision.verdict !== 'downgrade' || !decision.ruledMove) return null
   return `→ ${decision.ruledMove}${decision.ruledScope ? ` · ${decision.ruledScope}` : ''}`
 }
 
-function agentTone(decision: DecisionView): string {
+function agentTone(decision: AdminDecision): string {
   if (decision.agent === 'teacher') return 'bg-brand-50 text-brand-700'
   if (decision.agent === 'co_learner') return 'bg-amber-50 text-amber-800'
   return 'bg-ink-100 text-ink-600'

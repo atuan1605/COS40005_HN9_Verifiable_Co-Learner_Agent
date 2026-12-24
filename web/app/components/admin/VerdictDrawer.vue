@@ -1,13 +1,14 @@
 <script setup lang="ts">
 import { clockText, dayText } from '~/admin/time'
-import { agentText, codeVersionText, courseHistoryText, drawerChecks, researchFindingsView, searchFailedText, toolCallsView, type DecisionView } from '~/admin/decisions'
+import { agentText, codeVersionText, courseHistoryText, drawerChecks, researchFindingsView, searchFailedText, toolCallsView } from '~/admin/decisions'
+import type { AdminDecision } from '#shared/admin'
 
 // How the VerifyShield reached one verdict. It reads only the decision already
 // loaded in the table, so opening it makes no request. A native modal dialog
 // keeps focus inside and closes on Escape; the caller puts focus back on the
 // verdict it was opened from. On a phone its body text is 14px; from 48rem it is 12px.
 const props = defineProps<{
-  decision: DecisionView | null
+  decision: AdminDecision | null
 }>()
 
 const emit = defineEmits<{

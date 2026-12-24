@@ -1,10 +1,11 @@
 import type { InjectionCaseEvent, InjectionRunEvent } from '../../shared/injection-suite'
-import { requireProductOwner } from '../admin/handle-admin'
+import { requireProductOwner } from '../admin/administrator'
 import type { CyberTestRecordStore } from '../storage/cyber-test-record-store'
 import { InjectionSuiteInvalidError } from './handle-suite'
 import { parseInjectionSuite, type InjectionSuite } from './injection-suite'
+import { RequestError } from '../request-error'
 
-export class InjectionRunInProgressError extends Error {
+export class InjectionRunInProgressError extends RequestError {
   readonly statusCode = 409
 
   constructor() {

@@ -20,7 +20,7 @@ flowchart LR
   linkStyle default stroke:#8b949e,stroke-width:1.5px
 
   agents["<b>agents/</b><br/>configured-agents.ts, create-agents.ts"]:::near
-  admin["<b>admin/handle-admin.ts</b>"]:::near
+  admin["<b>admin</b>"]:::near
   storage["<b>storage/model-settings-store.ts</b><br/>and supabase-model-settings-store.ts"]:::near
   llm["<b>LLM provider</b>"]:::ext
 
@@ -84,8 +84,8 @@ The language-model component gains no dependency on research or any agent schema
 
 
 - Runtime: as in the diagram. `language-model.ts` has only a type import (`zod`). Nothing here imports from `agents`.
-- Runtime importers, through `index.ts`: `agents/configured-agents.ts` (`resolveModelChoice`, `modelAddressLocked`, `createRealLanguageModel`), `admin/handle-admin.ts` (`resolveModelChoice`, `modelAddressLocked`, `testConnection`, `UnusableSettingsError`).
-- Type-only importers: `agents/create-agents.ts` (`LanguageModel`), `storage/model-settings-store.ts` and `storage/supabase-model-settings-store.ts` (`ModelSettings`), `admin/handle-admin.ts` (`ConnectionReport`).
+- Runtime importers, through `index.ts`: `agents/configured-agents.ts` (`resolveModelChoice`, `modelAddressLocked`, `createRealLanguageModel`), `admin/` (`resolveModelChoice`, `modelAddressLocked`, `testConnection`, `UnusableSettingsError`).
+- Type-only importers: `agents/create-agents.ts` (`LanguageModel`), `storage/model-settings-store.ts` and `storage/supabase-model-settings-store.ts` (`ModelSettings`), `admin/` (`ConnectionReport`).
 - Packages: `ai`, `zod`, `@ai-sdk/openai-compatible`.
 - Tests: `model-choice.test.ts`, `real-language-model.test.ts`, `fake-language-model.test.ts` and `connection-test.test.ts`, all through `server/language-model`. `real-language-model.test.ts` calls `proposeMove` and `proposeWithTools` directly with the agents' `proposalSchema`, with no agent in front of it, over a stubbed `fetch`, and also drives a turn through `handleTurn` to check what the student sees when the Teacher's tool call is valid or breaks the schema. `connection-test.test.ts` stubs the same `fetch` and reads only the report.
 
@@ -93,5 +93,5 @@ The language-model component gains no dependency on research or any agent schema
 
 - There are two fakes at two seams, and they are not the same thing: `createFakeLanguageModel` here scripts the model's answers and sees the instructions and the prompt, while `createFakeAgents` in [`agents`](06-agents.md) scripts the Teacher and records its contexts.
 - The step cap of `proposeWithTools` is a bound, not the usual ending: with the proposal tool the only tool on offer and `tool_choice` required, a call of it ends the loop at one step, and a model that answers in words instead fails at once (under `tool_choice` auto, words end the loop with no move, reported as `stopped`). It bounds the Teacher's loop now that [`agents`](06-agents.md) gives it its own tools ([agent-tools](13-agent-tools.md)), and `fake-language-model.ts` is where it is rehearsed.
-- Because `admin/handle-admin.ts` imports `resolveModelChoice` and `testConnection` through `index.ts`, loading the admin handler also loads the real client and the AI SDK.
+- Because `admin/` imports `resolveModelChoice` and `testConnection` through `index.ts`, loading the admin handler also loads the real client and the AI SDK.
 - The schema is a parameter, not a definition here, so adding a move changes only `agents/moves.ts`. The component imports nothing from `agents`, at runtime or as a type: the connection test's probe schema has the shape of a proposal but names no move.

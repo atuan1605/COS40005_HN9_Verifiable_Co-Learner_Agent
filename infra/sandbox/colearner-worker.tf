@@ -186,6 +186,7 @@ resource "aws_lambda_function" "worker" {
       MODEL_API_KEY       = var.model_api_key
       MODEL_BASE_URL      = var.model_base_url
       MODEL_NAME          = var.model_name
+      VERIFY_SHIELD       = var.verify_shield
     }
   }
 

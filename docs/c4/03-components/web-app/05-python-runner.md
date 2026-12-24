@@ -71,7 +71,7 @@ Note: the two "PracticePanel" arrows are the same file importing two different f
 
 - As drawn. `runner.ts` imports `protocol.ts` at runtime; `browser-runner.ts` and `node-runner.ts` import `runner.ts` at runtime and `protocol.ts` as a type.
 - Packages: `pyodide` (both workers), `node:worker_threads` and `node:url` (`node-runner.ts`).
-- Importers: `PracticePanel.vue` (`runner`, `browser-runner`); `web/tests/python-runner.test.ts` (`node-runner`, `runner`, `course`).
+- Importers: `PracticePanel.vue` (`runner`, `browser-runner`); `web/tests/sandbox/python-runner.test.ts` (`node-runner`, `runner`, `course`).
 - `server/python/*` is not imported by any server code. Only the test uses it, so the product runs student code in the browser only.
 
 ## Notes

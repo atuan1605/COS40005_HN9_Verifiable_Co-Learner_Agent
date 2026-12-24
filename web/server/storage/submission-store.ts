@@ -1,4 +1,5 @@
 import type { PracticeTestResult } from '../../shared/turn'
+import { RequestError } from '../request-error'
 
 // A submission kept after the sandbox has checked it: the code, each test and the
 // outcome. The owning student can read it. Any other student is refused. The
@@ -31,7 +32,7 @@ export interface StoredSubmission {
   createdAt: string
 }
 
-export class SubmissionRefusedError extends Error {
+export class SubmissionRefusedError extends RequestError {
   readonly statusCode = 403
 
   constructor() {
@@ -40,7 +41,7 @@ export class SubmissionRefusedError extends Error {
   }
 }
 
-export class SubmissionNotFoundError extends Error {
+export class SubmissionNotFoundError extends RequestError {
   readonly statusCode = 404
 
   constructor() {

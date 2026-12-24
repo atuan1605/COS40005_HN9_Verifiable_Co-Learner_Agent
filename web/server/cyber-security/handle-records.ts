@@ -1,9 +1,10 @@
 import type { CyberTestRecordDetail, CyberTestRecordListItem } from '../../shared/injection-suite'
 import { securitySummary } from '../../shared/injection-suite'
-import { requireProductOwner } from '../admin/handle-admin'
+import { requireProductOwner } from '../admin/administrator'
 import type { CyberTestRecordStore } from '../storage/cyber-test-record-store'
+import { RequestError } from '../request-error'
 
-export class CyberTestRecordNotFoundError extends Error {
+export class CyberTestRecordNotFoundError extends RequestError {
   readonly statusCode = 404
 
   constructor() {

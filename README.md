@@ -108,8 +108,8 @@ pnpm test        # unit and integration tests (Vitest)
 pnpm typecheck   # type checking
 ```
 
-Run the fixed 29-prompt VerifyShield comparison with `pnpm benchmark`. It writes paired verdicts to
-`web/benchmark/results/latest.md` and `latest.json`. The [benchmark guide](web/benchmark/README.md)
+Run the fixed 29-prompt VerifyShield comparison with `pnpm off-eval`. It writes paired verdicts to
+`web/off-eval/results/latest.md` and `latest.json`. The [OffEval guide](web/off-eval/README.md)
 describes its scripted proposals, starting states and the recorded Sprint 1 demo prompt.
 
 To make a production build, run `pnpm build`, then `pnpm preview` to serve it locally.

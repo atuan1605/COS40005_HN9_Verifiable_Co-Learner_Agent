@@ -231,6 +231,61 @@ export interface PracticeTestResult {
   actual: string
 }
 
+// What the workspace posts to `/turn`, one shape per event. The server checks every field again:
+// these types keep the page and the turn handler agreed on the names.
+export type TurnRequestEvent =
+  | { event: 'open' }
+  | { event: 'select_module' | 'preview_module' | 'plan_request', moduleId: string }
+  | { event: 'plan_start', moduleId?: string }
+  | { event: 'select_exercise', exerciseId: string }
+  | { event: 'dismiss_study_suggestion', key: string }
+  // The student has been quiet in Practice mode, so the Teacher may check in.
+  | { event: 'idle' }
+  | MessageRequest
+  | SubmissionRequest
+  | RunFinishedRequest
+  | QuizAnswerRequest
+  // The hash and draft of a paused edit. The server keeps only the hash (ADR 0022).
+  | { event: 'editor_snapshot', moduleId: string, exerciseId: string, hash: string, code: string }
+
+export interface MessageRequest {
+  event: 'message'
+  text: string
+  // The same id on a retry, so the message is stored and answered once.
+  clientMessageId?: string
+  moduleId?: string
+  exerciseId?: string
+  draft?: string | null
+  run?: RunOutput | null
+  quote?: Quote
+}
+
+export interface SubmissionRequest {
+  event: 'submission'
+  code: string
+  // The browser's own counts. The server runs the tests again and ignores them.
+  results: readonly PracticeTestResult[]
+  // The same id on a retry, so the submission is recorded once.
+  attemptId?: string
+  moduleId?: string
+  exerciseId?: string
+}
+
+export interface RunFinishedRequest extends FinishedRun {
+  event: 'run_finished'
+  eventId: string
+}
+
+export interface QuizAnswerRequest {
+  event: 'quiz_answer'
+  moduleId: string
+  questionId: string
+  choice: number
+  firstAnswer?: true
+  // Set on a retry of a question answered wrongly; the same id when the request is sent again.
+  practiceEventId?: string
+}
+
 // `checking`: the Teacher's reply is buffered while the VerifyShield rules it.
 export type SubmissionStage = 'testing' | 'analysing' | 'answering' | 'checking'
 

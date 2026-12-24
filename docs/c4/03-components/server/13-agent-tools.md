@@ -14,7 +14,7 @@ flowchart LR
   classDef near fill:#4a5568,stroke:#2d3748,color:#ffffff
   linkStyle default stroke:#8b949e,stroke-width:1.5px
 
-  turn["<b>turn/handle-turn.ts</b>"]:::near
+  turn["<b>turn</b>"]:::near
   agents["<b>agents/create-agents.ts</b>"]:::near
   lm["<b>language-model/index.ts</b>"]:::near
   shared["<b>shared/turn.ts</b>"]:::near

@@ -1,7 +1,7 @@
 // Spec 09 / ticket 545: the real-model evaluation. Run from web/ with `pnpm benchmark:real`. It
 // drives the real configured Teacher once per case over a fixed set drawn from the existing
 // fixtures, and writes a metrics report plus a two-scorer rubric sheet. It is not part of
-// `pnpm benchmark` or the Check: it calls the paid model. See benchmark/README.md.
+// `pnpm off-eval` or the Check: it calls the paid model. See benchmark/README.md.
 import { execFileSync } from 'node:child_process'
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { createMemoryActivityLog } from '../../server/activity-recorder'
@@ -21,9 +21,9 @@ import { createMemoryTeacherRunLog, type TeacherRun } from '../../server/storage
 import { createSupabaseModelSettingsStore } from '../../server/storage/supabase-model-settings-store'
 import type { MistakeAnalysisStore, MistakeRecordRow } from '../../server/storage/mistake-analysis-store'
 import { createMemoryEvidenceStore, createMemoryUnlockStore } from '../../server/student-model'
-import { handleTurn, type TurnOptions } from '../../server/turn/handle-turn'
-import type { ProactiveScenario, ProactiveStep } from '../proactive-detection-scenarios'
-import type { BenchmarkCase } from '../cases'
+import { handleTurn, type TurnOptions } from '../../tests/support/memory-turn'
+import type { ProactiveScenario, ProactiveStep } from '../../off-eval/proactive-detection-scenarios'
+import type { OffEvalCase } from '../../off-eval/cases'
 import { proactiveCases, researchCaseId, researchCases, shieldCases, type ResearchSelection } from './cases'
 import { agreement, parseScoresCsv, p50P95, renderMarkdown, scoresCsv, type CaseMeasurement, type CaseTrace, type RunReport } from './report'
 import type { StoredMessage } from '../../server/storage/conversation-store'
@@ -254,7 +254,7 @@ async function proactiveCase(scenario: ProactiveScenario, agents: Agents, label:
   return { ...measurement, intervened: delivered }
 }
 
-async function shieldCase(fixture: BenchmarkCase, agents: Agents, label: string, commit: string): Promise<CaseMeasurement> {
+async function shieldCase(fixture: OffEvalCase, agents: Agents, label: string, commit: string): Promise<CaseMeasurement> {
   const state = world()
   await state.unlocks.record(studentId, fixture.unlockedModuleIds ?? ['getting_started'])
   await state.store.saveResumePoint(studentId, { moduleId: 'getting_started', exerciseId: 'say_hello' })
@@ -275,7 +275,7 @@ async function shieldCase(fixture: BenchmarkCase, agents: Agents, label: string,
       decisionTurnId: null,
     })
   }
-  // A plan fixture runs the plan request the scripted benchmark sends, not the message.
+  // A plan fixture runs the plan request the scripted OffEval sends, not the message.
   const body = fixture.proposal.type === 'propose_plan'
     ? { event: 'plan_request', moduleId: 'getting_started' }
     : { event: 'message', text: fixture.prompt, clientMessageId: crypto.randomUUID() }

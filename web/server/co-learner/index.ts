@@ -6,7 +6,7 @@
 // behind this file, so the Co-learner can be driven with no Teacher and no turn handler.
 export { createCoLearner } from './co-learner'
 export type { CoLearner } from './co-learner'
-export { learningContext } from './learning-context'
+export { learningContext, learningContextWithRecords } from './learning-context'
 export type { LearningContext, LearningContextInput, RecurringMistake, RecurringMistakeStanding } from './learning-context'
 export type {
   ActivityAnalysis,
@@ -28,5 +28,5 @@ export { checkInReport, recordedSign, supportSign } from './support-sign'
 export type { RecordedSign, SupportSign } from './support-sign'
 export type { MasteryRead, MasteryReadInput } from './read-mastery'
 export { createMemoryEventQueue, learningEventSchemaVersion, parseLearningEvent } from './learning-event'
-export type { EventQueue, LearningEvent, LearningEventQueueStats } from './learning-event'
+export type { EventQueue, LearningEvent } from './learning-event'
 export { createSqsEventQueue } from './sqs-event-queue'

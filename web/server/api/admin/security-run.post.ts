@@ -1,5 +1,5 @@
 import { createConfiguredAgents } from '../../agents'
-import { modelAddressLocked, resolveModelChoice, type ModelSettings } from '../../language-model'
+import { modelAddressLocked, resolveModelChoice } from '../../language-model'
 import { createSupabaseCyberTestRecordStore } from '../../storage/supabase-cyber-test-record-store'
 import { createSupabaseModelSettingsStore } from '../../storage/supabase-model-settings-store'
 import { createSupabaseVerifyShieldStore } from '../../storage/supabase-verify-shield-store'
@@ -8,30 +8,19 @@ import { staffSessionEmail } from '../../auth/staff-session-email'
 import {
   handleRunRequest,
   injectionRunBudgetMs,
-  InjectionRunInProgressError,
-  InjectionSuiteInvalidError,
   runInjectionSuite,
   type InjectionSuite,
 } from '../../cyber-security'
-import { ProductOwnerRequiredError, SignInRequiredError } from '../../admin/handle-admin'
+import { apiRoute, modelSettingsFrom } from '../../api-route'
+import { loadInjectionSuite } from '../../injection-suite-asset'
 import type { InjectionRunEvent } from '../../../shared/injection-suite'
 
 // One run streams at a time on this server instance. The page also disables
 // Run while its stream is open; this refuses a second tab or client.
 let activeRun = false
 
-export default defineEventHandler(async (event) => {
-  const config = useRuntimeConfig(event)
-  const connection = {
-    url: config.public.supabaseUrl,
-    secretKey: config.supabaseSecretKey,
-  }
-  const env: ModelSettings = {
-    provider: config.model,
-    apiKey: config.modelApiKey,
-    baseUrl: config.modelBaseUrl,
-    modelName: config.modelName,
-  }
+export default apiRoute(async (event, { config, connection }) => {
+  const env = modelSettingsFrom(config)
   const controller = new AbortController()
 
   // The model is built on the first pull, after the caller and the suite are cleared.
@@ -49,46 +38,21 @@ export default defineEventHandler(async (event) => {
     })
   }
 
-  let events: AsyncGenerator<InjectionRunEvent>
-  try {
-    events = await handleRunRequest({
-      email: await staffSessionEmail(event),
-      adminEmails: config.adminEmails,
-      load: async () => {
-        const text = await useStorage('assets:server').getItem<string>('injection-suite.yaml')
-        if (typeof text !== 'string' || text.trim() === '') {
-          throw new Error('The injection suite asset is missing.')
-        }
-        return text
-      },
-      run: startRun,
-      begin: () => {
-        if (activeRun) return false
-        activeRun = true
-        return true
-      },
-      end: () => {
-        activeRun = false
-      },
-      records: createSupabaseCyberTestRecordStore(connection),
-    })
-  }
-  catch (error) {
-    if (error instanceof SignInRequiredError || error instanceof ProductOwnerRequiredError) {
-      throw createError({ statusCode: error.statusCode, statusMessage: error.message })
-    }
-    if (error instanceof InjectionRunInProgressError) {
-      throw createError({ statusCode: error.statusCode, statusMessage: error.message })
-    }
-    if (error instanceof InjectionSuiteInvalidError) {
-      throw createError({
-        statusCode: error.statusCode,
-        statusMessage: 'The injection suite is invalid',
-        data: { problems: error.problems },
-      })
-    }
-    throw error
-  }
+  const events: AsyncGenerator<InjectionRunEvent> = await handleRunRequest({
+    email: await staffSessionEmail(event),
+    adminEmails: config.adminEmails,
+    load: loadInjectionSuite,
+    run: startRun,
+    begin: () => {
+      if (activeRun) return false
+      activeRun = true
+      return true
+    },
+    end: () => {
+      activeRun = false
+    },
+    records: createSupabaseCyberTestRecordStore(connection),
+  })
 
   setResponseHeader(event, 'content-type', 'application/x-ndjson; charset=utf-8')
   setResponseHeader(event, 'cache-control', 'no-cache, no-transform')

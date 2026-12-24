@@ -1,16 +1,15 @@
+import { apiRoute } from '../../api-route'
 import { staffSessionEmail } from '../../auth/staff-session-email'
 import { handleCourseSpec } from '../../lecturer/handle-lecturer'
 import { createSupabaseLecturerStore } from '../../storage/supabase-lecturer-store'
 
-export default defineEventHandler(async (event) => {
-  setResponseHeader(event, 'Cache-Control', 'private, no-store')
-  const config = useRuntimeConfig(event)
+export default apiRoute(async (event, { config, connection }) => {
   const query = getQuery(event)
   const identity = {
     courseId: query.courseId,
     email: await staffSessionEmail(event),
     lecturerEmails: config.lecturerEmails,
-    store: createSupabaseLecturerStore({ url: config.public.supabaseUrl, secretKey: config.supabaseSecretKey }),
+    store: createSupabaseLecturerStore(connection),
   }
   if (query.preview === '1') {
     return handleCourseSpec({ ...identity, action: 'preview' })

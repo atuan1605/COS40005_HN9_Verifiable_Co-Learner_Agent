@@ -2,6 +2,7 @@
 import AdminDialog from '~/components/admin/AdminDialog.vue'
 import BusySpinner from '~/components/BusySpinner.vue'
 import { messageFrom } from '~/admin/message'
+import type { AdminSettingsRequest } from '#shared/admin'
 
 // The one switch for the VerifyShield, on Settings and on Security alike. It holds for every
 // student and takes effect on their next turn, so turning it off asks first; turning it back
@@ -31,7 +32,7 @@ async function save(enabled: boolean) {
   switchError.value = ''
   switching.value = true
   try {
-    await $fetch('/api/admin', { method: 'POST', body: { event: 'verifyShield', enabled } })
+    await $fetch('/api/admin/settings', { method: 'POST', body: { event: 'verifyShield', enabled } satisfies AdminSettingsRequest })
     toast.add({ title: `VerifyShield turned ${enabled ? 'on' : 'off'}`, color: 'success' })
   }
   catch (caught) {

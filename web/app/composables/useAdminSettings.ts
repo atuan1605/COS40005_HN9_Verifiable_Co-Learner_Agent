@@ -1,4 +1,4 @@
-import type { AdminPayload } from '~/admin/decisions'
+import type { AdminSettings, AdminSettingsRequest } from '#shared/admin'
 import { messageFrom } from '~/admin/message'
 
 // The admin read that carries the saved settings: the model and the VerifyShield. The administrator
@@ -9,7 +9,7 @@ export function useAdminSettings() {
   const requestFetch = useRequestFetch()
   return useAsyncData(
     'admin-settings',
-    () => requestFetch<AdminPayload>('/api/admin', { method: 'POST', body: { event: 'read' } }),
+    () => requestFetch<AdminSettings>('/api/admin/settings', { method: 'POST', body: { event: 'read' } satisfies AdminSettingsRequest }),
     { lazy: true },
   )
 }
@@ -27,7 +27,7 @@ export function useTurnVerifyShieldOn() {
     turnOnError.value = ''
     turningOn.value = true
     try {
-      await $fetch('/api/admin', { method: 'POST', body: { event: 'verifyShield', enabled: true } })
+      await $fetch('/api/admin/settings', { method: 'POST', body: { event: 'verifyShield', enabled: true } satisfies AdminSettingsRequest })
     }
     catch (caught) {
       turnOnError.value = messageFrom(caught, 'The VerifyShield could not be turned on.')

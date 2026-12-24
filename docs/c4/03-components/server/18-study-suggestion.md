@@ -16,7 +16,7 @@ flowchart LR
   classDef near fill:#4a5568,stroke:#2d3748,color:#ffffff
   linkStyle default stroke:#8b949e,stroke-width:1.5px
 
-  turn["<b>turn/handle-turn.ts</b>"]:::near
+  turn["<b>turn</b>"]:::near
   course["<b>course/index.ts</b>"]:::near
   activity["<b>activity-recorder/index.ts</b>"]:::near
   turnTypes["<b>shared/turn.ts</b>"]:::near
@@ -83,7 +83,7 @@ and a toast after each was too many. The Teacher's context still carries the ste
 
 ## Where it is used
 
-`turn/handle-turn.ts` computes the step on every redraw (`RedrawState.studySuggestion`, null when none or
+`turn/` computes the step on every redraw (`RedrawState.studySuggestion`, null when none or
 dismissed, and always null for a module preview), on `dismiss_study_suggestion` (which stores the dismissal only
 when the key sent is the key of the step the rules choose now), in the Teacher's context
 (`TeacherContext.studySuggestion`, sentence and module, kept after a dismissal for as long as the rules still

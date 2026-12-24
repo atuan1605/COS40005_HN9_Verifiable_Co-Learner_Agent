@@ -10,7 +10,7 @@
     "postinstall": "nuxt prepare",
     "typecheck": "nuxt typecheck",
     "test": "vitest run",
-    "benchmark": "vitest run --config vitest.benchmark.config.ts",
+    "off-eval": "vitest run --config vitest.off-eval.config.ts",
     "benchmark:load": "tsx benchmark/load/run.ts",
     "benchmark:real": "tsx benchmark/real-eval/run.ts",
     "rag:ingest": "tsx scripts/rag-ingest.ts",

@@ -55,12 +55,12 @@ jobs:
       - run: pnpm test
         env:
           CHECK_SKIP_LIVE_SUPABASE: '1'
-      - run: pnpm benchmark
+      - run: pnpm off-eval
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: verify-shield-benchmark
-          path: web/benchmark/results/
+          name: verify-shield-off-eval
+          path: web/off-eval/results/
 
   # No AWS credential: the organisation denies OIDC providers, so CI checks the
   # Terraform against a mock provider and the account owner applies it.

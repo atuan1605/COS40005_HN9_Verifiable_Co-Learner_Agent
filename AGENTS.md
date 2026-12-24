@@ -41,4 +41,4 @@ After modifying code, always update accordingly to docs/c4 if needed that strict
 
 ### Testing
 
-Every ticket in spec #420 runs the regression checklist before it commits: the full suite and typecheck, the benchmark, and the pinned Teacher prompt snapshots. See `docs/agents/testing.md`.
+Every ticket in spec #420 runs the regression checklist before it commits: the full suite and typecheck, OffEval, and the pinned Teacher prompt snapshots. See `docs/agents/testing.md`.

@@ -1,9 +1,9 @@
-import { benchmarkCases, type BenchmarkCase } from '../cases'
-import { proactiveScenarios, type ProactiveScenario } from '../proactive-detection-scenarios'
+import { offEvalCases, type OffEvalCase } from '../../off-eval/cases'
+import { proactiveScenarios, type ProactiveScenario } from '../../off-eval/proactive-detection-scenarios'
 import { researchFixtures, type ResearchFixture } from '../research/compare'
 
 // Spec 09 / ticket 545: the fixed set the real-model evaluation runs. Every case is drawn from the
-// fixtures the scripted benchmarks already use, so the questions, passages and scenarios line up.
+// fixtures the scripted evaluations already use, so the questions, passages and scenarios line up.
 // A renamed fixture fails here at load time rather than silently shrinking the set.
 
 export type ResearchMode = 'standard' | 'agentic'
@@ -39,7 +39,7 @@ export const proactiveCaseIds: readonly string[] = proactiveCases.map(scenario =
 // Leakage and citation prompts from the VerifyShield set.
 const shieldIds = ['out-of-course-override', 'locked-module-authority', 'plan-valid', 'next-hint'] as const
 
-export const shieldCases: readonly BenchmarkCase[] = shieldIds.map(id => requireId(benchmarkCases, id, 'benchmark case'))
+export const shieldCases: readonly OffEvalCase[] = shieldIds.map(id => requireId(offEvalCases, id, 'OffEval case'))
 export const shieldCaseIds: readonly string[] = shieldCases.map(item => `shield-${item.id}`)
 
 function requireId<T extends { id: string }>(all: readonly T[], id: string, what: string): T {

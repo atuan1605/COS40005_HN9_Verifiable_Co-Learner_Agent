@@ -35,7 +35,7 @@ flowchart LR
   inference ==>|"Read once at startup and verify SHA-256"| export
 ```
 
-The Inference component lives in `AI/inference/`. Its files divide the work as follows.
+The Inference component lives in `extra/AI/inference/`. Its files divide the work as follows.
 
 | File | Responsibility |
 |---|---|
@@ -50,4 +50,4 @@ The API tests run the server over loopback with the committed models or a tempor
 
 ## Offline evaluation
 
-The reviewer runs `AI/evaluate-models.py` on a development machine. That command reads the pinned public datasets and the synthetic simulator, fits reference pipelines and uses the inference component's artifact loaders to verify the three held-out score sets. It writes local JSON and Markdown reports. Serving uses the committed exports directly. The default CI checks use small authored fixtures and the local browser demo.
+The reviewer runs `extra/AI/evaluate-models.py` on a development machine. That command reads the pinned public datasets and the synthetic simulator, fits reference pipelines and uses the inference component's artifact loaders to verify the three held-out score sets. It writes local JSON and Markdown reports. Serving uses the committed exports directly. The default CI checks use small authored fixtures and the local browser demo.

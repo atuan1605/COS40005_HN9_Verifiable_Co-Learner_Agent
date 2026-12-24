@@ -17,7 +17,7 @@ flowchart LR
   classDef near fill:#4a5568,stroke:#2d3748,color:#ffffff
   linkStyle default stroke:#8b949e,stroke-width:1.5px
 
-  turn["<b>turn/handle-turn.ts</b>"]:::near
+  turn["<b>turn</b>"]:::near
   decide["<b>verify-shield/decide.ts</b>"]:::near
   planStore["<b>storage/learning-plan-store.ts</b>"]:::near
   supabasePlanStore["<b>storage/supabase-learning-plan-store.ts</b>"]:::near
@@ -100,11 +100,11 @@ whose decision-log entries ruled on it. A revised plan keeps `agreedAt`. Agreein
 
 - Imports: type only from `shared/turn` (`LearningPlanView`, `LearningPlanStepView`). Pure: no I/O, no
   clock, no package.
-- Runtime importers: `turn/handle-turn.ts` (`planView`), `verify-shield/decide.ts` (`planStepKey`,
-  `planStepLimit`). `turn/handle-turn.ts` also type-imports `LearningPlan`.
+- Runtime importers: `turn/` (`planView`), `verify-shield/decide.ts` (`planStepKey`,
+  `planStepLimit`). `turn/` also type-imports `LearningPlan`.
 - Type-only importers: `storage/learning-plan-store.ts` and `storage/supabase-learning-plan-store.ts`
   (`LearningPlan`, `PlanStep`, `PlanStepKind`). A row stored before
-  [ADR 0015](../../../adr/0015-a-mistake-is-a-mistake-and-the-misconception-library-is-retired.md) may hold a
+  [ADR 0015](../../../adr/learning-record.md#0015-a-mistake-is-a-mistake-and-the-misconception-library-is-retired) may hold a
   `misconception` step. `presentPlan` leaves it out and reads each remaining step once, with the current step
   counted over what remains. A revision whose steps were all retired is read with `allStepsRetired`; the turn
   treats it as no plan in force, does nothing on Start, and proposes the next revision on a sign or request.

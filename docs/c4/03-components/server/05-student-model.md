@@ -17,7 +17,7 @@ flowchart LR
   classDef near fill:#4a5568,stroke:#2d3748,color:#ffffff
   linkStyle default stroke:#8b949e,stroke-width:1.5px
 
-  turn["<b>turn/handle-turn.ts</b>"]:::near
+  turn["<b>turn</b>"]:::near
   course["<b>course/course.ts</b>"]:::near
   lecturer["<b>lecturer/handle-lecturer.ts</b>"]:::near
   supaStore["<b>storage/supabase-evidence-store.ts</b>"]:::near
@@ -90,9 +90,9 @@ routes, so nothing outside `storage` names a table.
 ## Verified imports
 
 - Imports: none outside its own files except the `ModuleState` type from `shared/turn`. It does not import `course`: `estimateCourse` and `furthestUnlockedModuleId` take the course as an argument, and read only its mastery threshold and each module's `id`, `available`, `exerciseIds` and `questionIds`. The estimator accepts observations tagged as `submission` or `quiz_answer`. Only a passing submission counts as a passed exercise.
-- Runtime importers, through `index.ts`: `turn/handle-turn.ts` (also `legacyUnlocksFor`), `course/course.ts` (`moduleState`), `lecturer/handle-lecturer.ts` and `staff-review/handle-staff-review.ts` (`moduleStandings`, `needsEvidence`), `storage/supabase-evidence-store.ts` (`mergeObservations`), `storage/supabase-mastery-recalculation.ts` (`createMasteryRecalculator`).
-- Type-only importers: `turn/handle-turn.ts` (`CourseEstimate`, `CourseStanding`, `EvidenceStore`, `MasteryStore`, `StoredMastery`), `course/course.ts` (`CourseStanding`), `lecturer/handle-lecturer.ts` (`MasteryRecalculator`), `storage/supabase-evidence-store.ts` (`EvidenceStore`, `EvidenceRow`, `TimedObservation`), `storage/supabase-mastery-store.ts` (`MasteryStore`, `StoredMastery`), `storage/quiz-answer-store.ts` (`TimedObservation`).
-- Tests: `mastery.test.ts` and `course-roadmap.test.ts` (both also import `course`); `stored-mastery.test.ts` (the store, the read that rebuilds a missing row and the recalculator); `turn-endpoint.test.ts` and `admin-handler.test.ts` reach it through `handle-turn.ts`.
+- Runtime importers, through `index.ts`: `turn/` (also `legacyUnlocksFor`), `course/course.ts` (`moduleState`), `lecturer/handle-lecturer.ts` and `staff-review/handle-staff-review.ts` (`moduleStandings`, `needsEvidence`), `storage/supabase-evidence-store.ts` (`mergeObservations`), `storage/supabase-mastery-recalculation.ts` (`createMasteryRecalculator`).
+- Type-only importers: `turn/` (`CourseEstimate`, `CourseStanding`, `EvidenceStore`, `MasteryStore`, `StoredMastery`), `course/course.ts` (`CourseStanding`), `lecturer/handle-lecturer.ts` (`MasteryRecalculator`), `storage/supabase-evidence-store.ts` (`EvidenceStore`, `EvidenceRow`, `TimedObservation`), `storage/supabase-mastery-store.ts` (`MasteryStore`, `StoredMastery`), `storage/quiz-answer-store.ts` (`TimedObservation`).
+- Tests: `mastery.test.ts` and `course-roadmap.test.ts` (both also import `course`); `stored-mastery.test.ts` (the store, the read that rebuilds a missing row and the recalculator); `turn-endpoint.test.ts` and `admin-handler.test.ts` reach it through `turn/`.
 
 ## Consequences
 
@@ -104,5 +104,5 @@ routes, so nothing outside `storage` names a table.
 - Mastery is derived from evidence alone (ADR 0002) and, once earned, kept in the database (ADR 0008). This component does not read or write that table: it offers the `MasteryStore` interface, and `storage` implements it. The turn handler is the only writer on a student's own evidence, the recalculator the only writer for a change to the course, and nothing else may change the number: no event the student handler accepts is evidence, which `student-handler.test.ts` pins down.
 - A recompute can turn a mastered module back to open but never closes one whose unlock was recorded (ADR 0005), because `storedCourseEstimate` unions the stored rows' `everMastered` chain with the recorded unlocks.
 - The resume point (which module the student was on) is not here. `storage/conversation-store.ts` keeps it, because it belongs to the conversation, not to what the student knows.
-- The other half of M6, which mistakes the student keeps making, is not here: it is the [learning pattern](16-learning-pattern.md)'s weak spots, kept apart from mastery ([ADR 0015](../../../adr/0015-a-mistake-is-a-mistake-and-the-misconception-library-is-retired.md)).
+- The other half of M6, which mistakes the student keeps making, is not here: it is the [learning pattern](16-learning-pattern.md)'s weak spots, kept apart from mastery ([ADR 0015](../../../adr/learning-record.md#0015-a-mistake-is-a-mistake-and-the-misconception-library-is-retired)).
 - `ModuleMastery` here (`moduleId`, `mastery`, `passedExercise`, `everMastered`) is a different type from `ModuleMastery` in `verify-shield` (`moduleId`, `mastery`). Both are exported under the same name from their own component.

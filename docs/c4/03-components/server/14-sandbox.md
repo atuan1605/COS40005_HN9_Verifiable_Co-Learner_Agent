@@ -17,7 +17,7 @@ flowchart LR
   linkStyle default stroke:#8b949e,stroke-width:1.5px
 
   turnRoute["<b>routes/turn.post.ts</b>"]:::near
-  turn["<b>turn/handle-turn.ts</b>"]:::near
+  turn["<b>turn</b>"]:::near
   image["<b>sandbox/</b><br/>Dockerfile, runner.py, child.py"]:::near
 
   subgraph box["sandbox"]
@@ -69,8 +69,8 @@ The owning student reads a stored submission through `POST /api/submission`. Ano
 ## Verified imports
 
 - `index.ts` re-exports `messages.ts`, `container.ts` and `lambda.ts`. `lambda.ts` imports `container.ts`, `messages.ts` and `@aws-sdk/client-lambda`. `container.ts` imports `messages.ts` and spawns `docker`. Neither imports the turn.
-- Runtime importers: `routes/turn.post.ts` (`createSubmissionSandbox`), `turn/handle-turn.ts` (`couldNotCheck`).
-- Type-only: `turn/handle-turn.ts` (`Sandbox`, `SandboxReport`).
+- Runtime importers: `routes/turn.post.ts` (`createSubmissionSandbox`), `turn/` (`couldNotCheck`).
+- Type-only: `turn/` (`Sandbox`, `SandboxReport`).
 - Tests: `sandbox-submission.test.ts` and `sandbox-runner.test.ts` (`createFakeSandbox` and the messages), `sandbox-lambda.test.ts` (the invoke result, the five-at-a-time gate, and the handler writing no student code), `sandbox-infrastructure.test.ts` (the Terraform description), `sandbox-image.test.ts` (the docker arguments and `interpretSandboxOutput`), `python-runner.test.ts` (the same refusal on Run and on the browser check).
 
 ## Notes

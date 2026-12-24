@@ -1,14 +1,12 @@
+import { apiRoute } from '../../api-route'
 import { staffSessionEmail } from '../../auth/staff-session-email'
 import { defaultCourseId } from '../../course'
 import { handleCourseSpec } from '../../lecturer/handle-lecturer'
 import { createSupabaseLecturerStore } from '../../storage/supabase-lecturer-store'
 import { createSupabaseMasteryRecalculator } from '../../storage/supabase-mastery-recalculation'
 
-export default defineEventHandler(async (event) => {
-  setResponseHeader(event, 'Cache-Control', 'private, no-store')
-  const config = useRuntimeConfig(event)
+export default apiRoute(async (event, { config, connection }) => {
   const raw = await readRawBody(event)
-  const connection = { url: config.public.supabaseUrl, secretKey: config.supabaseSecretKey }
   const store = createSupabaseLecturerStore(connection)
   // A published spec may change the modules, exercises and questions the evidence is about, so
   // every enrolled student's stored mastery is recomputed from it (ADR 0008).

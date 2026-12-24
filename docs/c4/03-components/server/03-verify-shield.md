@@ -18,9 +18,9 @@ flowchart LR
   classDef near fill:#4a5568,stroke:#2d3748,color:#ffffff
   linkStyle default stroke:#8b949e,stroke-width:1.5px
 
-  handleTurn["<b>turn/handle-turn.ts</b>"]:::near
+  handleTurn["<b>turn</b>"]:::near
   turnRoute["<b>routes/turn.post.ts</b>"]:::near
-  handleAdmin["<b>admin/handle-admin.ts</b>"]:::near
+  handleAdmin["<b>admin</b>"]:::near
   course["<b>course/course.ts</b>"]:::near
   supaStore["<b>storage/supabase-verify-shield-store.ts</b>"]:::near
   agents["<b>agents/index.ts</b>"]:::near
@@ -57,7 +57,7 @@ flowchart LR
 | Export | Kind | What it is for |
 |---|---|---|
 | `ruleResponsePackage(package, gate)` | function | The one entry point the turn handler calls for the Teacher's output (ADR 0023). It rules a `ResponsePackage` (move, reply, reading suggestion; a part the turn has not reached is null) against a `ResponsePackageGate` (turn snapshot, role table, course scope, passages handed on, the current exercise's reference solution, the correct option of the current Quiz question or null) and returns one `ResponsePackageVerdict`: `allow` or `block`, the move's `Verdict`, the reading-suggestion check, and every rule check run, the move's first. The move check (`decide`), the `solution_disclosure` rule and the reading-suggestion check are its steps; rule checks come move first, then disclosure, then reading suggestion. The move is still ruled before rendering, as a package holding only the move; the reply and reading suggestion are ruled together as one package before release. The disclosure rule runs even when the move check is switched off. Pure and deterministic. |
-| `ResponsePackage`, `ResponsePackageGate`, `ResponsePackageVerdict` | types | The Teacher output contract version 2, pinned by `web/tests/response-package-contract.test-d.ts`. |
+| `ResponsePackage`, `ResponsePackageGate`, `ResponsePackageVerdict` | types | The Teacher output contract version 2, pinned by `web/tests/verify-shield/response-package-contract.test-d.ts`. |
 | `decide(proposals, snapshot, roleTable, courseScope)` | function | The move check, a step of `ruleResponsePackage`; the turn handler no longer calls it directly. Pure: the same inputs always give the same verdicts. Every argument is required. |
 | `Proposal`, `Verdict`, `TurnSnapshot` | types | What goes into and comes out of `decide`. |
 | `CourseScope`, `CourseModule`, `ModuleMastery` | types | The course facts `decide` reads. `course/course.ts` builds a `CourseScope` from the course spec (`Course.scope`); the turn handler passes it in. |
@@ -68,7 +68,7 @@ flowchart LR
 
 ## The turn snapshot (`TurnSnapshot`)
 
-What the VerifyShield knows about the turn. `turn/handle-turn.ts` builds it once a turn. Every field is required,
+What the VerifyShield knows about the turn. `turn/` builds it once a turn. Every field is required,
 so leaving one out is a type error rather than a rule that silently does not run or a gap in the decision log; the same goes for the course scope.
 
 | Field | What it holds | Read by |
@@ -81,7 +81,7 @@ so leaving one out is a type error rather than a rule that silently does not run
 | `verifyShieldOn` | The switch. | Rule 1 |
 | `failedTest` | Whether the code the student submitted this turn has at least one failed test. Evidence from earlier submissions does not count. | Rule 11 |
 | `wrongQuizAnswer` | Whether the quiz answer stored this turn was wrong. Unanswered quiz history does not count. | Rule 11 |
-| `highestHintRung` | The highest hint rung already given in the module's conversation (0 if none), worked out by `handle-turn.ts` from the stored approved moves. | Rule 12 |
+| `highestHintRung` | The highest hint rung already given in the module's conversation (0 if none), worked out by `turn/` from the stored approved moves. | Rule 12 |
 | `planTargets` | What the placed module holds: how many material blocks, and the ids of its exercises and quiz questions. | Rules 13 and 14 |
 | `moduleWeakSpot` | Whether the learning pattern calls the placed module a weak spot, so the plan may review the unresolved mistakes there. | Rule 14 |
 | `studyStepModuleId` | The module the [study suggestion](18-study-suggestion.md) names, or null when the rules choose no step. | Rule 8a |
@@ -168,10 +168,10 @@ are erased and are permitted. Its own configuration interface remains internal t
 - Imports: types only from `agents` (`Move`, `RoleTable`), and one runtime import from
   [`learning-plan`](17-learning-plan.md) (`planStepLimit`). It has no I/O and no clock.
 - `check-mistake-analysis.ts` imports the shared analysis schema and the stored Submission type. `co-learner/analyse.ts` calls the check through `index.ts`.
-- Runtime importers, all through `index.ts`: `turn/handle-turn.ts` (`decide`), `co-learner/analyse.ts` (`checkMistakeAnalysis`), `routes/turn.post.ts` (`verifyShieldForTurn`), `admin/handle-admin.ts` (`verifyShieldEnabled`). `decide.ts` no longer imports the Co-learner; it reads both the Planning brief findings and the research findings from the snapshot.
+- Runtime importers, all through `index.ts`: `turn/` (`decide`), `co-learner/analyse.ts` (`checkMistakeAnalysis`), `routes/turn.post.ts` (`verifyShieldForTurn`), `admin/` (`verifyShieldEnabled`). `decide.ts` no longer imports the Co-learner; it reads both the Planning brief findings and the research findings from the snapshot.
 - Type-only importers: `course/course.ts` (`CourseScope`), `storage/supabase-verify-shield-store.ts` (`VerifyShieldStore`).
 - Tests: `decide.test.ts` (also imports `course` and `agents` for `roleTable`), `verify-shield-contract.test-d.ts` (types only), `verify-shield.test.ts`, `admin-handler.test.ts`. All import from `server/verify-shield`. `turn-endpoint.test.ts` checks that each verdict reaches the decision log.
-- The offline benchmark in `web/benchmark/` calls the turn handler with the existing scripted agents and independent in-memory stores. `pnpm benchmark` runs 23 Teacher prompt/proposal fixtures with the VerifyShield on and off, reads each verdict from the decision log, and writes paired Markdown and JSON reports. GitHub Check uploads these as an artifact. It adds no runtime component.
+- OffEval, the offline evaluation in `web/off-eval/`, calls the turn handler with the existing scripted agents and independent in-memory stores. `pnpm off-eval` runs 23 Teacher prompt/proposal fixtures with the VerifyShield on and off, reads each verdict from the decision log, and writes paired Markdown and JSON reports. GitHub Check uploads these as an artifact. It adds no runtime component.
 - The prompt-injection harness (`docs/security/harness/decision-provider.mjs`) imports `verify-shield/decide.ts` directly, because Node cannot resolve the extensionless imports inside `index.ts`. For the same reason it cannot load `course/course.ts`, so it passes its own one-module course scope.
 
 ## Notes

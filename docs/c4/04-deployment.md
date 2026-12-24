@@ -82,7 +82,7 @@ Two workflows live in `.github/workflows/`. Neither deploys the server. Vercel d
 
 | Workflow | When | What it runs | Credentials |
 |---|---|---|---|
-| `check.yml` | every pull request, and every push to `main` | In `web/`: `pnpm typecheck`, and `pnpm test` with `CHECK_SKIP_LIVE_SUPABASE=1`. In `AI/`: the model server's HTTP and evaluation tests (`python -m unittest discover -s AI/tests`). Also `supabase db push --dry-run` against project ref `itqerroaegphqacmivhv`, which does not write | `SUPABASE_ACCESS_TOKEN` for the dry-run only |
+| `check.yml` | every pull request, and every push to `main` | In `web/`: `pnpm typecheck`, and `pnpm test` with `CHECK_SKIP_LIVE_SUPABASE=1`. In `extra/AI/`: the model server's HTTP and evaluation tests (`python -m unittest discover -s extra/AI/tests`). Also `supabase db push --dry-run` against project ref `itqerroaegphqacmivhv`, which does not write | `SUPABASE_ACCESS_TOKEN` for the dry-run only |
 | `schema-push.yml` | every push to `main`, queued, not cancelled mid-run | `supabase db push` for project ref `itqerroaegphqacmivhv` (Sydney), without `--include-seed`. The CLI opens a temporary login role from the access token | `SUPABASE_ACCESS_TOKEN` |
 
 `check.yml` skips the Vitest files that sign in to the shared project (`*boundary*.test.ts` and `conversation-storage.test.ts`). Those still run from `pnpm test` on a machine that has `web/.env`. A red Check does not block a merge until someone with admin marks the `typecheck`, `test`, and `migrations` jobs as required status checks. See ADR 0007. The Vitest migration files replay SQL in PGlite from an empty database. The dry-run is the check against the migration history of the shared project.
@@ -180,6 +180,8 @@ sets `worker_zip`; the Supabase secret key and the model provider key are Lambda
 variables from sensitive Terraform variables. The Vercel project reads the queue from
 `NUXT_LEARNING_EVENT_QUEUE_URL` and the dead-letter queue from
 `NUXT_LEARNING_EVENT_DEAD_LETTER_QUEUE_URL` and `NUXT_LEARNING_EVENT_DEAD_LETTER_QUEUE_ARN`.
+The worker reads the administrator's saved VerifyShield switch; `verify_shield` (`VERIFY_SHIELD`, on by default) is what it
+records when none is saved, and should equal the server's `NUXT_VERIFY_SHIELD`.
 Nothing is sent until an administrator turns the Asynchronous Co-learner switch on.
 
 The server user may also read both queues' attributes, run a message move task from the

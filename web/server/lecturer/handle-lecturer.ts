@@ -8,6 +8,14 @@ import { moduleStandings, needsEvidence, type EvidenceStore, type MasteryRecalcu
 import { createMemoryCourseStore, type CourseStore } from '../storage/course-store'
 import type { LecturerCourseRecord, LecturerStore, StoredMistakeKind } from '../storage/lecturer-store'
 import { coursePreview } from '../../shared/course-preview'
+import { RequestError } from '../request-error'
+
+export class LecturerError extends RequestError {
+  constructor(readonly statusCode: 400 | 401 | 403 | 404, message: string) {
+    super(message)
+    this.name = 'LecturerError'
+  }
+}
 
 interface LecturerIdentity {
   email: string | null
@@ -22,10 +30,10 @@ export function isLecturer(email: string, lecturerEmails: string): boolean {
 function requireLecturer(request: LecturerIdentity): string {
   const email = request.email?.trim().toLowerCase()
   if (!email) {
-    throw Object.assign(new Error('Sign in required'), { statusCode: 401 })
+    throw new LecturerError(401, 'Sign in required')
   }
   if (!isLecturer(email, request.lecturerEmails)) {
-    throw Object.assign(new Error('Lecturer access required'), { statusCode: 403 })
+    throw new LecturerError(403, 'Lecturer access required')
   }
   return email
 }
@@ -46,7 +54,7 @@ export async function handleLecturer(request: LecturerIdentity & {
   const email = requireLecturer(request)
   const campus = request.campus ?? ''
   if (campus !== '' && !isCampus(campus)) {
-    throw Object.assign(new Error(campusRule), { statusCode: 400 })
+    throw new LecturerError(400, campusRule)
   }
   if (request.change !== undefined) {
     const change = request.change
@@ -54,10 +62,10 @@ export async function handleLecturer(request: LecturerIdentity & {
       || !('courseId' in change) || typeof change.courseId !== 'string' || !change.courseId.trim()
       || !('threshold' in change) || typeof change.threshold !== 'number'
       || !Number.isFinite(change.threshold) || change.threshold < 0.5 || change.threshold > 0.99) {
-      throw Object.assign(new Error('Mastery threshold must be between 0.5 and 0.99 for an owned course'), { statusCode: 400 })
+      throw new LecturerError(400, 'Mastery threshold must be between 0.5 and 0.99 for an owned course')
     }
     if (!(await request.store.setThreshold(email, change.courseId, change.threshold))) {
-      throw Object.assign(new Error('Course not found'), { statusCode: 404 })
+      throw new LecturerError(404, 'Course not found')
     }
     await request.recalculate?.forCourse(change.courseId)
   }
@@ -156,7 +164,7 @@ export async function handleCourseSpec(request: CourseSpecRequest & CourseSpecAc
       return coursePreview(spec, draft !== null)
     }
     const draft = stored(await request.store.readDraft(email, defaultCourseId))
-    if (!draft) throw Object.assign(new Error('There is no draft to publish.'), { statusCode: 400 })
+    if (!draft) throw new LecturerError(400, 'There is no draft to publish.')
     if (await request.store.importSpec(email, draft) && await request.store.discardDraft(email, defaultCourseId)) {
       await request.recalculate?.forCourse(defaultCourseId)
       return
@@ -167,7 +175,7 @@ export async function handleCourseSpec(request: CourseSpecRequest & CourseSpecAc
   if (request.action !== 'import' && request.action !== 'save') throw notFound()
   const spec = readSpec(request.json)
   if (spec.courseId !== defaultCourseId) {
-    throw Object.assign(new Error('The course spec must be for the Python course.'), { statusCode: 400 })
+    throw new LecturerError(400, 'The course spec must be for the Python course.')
   }
   if (await request.store.saveDraft(email, defaultCourseId, spec)) return
   throw notFound()
@@ -193,14 +201,14 @@ export async function handleCourseImage(request: LecturerIdentity & {
   const base64 = typeof image === 'object' && image !== null && 'base64' in image && typeof image.base64 === 'string' ? image.base64 : ''
   const pdf = contentType === 'application/pdf'
   const extension = pdf ? 'pdf' : imageExtensions[contentType]
-  if (!extension) throw Object.assign(new Error('Use a JPEG, PNG or WebP image.'), { statusCode: 400 })
+  if (!extension) throw new LecturerError(400, 'Use a JPEG, PNG or WebP image.')
   const bytes = new Uint8Array(Buffer.from(base64, 'base64'))
   if (pdf) {
-    if (Buffer.from(bytes.subarray(0, 5)).toString() !== '%PDF-') throw Object.assign(new Error('Use a PDF file.'), { statusCode: 400 })
-    if (bytes.length > pdfLimit) throw Object.assign(new Error('The PDF must be 4 MB or smaller.'), { statusCode: 400 })
+    if (Buffer.from(bytes.subarray(0, 5)).toString() !== '%PDF-') throw new LecturerError(400, 'Use a PDF file.')
+    if (bytes.length > pdfLimit) throw new LecturerError(400, 'The PDF must be 4 MB or smaller.')
   }
-  else if (bytes.length === 0) throw Object.assign(new Error('The image is empty.'), { statusCode: 400 })
-  else if (bytes.length > imageLimit) throw Object.assign(new Error('The image must be 2 MB or smaller.'), { statusCode: 400 })
+  else if (bytes.length === 0) throw new LecturerError(400, 'The image is empty.')
+  else if (bytes.length > imageLimit) throw new LecturerError(400, 'The image must be 2 MB or smaller.')
   return { url: await request.images.put(defaultCourseId, `${crypto.randomUUID()}.${extension}`, { bytes, contentType }) }
 }
 
@@ -213,10 +221,10 @@ function readSpec(json: unknown): CourseSpec {
     const message = error instanceof SyntaxError || !(error instanceof Error)
       ? 'Invalid course spec JSON.'
       : error.message
-    throw Object.assign(new Error(message), { statusCode: 400 })
+    throw new LecturerError(400, message)
   }
 }
 
 function notFound(): Error {
-  return Object.assign(new Error('Course not found.'), { statusCode: 404 })
+  return new LecturerError(404, 'Course not found.')
 }
