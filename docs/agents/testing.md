@@ -1,10 +1,12 @@
-# Testing: the #420 regression checklist
+# Testing: the regression checklist
 
-Every ticket in spec #420 and in the Co-learner Student Learning State spec (Spec 04) runs this checklist before it commits. In Spec 04, only the ticket that renders Recurring mistakes and provenance in the Teacher prompt may update the prompt snapshots. Run all commands from `web/`, and prefix `pnpm`, `nuxt` and `vitest` commands with `export COMSPEC='C:\Windows\System32\cmd.exe'` on Windows.
+This checklist runs once per branch, after all its tickets are merged and before the pull request. A ticket on its own runs only `pnpm typecheck` and the tests that cover the files it changed; see Layout below for the folders. A ticket that changes a Teacher prompt also runs the prompt snapshots, and one that changes a VerifyShield rule or proactive detection also runs OffEval.
+
+In the Co-learner Student Learning State spec (Spec 04), only the ticket that renders Recurring mistakes and provenance in the Teacher prompt may update the prompt snapshots. Run all commands from `web/`, and prefix `pnpm`, `nuxt` and `vitest` commands with `export COMSPEC='C:\Windows\System32\cmd.exe'` on Windows.
 
 ## Full suite and typecheck
 
-- `pnpm test` runs the full suite. Run it once at the end of a ticket.
+- `pnpm test` runs the full suite. Run it once, on the merged branch, not in each ticket.
 - `pnpm typecheck` must pass.
 
 Known noise, re-run the file before treating it as a regression:

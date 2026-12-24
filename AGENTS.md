@@ -49,4 +49,10 @@ A new branch must never track `main`: a push from it, or the editor's Sync butto
 
 ### Testing
 
-Every ticket in spec #420 runs the regression checklist before it commits: the full suite and typecheck, OffEval, and the pinned Teacher prompt snapshots. See `docs/agents/testing.md`.
+Test only what you changed. The full suite runs once, after the work is merged together.
+
+- While working on a ticket, and before committing it, run the tests that cover the files you changed (`pnpm vitest run tests/<folder>` or the single file) and `pnpm typecheck`. Do not run the full `pnpm test`. This applies to every subagent: say so in its prompt.
+- Once every ticket is merged into the integration branch, whoever merges runs the regression checklist once, before the pull request: the full suite and typecheck, OffEval, and the pinned Teacher prompt snapshots. Work with a single ticket runs it once at the end.
+- After fixing a failure, rerun only the failing files.
+
+See `docs/agents/testing.md`.
