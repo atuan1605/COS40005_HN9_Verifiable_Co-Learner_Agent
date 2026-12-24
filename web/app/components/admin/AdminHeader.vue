@@ -62,7 +62,7 @@ const signOut = useSignOut()
 
       <nav
         aria-label="Administrator"
-        class="-ml-3 hidden min-w-0 items-stretch overflow-x-auto lg:flex"
+        class="-ml-3 hidden min-w-0 items-stretch overflow-x-auto lg:flex xl:gap-2"
       >
         <NuxtLink
           v-for="item in pages"
@@ -76,7 +76,7 @@ const signOut = useSignOut()
         </NuxtLink>
       </nav>
 
-      <div class="ml-auto hidden shrink-0 items-center gap-1 lg:flex">
+      <div class="ml-auto hidden shrink-0 items-center gap-1 lg:flex xl:gap-3">
         <NuxtLink
           v-if="alsoLectures"
           to="/lecturer"
