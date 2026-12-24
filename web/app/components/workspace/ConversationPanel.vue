@@ -1,7 +1,8 @@
 <script setup lang="ts">
-import { teacherFallback, type ConversationMessage, type Quote, type ReadingSuggestion, type TurnTrace } from '#shared/turn'
+import { teacherFallback, type ConversationMessage, type ExtraMaterial, type Quote, type ReadingSuggestion, type TurnTrace } from '#shared/turn'
 import { bubbleClass, eventClass, metaClass, nameClass, portraitClass, portraitSrc } from '~/workspace/message-style'
 import { dateMessages } from '~/workspace/conversation-dates'
+import { findCommand, findHintChosenBy, isEmptyFind, offersFindHint, suggestedFile } from '~/workspace/find'
 import { messageBoxEnterKeyHint, messageBoxHeight, messageBoxKeyAction, type Pointer } from '~/workspace/message-box'
 import BusySpinner from '../BusySpinner.vue'
 import ChatMarkdown from './ChatMarkdown.vue'
@@ -21,11 +22,14 @@ const props = defineProps<{
   incomingQuote?: Quote | null
   // The plan's current step asks for the student's approach, so the box invites it.
   askingApproach?: boolean
+  // The Extra Materials a reading suggestion card can open.
+  files?: readonly ExtraMaterial[]
 }>()
 
 const emit = defineEmits<{
   send: [text: string, quote: Quote | null]
   openLearn: []
+  openReading: [url: string, page: number | null]
   close: []
   active: []
 }>()
@@ -87,7 +91,31 @@ function fitMessageBox() {
   box.style.overflowY = scrolls ? 'auto' : 'hidden'
 }
 
+const findHint = computed(() => !props.sending && offersFindHint(text.value))
+// Raised when a `/find` with no question was to be sent; the message stays in the box.
+const findReminder = ref(false)
+watch(text, (value) => {
+  if (!isEmptyFind(value)) findReminder.value = false
+})
+
+function chooseFindHint() {
+  text.value = `${findCommand} `
+  // Focused within the tap, so a phone keeps its keyboard open.
+  messageBox.value?.focus()
+  emit('active')
+}
+
+function openReading(suggestion: ReadingSuggestion) {
+  const file = suggestedFile(suggestion, props.files ?? [])
+  if (file) emit('openReading', file.url, suggestion.page)
+}
+
 function onMessageKeydown(event: KeyboardEvent) {
+  if (findHint.value && findHintChosenBy(event, pointer.value)) {
+    event.preventDefault()
+    chooseFindHint()
+    return
+  }
   if (messageBoxKeyAction(event, pointer.value) !== 'send') return
   event.preventDefault()
   submit()
@@ -227,6 +255,11 @@ onBeforeUnmount(() => {
 function submit() {
   const value = text.value.trim()
   if (!value || props.sending) return
+  if (isEmptyFind(value)) {
+    findReminder.value = true
+    messageBox.value?.focus()
+    return
+  }
   pending.value = value
   emit('send', value, quote.value)
 }
@@ -418,17 +451,25 @@ watch(() => props.sending, (sending) => {
               >
                 Open in Learn
               </button>
-              <aside
+              <component
+                :is="suggestedFile(row.readingSuggestion, files ?? []) ? 'button' : 'aside'"
                 v-if="row.kind === 'bubble' && row.readingSuggestion"
-                class="mt-3 flex flex-col gap-0.5 rounded-md border border-brand-200 bg-brand-50 px-3 py-2 text-xs/5 text-ink-800"
+                :type="suggestedFile(row.readingSuggestion, files ?? []) ? 'button' : undefined"
+                class="mt-3 flex w-full min-w-0 flex-col gap-0.5 rounded-md border border-brand-200 bg-brand-50 px-3 py-2 text-left text-xs/5 text-ink-800"
+                :class="suggestedFile(row.readingSuggestion, files ?? []) ? 'min-h-11 cursor-pointer hover:border-brand-500 hover:bg-brand-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-600' : ''"
                 data-reading-suggestion
+                @click="openReading(row.readingSuggestion)"
               >
                 <span class="font-semibold text-brand-700">Suggested reading</span>
                 <span class="font-medium">{{ row.readingSuggestion.documentTitle }}</span>
                 <span class="text-ink-500">
                   {{ row.readingSuggestion.section }}<template v-if="row.readingSuggestion.page !== null">, page {{ row.readingSuggestion.page }}</template>
                 </span>
-              </aside>
+                <span
+                  v-if="suggestedFile(row.readingSuggestion, files ?? [])"
+                  class="font-medium text-brand-700 underline decoration-brand-300 underline-offset-2"
+                >Open the PDF</span>
+              </component>
             </article>
           </div>
         </li>
@@ -454,6 +495,24 @@ watch(() => props.sending, (sending) => {
       class="shrink-0 border-t border-ink-200 bg-paper p-3 md:px-4"
       @submit.prevent="submit"
     >
+      <button
+        v-if="findHint"
+        type="button"
+        class="mb-2 flex min-h-11 w-full min-w-0 items-center gap-2 rounded-md border border-brand-200 bg-brand-50 px-3 py-1.5 text-left text-sm text-ink-800 hover:border-brand-500 hover:bg-brand-100 md:min-h-9"
+        data-find-hint
+        @mousedown.prevent
+        @click="chooseFindHint"
+      >
+        <span class="shrink-0 font-mono font-semibold text-brand-700">{{ findCommand }}</span>
+        <span class="min-w-0">Search the Extra Materials</span>
+      </button>
+      <p
+        v-if="findReminder"
+        role="alert"
+        class="mb-2 text-xs text-ink-700"
+      >
+        Type your question after {{ findCommand }}, for example “{{ findCommand }} how does a for loop work?”
+      </p>
       <div class="flex items-end gap-2">
         <div class="flex min-w-0 flex-1 items-start gap-1.5 rounded-md border border-ink-200 bg-paper pl-2 focus-within:border-brand-500 focus-within:ring-1 focus-within:ring-brand-500">
           <span
