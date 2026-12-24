@@ -11,6 +11,7 @@
     "typecheck": "nuxt typecheck",
     "test": "vitest run",
     "off-eval": "vitest run --config vitest.off-eval.config.ts",
+    "off-eval:find": "tsx off-eval/find/run.ts",
     "off-eval:load": "tsx off-eval/load/run.ts",
     "off-eval:real": "tsx off-eval/real-eval/run.ts",
     "rag:ingest": "tsx scripts/rag-ingest.ts",

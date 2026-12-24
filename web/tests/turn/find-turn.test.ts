@@ -226,7 +226,7 @@ describe('a Find that finds nothing', () => {
     const events = await turn.send('/find Explain the zen banner again please')
     expect(events.filter(event => event.type === 'text')).toEqual([{ type: 'text', author: 'teacher', delta: notFound }])
     expect(turn.team.exchanges).toEqual([])
-    expect(counted.queries).toHaveLength(3)
+    expect(counted.queries).toHaveLength(2)
     const [reply] = await turn.replies()
     expect(reply).toMatchObject({ text: notFound })
     expect(reply!.readingSuggestion).toBeUndefined()
@@ -235,20 +235,20 @@ describe('a Find that finds nothing', () => {
     })
   })
 
-  it('searches the rule-based rewrites when the rewriter throws', async () => {
+  it('searches the rule-based rewrite when the rewriter throws', async () => {
     const counted = counting(await corpus())
     const turn = await setup({
       options: { passageSearch: counted.search },
       agents: team => ({ ...team, rewriteQuery: async () => { throw new Error('model down') } }),
     })
     await turn.send('/find Explain the zen banner again please')
-    expect(counted.queries).toHaveLength(3)
+    expect(counted.queries).toHaveLength(2)
     expect((await turn.record())!.outcome).toBe('ruled')
   })
 })
 
 describe('a Find whose search fails', () => {
-  it.each([[0], [1], [2]])('says to try again and is recorded as search_failed after %i completed rounds', async (completed) => {
+  it.each([[0], [1]])('says to try again and is recorded as search_failed after %i completed rounds', async (completed) => {
     const turn = await setup({ options: { passageSearch: failingAfter(await corpus(), completed) } })
     const events = await turn.send('/find Explain the zen banner again please')
     expect(events.filter(event => event.type === 'text')).toEqual([{ type: 'text', author: 'teacher', delta: searchFailed }])

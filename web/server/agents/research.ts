@@ -14,8 +14,9 @@ export interface ResearchConfig {
   maxPassages: number
 }
 
-// The threshold is a cosine similarity, as the local passage search scores.
-export const defaultResearchConfig: ResearchConfig = { k: 5, threshold: 0.8, maxRewrites: 2, maxPassages: 3 }
+// The threshold is a cosine similarity of gte-small vectors. It was chosen over the labelled
+// questions of `pnpm off-eval:find`; off-eval/README.md records the measurement.
+export const defaultResearchConfig: ResearchConfig = { k: 5, threshold: 0.84, maxRewrites: 2, maxPassages: 3 }
 
 // The classification a search is stored with. These values are the ones the
 // decision log already holds; they do not change with the decision's names.
@@ -36,7 +37,7 @@ export interface ResearchResult {
 }
 
 // The server-bound scope of one research operation: the course to search and
-// the module the student is on, which names the rewrite widening.
+// the module the student is on, which the rewriter and the assessor are told.
 interface ResearchScope {
   courseId: string
   moduleName: string
@@ -48,11 +49,10 @@ function contentWords(text: string): string {
   return (text.toLowerCase().match(/[\p{L}\p{N}_]+/gu) ?? []).filter(word => !stopwords.has(word)).join(' ')
 }
 
-// The rule-based rewrites: the question narrowed to its content words, then
-// widened with the module it is about.
-function ruleRewrites(message: string, moduleName: string): string[] {
-  const words = contentWords(message)
-  return [words, `${words} ${moduleName.toLowerCase()}`.trim()]
+// The rule-based rewrite: the question narrowed to its content words. The module name is not
+// added: Extra Materials carry no module, and it made every unrelated question match.
+function ruleRewrites(message: string): string[] {
+  return [contentWords(message)]
 }
 
 // Rewrites the question into standalone search queries, as a language model
@@ -60,7 +60,7 @@ function ruleRewrites(message: string, moduleName: string): string[] {
 export type QueryRewriter = (message: string, moduleName: string, conversation: TeacherContext['conversation']) => Promise<string[]>
 
 // The rewrites tried after the question itself: the rewriter's when it gives
-// any, otherwise the rule-based ones. Asked only when the question itself
+// any, otherwise the rule-based one. Asked only when the question itself
 // found nothing, so a turn that reads at once makes no extra model call.
 async function rewrites(message: string, moduleName: string, conversation: TeacherContext['conversation'], rewrite?: QueryRewriter): Promise<string[]> {
   if (rewrite) {
@@ -72,7 +72,7 @@ async function rewrites(message: string, moduleName: string, conversation: Teach
       console.error(`Query rewrite failed: ${cause instanceof Error ? cause.message : String(cause)}`)
     }
   }
-  return ruleRewrites(message, moduleName)
+  return ruleRewrites(message)
 }
 
 // A passage search threw. It keeps the rounds completed before the failure, so
