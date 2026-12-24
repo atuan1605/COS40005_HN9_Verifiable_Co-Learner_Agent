@@ -3,7 +3,8 @@
 `pnpm off-eval` runs with scripted agents and calls no model; the Check runs it. This folder also
 holds the Standard vs Agentic research comparison (`research/`, scripted, part of `pnpm test`) and
 two manual commands that call the real model and cost money: the load test (`load/`) and the
-real-model evaluation (`real-eval/`).
+real-model evaluation (`real-eval/`). A third manual command measures the search quality of Find
+(`find/`).
 
 From the repository root, run `pnpm --dir web off-eval`. From `web/`, run `pnpm off-eval`.
 The command runs 23 Teacher prompts through the turn handler twice, giving 46 independent turns.
@@ -81,6 +82,59 @@ teaching quality or real token cost.
 The same file sweeps reduced limits (one round, query and assessment; one tool) and records which
 classes degrade, which is the evidence behind the three-round, four-query, eight-tool,
 three-assessment and ten-second defaults and the 512-token assessment cap.
+
+## Find search quality (Spec 10, #560)
+
+`pnpm off-eval:find` (from `web/`) embeds the passages of the four PDFs in
+`public/extra-materials` and the questions of `find/questions.ts` with the deployed `embed` Edge
+Function, ranks them in memory and writes nothing to the database. It is not part of
+`pnpm off-eval` or the Check. It needs `NUXT_PUBLIC_SUPABASE_URL` and `NUXT_SUPABASE_SECRET_KEY`,
+read from `web/.env` when present. It prints, for the thresholds around the one in
+`server/agents/research.ts`, how often the expected file came first or in the top 3, how often it
+was missed, and how often an unrelated question found something. Each question goes through the
+same research operation as the turn, without a model to rewrite it. The questions were written
+before the first measurement; do not reword one to improve the numbers.
+
+### Result and chosen threshold
+
+Threshold **0.84**, with one rule-based rewrite (the question's content words).
+
+Measured **locally, not with the deployed function** (it was not deployed yet): the same model,
+`Supabase/gte-small`, run with `@huggingface/transformers` in Node, mean pooling, normalized, in
+its quantized (q8) and full-precision (fp32) forms. Sample: 29 questions, 20 that one of the four
+files answers (19 of them naming a section) and 9 that none covers, over 68 passages.
+
+| Threshold | Expected file at rank 1 | In the top 3 | Missed | Section in the top 3 | Unrelated wrongly found (q8 / fp32) |
+| --- | --- | --- | --- | --- | --- |
+| 0.80 | 20/20 | 20/20 | 0/20 | 18/19 | 5/9 / 4/9 |
+| 0.81 | 20/20 | 20/20 | 0/20 | 18/19 | 4/9 / 3/9 |
+| 0.82 | 20/20 | 20/20 | 0/20 | 18/19 | 3/9 / 3/9 |
+| 0.83 | 19/20 | 19/20 | 1/20 | 17/19 | 1/9 / 1/9 |
+| **0.84** | **19/20** | **19/20** | **1/20** | **16/19** | **0/9 / 1/9** |
+| 0.85 | 19/20 | 19/20 | 1/20 | 16/19 | 0/9 / 0/9 |
+| 0.86 | 17/20 | 17/20 | 3/20 | 15/19 | 0/9 / 0/9 |
+
+The columns before the last were the same for both forms from 0.80 to 0.86.
+
+Why: before this measurement the threshold was 0.80 and a second rule-based rewrite appended the
+module name. That rewrite made all 9 unrelated questions find something at every threshold from
+0.80 to 0.86 with the student on Getting Started, because Extra Materials carry no module and the
+name matches the files in general. Without it, 0.84 keeps all but one of the answerable questions.
+
+Known misses and limits:
+
+- "how can I keep the packages of two projects separate" is missed (best 0.82), although the right
+  section ranks first.
+- "how do dictionaries work" scores 0.840 (fp32) and 0.839 (q8) against the loops guide. It is on
+  the threshold, so the deployed function may answer it either way. "explain slicing" and "how do
+  I open and read a text file" score about 0.83.
+- The margin is small and the sample is 29 questions from one course. Measure again with
+  `pnpm off-eval:find` once the function is deployed, and after the Extra Materials change.
+- **The model-written rewrites are not measured.** A Find that finds nothing first asks the
+  Teacher's model for up to three queries (`rewriteQuery`), given the question, the module name and
+  the recent conversation, and tells it to return none for a question that is not about a Python
+  concept. For a related but uncovered question ("how do dictionaries work") its Python terms
+  could lift a passage over the threshold; the figures above do not show how often.
 
 ## Learning event load test (Spec 08, #537)
 

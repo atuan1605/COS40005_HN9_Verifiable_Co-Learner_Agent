@@ -53,12 +53,13 @@ describe('researchOperation with a query rewriter', () => {
     expect(result.passages).toEqual([])
   })
 
-  it('falls back to the rule-based rewrites when the rewriter fails or returns none', async () => {
+  // A module name would match every file about the course, whatever was asked.
+  it('falls back to the content words, without the module name, when the rewriter fails or returns none', async () => {
     const error = vi.spyOn(console, 'error').mockImplementation(() => {})
     for (const rewrite of [async () => { throw new Error('down') }, async () => []]) {
       const search = searchFinding({})
       await researchOperation(scope, 'How does slicing work?', [], search, undefined, rewrite)
-      expect(search.queries).toEqual(['How does slicing work?', 'slicing work', 'slicing work lists'])
+      expect(search.queries).toEqual(['How does slicing work?', 'slicing work'])
     }
     error.mockRestore()
   })
