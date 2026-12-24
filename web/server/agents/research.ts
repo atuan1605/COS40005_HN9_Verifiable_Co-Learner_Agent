@@ -1,8 +1,7 @@
-import { createAuthorizedPassageSearch, type Passage, type PassageSearch } from '../passage-search'
+import type { AuthorizedPassageSearch, Passage, PassageSearch } from '../passage-search'
 import { adaptiveResearch, type AdaptiveResearchOptions, type AdaptiveResearchTrace, type ResearchModuleContent } from './adaptive-research'
 import type { ReadingSuggestion, ResearchFindings } from '../../shared/turn'
 import { passageFindingId, passageFindingText, passageRecord } from '../../shared/turn'
-import type { Move } from './moves'
 import type { TeacherContext } from './contexts'
 
 // How the Teacher researches: how many passages each round reads (k), the
@@ -17,9 +16,6 @@ export interface ResearchConfig {
 
 // The threshold is a cosine similarity, as the local passage search scores.
 export const defaultResearchConfig: ResearchConfig = { k: 5, threshold: 0.8, maxRewrites: 2, maxPassages: 3 }
-
-// The research decision: search the course documents, or answer directly.
-type ResearchDecision = 'direct' | 'standard'
 
 // The classification a search is stored with. These values are the ones the
 // decision log already holds; they do not change with the decision's names.
@@ -44,24 +40,6 @@ export interface ResearchResult {
 interface ResearchScope {
   courseId: string
   moduleName: string
-}
-
-const skipped = [
-  // Greetings, thanks and idle check-ins.
-  /^\s*(hi|hello|hey|yo|thanks|thank you|thx|ok|okay|good (morning|afternoon|evening)|bye|goodbye)\b[\s!.?]*$/i,
-  // Progress questions, as the whole message.
-  /^\s*(how am i doing|what('?s| is) my progress|what('?s| is) next|where am i|what should i do next|am i (on track|ready))[\s!.?]*$/i,
-]
-
-// The research decision. It is standard only for an answer or an explanation
-// about the module the student is on: a greeting, a thanks or a progress
-// question answers directly, as does any other move or another module. A short
-// concept request such as "explain slicing" is standard. Locked-module and
-// out-of-course questions never reach here: the VerifyShield redirects them.
-export function researchDecision(move: Move, moduleId: string, message: string): ResearchDecision {
-  if ((move.type !== 'explain_concept' && move.type !== 'answer_question') || move.scope !== moduleId) return 'direct'
-  const text = message.trim()
-  return skipped.some(pattern => pattern.test(text)) ? 'direct' : 'standard'
 }
 
 const stopwords = new Set(['a', 'an', 'and', 'are', 'can', 'could', 'do', 'does', 'how', 'i', 'in', 'is', 'it', 'me', 'my', 'of', 'on', 'please', 'the', 'this', 'to', 'what', 'why', 'with', 'you', 'your'])
@@ -106,6 +84,17 @@ export class ResearchSearchFailed extends Error {
   }
 }
 
+// The search adaptive research is given: bound to the course by the server, so an action supplies a
+// query and never a course. Extra Materials are open to the whole course, whatever is unlocked.
+function courseSearch(search: PassageSearch, courseId: string): AuthorizedPassageSearch {
+  return {
+    async search(query, limit) {
+      const found = await search.search(courseId, query, limit)
+      return found.filter(passage => passage.courseId === courseId).slice(0, limit)
+    },
+  }
+}
+
 export async function researchOperation(
   scope: ResearchScope,
   question: string,
@@ -115,8 +104,7 @@ export async function researchOperation(
   rewrite?: QueryRewriter,
   adaptive?: AdaptiveResearchOptions,
 ): Promise<ResearchResult> {
-  if (adaptive) return adaptiveResearch(question, scope.moduleName,
-    createAuthorizedPassageSearch(search, { courseId: scope.courseId, moduleIds: adaptive.moduleIds }), config, adaptive)
+  if (adaptive) return adaptiveResearch(question, scope.moduleName, courseSearch(search, scope.courseId), config, adaptive)
   const rounds: ResearchRound[] = []
   const tried = new Set<string>()
   const pending = [question.trim()]

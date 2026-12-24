@@ -124,24 +124,27 @@ describe('the Teacher\'s answer to a student message is checked whole before rel
     expect(turn.teacherRuns.runs).toMatchObject([{ outcome: 'blocked' }])
   })
 
-  it('refuses a reading suggestion for a passage not handed on together with its reply', async () => {
+  it('refuses a reading suggestion for a passage not found in that turn together with its reply', async () => {
     const search = await corpus()
-    const turn = setup('Print shows a value.', { proposal: { type: 'explain_concept', scope: moduleId }, reading: { passageId: 'invented' }, extra: { passageSearch: search, retrieval } })
-    const events = await turn.send({ event: 'message', text: question })
+    // The server only ever picks a found passage, so the gate is handed none of them.
+    const gate: NonNullable<TurnOptions['responseGate']> = (pkg, context) => ruleResponsePackage(pkg, { ...context, handed: [] })
+    const turn = setup('Print shows a value.', { extra: { passageSearch: search, retrieval, responseGate: gate } })
+    const events = await turn.send({ event: 'message', text: `/find ${question}` })
     expect(events.filter(event => event.type === 'text')).toEqual([{ type: 'text', author: 'teacher', delta: fallback }])
     expect((await turn.stored()).map(message => message.text)).toEqual([fallback])
-    const decision = (await turn.decisions.list()).find(record => record.proposedMove === 'explain_concept')!
+    const decision = (await turn.decisions.list()).find(record => record.proposedMove === 'retrieve_passages')!
+    expect(decision).toMatchObject({ verdict: 'block', reasonCode: 'PASSAGE_NOT_RETRIEVED' })
     expect(decision.ruleChecks).toContainEqual({ ruleId: 'reading_suggestion_retrieved', passed: false, reasonCode: 'PASSAGE_NOT_RETRIEVED' })
   })
 
-  it('stores an approved reading card with its reply', async () => {
+  it('stores an approved reading card with a Find reply', async () => {
     const search = await corpus()
     const passage = (await search.search(defaultCourseId, 'print statement displays value screen', 1))[0]!
-    const turn = setup('Print shows a value.', { proposal: { type: 'explain_concept', scope: moduleId }, reading: { passageId: passage.id }, extra: { passageSearch: search, retrieval } })
-    await turn.send({ event: 'message', text: question })
+    const turn = setup('Print shows a value.', { reading: { passageId: passage.id }, extra: { passageSearch: search, retrieval } })
+    await turn.send({ event: 'message', text: `/find ${question}` })
     const [reply] = await turn.stored()
-    expect(reply).toMatchObject({ text: 'Print shows a value.', readingSuggestion: { passageId: passage.id, page: 4 } })
-    const decision = (await turn.decisions.list()).find(record => record.proposedMove === 'explain_concept')!
+    expect(reply).toMatchObject({ text: 'Print shows a value.', readingSuggestion: { passageId: passage.id, url: 'think-python', page: 4 } })
+    const decision = (await turn.decisions.list()).find(record => record.proposedMove === 'retrieve_passages')!
     expect(decision.ruleChecks).toContainEqual({ ruleId: 'reading_suggestion_retrieved', passed: true, reasonCode: 'PASSAGE_RETRIEVED' })
   })
 

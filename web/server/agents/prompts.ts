@@ -84,6 +84,16 @@ export const teacherRenderInstructions = [
   dataRule,
 ].join(' ')
 
+export const teacherFindInstructions = [
+  'You are the Teacher in a first-year Python course.',
+  'The student asked you to search the course\'s Extra Materials.',
+  'Answer their question briefly, from the retrieved passages in the prompt only.',
+  'Add nothing from general knowledge. When the passages answer only part of the question, say so.',
+  'Never name a book, section or page that is not listed.',
+  'Do not write the finished function.',
+  dataRule,
+].join(' ')
+
 export const teacherReadingInstructions = [
   'You are the Teacher in a first-year Python course.',
   'You have answered the student from the retrieved passages in the prompt.',
@@ -106,6 +116,13 @@ export function queryRewritePrompt(message: string, moduleName: string, conversa
   return [
     `Module: ${moduleName}`, '', 'Conversation', ...formatConversation(conversation.slice(-4)),
     '', 'Question to rewrite', asData(message),
+  ].join('\n')
+}
+
+// A Find's reply is written from what the search found, so the module's own content is left out.
+export function teacherFindPrompt(context: TeacherContext): string {
+  return [
+    ...researchLines(context), ...passageLines(context), '', 'Conversation', ...formatConversation(context.conversation.slice(-4)),
   ].join('\n')
 }
 

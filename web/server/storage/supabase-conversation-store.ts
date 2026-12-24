@@ -171,9 +171,9 @@ function presentRow(row: {
 
 function readingSuggestionOf(value: unknown): ReadingSuggestion | null {
   if (typeof value !== 'object' || value === null) return null
-  const { passageId, documentTitle, section, page } = value as Record<string, unknown>
+  const { passageId, url, documentTitle, section, page } = value as Record<string, unknown>
   if (typeof passageId !== 'string' || typeof documentTitle !== 'string' || typeof section !== 'string') return null
-  return { passageId, documentTitle, section, page: typeof page === 'number' ? page : null }
+  return { passageId, ...(typeof url === 'string' ? { url } : {}), documentTitle, section, page: typeof page === 'number' ? page : null }
 }
 
 function quoteOf(value: unknown): Quote | null {

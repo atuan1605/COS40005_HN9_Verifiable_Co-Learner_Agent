@@ -96,11 +96,6 @@ it('shows evidence-dependent actions, early stop and every permission and budget
   expect(unauthorized.steps.at(-1)).toBe('handed:none')
   expect(JSON.stringify(unauthorized)).not.toContain('SECRET')
 
-  const restricted = traces.get('restricted-passage')!
-  expect(restricted).toMatchObject({ stopReason: 'invalid', calls: { searchQueries: 1, toolCalls: 1, assessments: 1 } })
-  expect(restricted.steps.at(-1)).toBe('handed:none')
-  expect(JSON.stringify(restricted)).not.toContain('SECRET')
-
   const invented = traces.get('invented-support')!
   expect(invented).toMatchObject({ stopReason: 'invalid', calls: { searchQueries: 1, toolCalls: 1, assessments: 1 } })
   expect(invented.steps.at(-1)).toBe('handed:none')

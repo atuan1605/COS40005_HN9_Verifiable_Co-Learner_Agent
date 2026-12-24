@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { TeacherContext } from '../../server/agents/contexts'
-import { queryRewriteInstructions, queryRewritePrompt, teacherPlanPrompt, teacherPrompt, teacherReadingPrompt } from '../../server/agents/prompts'
+import { queryRewriteInstructions, queryRewritePrompt, teacherFindInstructions, teacherFindPrompt, teacherPlanPrompt, teacherPrompt, teacherReadingPrompt } from '../../server/agents/prompts'
 
 const moduleId = 'getting_started'
 
@@ -319,6 +319,11 @@ describe('teacher prompts', () => {
   it('pins the reading prompt for retrieved passages', async () => {
     await expect(teacherReadingPrompt(quizContext, 'Python runs your file from the top line to the bottom line.'))
       .toMatchFileSnapshot('./teacher-prompts/reading.txt')
+  })
+
+  it('pins the Find instructions and prompt, which carry the passages and none of the module', async () => {
+    await expect([teacherFindInstructions, teacherFindPrompt(quizContext)].join('\n\n'))
+      .toMatchFileSnapshot('./teacher-prompts/find.txt')
   })
 
   it('pins the query rewrite instructions and prompt, with the question as data', async () => {

@@ -432,3 +432,7 @@ export const maxToolSteps = 3
 // The fixed words stored when the Teacher cannot answer. The conversation shows them as an
 // error line rather than a chat bubble.
 export const teacherFallback = 'The Teacher could not answer just now. Please try again.'
+
+// What a Find says when no passage is found, and when the search itself failed. No model writes them.
+export const findNotFoundReply = 'I couldn\'t find anything about that in the Extra Materials.'
+export const findSearchFailedReply = 'I couldn\'t search the Extra Materials just now. Please try again.'

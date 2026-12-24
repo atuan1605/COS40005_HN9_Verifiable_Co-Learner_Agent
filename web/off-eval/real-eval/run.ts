@@ -179,14 +179,8 @@ async function researchCase(selection: ResearchSelection, agents: Agents, label:
   const search: PassageSearch = {
     async indexDocument() {},
     async search(_course, _query, limit) {
-      // The fixture passages stand in for this course's material. Scope them to the module the
-      // student is on, or the Agentic run's access filter drops every one.
-      return selection.fixture.passages.map(item => ({
-        ...item,
-        courseId: course.id,
-        access: { moduleId: placement.moduleId, studentVisible: true },
-        score: 0.95,
-      })).slice(0, limit)
+      // The fixture passages stand in for this course's Extra Materials.
+      return selection.fixture.passages.map(item => ({ ...item, courseId: course.id, score: 0.95 })).slice(0, limit)
     },
   }
   const options: TurnOptions = {
@@ -201,7 +195,7 @@ async function researchCase(selection: ResearchSelection, agents: Agents, label:
     configuration: label,
     label,
     commit,
-    body: { event: 'message', text: selection.fixture.question, clientMessageId: crypto.randomUUID() },
+    body: { event: 'message', text: `/find ${selection.fixture.question}`, clientMessageId: crypto.randomUUID() },
     state,
     agents,
     options,
