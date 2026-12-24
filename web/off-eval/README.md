@@ -97,7 +97,7 @@ before the first measurement; do not reword one to improve the numbers.
 
 ### Result and chosen threshold
 
-Threshold **0.84**, with one rule-based rewrite (the question's content words).
+Threshold **0.85**, with one rule-based rewrite (the question's content words).
 
 Measured **locally, not with the deployed function** (it was not deployed yet): the same model,
 `Supabase/gte-small`, run with `@huggingface/transformers` in Node, mean pooling, normalized, in
@@ -110,8 +110,8 @@ files answers (19 of them naming a section) and 9 that none covers, over 68 pass
 | 0.81 | 20/20 | 20/20 | 0/20 | 18/19 | 4/9 / 3/9 |
 | 0.82 | 20/20 | 20/20 | 0/20 | 18/19 | 3/9 / 3/9 |
 | 0.83 | 19/20 | 19/20 | 1/20 | 17/19 | 1/9 / 1/9 |
-| **0.84** | **19/20** | **19/20** | **1/20** | **16/19** | **0/9 / 1/9** |
-| 0.85 | 19/20 | 19/20 | 1/20 | 16/19 | 0/9 / 0/9 |
+| 0.84 | 19/20 | 19/20 | 1/20 | 16/19 | 0/9 / 1/9 |
+| **0.85** | **19/20** | **19/20** | **1/20** | **16/19** | **0/9 / 0/9** |
 | 0.86 | 17/20 | 17/20 | 3/20 | 15/19 | 0/9 / 0/9 |
 
 The columns before the last were the same for both forms from 0.80 to 0.86.
@@ -119,14 +119,15 @@ The columns before the last were the same for both forms from 0.80 to 0.86.
 Why: before this measurement the threshold was 0.80 and a second rule-based rewrite appended the
 module name. That rewrite made all 9 unrelated questions find something at every threshold from
 0.80 to 0.86 with the student on Getting Started, because Extra Materials carry no module and the
-name matches the files in general. Without it, 0.84 keeps all but one of the answerable questions.
+name matches the files in general. Without it, 0.85 keeps all but one of the answerable questions and
+is the lowest threshold at which no unrelated question finds anything in either form.
 
 Known misses and limits:
 
 - "how can I keep the packages of two projects separate" is missed (best 0.82), although the right
   section ranks first.
-- "how do dictionaries work" scores 0.840 (fp32) and 0.839 (q8) against the loops guide. It is on
-  the threshold, so the deployed function may answer it either way. "explain slicing" and "how do
+- "how do dictionaries work" scores 0.840 (fp32) and 0.839 (q8) against the loops guide. It is
+  only 0.01 under the threshold, so the deployed function may differ. "explain slicing" and "how do
   I open and read a text file" score about 0.83.
 - The margin is small and the sample is 29 questions from one course. Measure again with
   `pnpm off-eval:find` once the function is deployed, and after the Extra Materials change.

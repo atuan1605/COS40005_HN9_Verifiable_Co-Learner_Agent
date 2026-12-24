@@ -16,7 +16,7 @@ export interface ResearchConfig {
 
 // The threshold is a cosine similarity of gte-small vectors. It was chosen over the labelled
 // questions of `pnpm off-eval:find`; off-eval/README.md records the measurement.
-export const defaultResearchConfig: ResearchConfig = { k: 5, threshold: 0.84, maxRewrites: 2, maxPassages: 3 }
+export const defaultResearchConfig: ResearchConfig = { k: 5, threshold: 0.85, maxRewrites: 2, maxPassages: 3 }
 
 // The classification a search is stored with. These values are the ones the
 // decision log already holds; they do not change with the decision's names.
