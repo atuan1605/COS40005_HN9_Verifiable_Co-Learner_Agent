@@ -258,8 +258,8 @@ one.
 
 ## Research
 
-Research is the Teacher's in model, voice and attribution: `agents/research.ts` decides, searches and rewrites
-on the Teacher's language model, and every new retrieval is a `teacher` decision with the move
+Research is the Teacher's in model, voice and attribution: `agents/research.ts` searches and rewrites
+on the Teacher's language model, for a Find only, and every new retrieval is a `teacher` decision with the move
 `retrieve_passages`, the rule `reading_suggestion_retrieved` and its `retrieval` record. Rows written before
 this change keep `co_learner` and still verify on the decision hash chain. The Planning brief holds the
 student's verified records only: it receives no passages, and the turn builds the research findings the

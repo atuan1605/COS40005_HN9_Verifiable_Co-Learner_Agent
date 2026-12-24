@@ -1,6 +1,6 @@
 import { z } from 'zod'
 import { callWithin } from '../bounded-call'
-import type { AuthorizedPassageSearch, Passage } from '../passage-search'
+import type { CoursePassageSearch, Passage } from '../passage-search'
 import type { ResearchConfig, ResearchResult, ResearchRound } from './research'
 
 const id = z.string().trim().min(1).max(256)
@@ -63,7 +63,7 @@ function limitsFor(overrides: AdaptiveResearchOptions['limits']): ResearchLimits
 // Called only by the component's research operation. The search capability is
 // already server-bound; this workflow never receives a raw store or a course selector.
 export async function adaptiveResearch(
-  question: string, moduleName: string, search: AuthorizedPassageSearch,
+  question: string, moduleName: string, search: CoursePassageSearch,
   config: ResearchConfig, options: AdaptiveResearchOptions,
 ): Promise<ResearchResult> {
   const limits = limitsFor(options.limits)
@@ -75,6 +75,8 @@ export async function adaptiveResearch(
   const trace: AdaptiveResearchTrace = { route: 'standard', stopReason: 'insufficient', coverage: 'insufficient', rounds: 0, searchQueries: 0, toolCalls: 0, assessments: 0, steps: [] }
   const rounds: ResearchRound[] = []
   const passages = new Map<string, Passage>()
+  // Every passage that reached the threshold, those an assessment marked as conflicting included.
+  const cleared = new Map<string, Passage>()
   const modules = new Map<string, ResearchModuleContent>()
   const tried = new Set<string>()
   let supportedPassages: Passage[] = [], supportedModules: ResearchModuleContent[] = []
@@ -99,11 +101,14 @@ export async function adaptiveResearch(
       rounds.push({ query: pending[index]!, passages: found.map(passage => ({ id: passage.id, score: passage.score })) })
       steps[index]!.passageIds = found.map(passage => passage.id)
       for (const passage of found) {
-        if (Number.isFinite(passage.score) && passage.score >= config.threshold) passages.set(passage.id, {
+        if (!Number.isFinite(passage.score) || passage.score < config.threshold) continue
+        const kept = {
           id: passage.id, documentId: passage.documentId, documentTitle: passage.documentTitle.slice(0, 160),
           courseId: passage.courseId, section: passage.section.slice(0, 160), page: passage.page,
           text: passage.text.slice(0, 1500), score: passage.score,
-        })
+        }
+        passages.set(kept.id, kept)
+        cleared.set(kept.id, kept)
       }
     }
     return true
@@ -174,6 +179,7 @@ export async function adaptiveResearch(
   return structuredClone({
     classification: 'needs_reading', rounds,
     passages: supportedPassages.slice(0, config.maxPassages),
+    cleared: [...cleared.values()].sort((a, b) => b.score - a.score || a.id.localeCompare(b.id)).slice(0, config.maxPassages),
     moduleContents: supportedModules, adaptive: trace,
   })
 }

@@ -6,6 +6,7 @@ import { readFile } from 'node:fs/promises'
 import { resolve } from 'node:path'
 import { createClient } from '@supabase/supabase-js'
 import { createExtraMaterialReader, createSupabasePassageSearch, indexExtraMaterials } from '../server/passage-search'
+import type { ExtraMaterial } from '../shared/turn'
 
 async function main() {
   if (existsSync('.env')) process.loadEnvFile('.env')
@@ -20,7 +21,7 @@ async function main() {
     supabaseUrl: url,
     readBundled: name => readFile(resolve('public/extra-materials', name)),
   })
-  for (const course of courses.data as { id: string, spec: { extraMaterials?: { title: string, url: string }[] } | null }[]) {
+  for (const course of courses.data as { id: string, spec: { extraMaterials?: ExtraMaterial[] } | null }[]) {
     if (!course.spec) continue
     const results = await indexExtraMaterials({ courseId: course.id, files: course.spec.extraMaterials ?? [], index, readFile: reader })
     for (const { file, error } of results) {

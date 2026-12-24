@@ -82,7 +82,7 @@ The student's request, typed as `/find` and a question, for the Teacher to searc
 _Avoid_: search command, lookup, ask
 
 **Agentic research**:
-The Teacher's research when the server's agentic-research switch is on: after the first authorized search, an assessor decides from the evidence whether it is sufficient, whether to search again with evidence-dependent queries, or whether to read an allowed module's public materials, within three rounds, four queries, eight tool calls, three assessments and a ten-second deadline. Only evidence accepted by a valid assessment is handed on; a conflicting or insufficient result hands nothing on and the Teacher says it is unsure. It settles as standard research when the first assessment finds enough, and is off by default (ADR 0024).
+The Teacher's research when the server's agentic-research switch is on: after the first authorized search, an assessor decides from the evidence whether it is sufficient, whether to search again with evidence-dependent queries, or whether to read an allowed module's public materials, within three rounds, four queries, eight tool calls, three assessments and a ten-second deadline. A Find answers from the evidence a valid assessment accepts, or else from the best passages above the threshold, and on a conflicting, insufficient or out-of-budget result the Teacher says the coverage is incomplete. It settles as standard research when the first assessment finds enough, and is off by default (ADR 0024).
 _Avoid_: adaptive RAG, agent loop, ReAct
 
 **Research trace**:

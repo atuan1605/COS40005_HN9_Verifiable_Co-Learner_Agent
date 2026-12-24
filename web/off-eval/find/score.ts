@@ -4,11 +4,10 @@
 // Passages are ranked in memory by cosine similarity, as the database function scores them.
 import { defaultResearchConfig, researchOperation } from '../../server/agents'
 import type { Embed, Passage, PassageContent, PassageSearch } from '../../server/passage-search'
+import type { ExtraMaterial } from '../../shared/turn'
 import type { FindQuestion } from './questions'
 
-export interface FindDocument {
-  url: string
-  title: string
+export interface FindDocument extends ExtraMaterial {
   passages: PassageContent[]
 }
 
@@ -50,14 +49,14 @@ export async function measureFindQuality(options: {
   const passages: Omit<Passage, 'score'>[] = options.documents.flatMap(document => document.passages.map((passage, position) => ({
     ...passage, id: `${document.url}:${position}`, documentId: document.url, documentTitle: document.title, courseId,
   })))
-  const vectors = await options.embed(passages.map(passage => passage.text), 'passage')
+  const vectors = await options.embed(passages.map(passage => passage.text))
   const queries = new Map<string, number[]>()
   const search: PassageSearch = {
     indexDocument: async () => {},
     async search(_course, query, limit) {
       let vector = queries.get(query)
       if (!vector) {
-        vector = (await options.embed([query], 'query'))[0]!
+        vector = (await options.embed([query]))[0]!
         queries.set(query, vector)
       }
       return passages

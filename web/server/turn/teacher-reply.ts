@@ -447,20 +447,21 @@ function teacherTools(turn: StudentTurn): TurnTools {
 
 // The Teacher's words, buffered whole: nothing reaches the student before the VerifyShield rules
 // the Response package.
-async function renderText(deltas: AsyncIterable<string>, what: string): Promise<string | null> {
+async function renderText(deltas: AsyncIterable<string>, call: string): Promise<string | null> {
   let text = ''
   try {
     for await (const delta of deltas) text += delta
   }
   catch (cause) {
-    logModelFailure(what, cause)
+    logModelFailure(call, cause)
     return null
   }
   return text.trim().length > 0 ? text : null
 }
 
-// Searches the Extra Materials for a Find. Adaptive research hands passages on only when its
-// assessment found them sufficient; a search that cannot be made or finished is a failed search.
+// Searches the Extra Materials for a Find. Any passage above the threshold is answered from: the
+// ones adaptive research's assessment supports, or else the best that cleared it. A search that cannot
+// be made or finished is a failed search.
 async function researchExtraMaterials(turn: TeachingTurn, context: TeacherContext, query: string): Promise<TurnResearch> {
   const { placement, environment, model: { agents } } = turn
   const failed: TurnResearch = { classification: 'needs_reading', rounds: [], passages: [], searchFailed: true }
@@ -487,10 +488,10 @@ async function researchExtraMaterials(turn: TeachingTurn, context: TeacherContex
       agents.rewriteQuery,
       adaptive,
     )
-    const stopped = result.adaptive?.stopReason
-    if (!stopped || stopped === 'sufficient') return result
-    const unfinished = stopped === 'failed' || stopped === 'timeout' || stopped === 'invalid'
-    return { ...result, passages: [], moduleContents: [], ...(unfinished ? { searchFailed: true } : {}) }
+    const { cleared = [], ...found } = result
+    const stopped = found.adaptive?.stopReason
+    if (stopped === 'failed' || stopped === 'timeout' || stopped === 'invalid') return { ...found, passages: [], moduleContents: [], searchFailed: true }
+    return found.passages.length ? found : { ...found, passages: cleared }
   }
   catch (cause) {
     console.error(cause instanceof Error ? cause.message : String(cause))

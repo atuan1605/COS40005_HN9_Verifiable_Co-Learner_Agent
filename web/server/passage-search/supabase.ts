@@ -51,7 +51,7 @@ export function createSupabasePassageSearch(options: {
         return
       }
       const identified = identifyPassages(document, passages)
-      const vectors = await embed(identified.map(passage => passage.text), 'passage')
+      const vectors = await embed(identified.map(passage => passage.text))
       const replaced = await supabase.rpc('replace_extra_material_passages', {
         p_course_id: document.courseId,
         p_url: document.id,
@@ -64,7 +64,7 @@ export function createSupabasePassageSearch(options: {
     },
     async search(courseId, query, limit) {
       if (!Number.isSafeInteger(limit) || limit <= 0 || !query.trim()) return []
-      const [vector] = await embed([query], 'query')
+      const [vector] = await embed([query])
       const matched = await supabase.rpc('match_extra_material_passages', {
         p_course_id: courseId, p_embedding: JSON.stringify(vector), p_limit: limit,
       })

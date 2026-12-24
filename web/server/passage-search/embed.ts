@@ -1,3 +1,5 @@
+import type { Embed } from './types'
+
 // The server's only way to turn text into vectors: the `embed` Edge Function, which runs
 // gte-small (supabase/functions/embed). Indexing and queries use the same model.
 
@@ -10,7 +12,7 @@ export function createEdgeEmbed({ url, secretKey, fetch: send = fetch }: {
   url: string
   secretKey: string
   fetch?: typeof fetch
-}): (texts: readonly string[], kind?: 'query' | 'passage') => Promise<number[][]> {
+}): Embed {
   return async (texts) => {
     const vectors: number[][] = []
     for (let offset = 0; offset < texts.length; offset += batch) {
