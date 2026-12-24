@@ -181,6 +181,8 @@ const studentId = ref('')
 // A course page (the Syllabus or the Extra Materials) takes the middle column until a module
 // is chosen; it is only a view, so no turn is sent.
 const coursePage = ref<'syllabus' | 'extras' | null>(null)
+// The file and page the Extra Materials open at, when a reading suggestion card asked.
+const extrasTarget = ref<{ url: string, page: number | null } | null>(null)
 // Shared with the profile page, so a new picture shows here at once.
 const portraitUrl = useState<string | null>('student-picture-url', () => null)
 // Unknown until the profile opens; null means the student has not chosen one yet.
@@ -796,8 +798,15 @@ function openSyllabus() {
 }
 
 function openExtras() {
+  extrasTarget.value = null
   coursePage.value = 'extras'
   phonePanel.value = 'working'
+}
+
+// The card is in the Conversation, so on a phone this also leaves it for the work panel.
+function openReading(url: string, page: number | null) {
+  openExtras()
+  extrasTarget.value = { url, page }
 }
 
 async function selectModule(moduleId: string) {
@@ -1342,6 +1351,7 @@ function initialsOf(name: string): string {
         <ExtraMaterialsPanel
           v-if="coursePage === 'extras'"
           :files="workspace.courseExtraMaterials ?? []"
+          :target="extrasTarget"
           @close="coursePage = null"
         />
         <WorkingArea
@@ -1446,6 +1456,7 @@ function initialsOf(name: string): string {
           :portrait-url="portraitUrl"
           :incoming-quote="incomingQuote"
           :asking-approach="askingApproach"
+          :files="workspace.courseExtraMaterials"
           :trace="latestTrace"
           :notice="workspace.notice"
           :sending="sending || answering !== null"
@@ -1457,6 +1468,7 @@ function initialsOf(name: string): string {
           @send="sendMessage"
           @active="markPracticeActivity"
           @open-learn="openInLearn"
+          @open-reading="openReading"
         />
       </div>
       <UButton

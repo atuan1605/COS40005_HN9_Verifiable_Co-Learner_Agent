@@ -5,6 +5,13 @@ import 'pdfjs-dist/web/pdf_viewer.css'
 // A text layer lies over each page, so its words can be selected and quoted.
 const props = defineProps<{
   src: string
+  // The page to show first. A new object asks again, also for the same page.
+  openAt?: { page: number } | null
+}>()
+
+const emit = defineEmits<{
+  // The asked page is drawn: whoever scrolls the pages brings it into view.
+  showPage: [sheet: HTMLElement]
 }>()
 
 const host = ref<HTMLElement | null>(null)
@@ -13,6 +20,25 @@ let alive = true
 let width = 0
 let generation = 0
 let observer: ResizeObserver | undefined
+// The asked page, until it has been shown.
+let wanted: number | null = null
+
+// Pages are drawn one after another and put in the document together, so a page's
+// place is only right once all of them are there.
+async function showWantedPage() {
+  await nextTick()
+  const target = host.value
+  // A hidden viewer has no places to scroll to; it is tried again when it shows.
+  if (!alive || wanted === null || status.value !== 'ready' || !target?.getClientRects().length) return
+  const sheet = target.children[Math.min(wanted, target.children.length) - 1]
+  wanted = null
+  if (sheet instanceof HTMLElement) emit('showPage', sheet)
+}
+
+watch(() => props.openAt, (openAt) => {
+  wanted = openAt?.page ?? null
+  void showWantedPage()
+}, { immediate: true })
 
 async function draw() {
   const target = host.value
@@ -60,6 +86,7 @@ async function draw() {
     if (stale()) return
     target.replaceChildren(...sheets)
     status.value = 'ready'
+    void showWantedPage()
   }
   catch {
     if (!stale()) status.value = 'failed'
@@ -73,7 +100,8 @@ onMounted(() => {
   // Pages are drawn to the column's width, again when it changes.
   observer = new ResizeObserver(([entry]) => {
     const next = Math.floor(entry!.contentRect.width)
-    if (!next || next === width) return
+    if (!next) return
+    if (next === width) return void showWantedPage()
     width = next
     void draw()
   })

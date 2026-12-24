@@ -22,7 +22,9 @@
   },
   "extraMaterials": [
     { "title": "How to install Python", "url": "/extra-materials/how-to-install-python.pdf" },
-    { "title": "History of Python", "url": "/extra-materials/history-of-python.pdf" }
+    { "title": "History of Python", "url": "/extra-materials/history-of-python.pdf" },
+    { "title": "Python loops guide", "url": "/extra-materials/python-loops-guide.pdf" },
+    { "title": "Learning to program: common novice mistakes", "url": "/extra-materials/common-novice-mistakes.pdf" }
   ],
   "parts": [
     "Part 1: First programs",
