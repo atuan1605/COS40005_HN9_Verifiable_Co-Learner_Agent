@@ -5,7 +5,7 @@ import { expect, it } from 'vitest'
 import { emptyDatabase } from '../support/database'
 
 const migrations = new URL('../../../supabase/migrations/', import.meta.url)
-const migration = '20261225100000_course_demo_extra_materials.sql'
+const migration = '20261225110000_course_demo_extra_materials.sql'
 
 async function migrationsBefore(): Promise<PGlite> {
   const db = emptyDatabase()
