@@ -39,6 +39,14 @@ TypeScript conventions. Folders and files are `kebab-case`; classes, interfaces,
 
 After modifying code, always update accordingly to docs/c4 if needed that strictly follow c4-architecture convention (e.g. if changes only little affect in function-level then there no need to update context or containers)
 
+### Git branches
+
+A new branch must never track `main`: a push from it, or the editor's Sync button, then goes straight to `main`, where `schema-push` applies pending migrations to the shared Supabase project.
+
+- Create it with `git switch --no-track -c <branch> origin/main`. Without `--no-track`, git sets `origin/main` as its upstream.
+- Check with `git status -sb` that the first line does not show `...origin/main` before handing the branch over.
+- Publish it with `git push -u origin <branch>`, and reach `main` only through a pull request.
+
 ### Testing
 
 Every ticket in spec #420 runs the regression checklist before it commits: the full suite and typecheck, OffEval, and the pinned Teacher prompt snapshots. See `docs/agents/testing.md`.

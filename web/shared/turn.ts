@@ -147,10 +147,12 @@ export interface ConversationMessage {
   readingSuggestion?: ReadingSuggestion
 }
 
-// A passage of the supplementary documents the Teacher suggests reading:
+// A passage of the Extra Materials the Teacher suggests reading:
 // one retrieved this turn, as the VerifyShield checked.
 export interface ReadingSuggestion {
   passageId: string
+  // The Extra Materials file to open. Absent on a suggestion stored before files were named.
+  url?: string
   documentTitle: string
   section: string
   page: number | null

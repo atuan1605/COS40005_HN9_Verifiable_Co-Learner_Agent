@@ -54,8 +54,8 @@ The single file that declares everything a course contains: its parts, modules i
 _Avoid_: syllabus, course file, curriculum
 
 **Extra Materials**:
-The PDFs a course offers beside its modules, such as how to install Python. The lecturer uploads and names them in the Course editor and they are published with the course spec; students read them in a file viewer opened under the Syllabus. A file is searched by Research only once it has also been indexed as a Supplementary document.
-_Avoid_: attachments, downloads
+The PDFs a course offers beside its modules, such as how to install Python. The lecturer uploads and names them in the Course editor and they are published with the course spec; students read them in a file viewer opened under the Syllabus. They are also the only documents Research searches: each file is split into passages, so the Teacher points only to a file the student can open.
+_Avoid_: supplementary document, attachments, downloads
 
 **Course draft**:
 A lecturer's unpublished changes to a course spec, made in the editor or loaded from an imported or exported file. Students never see a draft; publishing it replaces the course spec as one change in the course history.
@@ -69,17 +69,17 @@ _Avoid_: test mode, student view
 What a module teaches in Learn mode, as an ordered list of blocks: text, code examples, images and videos. A diagram is an image. Every kind of block is optional.
 _Avoid_: content, lesson, notes
 
-**Supplementary document**:
-A textbook or paper the lecturer adds to a course, outside its modules' materials, for students to be pointed to. Once added it is split into passages; it is ready when every passage can be found.
-_Avoid_: materials, reference, reading, attachment
-
 **Passage**:
-One short piece of a supplementary document, with the document's title and the section and page it comes from. It is the only thing research returns.
+One short piece of an Extra Materials file, with the file's title and the section and page it comes from. It is the only thing research returns.
 _Avoid_: chunk, snippet, excerpt
 
 **Research**:
-The Teacher's finding out what the course's supplementary documents say about a student's question. For each question fixed rules choose **direct** (the Teacher answers from the module alone and nothing is searched) or **standard** (one search of the course's documents, with the question rewritten when nothing matches). Only a question about the student's current module is researched; a locked-module or out-of-course question is redirected first. Research writes no evidence and changes no mastery. Each standard research is a decision of the Teacher's in the Decision log; a search that fails is recorded as a failed search, not as a retrieval, and hands the Teacher nothing, so it answers directly. The search and its rewrites run on the Teacher's model and are logged as the Teacher's; rows written before this change keep the Co-learner's name. The search stays in the agents component under ADR 0020.
+The Teacher's finding out what the course's Extra Materials say about a student's question. It runs only when the student asks for it with **Find**; an ordinary message is answered without searching. The question is searched as asked, and rewritten when nothing matches. Research writes no evidence and changes no mastery. Each standard research is a decision of the Teacher's in the Decision log; a search that fails is recorded as a failed search, not as a retrieval, and hands the Teacher nothing. The search and its rewrites run on the Teacher's model and are logged as the Teacher's; rows written before this change keep the Co-learner's name. The search stays in the agents component under ADR 0020.
 _Avoid_: RAG (to students), lookup, Co-learner retrieval
+
+**Find**:
+The student's request, typed as `/find` and a question, for the Teacher to search the Extra Materials. It always searches, whatever module the question belongs to. The Teacher answers only from the passages found, always with a reading suggestion; when nothing is found the student is told so and gets no answer from general knowledge.
+_Avoid_: search command, lookup, ask
 
 **Agentic research**:
 The Teacher's research when the server's agentic-research switch is on: after the first authorized search, an assessor decides from the evidence whether it is sufficient, whether to search again with evidence-dependent queries, or whether to read an allowed module's public materials, within three rounds, four queries, eight tool calls, three assessments and a ten-second deadline. Only evidence accepted by a valid assessment is handed on; a conflicting or insufficient result hands nothing on and the Teacher says it is unsure. It settles as standard research when the first assessment finds enough, and is off by default (ADR 0024).
@@ -90,7 +90,7 @@ The audit record of one research run: its route, stop reason, coverage, failure 
 _Avoid_: reasoning trace, chain of thought, debug log
 
 **Reading suggestion**:
-The Teacher's pointer to a passage it answered from, such as "read §3.2 of *Think Python*, p. 41". It names a passage the Teacher retrieved for that turn, with the search staying in the agents component under ADR 0020.
+The Teacher's pointer to a passage it answered from, such as "read §3.2 of *Think Python*, p. 41". It names a passage the Teacher retrieved for that turn and opens the file at that page, with the search staying in the agents component under ADR 0020.
 _Avoid_: citation, reference, source
 
 **Mastery threshold**:
@@ -320,7 +320,7 @@ The passages a learning plan may rest on, held on the Teacher's side and apart f
 _Avoid_: passage findings, citations, sources
 
 **Learning plan**:
-The Teacher's suggestion, for one module, of what the student should do there and in what order: one to five steps, each with a short reason drawn from the Planning brief or the research findings. A module has no plan until its first sign: a failed verified submission, a wrong quiz answer, or a concept question the Teacher researched in the supplementary documents; or until the student asks for one. A module the student passes cleanly never gets one. The student agrees to it with Start, and from then on it is in progress, with one step current. A plan is kept as revisions, each a new record rather than an edit, and the newest revision is the one in force. A step is done only when the student's verified records show it: a sandbox result, a quiz answer, a run, or time on the materials. The Teacher may revise a plan only after something new: the same exercise failed three times (the course spec may say otherwise), a wrong quiz answer, a finished step, or the module becoming a weak spot that the current revision does not review; a revision with nothing new behind it becomes a check-in. Each revision records what brought it about and the decision-log entry that ruled on it. It never changes mastery or opens a module.
+The Teacher's suggestion, for one module, of what the student should do there and in what order: one to five steps, each with a short reason drawn from the Planning brief or the research findings. A module has no plan until its first sign: a failed verified submission, a wrong quiz answer, or a Find that found a passage; or until the student asks for one. A module the student passes cleanly never gets one. The student agrees to it with Start, and from then on it is in progress, with one step current. A plan is kept as revisions, each a new record rather than an edit, and the newest revision is the one in force. A step is done only when the student's verified records show it: a sandbox result, a quiz answer, a run, or time on the materials. The Teacher may revise a plan only after something new: the same exercise failed three times (the course spec may say otherwise), a wrong quiz answer, a finished step, or the module becoming a weak spot that the current revision does not review; a revision with nothing new behind it becomes a check-in. Each revision records what brought it about and the decision-log entry that ruled on it. It never changes mastery or opens a module.
 _Avoid_: roadmap, syllabus, to-do list
 
 **Approach**:
