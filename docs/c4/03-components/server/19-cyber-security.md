@@ -24,9 +24,9 @@ flowchart LR
   recordRoute["<b>api/admin/security-records/[id].get.ts</b>"]:::near
   deleteRoute["<b>api/admin/security-records/[id].delete.ts</b>"]:::near
   metricsRoute["<b>api/admin/security-metrics.get.ts</b>"]:::near
-  admin["<b>admin/handle-admin.ts</b>"]:::near
+  admin["<b>admin</b>"]:::near
   auth["<b>auth/staff-session-email.ts</b>"]:::near
-  turn["<b>turn/handle-turn.ts</b>"]:::near
+  turn["<b>turn</b>"]:::near
   agents["<b>agents/index.ts</b>"]:::near
   lm["<b>language-model/index.ts</b>"]:::near
   shield["<b>verify-shield/index.ts</b>"]:::near

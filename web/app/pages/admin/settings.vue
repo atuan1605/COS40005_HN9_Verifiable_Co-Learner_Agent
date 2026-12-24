@@ -7,6 +7,7 @@ import VerifyShieldSwitch from '~/components/admin/VerifyShieldSwitch.vue'
 import AsyncCoLearnerSwitch from '~/components/admin/AsyncCoLearnerSwitch.vue'
 import LearningEventQueuePanel from '~/components/admin/LearningEventQueuePanel.vue'
 import { messageFrom, refusedRead } from '~/admin/message'
+import type { AdminSettingsRequest, ModelSettingsForm } from '#shared/admin'
 import type { ConnectionCheck, ConnectionReport, ModelMode } from '#shared/model-settings'
 
 definePageMeta({
@@ -52,7 +53,7 @@ const labelClass = 'flex flex-col gap-1.5 text-xs font-medium text-muted'
 
 // The provider as the form holds it, sent as it is for a save and for a connection test alike.
 const separateModels = computed(() => mode.value === 'perAgent')
-const modelFields = computed(() => ({
+const modelFields = computed<ModelSettingsForm>(() => ({
   provider: provider.value,
   apiKey: apiKey.value,
   baseUrl: baseUrl.value,
@@ -72,7 +73,7 @@ async function save() {
   savedNotice.value = ''
   saving.value = true
   try {
-    await $fetch('/api/admin', { method: 'POST', body: { event: 'save', ...modelFields.value } })
+    await $fetch('/api/admin/settings', { method: 'POST', body: { event: 'save', ...modelFields.value } satisfies AdminSettingsRequest })
     apiKey.value = ''
     await refresh()
     savedNotice.value = 'Saved. The next turn uses these settings.'
@@ -99,7 +100,7 @@ async function testConnection() {
   testing.value = true
   const fields = modelFields.value
   try {
-    const result = await $fetch<ConnectionReport>('/api/admin', { method: 'POST', body: { event: 'testConnection', ...fields } })
+    const result = await $fetch<ConnectionReport>('/api/admin/connection-test', { method: 'POST', body: fields })
     if (fields === modelFields.value) report.value = result
   }
   catch (caught) {

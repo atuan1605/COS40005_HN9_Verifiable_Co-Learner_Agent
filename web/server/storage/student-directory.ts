@@ -1,12 +1,5 @@
+import type { AdminStudent } from '../../shared/admin'
 import type { Campus } from '../../shared/campus'
-
-export interface AdminStudent {
-  id: string
-  displayName: string
-  studentNumber: string
-  email: string
-  campus: Campus | null
-}
 
 export interface StudentNumberChange {
   studentId: string

@@ -15,3 +15,5 @@ infra/sandbox/backend.hcl
 node_modules/
 .pnpm-store/
 /web/.rag/
+
+TR-vi.md

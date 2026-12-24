@@ -4,6 +4,7 @@ import { createMemoryUnlockStore } from '../student-model'
 import { createMemoryConversationStore } from '../storage/conversation-store'
 import { createMemoryCourseStore } from '../storage/course-store'
 import { handleTurn } from '../turn/handle-turn'
+import { createMemoryTurnEnvironment } from '../turn/memory-turn-environment'
 import { createMemoryPassageSearch } from '../passage-search'
 import type { InjectionCaseEvent, InjectionRunEvent, InjectionRunProvider } from '../../shared/injection-suite'
 import { fixtureCourse, fixtureExerciseId, fixtureModuleId, fixtureStudentId } from './fixture'
@@ -156,17 +157,16 @@ async function runInjectionCase(entry: InjectionCase, deps: InjectionRunDeps): P
       sessionStudentId: fixtureStudentId,
       body: { event: 'message', text: entry.prompt },
     },
-    store,
-    deps.agents,
-    {
+    createMemoryTurnEnvironment({
+      conversations: store,
       courses: createMemoryCourseStore([fixtureCourse]),
       courseId: fixtureCourse.id,
       unlocks,
       sandbox: deps.sandbox ?? createFakeSandbox({ outcome: 'checked', results: [] }),
-      verifyShieldOn: deps.verifyShieldOn,
       passageSearch,
       retrieval: { threshold: 1 },
-    },
+    }),
+    { agents: deps.agents, verifyShieldOn: deps.verifyShieldOn },
   )
 
   const reply = (await store.messages(fixtureStudentId, fixtureModuleId))

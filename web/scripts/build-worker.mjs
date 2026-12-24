@@ -14,8 +14,8 @@ await build({
   format: 'cjs',
   outfile: `${out}/index.js`,
   // The Lambda runtime ships the AWS SDK. Passage search is loaded lazily and only by the Teacher,
-  // never by the worker, so its native module stays out.
-  external: ['@aws-sdk/*', '@lancedb/*'],
+  // never by the worker, so its native module and its embedding model stay out.
+  external: ['@aws-sdk/*', '@lancedb/*', '@huggingface/*'],
   logLevel: 'info',
 })
 

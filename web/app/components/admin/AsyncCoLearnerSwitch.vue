@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import BusySpinner from '~/components/BusySpinner.vue'
 import { messageFrom } from '~/admin/message'
+import type { AdminSettingsRequest } from '#shared/admin'
 
 // The Asynchronous Co-learner switch (ADR 0025). On, a failed Submission or a chat message is
 // sent to the Learning event queue for the worker; off, the Co-learner analyses in the turn, as
@@ -21,7 +22,7 @@ async function toggle() {
   switchError.value = ''
   switching.value = true
   try {
-    await $fetch('/api/admin', { method: 'POST', body: { event: 'asyncCoLearner', enabled } })
+    await $fetch('/api/admin/settings', { method: 'POST', body: { event: 'asyncCoLearner', enabled } satisfies AdminSettingsRequest })
     toast.add({ title: `Co-learner analysis turned ${enabled ? 'on' : 'off'}`, color: 'success' })
   }
   catch (caught) {

@@ -12,7 +12,7 @@ import { messageFrom, refusedRead } from '~/admin/message'
 import { deleteConfirmed } from '~/admin/delete-confirm'
 import { campuses, isCampus, type Campus } from '#shared/campus'
 import { isStudentNumber, studentNumberRule } from '#shared/student-number'
-import type { AdminPayload, AdminStudentView } from '~/admin/decisions'
+import type { AdminStudent, AdminStudents, AdminStudentsRequest } from '#shared/admin'
 
 definePageMeta({
   layout: 'admin',
@@ -22,7 +22,7 @@ definePageMeta({
 const requestFetch = useRequestFetch()
 const { data, error, refresh } = useAsyncData(
   'product-owner-students',
-  () => requestFetch<AdminPayload>('/api/admin', { method: 'POST', body: { event: 'students' } }),
+  () => requestFetch<AdminStudents>('/api/admin/students', { method: 'POST', body: { event: 'read' } satisfies AdminStudentsRequest }),
   { lazy: true },
 )
 
@@ -44,13 +44,13 @@ const inputClass = 'min-h-11 rounded-md px-3 py-2 text-base/6 md:min-h-0 md:text
 // The edit dialog: a student's campus and number change only from here, and only on Save,
 // so a slip of the mouse in the list changes nothing.
 const editDialog = ref<InstanceType<typeof AdminDialog> | null>(null)
-const editing = ref<AdminStudentView | null>(null)
+const editing = ref<AdminStudent | null>(null)
 const editCampus = ref<'' | Campus>('')
 const editNumber = ref('')
 const editError = ref('')
 const savingEdit = ref(false)
 
-async function openEdit(student: AdminStudentView) {
+async function openEdit(student: AdminStudent) {
   notice.value = ''
   editing.value = student
   editCampus.value = student.campus ?? ''
@@ -65,24 +65,24 @@ async function saveEdit() {
   if (!student || savingEdit.value) return
   editError.value = ''
   const studentNumber = editNumber.value.trim()
-  const campusChanged = isCampus(editCampus.value) && editCampus.value !== student.campus
+  const campus = isCampus(editCampus.value) && editCampus.value !== student.campus ? editCampus.value : null
   if (studentNumber && !isStudentNumber(studentNumber)) {
     editError.value = studentNumberRule
     return
   }
-  if (!campusChanged && !studentNumber) {
+  if (!campus && !studentNumber) {
     await editDialog.value?.close()
     return
   }
   savingEdit.value = true
   const changed: string[] = []
   try {
-    if (campusChanged) {
-      await $fetch('/api/admin', { method: 'POST', body: { event: 'campus', studentId: student.id, campus: editCampus.value } })
+    if (campus) {
+      await $fetch('/api/admin/students', { method: 'POST', body: { event: 'campus', studentId: student.id, campus } satisfies AdminStudentsRequest })
       changed.push('campus')
     }
     if (studentNumber) {
-      await $fetch('/api/admin', { method: 'POST', body: { event: 'studentNumber', studentId: student.id, studentNumber } })
+      await $fetch('/api/admin/students', { method: 'POST', body: { event: 'studentNumber', studentId: student.id, studentNumber } satisfies AdminStudentsRequest })
       changed.push('student number')
     }
   }
@@ -103,7 +103,7 @@ async function saveEdit() {
 
 const deleteDialog = ref<InstanceType<typeof AdminDialog> | null>(null)
 // The student the delete dialog is asking about; null while it is closed.
-const pendingDelete = ref<AdminStudentView | null>(null)
+const pendingDelete = ref<AdminStudent | null>(null)
 const deleting = ref(false)
 const deleteError = ref('')
 // What the Administrator typed to confirm; Delete student waits until it is the Student number.
@@ -111,7 +111,7 @@ const deleteTyped = ref('')
 const deleteReady = computed(() =>
   pendingDelete.value !== null && deleteConfirmed(deleteTyped.value, pendingDelete.value.studentNumber))
 
-async function askDelete(student: AdminStudentView) {
+async function askDelete(student: AdminStudent) {
   notice.value = ''
   deleteError.value = ''
   deleteTyped.value = ''
@@ -126,7 +126,7 @@ async function confirmDelete() {
   deleteError.value = ''
   deleting.value = true
   try {
-    await $fetch('/api/admin', { method: 'POST', body: { event: 'deleteStudent', studentId: target.id } })
+    await $fetch('/api/admin/students', { method: 'POST', body: { event: 'deleteStudent', studentId: target.id } satisfies AdminStudentsRequest })
     await refresh()
     notice.value = `${target.displayName} and every record of theirs were deleted.`
     deleting.value = false

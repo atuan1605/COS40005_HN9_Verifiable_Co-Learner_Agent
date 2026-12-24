@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { AdminPayload } from '~/admin/decisions'
+import type { AdminLearningEventQueue, AdminLearningEventQueueRequest } from '#shared/admin'
 import BusySpinner from '~/components/BusySpinner.vue'
 import { messageFrom } from '~/admin/message'
 
@@ -9,7 +9,7 @@ import { messageFrom } from '~/admin/message'
 const requestFetch = useRequestFetch()
 const { data, error, refresh, status } = useAsyncData(
   'admin-learning-event-queue',
-  () => requestFetch<AdminPayload>('/api/admin', { method: 'POST', body: { event: 'learningEventQueue' } }),
+  () => requestFetch<AdminLearningEventQueue>('/api/admin/learning-event-queue', { method: 'POST', body: { event: 'read' } satisfies AdminLearningEventQueueRequest }),
   { lazy: true, server: false },
 )
 const redriving = ref(false)
@@ -19,7 +19,7 @@ async function redrive() {
   redriving.value = true
   redriveError.value = ''
   try {
-    data.value = await $fetch<AdminPayload>('/api/admin', { method: 'POST', body: { event: 'redriveLearningEvents' } })
+    data.value = await $fetch<AdminLearningEventQueue>('/api/admin/learning-event-queue', { method: 'POST', body: { event: 'redrive' } satisfies AdminLearningEventQueueRequest })
   }
   catch (caught) {
     redriveError.value = messageFrom(caught, 'The dead events could not be sent back.')

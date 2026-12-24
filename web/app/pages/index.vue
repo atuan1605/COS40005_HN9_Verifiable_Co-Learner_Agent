@@ -12,7 +12,7 @@ import ExtraMaterialsPanel from '~/components/workspace/ExtraMaterialsPanel.vue'
 import CampusStep from '~/components/workspace/CampusStep.vue'
 import WorkspaceLoading from '~/components/workspace/WorkspaceLoading.vue'
 import type { Campus } from '#shared/campus'
-import type { FinishedRun, StudySuggestionView, PracticeTestResult, QuizSelection, Quote, RedrawState, RunOutput, SubmissionStage, TurnEvent, TurnTrace } from '#shared/turn'
+import type { FinishedRun, StudySuggestionView, Quote, RedrawState, RunOutput, TurnRequestEvent } from '#shared/turn'
 import { sessionStudentId, studentIdFromAuth } from '#shared/student-id'
 import { createDraftStore } from '~/drafts/store'
 import type { EditorSnapshot } from '~/drafts/editor-snapshot'
@@ -22,11 +22,7 @@ import { clampStudyPanelWidth, initialStudyPanelWidths, resolveWorkspaceLayout, 
 import { type PhonePanelEvent, phoneMediaQuery, phonePanelAfter } from '~/workspace/phone-panel'
 import { askButtonPlace, type Box, type SelectionEdges } from '~/workspace/ask-button'
 import { tabAfterKey } from '~/workspace/panel-tabs'
-
-interface SubmissionPayload {
-  code: string
-  results: PracticeTestResult[]
-}
+import { createTurnClient, emptyTurnView, moduleChangeBlocked as moduleChangeBlockedIn, type StudentAction } from '~/turn/turn-client'
 
 definePageMeta({
   middleware: ['signed-in', 'staff-landing', 'workspace-layout'],
@@ -55,25 +51,50 @@ watch(layout, (value, previous) => {
 // fills it when /turn answers; the server still renders it with the state.
 const { data, error } = useFetch<RedrawState>('/turn', {
   method: 'POST',
-  body: { event: 'open' },
+  body: { event: 'open' } satisfies TurnRequestEvent,
   lazy: true,
 })
-
-let suggestionTimer: ReturnType<typeof setTimeout> | undefined
-const suggestionQuietMs = 400
 
 // A report of the student's activity that does not redraw the workspace. Afterwards the
 // page asks for the workspace again, so the study suggestion follows the new log.
 function reportActivity(body: Record<string, unknown>): Promise<void> {
-  return recordStudentActivity(body).then(scheduleSuggestionRefresh)
+  return recordStudentActivity(body).then(() => {
+    if (import.meta.client) turns.refreshSoon()
+  })
 }
 
-const workspace = ref<RedrawState | null>(null)
-let pendingQuizPractice: { key: string, eventId: string } | null = null
-let pendingMessage: { key: string, id: string } | null = null
-let pendingSubmission: { moduleId: string, exerciseId: string, code: string, attemptId: string } | null = null
-const latestTrace = ref<TurnTrace | null>(null)
-const workingMode = ref<'learn' | 'practice'>('learn')
+// The page shows what the turn client keeps here and never writes a turn's result itself.
+const view = reactive(emptyTurnView())
+const {
+  workspace, latestTrace, workingMode, selecting, sending, openingModule, pendingModuleId, pendingModuleName,
+  selectingModuleId, selectingExerciseId, answering, planPending, suggestionBusy, submissionStage, streamingTeacher,
+  selectError, sendError, suggestionError,
+} = toRefs(view)
+const moduleChangeBlocked = computed(() => moduleChangeBlockedIn(view))
+const toast = useToast()
+const turns = createTurnClient(view, {
+  onAction: onStudentAction,
+  report: body => void reportActivity(body),
+  onAnalysing: () => toast.add({ title: 'The co-learner agent is working...', duration: 3000 }),
+  painted: nextPaint,
+  async stageShown() {
+    if (document.visibilityState !== 'visible') return
+    await Promise.race([nextPaint().then(nextPaint), new Promise(resolve => setTimeout(resolve, 50))])
+  },
+})
+
+// What the page does around the student's own turns: the practice clock and the phone panels.
+function onStudentAction(action: StudentAction) {
+  if (action !== 'quiz_answer') markPracticeActivity()
+  if (action === 'quiz_answer') applyPhonePanel('quiz-answered')
+  if (action === 'submission') applyPhonePanel('submission-sent')
+}
+
+function nextPaint(): Promise<void> {
+  return new Promise((resolve) => {
+    requestAnimationFrame(() => resolve())
+  })
+}
 
 function chooseMode(mode: 'learn' | 'practice') {
   if (mode === workingMode.value) return
@@ -124,7 +145,7 @@ function armQuietTimer() {
     practiceQuiet = true
     quietPlace = place
     void reportActivity({ event: 'went_idle', moduleId: place.moduleId, exerciseId: place.exerciseId })
-    void checkInAfterQuiet()
+    void turns.checkIn()
   }, practiceQuietMs)
 }
 
@@ -157,26 +178,9 @@ onBeforeUnmount(() => {
   clearQuietTimer()
 })
 const studentId = ref('')
-const selecting = ref(false)
 // A course page (the Syllabus or the Extra Materials) takes the middle column until a module
 // is chosen; it is only a view, so no turn is sent.
 const coursePage = ref<'syllabus' | 'extras' | null>(null)
-const toast = useToast()
-const selectError = ref('')
-const pendingModuleId = ref('')
-const pendingModuleName = ref('')
-// What the current select turn is waiting on, so that control shows a spinner.
-const selectingModuleId = ref('')
-const selectingExerciseId = ref('')
-const answering = ref<{ questionId: string, choice: number } | null>(null)
-// The plan panel waits for a proposal or agreement to be saved.
-const planPending = ref(false)
-const moduleViews = new Map<string, RedrawState>()
-let workspaceVersion = 0
-const moduleLoads = new Map<string, Promise<RedrawState>>()
-let selectGeneration = 0
-const sending = ref(false)
-const pendingRunReviews: { run: FinishedRun, eventId: string }[] = []
 // Shared with the profile page, so a new picture shows here at once.
 const portraitUrl = useState<string | null>('student-picture-url', () => null)
 // Unknown until the profile opens; null means the student has not chosen one yet.
@@ -278,9 +282,6 @@ watch(askButtonEl, (element) => {
 })
 // On a phone the Ask bar rises above Practice's pinned Run and Submit bar while it shows.
 const askBarLift = ref(0)
-const sendError = ref('')
-const streamingTeacher = ref('')
-const submissionStage = ref<SubmissionStage | null>(null)
 const submissionProgress = computed(() => {
   if (submissionStage.value === 'testing') return 'Running tests…'
   if (submissionStage.value === 'analysing') return 'Co-learner is talking to Teacher…'
@@ -525,7 +526,7 @@ onMounted(() => {
   phoneMedia.addEventListener('change', syncPhone)
   document.addEventListener('selectionchange', onSelectionChange)
   document.addEventListener('click', onImageClick)
-  warmModules()
+  turns.warmModules()
   void loadPortrait()
 })
 
@@ -760,80 +761,13 @@ async function loadPortrait() {
   }
 }
 
-function rememberModule(state: RedrawState) {
-  // A remembered view never keeps a study suggestion: the server decides what to show.
-  moduleViews.set(state.workingArea.moduleId, { ...state, studySuggestion: null })
-}
-
-function withCurrentModule(state: RedrawState, moduleId: string): RedrawState {
-  return {
-    ...state,
-    courseRoadmap: state.courseRoadmap.map(module => (
-      module.current === (module.id === moduleId)
-        ? module
-        : { ...module, current: module.id === moduleId }
-    )),
-  }
-}
-
-// Every state the page shows comes through here, so this is the one place that
-// fills in weak-spot cards a server from before the Weak spots layout did not send.
-function withWeakSpotCards(state: RedrawState): RedrawState {
-  return Array.isArray(state.weakSpotCards) ? state : { ...state, weakSpotCards: [] }
-}
-
-function showWorkspace(incoming: RedrawState) {
-  const state = withWeakSpotCards(incoming)
-  if (workspace.value?.workingArea.moduleId !== state.workingArea.moduleId) pendingQuizPractice = null
-  if (workspace.value?.workingArea.moduleId !== state.workingArea.moduleId
-    || workspace.value?.workingArea.exercise.id !== state.workingArea.exercise.id) pendingSubmission = null
-  workspaceVersion += 1
-  if (state.workingArea.mode === 'learn') workingMode.value = 'learn'
-  if (state.trace) latestTrace.value = state.trace
-  workspace.value = state
-  rememberModule(state)
-}
-
-function prefetchModule(moduleId: string): Promise<RedrawState> | null {
-  if (!import.meta.client || moduleViews.has(moduleId)) return null
-  const existing = moduleLoads.get(moduleId)
-  if (existing) return existing
-  const current = workspace.value
-  const chosen = current?.courseRoadmap.find(module => module.id === moduleId)
-  if (!chosen || chosen.current || chosen.state === 'closed') return null
-  const pending = $fetch<RedrawState>('/turn', {
-    method: 'POST',
-    body: { event: 'preview_module', moduleId },
-  }).then((state) => {
-    if (state.workingArea.moduleId === moduleId) moduleViews.set(moduleId, state)
-    return state
-  }).finally(() => {
-    moduleLoads.delete(moduleId)
-  })
-  moduleLoads.set(moduleId, pending)
-  return pending
-}
-
-function warmModules() {
-  const current = workspace.value
-  if (!current) return
-  const next = current.courseRoadmap.find(module =>
-    module.state !== 'closed'
-    && !module.current
-    && !moduleViews.has(module.id)
-    && !moduleLoads.has(module.id),
-  )
-  if (!next) return
-  prefetchModule(next.id)?.then(() => warmModules()).catch(() => {})
-}
-
 // The first state /turn answers with opens the workspace, whether it came with the
 // server's page or arrived after a link from another page.
 let opened = false
 function openWorkspace(state: RedrawState | null | undefined) {
   if (opened || !state) return
   opened = true
-  showWorkspace(state)
+  turns.show(state)
   if (import.meta.client) {
     void reportActivity({
       event: 'module_opened',
@@ -845,7 +779,7 @@ openWorkspace(data.value)
 // Arriving after mount, the state also starts the module warm-up that mount skipped.
 watch(data, (state) => {
   openWorkspace(state)
-  warmModules()
+  if (import.meta.client) turns.warmModules()
 })
 
 if (import.meta.server) {
@@ -866,145 +800,16 @@ function openExtras() {
   phonePanel.value = 'working'
 }
 
-// A module change unlocks as soon as the new module is on screen; its select_module turn
-// (which saves the resume point) is confirmed in the background. Those turns go to the
-// server one at a time, in the order chosen, so the last module chosen is the one saved.
-// `selecting` stays true while any is unconfirmed, so other turns still wait for them.
-let moduleSyncQueue: Promise<void> = Promise.resolve()
-const moduleSyncing = ref(0)
-// The chosen module is not on screen yet (it was not cached), so another change must wait.
-const openingModule = ref(false)
-// The last state the server confirmed, which a failed select rolls back to, rather
-// than to a module the student only passed through on the way.
-let confirmedState: RedrawState | null = null
-const moduleChangeBlocked = computed(() => openingModule.value || sending.value
-  || (selecting.value && moduleSyncing.value === 0))
-
 async function selectModule(moduleId: string) {
   coursePage.value = null
-  const current = workspace.value
-  if (!current || moduleChangeBlocked.value) return
-  const chosen = current.courseRoadmap.find(module => module.id === moduleId)
-  if (!chosen || chosen.current || chosen.state === 'closed') return
-
-  markPracticeActivity()
-  const snapshot = current
-  if (moduleSyncing.value === 0) confirmedState = snapshot
-  const modeBeforeSelect = workingMode.value
-  const generation = ++selectGeneration
-  rememberModule(snapshot)
-  selectError.value = ''
-
-  function finishOpening() {
-    openingModule.value = false
-    selectingModuleId.value = ''
-    pendingModuleId.value = ''
-    pendingModuleName.value = ''
-  }
-
-  const cached = moduleViews.get(moduleId)
-  if (cached) {
-    finishOpening()
-    showWorkspace(withCurrentModule(cached, moduleId))
-  }
-  else {
-    openingModule.value = true
-    selectingModuleId.value = moduleId
-    pendingModuleId.value = moduleId
-    pendingModuleName.value = chosen.name
-    workspace.value = withCurrentModule(snapshot, moduleId)
-    moduleLoads.get(moduleId)?.then((state) => {
-      if (generation !== selectGeneration || pendingModuleId.value !== moduleId) return
-      if (state.workingArea.moduleId !== moduleId) return
-      finishOpening()
-      showWorkspace(withCurrentModule(state, moduleId))
-    }).catch(() => {})
-  }
-
-  moduleSyncing.value += 1
-  selecting.value = true
-  const turn = moduleSyncQueue.then(async () => {
-    // A later choice made before this one was sent replaces it: only the latest is saved.
-    if (generation !== selectGeneration) return
-    try {
-      const state = await $fetch<RedrawState>('/turn', {
-        method: 'POST',
-        body: { event: 'select_module', moduleId },
-      })
-      confirmedState = state
-      void reportActivity({ event: 'module_opened', moduleId })
-      if (generation === selectGeneration) showWorkspace(state)
-    }
-    catch {
-      // A failure the student has already moved on from is left to the later choice.
-      if (generation !== selectGeneration) return
-      finishOpening()
-      workingMode.value = modeBeforeSelect
-      showWorkspace(confirmedState ?? snapshot)
-      selectError.value = 'That module could not be opened.'
-    }
-  })
-  moduleSyncQueue = turn
-  try {
-    await turn
-  }
-  finally {
-    moduleSyncing.value -= 1
-    if (moduleSyncing.value === 0) selecting.value = false
-    if (generation === selectGeneration) finishOpening()
-  }
+  await turns.selectModule(moduleId)
 }
 
-function scheduleSuggestionRefresh() {
-  if (!import.meta.client) return
-  clearTimeout(suggestionTimer)
-  suggestionTimer = setTimeout(() => void refreshSuggestion(), suggestionQuietMs)
-}
-
-// The workspace open redraw: it introduces the module only while its conversation is empty,
-// and otherwise only redraws. A redraw that arrives after the student has acted again is dropped.
-async function refreshSuggestion() {
-  if (!workspace.value) return
-  if (selecting.value || sending.value) {
-    scheduleSuggestionRefresh()
-    return
-  }
-  const version = workspaceVersion
-  try {
-    const state = await $fetch<RedrawState>('/turn', { method: 'POST', body: { event: 'open' } })
-    if (version !== workspaceVersion || selecting.value || sending.value) return
-    if (state.workingArea.moduleId !== workspace.value?.workingArea.moduleId) return
-    showWorkspace(state)
-  }
-  catch {
-    // The suggestion is advice: a missed redraw leaves the workspace as it was.
-  }
-}
-
-const suggestionBusy = ref(false)
-const suggestionError = ref('')
-
-// Closing and following both dismiss this episode first; a dismissal that is not saved leaves
-// the dialog up. Following then moves the student with the controls they already have.
+// Closing and following both dismiss this episode first. Following then moves the student with
+// the controls they already have.
 async function closeSuggestion(follow: boolean) {
   const suggestion = workspace.value?.studySuggestion
-  if (!suggestion || suggestionBusy.value) return
-  suggestionBusy.value = true
-  suggestionError.value = ''
-  try {
-    showWorkspace(await $fetch<RedrawState>('/turn', {
-      method: 'POST',
-      body: { event: 'dismiss_study_suggestion', key: suggestion.key },
-    }))
-  }
-  catch {
-    suggestionError.value = 'That could not be saved. Try again.'
-    return
-  }
-  finally {
-    suggestionBusy.value = false
-  }
-  if (follow) await followSuggestion(suggestion)
+  if (await turns.dismissSuggestion() && follow && suggestion) await followSuggestion(suggestion)
 }
 
 async function followSuggestion(suggestion: StudySuggestionView) {
@@ -1019,191 +824,8 @@ async function followSuggestion(suggestion: StudySuggestionView) {
     chooseMode('learn')
     return
   }
-  await selectExercise(action.exerciseId)
+  await turns.selectExercise(action.exerciseId)
   chooseMode('practice')
-}
-
-async function selectExercise(exerciseId: string) {
-  const current = workspace.value
-  if (!current || selecting.value || sending.value) return
-  if (current.workingArea.exercise.id === exerciseId) return
-
-  markPracticeActivity()
-  selecting.value = true
-  selectingExerciseId.value = exerciseId
-  selectError.value = ''
-  try {
-    showWorkspace(await $fetch<RedrawState>('/turn', {
-      method: 'POST',
-      body: { event: 'select_exercise', exerciseId },
-    }))
-  }
-  catch {
-    selectError.value = 'That exercise could not be opened.'
-  }
-  finally {
-    selecting.value = false
-    selectingExerciseId.value = ''
-  }
-}
-
-async function answerQuiz(answer: QuizSelection) {
-  const current = workspace.value
-  // A quiz turn replaces the whole workspace, so it holds the same lock as a
-  // module or exercise select: a stale answer must not land on a newer view.
-  if (!current || selecting.value || sending.value) return
-  // A question answered right is locked; one answered only wrongly may be retried.
-  const question = current.workingArea.quiz.find(item => item.id === answer.questionId)
-  if (!question || (answer.practice ? !question.canPractise : question.result !== null)) return
-  let practiceEventId: string | undefined
-  if (answer.practice) {
-    const key = JSON.stringify([current.workingArea.moduleId, answer.questionId, answer.choice])
-    if (pendingQuizPractice?.key !== key) pendingQuizPractice = { key, eventId: crypto.randomUUID() }
-    practiceEventId = pendingQuizPractice.eventId
-  }
-
-  applyPhonePanel('quiz-answered')
-  selecting.value = true
-  answering.value = answer
-  selectError.value = ''
-  try {
-    const shown = await readTurn({
-      event: 'quiz_answer',
-      moduleId: current.workingArea.moduleId,
-      questionId: answer.questionId,
-      choice: answer.choice,
-      ...(practiceEventId ? { practiceEventId } : { firstAnswer: true }),
-    })
-    if (!shown) throw new Error('The Quiz turn returned no state.')
-    if (answer.practice) pendingQuizPractice = null
-  }
-  catch {
-    selectError.value = answer.practice ? 'That answer could not be marked. Choose it again to retry.' : 'That answer could not be marked.'
-  }
-  finally {
-    selecting.value = false
-    answering.value = null
-    submissionStage.value = null
-    streamingTeacher.value = ''
-  }
-}
-
-// After three quiet minutes in Practice mode the Teacher may check in. The server
-// allows one check-in per quiet period, so asking again is harmless.
-async function checkInAfterQuiet() {
-  if (sending.value || selecting.value) return
-  sending.value = true
-  try {
-    await readTurn({ event: 'idle' })
-  }
-  catch {
-    // A missed check-in is not worth an error: the student is simply left to work.
-  }
-  finally {
-    sending.value = false
-    streamingTeacher.value = ''
-  }
-}
-
-async function changePlan(event: 'plan_start' | 'plan_request') {
-  const current = workspace.value
-  if (!current || selecting.value || sending.value) return
-  if (event === 'plan_start' && (!current.learningPlan || current.learningPlan.agreed)) return
-  if (event === 'plan_request' && current.learningPlan) return
-
-  const version = workspaceVersion
-  selecting.value = true
-  planPending.value = true
-  selectError.value = ''
-  try {
-    const state = await $fetch<RedrawState>('/turn', {
-      method: 'POST',
-      body: { event, moduleId: current.workingArea.moduleId },
-    })
-    if (version === workspaceVersion) {
-      showWorkspace(state)
-      if (event === 'plan_request' && !state.learningPlan && state.notice) selectError.value = state.notice
-    }
-  }
-  catch {
-    if (version === workspaceVersion) {
-      selectError.value = event === 'plan_start' ? 'That plan could not be started.' : 'Could not request a learning plan.'
-    }
-  }
-  finally {
-    planPending.value = false
-    selecting.value = false
-  }
-}
-
-async function readTurn(body: unknown): Promise<boolean> {
-  const response = await fetch('/turn', {
-    method: 'POST',
-    headers: {
-      'content-type': 'application/json',
-      accept: 'application/x-ndjson',
-    },
-    body: JSON.stringify(body),
-  })
-  if (!response.ok || !response.body) return false
-
-  const reader = response.body.getReader()
-  const decoder = new TextDecoder()
-  let buffer = ''
-  let sawState = false
-  while (true) {
-    const { done, value } = await reader.read()
-    if (value) buffer += decoder.decode(value, { stream: !done })
-    if (done) buffer += decoder.decode()
-    const lines = buffer.split('\n')
-    buffer = done ? '' : (lines.pop() ?? '')
-    const events: TurnEvent[] = []
-    for (const line of lines) {
-      if (line.trim().length === 0) continue
-      events.push(JSON.parse(line) as TurnEvent)
-    }
-    if (await applyTurnEvents(events)) sawState = true
-    if (done) break
-  }
-  return sawState
-}
-
-async function applyTurnEvents(events: TurnEvent[]): Promise<boolean> {
-  const textCount = events.filter(event => event.type === 'text').length
-  // A buffered reply arrives as one chunk. Reveal it a word at a time so the
-  // student sees it being written. Live chunks already contain one piece.
-  const buffered = textCount > 1 && events.some(event => event.type === 'state')
-  let sawState = false
-  for (const turnEvent of events) {
-    if (turnEvent.type === 'progress') {
-      if (turnEvent.stage === 'analysing' && submissionStage.value !== 'analysing') {
-        toast.add({ title: 'The co-learner agent is working...', duration: 3000 })
-      }
-      submissionStage.value = turnEvent.stage
-      // A buffered response can put both stages and the reply in one read.
-      if (turnEvent.stage !== 'answering' && document.visibilityState === 'visible') {
-        await Promise.race([nextPaint().then(nextPaint), new Promise(resolve => setTimeout(resolve, 50))])
-      }
-    }
-    if (turnEvent.type === 'text') {
-      submissionStage.value = null
-      streamingTeacher.value += turnEvent.delta
-      if (buffered) await nextPaint()
-    }
-    if (turnEvent.type === 'state') {
-      submissionStage.value = null
-      showWorkspace(turnEvent.state)
-      streamingTeacher.value = ''
-      sawState = true
-    }
-  }
-  return sawState
-}
-
-function nextPaint(): Promise<void> {
-  return new Promise((resolve) => {
-    requestAnimationFrame(() => resolve())
-  })
 }
 
 function onRun(result: RunOutput | null) {
@@ -1215,14 +837,8 @@ function onDraft(code: string) {
   markPracticeActivity()
 }
 
-// Sent only after the editor's own pause and throttle rules (ADR 0022). It carries
-// the hash and the live draft for the Co-learner's in-memory analysis; the server
-// keeps only the hash, and a refused snapshot changes nothing in the workspace.
 function onSnapshot(snapshot: EditorSnapshot) {
-  void $fetch('/api/turn', {
-    method: 'POST',
-    body: { event: 'editor_snapshot', ...snapshot, code: liveDraft.value ?? '' },
-  }).catch(() => {})
+  void turns.sendSnapshot(snapshot, liveDraft.value ?? '')
 }
 
 function onPasted(characters: number) {
@@ -1235,42 +851,8 @@ function onPasted(characters: number) {
 function onRunFinished(run: FinishedRun) {
   if (!run.exerciseId) return
   void reportActivity({ event: 'code_run', exerciseId: run.exerciseId })
-  const eventId = crypto.randomUUID()
-  if (run.outcome === 'error' || run.outcome === 'failed') {
-    pendingRunReviews.push({ run, eventId })
-    reviewPendingRun()
-  }
-  else void reportActivity(runActivity(run, eventId))
+  turns.runFinished(run)
 }
-
-function runActivity(run: FinishedRun, eventId: string) {
-  return {
-    event: 'run_finished',
-    moduleId: run.moduleId,
-    exerciseId: run.exerciseId,
-    outcome: run.outcome,
-    errorType: run.outcome === 'error' ? run.errorType : null,
-    eventId,
-  }
-}
-
-function reviewPendingRun() {
-  while (!sending.value && !selecting.value) {
-    const pending = pendingRunReviews.shift()
-    if (!pending) return
-    const { run, eventId } = pending
-    const result = runActivity(run, eventId)
-    const area = workspace.value?.workingArea
-    if (area?.moduleId === run.moduleId && area.exercise.id === run.exerciseId) {
-      void streamAgentTurn({ ...result, errorType: run.errorType, errorMessage: run.errorMessage }, 'The Teacher could not review that Run.')
-        .then(shown => { if (!shown) return reportActivity(result) })
-      return
-    }
-    void reportActivity(result)
-  }
-}
-
-watch([sending, selecting], reviewPendingRun)
 
 function onSelectionChange() {
   const selection = document.getSelection()
@@ -1333,69 +915,12 @@ function onAskClick(event: MouseEvent) {
 }
 
 async function sendMessage(text: string, quote: Quote | null) {
-  const current = workspace.value
-  if (!current || sending.value || selecting.value) return
-  const { moduleId, exercise } = current.workingArea
-  const key = JSON.stringify([moduleId, exercise.id, text, quote])
-  if (pendingMessage?.key !== key) pendingMessage = { key, id: crypto.randomUUID() }
-  markPracticeActivity()
-  const storedDraft = studentId.value
-    ? createDraftStore(localStorage, studentId.value).read(current.workingArea.exercise.id)
-    : null
-  const shown = await streamAgentTurn({
-    event: 'message',
-    clientMessageId: pendingMessage.id,
-    moduleId,
-    exerciseId: exercise.id,
-    text,
-    ...(quote ? { quote } : {}),
-    draft: liveDraft.value ?? storedDraft,
+  const exerciseId = workspace.value?.workingArea.exercise.id
+  const sent = await turns.sendMessage(text, quote, () => ({
+    draft: liveDraft.value ?? (studentId.value && exerciseId ? createDraftStore(localStorage, studentId.value).read(exerciseId) : null),
     run: latestRun.value,
-  }, 'That message could not be sent.')
-  if (shown) {
-    pendingMessage = null
-    incomingQuote.value = null
-  }
-}
-
-async function submitCode(submission: SubmissionPayload) {
-  const area = workspace.value?.workingArea
-  if (!area || sending.value || selecting.value) return
-  markPracticeActivity()
-  applyPhonePanel('submission-sent')
-  if (pendingSubmission?.moduleId !== area.moduleId || pendingSubmission.exerciseId !== area.exercise.id || pendingSubmission.code !== submission.code) {
-    pendingSubmission = { moduleId: area.moduleId, exerciseId: area.exercise.id, code: submission.code, attemptId: crypto.randomUUID() }
-  }
-  const shown = await streamAgentTurn({
-    event: 'submission',
-    attemptId: pendingSubmission.attemptId,
-    moduleId: area.moduleId,
-    exerciseId: area.exercise.id,
-    code: submission.code,
-    results: submission.results,
-  }, 'That submission could not be sent. Press Submit again to retry.', 'testing')
-  if (shown) pendingSubmission = null
-}
-
-async function streamAgentTurn(body: unknown, failure: string, stage: SubmissionStage | null = null) {
-  sending.value = true
-  sendError.value = ''
-  streamingTeacher.value = ''
-  submissionStage.value = stage
-  try {
-    const shown = await readTurn(body)
-    if (!shown) sendError.value = failure
-    return shown
-  }
-  catch {
-    streamingTeacher.value = ''
-    sendError.value = failure
-    return false
-  }
-  finally {
-    sending.value = false
-    submissionStage.value = null
-  }
+  }))
+  if (sent) incomingQuote.value = null
 }
 
 useHead({
@@ -1775,7 +1300,7 @@ function initialsOf(name: string): string {
         :panel-open="mindmapPanelOpen"
         @select-module="selectMindmapModule"
         @clear-selection="selectedMindmapModuleId = ''"
-        @prefetch-module="prefetchModule"
+        @prefetch-module="turns.prefetchModule"
         @moved="onMindmapMoved"
         @import-local="importLocalArrangement"
         @reset-arrangement="resetMindmapArrangement"
@@ -1797,7 +1322,7 @@ function initialsOf(name: string): string {
         :selecting-module-id="selectingModuleId"
         @open-syllabus="openSyllabus"
         @select-module="selectModule"
-        @prefetch-module="prefetchModule"
+        @prefetch-module="turns.prefetchModule"
       />
       <div
         v-show="layout === 'study'"
@@ -1839,7 +1364,7 @@ function initialsOf(name: string): string {
           :editor-observation="editorObservation"
           @update:mode="chooseMode"
           @update:expanded="workingAreaExpanded = $event"
-          @select-exercise="selectExercise"
+          @select-exercise="turns.selectExercise"
           @draft="onDraft"
           @snapshot="onSnapshot"
           @run="onRun"
@@ -1847,10 +1372,10 @@ function initialsOf(name: string): string {
           @pasted="onPasted"
           @active="markPracticeActivity"
           @running="onPracticeRunning"
-          @submit="submitCode"
-          @quiz-answer="answerQuiz"
-          @start-plan="changePlan('plan_start')"
-          @request-plan="changePlan('plan_request')"
+          @submit="turns.submitCode"
+          @quiz-answer="turns.answerQuiz"
+          @start-plan="turns.changePlan('plan_start')"
+          @request-plan="turns.changePlan('plan_request')"
         />
       </div>
       <div

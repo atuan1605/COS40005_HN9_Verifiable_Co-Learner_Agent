@@ -1,5 +1,5 @@
 import type { SecurityMetrics } from '../../shared/injection-suite'
-import { requireProductOwner } from '../admin/handle-admin'
+import { requireProductOwner } from '../admin/administrator'
 import type { CyberTestRecordStore } from '../storage/cyber-test-record-store'
 import { buildSecurityMetrics } from './security-metrics'
 

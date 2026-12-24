@@ -1,4 +1,4 @@
-import type { ActivityRecorder } from '../activity-recorder'
+import type { ActivityRecorder, ActivityRow } from '../activity-recorder'
 import type { Course } from '../course'
 import type { DecisionLogStore } from '../storage/decision-log'
 import { readCheckedChat, type MistakeAnalysisStore } from '../storage/mistake-analysis-store'
@@ -29,6 +29,12 @@ export async function gatherLearningPattern(
   return learningPattern(await gatherLearningRecords(sources, studentId, course, checkedChat))
 }
 
+// What one read of a student's records holds: what the pattern reads, and the whole activity log
+// for the figures that also count other courses' events.
+export interface StudentRecords extends LearningPatternRecords {
+  allActivity: readonly ActivityRow[]
+}
+
 // The records the pattern reads, for a caller that derives more than the
 // pattern from the same read.
 export async function gatherLearningRecords(
@@ -36,7 +42,7 @@ export async function gatherLearningRecords(
   studentId: string,
   course: Pick<Course, 'id' | 'modules' | 'studyModules'>,
   checkedChat = readCheckedChat(sources.analysisRuns, studentId, course.id),
-): Promise<LearningPatternRecords> {
+): Promise<StudentRecords> {
   const [observations, submissions, activity, decisions, quizAnswers, chatMistakes] = await Promise.all([
     sources.evidence?.forStudent(studentId) ?? [],
     sources.submissions?.forStudent(studentId) ?? [],
@@ -64,6 +70,7 @@ export async function gatherLearningRecords(
     // The log also holds other courses' events; only this course's can make or
     // clear its mistakes.
     activity: activity.filter(row => row.courseId === course.id),
+    allActivity: activity,
     decisions: decisions.map(({ moduleId, ruledMove }) => ({ moduleId: moduleId ?? null, ruledMove })),
   }
 }

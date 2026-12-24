@@ -1,5 +1,5 @@
 import type { StaffRole } from '../../shared/staff-role'
-import { isProductOwner } from '../admin/handle-admin'
+import { isProductOwner } from '../admin/administrator'
 import { isLecturer } from '../lecturer/handle-lecturer'
 
 // Answers who the caller is and reads nothing. A student, or a caller with no

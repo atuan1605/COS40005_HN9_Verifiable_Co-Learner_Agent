@@ -1,3 +1,5 @@
+import type { LearningEventQueueStats } from '../../shared/admin'
+
 // A Learning event asks the Co-learner to analyse one piece of evidence or one student message
 // later, from a queue, instead of inside the Teacher's turn (ADR 0025). It carries references
 // only: the worker reads the submission or the message from the tables that already hold it,
@@ -19,14 +21,6 @@ export interface LearningEvent {
   stateVersion: string | null
   schemaVersion: number
   createdAt: string
-}
-
-// What the administrator reads about the queue.
-export interface LearningEventQueueStats {
-  depth: number
-  // Seconds the oldest waiting event has waited, or null when the queue reports none.
-  oldestAgeSeconds: number | null
-  deadLetters: number
 }
 
 // Sends Learning events, and reads and recovers the queue for the administrator.

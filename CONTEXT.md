@@ -31,7 +31,7 @@ The student-intelligence side that prepares the Learning context and Planning br
 _Avoid_: diagnostic step, deskmate, classmate
 
 **Administrator**:
-The person who reviews what the VerifyShield decided, switches it on or off, and chooses the language model. Also sees every student by name, student number and email, and is the only person who can change a student number or a student's campus, or delete one student and every record of theirs (including the staff access entries about them). No one can edit a single row of a ledger. May open any student's records for review (see **Staff review**) and reads the **Staff access log**, which only an administrator can read. Never sees a student's mastery. Does not manage courses: that is the lecturer.
+The person who reviews what the VerifyShield decided, switches it on or off, and chooses the language model. Also sees every student by name, student number and email, and is the only person who can change a student number or a student's campus, or delete one student and every record of theirs (including the staff access entries about them). No one can edit a single row of a ledger. May open any student's records for review (see **Staff review**) and reads the **Staff access log**, which only an administrator can read; their own openings are not recorded in it. Never sees a student's mastery. Does not manage courses: that is the lecturer.
 _Avoid_: product owner, admin, assessor
 
 **Lecturer**:
@@ -164,7 +164,7 @@ Where Learning events wait until the Co-learner processes them, a few at a time 
 _Avoid_: outbox, job queue
 
 **Co-learner run log**:
-One entry per Co-learner run: its source and target, how long the model call and the VerifyShield check took, the tokens used, whether it ended `ok`, timed out or was blocked, the checked analysis, and the raw output: what the model returned before the VerifyShield screened it, which may quote code or an answer the check removed. It keeps no prompt or student message. Staff (the owning lecturer and the administrator) read one student's runs, raw output included, on the **Staff review**, which writes the **Staff access log**; the administrator also sees the latest runs of every student, with their raw output, on the **Agents page**, with no student named and no checked analysis.
+One entry per Co-learner run: its source and target, how long the model call and the VerifyShield check took, the tokens used, whether it ended `ok`, timed out or was blocked, the checked analysis, and the raw output: what the model returned before the VerifyShield screened it, which may quote code or an answer the check removed. It keeps no prompt or student message. Staff (the owning lecturer and the administrator) read one student's runs, raw output included, on the **Staff review**, which writes the **Staff access log** when the reader is a lecturer; the administrator also sees the latest runs of every student, with their raw output, on the **Agents page**, with no student named and no checked analysis.
 
 **Teacher run log**:
 One entry per Teacher proposing turn (propose, the VerifyShield's ruling, the reply) or first learning plan call. It records how long it took, the tokens used, the verdict, and whether the Teacher replied, stayed quiet, reached its step cap or failed. It keeps no prompt, reply or student work.
@@ -270,7 +270,7 @@ The student's choice in their profile, off by default, to let the Co-learner rec
 _Avoid_: editor tracking, live coding monitor
 
 **Staff review**:
-The read-only page where a lecturer, for a student enrolled in a course they own, or an administrator, for any student, looks at that student's latest activity, submissions with their code and test results, learning plans, **Course progress** with each module's mastery and whether it is unlocked or closed, and a list of their conversations, beside the **Review signals**. Each conversation, the student's messages included, opens on a page of its own. A student never sees it, and opening it or one of its conversation pages is recorded in the **Staff access log**.
+The read-only page where a lecturer, for a student enrolled in a course they own, or an administrator, for any student, looks at that student's latest activity, submissions with their code and test results, learning plans, **Course progress** with each module's mastery and whether it is unlocked or closed, and a list of their conversations, beside the **Review signals**. Each conversation, the student's messages included, opens on a page of its own. A student never sees it, and a lecturer opening it or one of its conversation pages is recorded in the **Staff access log**.
 _Avoid_: monitoring, surveillance, audit
 
 **Review signal**:
@@ -278,7 +278,7 @@ A prompt on the staff review page for a person to look at some work: a large pas
 _Avoid_: flag, alert, cheating detection, score
 
 **Staff access log**:
-The record of every time a lecturer or an administrator opened a student's records: who, which student, what they opened (the staff review, or one module's conversation) and when. Written before any record is handed over, append-only, and readable only by an administrator.
+The record of every time a lecturer opened a student's records: who, which student, what they opened (the staff review, one module's conversation, or one module's Knowledge Tracing) and when. An administrator's openings are not recorded. Written before any record is handed over, append-only, and readable only by an administrator.
 _Avoid_: audit log, activity log
 
 ### Standing

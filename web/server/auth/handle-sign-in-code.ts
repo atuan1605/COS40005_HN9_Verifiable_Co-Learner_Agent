@@ -1,6 +1,7 @@
 import { isSignUpEmail, signUpEmailRule } from '../../shared/sign-up-email'
+import { RequestError } from '../request-error'
 
-export class SignInCodeError extends Error {
+export class SignInCodeError extends RequestError {
   readonly statusCode = 400
 
   constructor(message: string) {

@@ -6,6 +6,7 @@ import type { StudentFileStore } from '../storage/student-file-store'
 import { isNoteColour, type NoteColour } from '../../shared/mindmap'
 import { campusRule, isCampus, type Campus } from '../../shared/campus'
 import { isRunErrorType, isRunOutcome } from '../../shared/turn'
+import { RequestError, SignInRequiredError } from '../request-error'
 
 const imageTypes = new Set(['image/jpeg', 'image/png', 'image/webp'])
 const maxImageBytes = 2 * 1024 * 1024
@@ -23,16 +24,9 @@ const activityReports = new Set([
   'returned',
 ])
 
-export class SignInRequiredError extends Error {
-  readonly statusCode = 401
+export { SignInRequiredError }
 
-  constructor() {
-    super('Sign in required')
-    this.name = 'SignInRequiredError'
-  }
-}
-
-export class CampusRequiredError extends Error {
+export class CampusRequiredError extends RequestError {
   readonly statusCode = 403
 
   constructor() {
@@ -41,7 +35,7 @@ export class CampusRequiredError extends Error {
   }
 }
 
-export class StudentRequestError extends Error {
+export class StudentRequestError extends RequestError {
   readonly statusCode = 400
 
   constructor(message: string) {

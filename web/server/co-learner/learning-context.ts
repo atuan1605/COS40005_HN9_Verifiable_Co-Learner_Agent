@@ -5,7 +5,7 @@ import type { AnsweredQuizResult } from '../agents'
 import { callWithin } from '../bounded-call'
 import type { Course, StudyModule } from '../course'
 import { learningPattern as patternOf, weakSpotFailures as failuresOf, type LearningPattern, type LearningPatternRecords, type WeakSpotFailure } from '../learning-pattern'
-import { gatherLearningRecords, type LearningPatternSources } from '../learning-pattern/gather'
+import { gatherLearningRecords, type LearningPatternSources, type StudentRecords } from '../learning-pattern/gather'
 import { readCheckedChat, type MistakeAnalysisStore, type MistakeRecordRow } from '../storage/mistake-analysis-store'
 import type { QuizAnswerRow } from '../storage/quiz-answer-store'
 import type { LearningStateSourceStore } from '../storage/learning-state-source-store'
@@ -89,28 +89,32 @@ export interface LearningContextInput {
 // after their one-second read limit. A failed or slow Recurring-mistakes read falls back to none
 // with an unavailable marker and does not fail the turn.
 export async function learningContext(scope: CoLearnerScope, input: LearningContextInput): Promise<LearningContext> {
+  return (await learningContextWithRecords(scope, input)).context
+}
+
+// The Learning context and the records it was built from, so a caller's other figures describe
+// the same records as its State version. The records are the server's: they never enter a prompt.
+export async function learningContextWithRecords(scope: CoLearnerScope, input: LearningContextInput): Promise<{ context: LearningContext, records: StudentRecords }> {
   // Independent store requests need a stable bracket: a concurrent append must
   // never label newly read records with the earlier watermark. Fail rather than
   // claim a consistent version after three continuously changing reads.
   for (let attempt = 0; attempt < 3; attempt++) {
     const before = await input.sources.stateVersions?.read(scope.studentId, scope.courseId)
-    const context = await readLearningContext(scope, input)
-    if (!input.sources.stateVersions) return context
+    const read = await readLearningContext(scope, input)
+    if (!input.sources.stateVersions) return read
     const after = await input.sources.stateVersions.read(scope.studentId, scope.courseId)
     if (stateVersion(scope, before) !== stateVersion(scope, after)) continue
-    return {
-      ...context,
-      stateVersion: stateVersion(scope, {
-        course: input.course,
-        courseHistoryId: input.courseHistoryId ?? null,
-        sources: before,
-      }),
-    }
+    const version = stateVersion(scope, {
+      course: input.course,
+      courseHistoryId: input.courseHistoryId ?? null,
+      sources: before,
+    })
+    return { records: read.records, context: { ...read.context, stateVersion: version } }
   }
   throw new Error('Learning state changed during the read. Please try again.')
 }
 
-async function readLearningContext(scope: CoLearnerScope, input: LearningContextInput): Promise<LearningContext> {
+async function readLearningContext(scope: CoLearnerScope, input: LearningContextInput): Promise<{ context: LearningContext, records: StudentRecords }> {
   const checkedChat = readCheckedChat(input.sources.analysisRuns, scope.studentId, scope.courseId)
   const mistakeRead = readMistakeRecords(input.sources.analysisRuns, scope.studentId, scope.courseId)
   const [records, chats, quizRows, mistakes] = await Promise.all([
@@ -120,7 +124,7 @@ async function readLearningContext(scope: CoLearnerScope, input: LearningContext
     mistakeRead,
   ])
   const module = input.course.studyModules.find(item => item.id === scope.moduleId)
-  return {
+  const context: LearningContext = {
     contractVersion: learningContextVersion,
     learningPattern: patternOf(records),
     weakSpotFailures: failuresOf(records),
@@ -132,6 +136,7 @@ async function readLearningContext(scope: CoLearnerScope, input: LearningContext
     recurringMistakes: mistakes.unavailable ? [] : recurringMistakesOf(records, mistakes.records),
     recurringMistakesUnavailable: mistakes.unavailable,
   }
+  return { context, records }
 }
 
 // A store with no Mistake-record read contributes none. A failed or slow read is unavailable, and

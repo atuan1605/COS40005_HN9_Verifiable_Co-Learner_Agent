@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { messageFrom } from '../../admin/message'
 import type { CourseSpec } from '../../../server/course'
 import type { MaterialBlock } from '#shared/turn'
 import { coursePreview } from '#shared/course-preview'
@@ -79,11 +80,6 @@ async function load(): Promise<boolean> {
   }
 }
 
-function serverMessage(error: unknown, fallback: string): string {
-  if (typeof error === 'object' && error && 'statusMessage' in error && typeof error.statusMessage === 'string') return error.statusMessage
-  return error instanceof Error ? error.message : fallback
-}
-
 async function save(event: 'save' | 'publish' | 'discard') {
   if (!spec.value || busy.value) return
   if (event === 'publish' && !confirm('Publish this course? Students see the new version straight away.')) return
@@ -107,7 +103,7 @@ async function save(event: 'save' | 'publish' | 'discard') {
     if (event !== 'save') await load()
   }
   catch (error) {
-    errorMessage.value = serverMessage(error, 'The draft could not be saved.')
+    errorMessage.value = messageFrom(error, 'The draft could not be saved.')
   }
   finally {
     busy.value = false
@@ -131,9 +127,7 @@ async function importFile(event: Event) {
     await load()
   }
   catch (error) {
-    errorMessage.value = typeof error === 'object' && error && 'statusMessage' in error && typeof error.statusMessage === 'string'
-      ? error.statusMessage
-      : 'That file is not a course spec.'
+    errorMessage.value = messageFrom(error, 'That file is not a course spec.')
   }
   finally {
     busy.value = false
@@ -386,7 +380,7 @@ async function uploadImage(event: Event, block: Extract<MaterialBlock, { type: '
     message.value = 'Image uploaded. Describe it for students who cannot see it, then save.'
   }
   catch (error) {
-    errorMessage.value = serverMessage(error, 'The image could not be uploaded.')
+    errorMessage.value = messageFrom(error, 'The image could not be uploaded.')
   }
   finally {
     busy.value = false
@@ -422,7 +416,7 @@ async function uploadMaterial(event: Event) {
     message.value = 'File uploaded. Save the draft, then publish for students to see it.'
   }
   catch (error) {
-    errorMessage.value = serverMessage(error, 'The file could not be uploaded.')
+    errorMessage.value = messageFrom(error, 'The file could not be uploaded.')
   }
   finally {
     busy.value = false

@@ -46,3 +46,9 @@ variable "model_name" {
   description = "The model the worker uses when no model settings are saved."
   default     = "deepseek-flash"
 }
+
+variable "verify_shield" {
+  type        = string
+  description = "The VerifyShield switch the worker records when the administrator has saved none: on unless off, false or 0. Keep it equal to the web server's NUXT_VERIFY_SHIELD."
+  default     = "on"
+}

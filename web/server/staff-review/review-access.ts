@@ -2,8 +2,9 @@ import type { StaffAccessRole } from '../storage/staff-access-log'
 import type { StaffReviewStore, StaffReviewStudent } from '../storage/staff-review-store'
 import { defaultCourseId } from '../course'
 import { staffRole } from '../staff/staff-role'
+import { RequestError } from '../request-error'
 
-export class StaffReviewError extends Error {
+export class StaffReviewError extends RequestError {
   constructor(readonly statusCode: 401 | 403 | 404, message: string) {
     super(message)
     this.name = 'StaffReviewError'

@@ -1,8 +1,9 @@
 import type { InjectionSuiteView } from '../../shared/injection-suite'
-import { requireProductOwner } from '../admin/handle-admin'
+import { requireProductOwner } from '../admin/administrator'
 import { parseInjectionSuite, suiteView } from './injection-suite'
+import { RequestError } from '../request-error'
 
-export class InjectionSuiteInvalidError extends Error {
+export class InjectionSuiteInvalidError extends RequestError {
   readonly statusCode = 500
   readonly problems: string[]
 
@@ -10,6 +11,15 @@ export class InjectionSuiteInvalidError extends Error {
     super(`The injection suite is invalid:\n- ${problems.join('\n- ')}`)
     this.name = 'InjectionSuiteInvalidError'
     this.problems = problems
+  }
+
+  // The message holds the problems; the page lists them from the data.
+  override get publicMessage(): string {
+    return 'The injection suite is invalid'
+  }
+
+  override get data(): { problems: string[] } {
+    return { problems: this.problems }
   }
 }
 

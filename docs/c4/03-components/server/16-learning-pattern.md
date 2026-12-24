@@ -17,7 +17,7 @@ flowchart LR
   classDef near fill:#4a5568,stroke:#2d3748,color:#ffffff
   linkStyle default stroke:#8b949e,stroke-width:1.5px
 
-  turn["<b>turn/handle-turn.ts</b>"]:::near
+  turn["<b>turn</b>"]:::near
   decisionLog["<b>storage/decision-log.ts</b>"]:::near
   supabaseDecisionLog["<b>storage/supabase-decision-log.ts</b>"]:::near
   analysisStore["<b>storage/mistake-analysis-store.ts</b>"]:::near
@@ -74,7 +74,7 @@ the Co-learner's Learning context only; it changes no count and never moves mast
 
 `gather.ts` (`gatherLearningPattern`) reads the stores and the course's exercises, and calls
 `learningPattern`; the turn and the staff review both use it, so both show the same pattern.
-`gatherLearningRecords` returns the same records unreduced, so the Co-learner derives the pattern and the
+`gatherLearningRecords` returns the same records unreduced, with the whole activity log beside the course's (`StudentRecords`), so the Co-learner and the turn derive the pattern and the
 weak-spot failures from one read.
 
 Two of its rules are exported on their own for the staff review's Knowledge Tracing, which splits a
@@ -99,7 +99,7 @@ two, so the two views never count differently.
   [learning plan](17-learning-plan.md).
 - Every decision the turn records carries the turn's module id and the pattern snapshot the Teacher
   saw (`module_id` and `learning_pattern` on `decisions`), for audit against the hash chain. A
-  snapshot recorded before [ADR 0015](../../../adr/0015-a-mistake-is-a-mistake-and-the-misconception-library-is-retired.md)
+  snapshot recorded before [ADR 0015](../../../adr/learning-record.md#0015-a-mistake-is-a-mistake-and-the-misconception-library-is-retired)
   also lists misconception sightings; it is still read, without them.
 - The student sees the weak spots, in plain words: for each weak spot, the module's name, the count
   of unresolved mistakes and the title or prompt of each exercise or question they sit on, on the
@@ -113,7 +113,7 @@ to it. A store the turn was not given contributes nothing.
 
 ## Verified imports
 
-- Runtime importers of `gatherLearningPattern`: `turn/handle-turn.ts` for redraws and
+- Runtime importers of `gatherLearningPattern`: `turn/` for redraws and
   `co-learner/learning-context.ts` for the Teacher's nested Learning context.
 - Type-only importers include `co-learner/learning-context.ts` (`LearningPattern` on `LearningContext`),
   `storage/decision-log.ts` and `storage/supabase-decision-log.ts` (the snapshot on `DecisionRecord`).

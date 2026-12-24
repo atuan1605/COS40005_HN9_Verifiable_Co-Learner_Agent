@@ -8,7 +8,7 @@ import TablePager from '~/components/admin/TablePager.vue'
 import { usePager } from '~/admin/pager'
 import { rateText } from '~/admin/rate'
 import { clockText, dayText } from '~/admin/time'
-import type { AdminPayload } from '~/admin/decisions'
+import type { AdminAgentRuns } from '#shared/admin'
 import { runFailed, runSourceText, runStatusText, tokensText } from '~/staff/co-learner-run-text'
 import { teacherPhaseText, teacherRunFailed, teacherRunStatusText } from '~/staff/teacher-run-text'
 import { refusedRead } from '~/admin/message'
@@ -19,7 +19,7 @@ useHead({ title: 'Agents' })
 const requestFetch = useRequestFetch()
 const { data, error, refresh } = useAsyncData(
   'administrator-agent-runs',
-  () => requestFetch<AdminPayload>('/api/admin', { method: 'POST', body: { event: 'agentRuns' } }),
+  () => requestFetch<AdminAgentRuns>('/api/admin/agent-runs', { method: 'POST' }),
   { lazy: true },
 )
 

@@ -5,8 +5,7 @@ import { configDefaults, defineConfig } from 'vitest/config'
 // the keys are missing. GitHub's Check sets CHECK_SKIP_LIVE_SUPABASE so a
 // pull request can pass without those keys. A local `pnpm test` still runs them.
 const liveSupabaseFiles = [
-  'tests/**/*boundary*.test.ts',
-  'tests/conversation-storage.test.ts',
+  'tests/live/**',
 ]
 
 export default defineConfig({
@@ -22,6 +21,8 @@ export default defineConfig({
       ...configDefaults.exclude,
       ...(process.env.CHECK_SKIP_LIVE_SUPABASE === '1' ? liveSupabaseFiles : []),
     ],
+    // One initdb for the whole run; migration tests start from a copy of it.
+    globalSetup: ['tests/support/global-setup.ts'],
     // Each migration test replays every migration in PGlite; run side by side
     // they outlast the 5 s default.
     testTimeout: 30_000,

@@ -35,4 +35,4 @@ isolation. `rag-ingest.test.ts` checks that manifest access reaches the indexed 
 
 ## Used by the Teacher
 
-The turn route passes `createLocalPassageSearch()` as `TurnOptions.passageSearch`; the Teacher's research (`agents/research.ts`) calls `search` for concept questions about the current module, and passes it through the authorized scope when agentic research is enabled. With no corpus ingested every search returns nothing and the Teacher answers as before. The injection run plants a case's `passages` in an in-memory search so an injection can arrive through a retrieved passage.
+`turn/production-turn.ts` passes `createLocalPassageSearch()` as `TurnEnvironment.passageSearch`; the Teacher's research (`agents/research.ts`) calls `search` for concept questions about the current module, and passes it through the authorized scope when agentic research is enabled. With no corpus ingested every search returns nothing and the Teacher answers as before. The injection run plants a case's `passages` in an in-memory search so an injection can arrive through a retrieved passage.

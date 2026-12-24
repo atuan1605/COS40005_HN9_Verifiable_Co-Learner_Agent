@@ -55,9 +55,9 @@ flowchart LR
   ingest["<b>rag:ingest</b><br/>Local developer command"]:::near
   corpus[("<b>LanceDB</b><br/>Local passage index")]:::db
 
-  spa ==>|"POST /turn, POST /api/student,<br/>POST /api/submission, POST /api/admin,<br/>GET /api/admin/security-suite,<br/>POST /api/admin/security-run,<br/>GET and DELETE /api/admin/security-records"| routes
+  spa ==>|"POST /turn, POST /api/student,<br/>POST /api/submission, POST /api/admin/* (one per area),<br/>GET /api/admin/security-suite,<br/>POST /api/admin/security-run,<br/>GET and DELETE /api/admin/security-records"| routes
   routes -->|"handleTurn, streamTurn"| turn
-  routes -->|"handleAdmin"| admin
+  routes -->|"one handler per area"| admin
   routes -->|"handleSuiteRequest,<br/>handleRunRequest"| cyber
   cyber -->|"handleTurn"| turn
   cyber -->|"courseFromSpec"| course
@@ -148,6 +148,8 @@ flowchart LR
 | passage-search | `web/server/passage-search/` | [server/20-passage-search.md](20-passage-search.md) |
 | shared | `web/shared/` | [shared.md](../shared.md) |
 
+`server/request-error.ts`, `server/api-route.ts` and `server/injection-suite-asset.ts` are the route shell shared by every endpoint ([routes](01-routes.md)).
+
 ## Type-only imports (not drawn)
 
 | From | To | What |
@@ -174,7 +176,7 @@ so no component code runs at import time.
 ## Not imported by any runtime code
 
 - `web/server/auth/demo-accounts.ts`: imported only by 12 tests. `supabase/seed.sql` repeats the same accounts by hand (its header comment says to keep them aligned).
-- `web/server/python/node-runner.ts` and `node-worker.mjs`: imported only by `web/tests/python-runner.test.ts`. See [web-app/05-python-runner.md](../web-app/05-python-runner.md).
+- `web/server/python/node-runner.ts` and `node-worker.mjs`: imported only by `web/tests/sandbox/python-runner.test.ts`. See [web-app/05-python-runner.md](../web-app/05-python-runner.md).
 
 ## Nitro and Nuxt auto-imports (no import statement)
 

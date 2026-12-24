@@ -17,7 +17,7 @@ flowchart LR
   classDef near fill:#4a5568,stroke:#2d3748,color:#ffffff
   linkStyle default stroke:#8b949e,stroke-width:1.5px
 
-  handleTurn["<b>turn/handle-turn.ts</b>"]:::near
+  handleTurn["<b>turn</b>"]:::near
   staffReview["<b>staff-review/handle-staff-review.ts</b>"]:::near
   configured["<b>agents/configured-agents.ts</b>"]:::near
   contexts["<b>agents/contexts.ts</b>"]:::near
@@ -53,7 +53,7 @@ flowchart LR
   sqsSdk["<b>@aws-sdk/client-sqs</b>"]:::near
   cwSdk["<b>@aws-sdk/client-cloudwatch</b>"]:::near
 
-  handleTurn -->|"learningContext, buildPlanningBrief,<br/>planningBriefMove, readMastery,<br/>supportSign, recordedSign"| index
+  handleTurn -->|"learningContextWithRecords, buildPlanningBrief,<br/>planningBriefMove, readMastery,<br/>supportSign, recordedSign"| index
   staffReview -->|"checkInReport"| index
   configured -->|"createCoLearner, analysisRequest"| index
   index --> learner
@@ -105,6 +105,7 @@ flowchart LR
 | `readMastery(scope, input)` | function | Reads the server-bound student's mastery snapshot in the turn's course. Also available without an analysis model. |
 | `MasteryReadInput`, `MasteryRead` | types | Server-bound owner, course and standing, and the modules, threshold and maximum returned to the Teacher's tool. |
 | `learningContext(scope, input)` | function | The Learning context for a turn, built from the student's records each time it is called. |
+| `learningContextWithRecords(scope, input)` | function | The same context and the records it was built from, both of the read its State version brackets, so the turn's other figures describe them. |
 | `LearningContext`, `LearningContextInput` | types | The version 1 fields, and the course, stores and this-turn records they join. |
 | `RecurringMistake`, `RecurringMistakeStanding` | types | One kind of Mistake record seen at least twice in a module, and its verified, provisional or resolved standing. |
 | `AnalysisModel` | type | `(context, signal) => Promise<StructuredModelResult>`. A real model is wired to it by `analysisRequest`; tests script it. |
@@ -251,7 +252,7 @@ A run that starts after the Teacher's notice is stored the same way, and the Age
 
 `agents/configured-agents.ts` builds the Co-learner with `createConfiguredCoLearner(settings, ...)`: the same saved
 settings row that builds the Teacher, giving the Co-learner its own model in `perAgent` mode and the Teacher's model
-in shared mode ([ADR 0014](../../../adr/0014-co-learner-diagnoses-teacher-teaches.md)). `agentsAndCoLearnerForTurn`
+in shared mode ([ADR 0014](../../../adr/co-learner.md#0014-the-co-learner-diagnoses-and-the-teacher-teaches)). `agentsAndCoLearnerForTurn`
 reads that row once and returns both. Without an analysis run store there is no Co-learner, and the turn runs without
 one.
 
@@ -264,7 +265,7 @@ this change keep `co_learner` and still verify on the decision hash chain. The P
 student's verified records only: it receives no passages, and the turn builds the research findings the
 Teacher and VerifyShield use for a plan apart from it. The Co-learner does not search and may not import
 passage search. The research
-operation stays in `agents` under [ADR 0020](../../../adr/0020-co-learner-student-intelligence-and-teacher-research.md)
+operation stays in `agents` under [ADR 0020](../../../adr/co-learner.md#0020-the-co-learner-owns-student-intelligence-and-the-teacher-owns-research)
 until the Standard RAG migration moves it.
 
 ## Verified imports
@@ -282,9 +283,9 @@ Type-only dependencies are permitted, matching the dashed arrows in this view.
   (`QuizAnswerRow`, `SubmissionStore`, `MistakeAnalysisStore`, `MistakeAnalysisRun`, `MistakeRecordRow`, `LearningStateSourceStore`), `verify-shield`
   (`DiagnosticActivity`, `DiagnosticMessage`, `MistakeAnalysisVerdict`), `shared` (`MistakeAnalysis`, the analysis
   schemas, `ReadingSuggestion`, `MistakeTarget`, `ErrorKind`).
-- Runtime importers: `turn/handle-turn.ts` (`learningContext`, `buildPlanningBrief`, `planningBriefMove`, `readMastery`, `supportSign`, `recordedSign`),
+- Runtime importers: `turn/` (`learningContextWithRecords`, `buildPlanningBrief`, `planningBriefMove`, `readMastery`, `supportSign`, `recordedSign`),
   `agents/configured-agents.ts` (`createCoLearner`, `analysisRequest`), `staff-review/handle-staff-review.ts` (`checkInReport`). Type-only: `agents/contexts.ts`,
-  `storage/decision-log.ts`, `storage/supabase-decision-log.ts`, `turn/handle-turn.ts`.
+  `storage/decision-log.ts`, `storage/supabase-decision-log.ts`, `turn/`.
 - Tests: `co-learner-component.test.ts` drives the interface with in-memory stores and a scripted model: the three
   evidence kinds each give a checked analysis, a run row and a decision; a timeout and a block; evidence from another
   student, course, module or exercise refused; a chat message with no mistakes; one brief finding per record; the
