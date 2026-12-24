@@ -75,6 +75,7 @@ flowchart LR
   student -->|"isNoteColour"| shared
   storage -->|"activityPayload"| activity
   lecturer -.->|"LecturerStore"| storage
+  lecturer -->|"indexes Extra Materials"| passage
   routes -->|"agentsAndCoLearnerForTurn"| agents
   routes -->|"createSupabase...Store"| storage
   routes -->|"verifyShieldForTurn"| shield

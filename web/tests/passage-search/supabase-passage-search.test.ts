@@ -30,6 +30,19 @@ function dataApi(db: PGlite): typeof fetch {
         args.map(([, value]) => typeof value === 'object' ? JSON.stringify(value) : value))
       return Response.json(result.rows)
     }
+    if (init!.method === 'GET') {
+      const result = await db.query(
+        `select ${url.searchParams.get('select')} from public.${name} where course_id = $1`,
+        [url.searchParams.get('course_id')!.slice('eq.'.length)])
+      return Response.json(result.rows)
+    }
+    if (init!.method === 'POST') {
+      const row = Object.entries(JSON.parse(init!.body as string) as Record<string, unknown>)
+      await db.query(
+        `insert into public.${name} (${row.map(([column]) => column).join(', ')}) values (${row.map((_, index) => `$${index + 1}`).join(', ')})`,
+        row.map(([, value]) => value))
+      return new Response(null, { status: 201 })
+    }
     expect(init!.method).toBe('DELETE')
     const filters = [...url.searchParams]
     await db.query(
@@ -64,6 +77,22 @@ it('indexes a file, finds its passages by similarity and clears it', async () =>
     expect(await search.search('intro_python', '  ', 5)).toEqual([])
 
     await search.indexDocument(document, [])
+    expect(await search.search('intro_python', 'loop', 5)).toEqual([])
+  }
+  finally {
+    await db.close()
+  }
+})
+
+it('records why a file has no passages and lists each file\'s status', async () => {
+  const db = await database()
+  try {
+    const search = createSupabasePassageSearch({ url: 'https://project.supabase.co', secretKey: 'k', embed, fetch: dataApi(db) })
+    await search.indexDocument(document, [{ text: 'a while loop', section: 'While', page: 2 }])
+
+    await search.recordFailure(document, 'No text was found.')
+
+    expect(await search.files('intro_python')).toEqual([{ url: '/loops.pdf', title: 'Loops', status: 'failed', error: 'No text was found.' }])
     expect(await search.search('intro_python', 'loop', 5)).toEqual([])
   }
   finally {

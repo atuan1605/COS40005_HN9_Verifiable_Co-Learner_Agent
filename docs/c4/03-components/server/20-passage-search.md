@@ -13,6 +13,10 @@ The Passage search component indexes supplementary documents by course. Its publ
 
 The in-memory implementation of `PassageSearch` supports downstream tests without model downloads or filesystem access. The local ingest command and server share the same data directory. See the [project README](../../../../README.md#prepare-supplementary-documents) for the command and layout.
 
+## Indexing on publish
+
+`createSupabasePassageSearch` and `createMemoryPassageSearch` are also an `ExtraMaterialIndex`: `files(courseId)` lists each file's status and `recordFailure(document, reason)` keeps why a file has no passages. `index-extra-materials.ts` reads a published file, takes its sections and pages with `readSections` (from bytes; the PDF.js worker runs in the same thread, so the built server has it), splits them with `splitPassages` and replaces the file's passages. A file that is ready is skipped; one that is not a PDF, has no text or cannot be read is recorded as failed. `extra-material-reader.ts` reads only the app's own `/extra-materials/` files, which the build bundles as the `extra-materials` server asset, and this project's public `course-images` bucket. The [lecturer handler](10-lecturer.md) runs it after a publish and on a retry; `pnpm extra-materials:index` runs it for files published some other way. Work the server does not finish within its function limit leaves the file without a record, shown as not searchable with a retry.
+
 ## Authorized research
 
 `createAuthorizedPassageSearch(store, scope)` binds the course and a copied list of unlocked module ids on the

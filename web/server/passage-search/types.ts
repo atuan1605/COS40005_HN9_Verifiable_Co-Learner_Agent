@@ -42,6 +42,21 @@ export interface PassageSearch {
   search: (courseId: string, query: string, limit: number, access?: PassageAccessScope) => Promise<Passage[]>
 }
 
+// What the index holds about one file: searchable, or why it could not be indexed.
+export interface ExtraMaterialRecord {
+  url: string
+  title: string
+  status: 'ready' | 'failed'
+  error: string | null
+}
+
+// The stored index of the Extra Materials, which also keeps each file's indexing status.
+export interface ExtraMaterialIndex extends PassageSearch {
+  files: (courseId: string) => Promise<ExtraMaterialRecord[]>
+  // Clears the file's passages and records why it has none.
+  recordFailure: (document: SupplementaryDocument, reason: string) => Promise<void>
+}
+
 // The only search capability handed to adaptive research: its scope is bound
 // by the server, so an action supplies a query, never a course or access filter.
 export interface AuthorizedPassageSearch {
