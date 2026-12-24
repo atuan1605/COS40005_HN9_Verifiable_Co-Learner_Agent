@@ -1,3 +1,5 @@
+import { fileURLToPath } from 'node:url'
+
 // https://nuxt.com/docs/api/configuration/nuxt-config
 export default defineNuxtConfig({
   compatibilityDate: '2025-07-15',
@@ -38,7 +40,10 @@ export default defineNuxtConfig({
   // A security run streams for minutes. Vercel allows at most 300 seconds on
   // the Hobby plan, so the engine keeps its own shorter budget below this
   // ceiling and always closes the stream itself.
+  // The committed Extra Materials are read by the server when it indexes them; on the deployed
+  // host public/ is served by the CDN and is not on the function's disk.
   nitro: {
+    serverAssets: [{ baseName: 'extra-materials', dir: fileURLToPath(new URL('./public/extra-materials', import.meta.url)) }],
     vercel: {
       functions: { maxDuration: 300 },
     },

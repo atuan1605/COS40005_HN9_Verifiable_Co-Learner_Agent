@@ -1,7 +1,7 @@
 import { createClient } from '@supabase/supabase-js'
 import { createEdgeEmbed } from './embed'
 import { identifyPassages } from './passages'
-import type { Embed, PassageSearch } from './types'
+import type { Embed, ExtraMaterialIndex, ExtraMaterialRecord } from './types'
 
 interface MatchRow {
   id: string
@@ -22,7 +22,7 @@ export function createSupabasePassageSearch(options: {
   secretKey: string
   embed?: Embed
   fetch?: typeof fetch
-}): PassageSearch {
+}): ExtraMaterialIndex {
   const supabase = createClient(options.url, options.secretKey, {
     auth: { persistSession: false, autoRefreshToken: false },
     ...(options.fetch ? { global: { fetch: options.fetch } } : {}),
@@ -30,6 +30,18 @@ export function createSupabasePassageSearch(options: {
   const embed: Embed = options.embed ?? createEdgeEmbed(options)
 
   return {
+    async files(courseId) {
+      const listed = await supabase.from('extra_material_files').select('url, title, status, error').eq('course_id', courseId)
+      if (listed.error) throw new Error(listed.error.message)
+      return listed.data as ExtraMaterialRecord[]
+    },
+    async recordFailure(document, reason) {
+      await this.indexDocument(document, [])
+      const recorded = await supabase.from('extra_material_files').upsert({
+        course_id: document.courseId, url: document.id, title: document.title, status: 'failed', passage_count: 0, error: reason,
+      }, { onConflict: 'course_id,url' })
+      if (recorded.error) throw new Error(recorded.error.message)
+    },
     async indexDocument(document, passages) {
       if (!passages.length) {
         // Its passages go with it.

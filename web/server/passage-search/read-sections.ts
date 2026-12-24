@@ -1,10 +1,12 @@
 import { readFile } from 'node:fs/promises'
 import type { PassageContent } from './types'
 
-export async function readSections(path: string, extension: string, title: string): Promise<PassageContent[]> {
-  if (extension === '.pdf') return pdfSections(path, title)
-  if (extension === '.md' || extension === '.markdown') return markdownSections(await readFile(path, 'utf8'), title)
-  if (extension === '.txt') return [{ text: await readFile(path, 'utf8'), section: title, page: null }]
+// A file arrives as its path on a developer's machine, or as its bytes on the server.
+export async function readSections(source: string | Uint8Array, extension: string, title: string): Promise<PassageContent[]> {
+  const read = async () => typeof source === 'string' ? await readFile(source) : Buffer.from(source)
+  if (extension === '.pdf') return pdfSections(await read(), title)
+  if (extension === '.md' || extension === '.markdown') return markdownSections((await read()).toString('utf8'), title)
+  if (extension === '.txt') return [{ text: (await read()).toString('utf8'), section: title, page: null }]
   throw new Error('Unsupported document format. Use PDF, Markdown or text.')
 }
 
@@ -45,9 +47,15 @@ function markdownSections(source: string, title: string): PassageContent[] {
   return sections
 }
 
-async function pdfSections(path: string, title: string): Promise<PassageContent[]> {
+async function pdfSections(file: Buffer, title: string): Promise<PassageContent[]> {
+  // Run the PDF worker in this thread. pdfjs would otherwise load it from a path beside itself,
+  // which the built server does not have; importing it here puts it in the build.
+  // @ts-expect-error pdfjs ships no types for its worker.
+  const worker = await import('pdfjs-dist/legacy/build/pdf.worker.mjs')
+  Object.assign(globalThis, { pdfjsWorker: worker })
   const { getDocument } = await import('pdfjs-dist/legacy/build/pdf.mjs')
-  const task = getDocument({ data: new Uint8Array(await readFile(path)), useSystemFonts: true })
+  // A copy: pdfjs takes over the array it is given.
+  const task = getDocument({ data: new Uint8Array(file), useSystemFonts: true })
   try {
     const pdf = await task.promise
     type Bookmark = NonNullable<Awaited<ReturnType<typeof pdf.getOutline>>>[number]
