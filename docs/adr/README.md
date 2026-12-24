@@ -6,7 +6,7 @@ The records are grouped by topic. Each keeps its own number, so "ADR 0008" in co
 - [Co-learner](co-learner.md): 0014, 0017, 0020, 0021, 0022, 0025
 - [Evidence, mastery and mistakes](learning-record.md): 0002, 0005, 0008, 0012, 0015, 0018, 0019
 - [Course content and staff access](course-and-staff.md): 0004, 0006, 0009, 0013
-- [Platform, deployment and data](platform.md): 0007, 0010, 0011, 0016
+- [Platform, deployment and data](platform.md): 0007, 0010, 0011, 0016, 0026
 
 A new decision takes the next number and goes at the end of the topic file it belongs to, with a row added below. Start a new topic file only when none fits.
 
@@ -37,3 +37,4 @@ A new decision takes the next number and goes at the end of the topic file it be
 | [0023](teacher-and-verify-shield.md#0023-the-teachers-reply-is-checked-whole-before-release) | The Teacher's reply is checked whole before release |
 | [0024](teacher-and-verify-shield.md#0024-agentic-research-is-bounded-and-hands-on-only-assessed-evidence) | Agentic research is bounded and hands on only assessed evidence |
 | [0025](co-learner.md#0025-co-learner-analysis-runs-from-an-sqs-queue-on-a-lambda-worker) | Co-learner analysis runs from an SQS queue on a Lambda worker |
+| [0026](platform.md#0026-extra-materials-are-searched-in-pgvector-with-gte-small-when-a-student-asks-with-find) | Extra Materials are searched in pgvector with gte-small, when a student asks with /find |

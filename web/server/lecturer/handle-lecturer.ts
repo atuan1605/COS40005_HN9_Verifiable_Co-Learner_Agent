@@ -226,7 +226,7 @@ export async function handleExtraMaterials(request: LecturerIdentity & {
     // Only a published file, so a request cannot have the server read any address it likes.
     const file = files.find(item => item.url === request.retry)
     if (!file) throw new LecturerError(404, 'Publish the file before trying again.')
-    await index.indexDocument({ id: file.url, courseId, title: file.title, authors: [] }, [])
+    await index.indexDocument({ id: file.url, courseId, title: file.title }, [])
     defer(async () => {
       await indexExtraMaterial({ courseId, file, index, readFile })
     })

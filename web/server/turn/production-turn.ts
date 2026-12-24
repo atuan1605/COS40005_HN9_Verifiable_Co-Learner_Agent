@@ -3,7 +3,7 @@ import { agentsAndCoLearnerForTurn } from '../agents'
 import { currentCodeVersion } from '../code-version'
 import { defaultCourseId } from '../course'
 import type { ModelSettings } from '../language-model'
-import { createLocalPassageSearch } from '../passage-search'
+import { createSupabasePassageSearch } from '../passage-search'
 import { createSubmissionSandbox } from '../sandbox'
 import { createSupabaseActivityLog } from '../storage/supabase-activity-log'
 import { createSupabaseAsyncCoLearnerSetting } from '../storage/supabase-async-co-learner-setting'
@@ -77,8 +77,8 @@ export function createProductionTurn(config: ProductionTurnConfig): TurnSource {
     // Both allowances are the student's for the Hanoi day, in every course.
     dailyTurns: createSupabaseDailyTurnAllowance(connection),
     coLearnerAllowance: createSupabaseCoLearnerAllowance(connection),
-    // The local supplementary corpus. With none ingested every search returns nothing.
-    passageSearch: createLocalPassageSearch(),
+    // The Extra Materials index. Indexing on publish fills it.
+    passageSearch: createSupabasePassageSearch(connection),
     deferAfterReply: config.deferAfterReply,
   }
 

@@ -16,7 +16,7 @@ interface MatchRow {
 
 // The index of the Extra Materials in the shared database. A document's id is the url of its file
 // in the published course spec; search returns only files listed there, under the title the spec
-// gives. Extra Materials are open to the whole course, so an access scope is not applied.
+// gives. Extra Materials are open to the whole course.
 export function createSupabasePassageSearch(options: {
   url: string
   secretKey: string

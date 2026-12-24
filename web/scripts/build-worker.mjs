@@ -13,9 +13,8 @@ await build({
   target: 'node22',
   format: 'cjs',
   outfile: `${out}/index.js`,
-  // The Lambda runtime ships the AWS SDK. Passage search is loaded lazily and only by the Teacher,
-  // never by the worker, so its native module and its embedding model stay out.
-  external: ['@aws-sdk/*', '@lancedb/*', '@huggingface/*'],
+  // The Lambda runtime ships the AWS SDK.
+  external: ['@aws-sdk/*'],
   logLevel: 'info',
 })
 

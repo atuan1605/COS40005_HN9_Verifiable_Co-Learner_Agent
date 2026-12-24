@@ -22,7 +22,7 @@ const retrieval = { k: 5, threshold: 3, maxRewrites: 2, maxPassages: 3 }
 
 async function corpus(): Promise<PassageSearch> {
   const search = createMemoryPassageSearch()
-  await search.indexDocument({ id: 'think-python', courseId: defaultCourseId, title: 'Think Python', authors: [] }, [
+  await search.indexDocument({ id: 'think-python', courseId: defaultCourseId, title: 'Think Python' }, [
     { text: 'A print statement displays a value on the screen. The print function writes its argument.', section: '1.3 The first program', page: 4 },
   ])
   return search

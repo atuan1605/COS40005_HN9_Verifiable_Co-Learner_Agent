@@ -83,7 +83,7 @@ Two workflows live in `.github/workflows/`. Neither deploys the server. Vercel d
 | Workflow | When | What it runs | Credentials |
 |---|---|---|---|
 | `check.yml` | every pull request, and every push to `main` | In `web/`: `pnpm typecheck`, and `pnpm test` with `CHECK_SKIP_LIVE_SUPABASE=1`. In `extra/AI/`: the model server's HTTP and evaluation tests (`python -m unittest discover -s extra/AI/tests`). Also `supabase db push --dry-run` against project ref `itqerroaegphqacmivhv`, which does not write | `SUPABASE_ACCESS_TOKEN` for the dry-run only |
-| `schema-push.yml` | every push to `main`, queued, not cancelled mid-run | `supabase db push` for project ref `itqerroaegphqacmivhv` (Sydney), without `--include-seed`. The CLI opens a temporary login role from the access token | `SUPABASE_ACCESS_TOKEN` |
+| `schema-push.yml` | every push to `main`, queued, not cancelled mid-run | `supabase db push` for project ref `itqerroaegphqacmivhv` (Sydney), without `--include-seed`, then `supabase functions deploy embed`, so the Edge Function never runs ahead of its tables. The CLI opens a temporary login role from the access token | `SUPABASE_ACCESS_TOKEN` |
 
 `check.yml` skips the Vitest files that sign in to the shared project (`*boundary*.test.ts` and `conversation-storage.test.ts`). Those still run from `pnpm test` on a machine that has `web/.env`. A red Check does not block a merge until someone with admin marks the `typecheck`, `test`, and `migrations` jobs as required status checks. See ADR 0007. The Vitest migration files replay SQL in PGlite from an empty database. The dry-run is the check against the migration history of the shared project.
 
@@ -130,6 +130,7 @@ flowchart LR
 
   subgraph data["Supabase ap-southeast-2 (Sydney)"]
     db[("<b>Postgres</b><br/>itqerroaegphqacmivhv")]:::db
+    embed["<b>Embed function</b><br/>Edge Function, gte-small"]:::comp
   end
 
   subgraph sydney["AWS ap-southeast-2 (Sydney)"]
@@ -141,6 +142,7 @@ flowchart LR
   end
 
   server -->|"Reads and appends records"| db
+  server -->|"Passages and queries to vectors"| embed
   server -->|"InvokeFunction: code and tests in,<br/>the report out"| sandbox
   registry -->|"Image"| sandbox
   server -->|"SendMessage: a Learning event,<br/>references only"| queue
@@ -156,6 +158,7 @@ flowchart LR
 |---|---|
 | Vercel project | Vercel project `cos40005-hn9-verifiable-co-learner-agent`, production host `cos40005-hn9-verifiable-co-learner.vercel.app`, functions in `syd1` (`web/vercel.json`) |
 | Sydney database | `web/.env.example` project `itqerroaegphqacmivhv` |
+| Embed function | `supabase/functions/embed`, deployed by `.github/workflows/schema-push.yml` |
 | Sandbox function in Sydney | `infra/sandbox` (`ap-southeast-2`, `colearner-sandbox`), `web/server/sandbox/lambda.ts`, `web/nuxt.config.ts` (`sandboxFunction`, `sandboxRegion`) |
 | Registry | `infra/sandbox` `aws_ecr_repository.sandbox`, image built from `sandbox/Dockerfile` |
 

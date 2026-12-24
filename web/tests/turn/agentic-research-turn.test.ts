@@ -11,14 +11,14 @@ const student = '00000000-0000-4000-8000-000000000003'
 const moduleId = 'getting_started'
 const config = { k: 5, threshold: 0.1, maxRewrites: 2, maxPassages: 3 }
 
-// The module access some documents still carry is ignored: Extra Materials are open to the course.
+// Extra Materials are open to the whole course, including files about modules not yet unlocked.
 async function corpus() {
   const search = createMemoryPassageSearch()
-  const document = { courseId: defaultCourseId, title: 'Synthetic notes', authors: [], access: { studentVisible: true, moduleId } }
+  const document = { courseId: defaultCourseId, title: 'Synthetic notes' }
   await search.indexDocument({ ...document, id: 'programs' }, [{ text: 'A program has instructions.', section: 'Programs', page: 1 }])
   await search.indexDocument({ ...document, id: 'order' }, [{ text: 'Instructions execute in a sequence.', section: 'Order', page: 2 }])
-  await search.indexDocument({ ...document, id: 'locked', access: { studentVisible: true, moduleId: 'loops' } }, [{ text: 'program program program SECRET_LOCKED', section: 'Locked', page: 3 }])
-  await search.indexDocument({ ...document, id: 'restricted', access: { studentVisible: false, moduleId } }, [{ text: 'program program SECRET_RESTRICTED', section: 'Private', page: 4 }])
+  await search.indexDocument({ ...document, id: 'locked' }, [{ text: 'program program program SECRET_LOCKED', section: 'Locked', page: 3 }])
+  await search.indexDocument({ ...document, id: 'restricted' }, [{ text: 'program program SECRET_RESTRICTED', section: 'Private', page: 4 }])
   return search
 }
 

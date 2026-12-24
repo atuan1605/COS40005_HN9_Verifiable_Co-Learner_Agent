@@ -167,7 +167,7 @@ describe('component import boundaries (spec #420)', () => {
     expect(violations('agents', resolve(serverRoot, researchPermission.source), text)).toEqual([])
     expect(violations('agents', resolve(serverRoot, 'agents/prompts.ts'), text)).toHaveLength(1)
     expect(violations('agents', resolve(serverRoot, researchPermission.source),
-      "import * as search from '../passage-search/local'")).toHaveLength(1)
+      "import * as search from '../passage-search/memory'")).toHaveLength(1)
     expect(violations('co-learner', resolve(serverRoot, 'co-learner/co-learner.ts'), text)).toHaveLength(1)
   })
 })

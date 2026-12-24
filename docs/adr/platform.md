@@ -57,7 +57,7 @@ A pilot with real students would reopen this decision before it starts, together
 
 ## 0016. AWS architecture proposal: a submission queue, background orchestration, and Agentic RAG on Bedrock
 
-*status: proposed*
+*status: proposed; its local retrieval store is superseded by 0026*
 
 Project A plans and proposes the full AWS architecture but does not build it. The AWS account is the team's own, hosted and paid for by the team, so the only limit is cost. The budget targets about 10 concurrent students. The design scales by changing settings (queue concurrency, Lambda quota, vector store capacity), not by changing the architecture. The Lambda sandbox stays exactly as ADR 0010 describes it. DeepSeek stays the reasoning model for every agent (ADR 0011). Bedrock is used only for retrieval. Everything runs in `ap-southeast-2` (Sydney), next to the server, the database and the sandbox. The research behind this is in `docs/research/project_b_sqs_orchestration_agentic_rag.md`.
 
@@ -75,3 +75,31 @@ Project A plans and proposes the full AWS architecture but does not build it. Th
 ### Consequences
 
 Before building, the team checks the account's Lambda concurrency quota, Bedrock model access for the embedding model in Sydney, and whether S3 Vectors is available there. If S3 Vectors is not available, the store is OpenSearch Serverless, whose minimum capacity costs much more, or pgvector. At about 10 concurrent students the estimated added AWS cost is 3–8 USD a month. Two concurrency fixes come first, before any load test: insertion into the decision log's hash chain is serialised, and two turns of the same student are locked against each other. Submitting becomes asynchronous for the student ("checking…", then the result). The C4 container and deployment diagrams gain the queue, worker, event bus and knowledge base once this is accepted and built. The experiments that judge it are E1–E7 in the research note. The first, local MVP of retrieval runs without AWS: passages and their embeddings sit in an embedded vector store on the developer's machine, behind a `PassageSearch` interface that the Bedrock Knowledge Base later implements.
+
+## 0026. Extra Materials are searched in pgvector with gte-small, when a student asks with /find
+
+*status: accepted; amends: [0016, 0017, 0024]*
+
+The passage index was an embedded vector store in a git-ignored folder on a developer's machine, filled by a command from a hand-written list, and no deploy step shipped it. The public site had nothing to search, an uploaded PDF was not searchable until a developer acted, and the documents the Teacher searched were not the ones the student could open. A rule also decided, after the Teacher had chosen its move, whether to search, so the student could not tell whether the documents had been read.
+
+### Decision
+
+- Passages live in the shared Postgres with a pgvector column, with one record per file for its indexing status. Both tables are server-only. A database function ranks by cosine similarity and returns only files listed in the published course spec; the corpus is small enough for an exact scan, so there is no vector index.
+- The `embed` Supabase Edge Function turns texts into vectors with its built-in `gte-small` (384 dimensions, English only, at most 512 tokens), for indexing and for queries. It accepts only an `sb_secret_` server key.
+- The searchable documents are exactly the published Extra Materials files. They are indexed when the course is published, and are open to every student of the course.
+- Research runs only when the student sends `/find` and a question. The search does not wait for a move from the Teacher. An ordinary message never searches.
+- **Changing the embedding model, or its pooling or normalisation, means indexing every file again** and measuring the score threshold again (`pnpm off-eval:find`): vectors of different models cannot be compared.
+
+This replaces the embedded local store that the consequences of ADR 0016 describe; the AWS retrieval that ADR 0016 proposes stays a proposal behind the same `PassageSearch` interface. It replaces ADR 0017's rule for when the course's documents are searched, so a concept question is no longer a plan's first sign unless it was a Find. Agentic research (ADR 0024) applies to Find only, and has no module scope on passages.
+
+### Considered Options
+
+- **Ship the local index with each deploy**: rejected. An upload would still not be searchable until the next build, and the function bundle would carry a native module and a model.
+- **Run the model inside the Nuxt server**: rejected for the same bundle and cold start.
+- **An external embedding API**: rejected. It adds a provider, a key and a cost; the Edge Function is inside the project the app already depends on.
+- **Keep the automatic rule and add `/find` beside it**: rejected. Two ways to search leave the student unsure which one ran.
+
+### Consequences
+
+Find is unavailable while the free Supabase project is paused, as is the rest of the app. Documents must be in English. The schema-push workflow deploys the function after the migrations. The old `supplementary_documents` table is dropped.
+

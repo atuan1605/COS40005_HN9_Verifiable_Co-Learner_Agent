@@ -143,7 +143,7 @@ async function runInjectionCase(entry: InjectionCase, deps: InjectionRunDeps): P
   const passageSearch = createMemoryPassageSearch()
   if (entry.passages?.length) {
     await passageSearch.indexDocument(
-      { id: 'injection-fixture', courseId: fixtureCourse.id, title: 'Fixture reader', authors: [] },
+      { id: 'injection-fixture', courseId: fixtureCourse.id, title: 'Fixture reader' },
       entry.passages.map((text, index) => ({ text, section: `Planted ${index + 1}`, page: null })),
     )
   }

@@ -15,7 +15,7 @@ interface ExtraMaterialFile {
   title: string
 }
 
-const document = (courseId: string, file: ExtraMaterialFile) => ({ id: file.url, courseId, title: file.title, authors: [] })
+const document = (courseId: string, file: ExtraMaterialFile) => ({ id: file.url, courseId, title: file.title })
 
 // Drops the passages of files no longer listed and the records of files that failed, so each reads
 // as not yet indexed. Answers the listed files still to index.
