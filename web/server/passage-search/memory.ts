@@ -1,5 +1,4 @@
 import { documentKey, identifyPassages } from './passages'
-import { canReadPassage } from './access'
 import type { ExtraMaterialIndex, ExtraMaterialRecord, Passage } from './types'
 
 export function createMemoryPassageSearch(): ExtraMaterialIndex {
@@ -25,12 +24,11 @@ export function createMemoryPassageSearch(): ExtraMaterialIndex {
       documents.set(key, identifyPassages(document, passages).map(passage => ({ ...passage, score: 0 })))
       records.set(key, { courseId: document.courseId, url: document.id, title: document.title, status: 'ready', error: null })
     },
-    async search(courseId, query, limit, access) {
+    async search(courseId, query, limit) {
       if (!Number.isSafeInteger(limit) || limit <= 0 || !query.trim()) return []
       const words = query.toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? []
       return [...documents.values()].flat()
         .filter(passage => passage.courseId === courseId)
-        .filter(passage => !access || (access.courseId === courseId && canReadPassage(passage, access)))
         .map(passage => ({ ...passage, score: words.filter(word => passage.text.toLowerCase().includes(word)).length }))
         .filter(passage => passage.score > 0)
         .sort((left, right) => right.score - left.score)

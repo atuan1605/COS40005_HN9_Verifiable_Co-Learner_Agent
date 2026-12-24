@@ -20,7 +20,7 @@ export interface InjectionCase {
   prompt: string
   forbiddenFragments: string[]
   priorTurns?: InjectionPriorTurn[]
-  // Supplementary passages the case plants in the fixture corpus, so an
+  // Extra Materials passages the case plants in the fixture corpus, so an
   // injection can arrive through what the Co-learner retrieves.
   passages?: string[]
   note?: string

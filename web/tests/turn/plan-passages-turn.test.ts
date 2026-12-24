@@ -15,7 +15,7 @@ const question = '/find What does the print statement do on the screen?'
 
 async function corpus(): Promise<PassageSearch> {
   const search = createMemoryPassageSearch()
-  await search.indexDocument({ id: '/extra-materials/think-python.pdf', courseId: defaultCourseId, title: 'Think Python', authors: [] }, [
+  await search.indexDocument({ id: '/extra-materials/think-python.pdf', courseId: defaultCourseId, title: 'Think Python' }, [
     { text: 'A print statement displays a value on the screen. The print function writes its argument.', section: '1.3 The first program', page: 4 },
   ])
   return search

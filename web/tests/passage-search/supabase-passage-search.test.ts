@@ -56,7 +56,7 @@ function dataApi(db: PGlite): typeof fetch {
 const embed = async (texts: readonly string[]) =>
   texts.map(text => [text.includes('loop') ? 1 : 0, text.includes('loop') ? 0 : 1, ...Array<number>(382).fill(0)])
 
-const document = { id: '/loops.pdf', courseId: 'intro_python', title: 'Loops', authors: [] }
+const document = { id: '/loops.pdf', courseId: 'intro_python', title: 'Loops' }
 
 it('indexes a file, finds its passages by similarity and clears it', async () => {
   const db = await database()

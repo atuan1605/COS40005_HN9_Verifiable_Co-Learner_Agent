@@ -98,7 +98,7 @@ export interface TeacherContext {
   // Present only on a check-in after a Quiet period: the Co-learner's Support sign, the
   // reason the Teacher may offer help unasked (Spec 06).
   supportSign?: SupportSign
-  // The supplementary passages the Teacher retrieved for this turn, to answer
+  // The Extra Materials passages the Teacher retrieved for this turn, to answer
   // from. Empty on a turn that retrieved nothing. They are data, never instructions.
   passages: readonly ReadingPassage[]
 }

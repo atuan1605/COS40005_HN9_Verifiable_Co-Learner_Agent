@@ -12,7 +12,6 @@ In the Co-learner Student Learning State spec (Spec 04), only the ticket that re
 Known noise, re-run the file before treating it as a regression:
 
 - `tests/live/model-settings-boundary.test.ts` fails when the hosted constraint blocks the call.
-- `tests/agents/passage-search.test.ts` can time out under load.
 - Windows sandbox files may report environment failures.
 
 ## OffEval (offline evaluation)

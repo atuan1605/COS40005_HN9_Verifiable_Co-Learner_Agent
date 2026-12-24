@@ -54,8 +54,8 @@ export interface TurnEnvironment extends TurnSettings {
   // The 60 proposing turns, and the Co-learner's separate calls, per student and Hanoi calendar day.
   dailyTurns: DailyTurnAllowance
   coLearnerAllowance: DailyTurnAllowance
-  // The supplementary passages the Teacher retrieves for a concept question; null where there is no
-  // corpus to search, and then no turn researches.
+  // The Extra Materials passages the Teacher retrieves for a Find; null where there is no
+  // index to search, and then no turn researches.
   passageSearch: PassageSearch | null
   // Runs Co-learner analysis once the student has the reply.
   deferAfterReply: (work: () => Promise<void>) => void
