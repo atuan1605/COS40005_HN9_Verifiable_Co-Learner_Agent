@@ -14,6 +14,8 @@ export interface Agent<Context, Tools = void> {
 
 // The Teacher, who also proposes a first learning plan on a sign or request.
 export interface Teacher extends Agent<TeacherContext, TurnTools> {
+  // The reply to a Find, written from the retrieved passages of the context only, as it arrives.
+  answerFind: (context: TeacherContext) => AsyncIterable<string>
   // The plan for the current module, as a propose_plan move or
   // null. The VerifyShield rules on it like any other move.
   plan: (context: TeacherContext) => Promise<Move | null>

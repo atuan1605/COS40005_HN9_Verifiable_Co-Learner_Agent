@@ -3,7 +3,7 @@ import type { TurnTools } from '../agent-tools'
 import { planningBriefMove, type PlanningBrief } from '../co-learner'
 import type { LearningPattern } from '../learning-pattern'
 import type { DecisionRecord } from '../storage/decision-log'
-import { readingSuggestionRuleId, type MistakeAnalysisVerdict, type Proposal, type TurnSnapshot, type Verdict } from '../verify-shield'
+import { readingSuggestionRuleId, type MistakeAnalysisVerdict, type Proposal, type RuleCheck, type TurnSnapshot, type Verdict } from '../verify-shield'
 import type { ResearchFindings, RetrievalRecord, TurnAgent } from '../../shared/turn'
 import type { StudentTurn } from './student-turn'
 
@@ -149,16 +149,13 @@ export function coLearnerDecisionRecorder(turn: StudentTurn, turnId: string, lea
   }
 }
 
-// The Teacher researches only for an answer or an explanation about the
-// module the student is on, which is unlocked. A locked-module or out-of-course
-// question has been redirected before this, and a greeting, a progress question
-// or an idle check-in is answered directly.
-// A turn's research: what it read, and whether the search failed part way. A
+// A Find's research: what it read, and whether the search failed part way. A
 // failed search hands nothing on.
 export type TurnResearch = ResearchResult & { searchFailed?: true }
 
 // Every retrieval is the Teacher's decision. It writes no evidence and changes no mastery.
-export async function recordRetrieval(turn: StudentTurn, turnId: string, learningPattern: LearningPattern, retrieval: TurnResearch, suggestion: RetrievalRecord['suggestion'], stateVersion: string | undefined): Promise<void> {
+// `checks` are those of the Find's Response package, absent when no package was ruled.
+export async function recordRetrieval(turn: StudentTurn, turnId: string, learningPattern: LearningPattern, retrieval: TurnResearch, suggestion: RetrievalRecord['suggestion'], stateVersion: string | undefined, checks?: readonly RuleCheck[]): Promise<void> {
   const { placement, environment } = turn
   const record: RetrievalRecord = {
     ...(retrieval.adaptive ? { adaptive: retrieval.adaptive } : {}),
@@ -183,8 +180,9 @@ export async function recordRetrieval(turn: StudentTurn, turnId: string, learnin
     })
     return
   }
-  const blocked = suggestion?.verdict === 'block'
-  const reasonCode = suggestion?.reasonCode ?? (retrieval.passages.length ? 'NO_SUGGESTION' : 'NO_PASSAGE_ABOVE_THRESHOLD')
+  const failed = checks?.find(check => !check.passed)
+  const blocked = failed !== undefined
+  const reasonCode = failed?.reasonCode ?? suggestion?.reasonCode ?? (retrieval.passages.length ? 'NO_SUGGESTION' : 'NO_PASSAGE_ABOVE_THRESHOLD')
   await environment.decisions.append({
     ...turnFields(turn, 'teacher', turnId, learningPattern),
     ...(stateVersion ? { stateVersion } : {}),
@@ -193,9 +191,9 @@ export async function recordRetrieval(turn: StudentTurn, turnId: string, learnin
     verdict: blocked ? 'block' : 'allow',
     ruledMove: blocked ? null : retrievalProposal,
     ruledScope: blocked ? null : placement.module.id,
-    ruleId: readingSuggestionRuleId,
+    ruleId: failed?.ruleId ?? readingSuggestionRuleId,
     reasonCode,
-    ruleChecks: [{ ruleId: readingSuggestionRuleId, passed: !blocked, reasonCode }],
+    ruleChecks: checks?.map(check => ({ ...check })) ?? [{ ruleId: readingSuggestionRuleId, passed: true, reasonCode }],
     retrieval: record,
   })
 }

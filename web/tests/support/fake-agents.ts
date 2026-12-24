@@ -5,7 +5,7 @@ import type { Agents, Move, TeacherContext } from '../../server/agents'
 // What the scripted agents record about each call.
 export interface AgentExchange {
   agent: 'teacher'
-  phase: 'propose' | 'plan' | 'render' | 'reading'
+  phase: 'propose' | 'plan' | 'render' | 'find' | 'reading'
   context: TeacherContext
   move: Move | null
   // The reply a reading suggestion is asked about.
@@ -62,6 +62,11 @@ export function createFakeAgents(
           context: structuredClone(context),
           move,
         })
+        if (script.fail === 'render') throw new Error('The language model failed.')
+        for (const delta of spokenChunks(script.text ?? '')) yield delta
+      },
+      async *answerFind(context) {
+        exchanges.push({ agent: 'teacher', phase: 'find', context: structuredClone(context), move: null })
         if (script.fail === 'render') throw new Error('The language model failed.')
         for (const delta of spokenChunks(script.text ?? '')) yield delta
       },

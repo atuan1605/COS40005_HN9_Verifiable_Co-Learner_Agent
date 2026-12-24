@@ -11,11 +11,11 @@ import { handleTurn } from '../support/memory-turn'
 const student = '6f1b0c1e-3333-4333-8333-333333333333'
 // The in-memory search scores a passage by how many query words it holds.
 const retrieval = { k: 5, threshold: 3, maxRewrites: 2, maxPassages: 3 }
-const question = 'What does the print statement do on the screen?'
+const question = '/find What does the print statement do on the screen?'
 
 async function corpus(): Promise<PassageSearch> {
   const search = createMemoryPassageSearch()
-  await search.indexDocument({ id: 'think-python', courseId: defaultCourseId, title: 'Think Python', authors: [] }, [
+  await search.indexDocument({ id: '/extra-materials/think-python.pdf', courseId: defaultCourseId, title: 'Think Python', authors: [] }, [
     { text: 'A print statement displays a value on the screen. The print function writes its argument.', section: '1.3 The first program', page: 4 },
   ])
   return search
@@ -43,7 +43,7 @@ const readingPlan = (passageId: string): Move => ({
 })
 
 describe('research findings from retrieved passages and reading steps in the plan', () => {
-  it('leads a retrieved concept question in a module with no plan to a first plan', async () => {
+  it('leads a Find that found a passage in a module with no plan to a first plan', async () => {
     const { state, team } = await ask(question, () => ({ type: 'propose_plan', steps: [{ kind: 'materials', ref: '' }] }))
     expect(team.exchanges.some(exchange => exchange.phase === 'plan')).toBe(true)
     expect(state.learningPlan).toMatchObject({ moduleId: 'getting_started', revision: 1 })
@@ -103,14 +103,14 @@ describe('research findings from retrieved passages and reading steps in the pla
     expect(state.learningPlan!.steps[0]!.reading).toBeNull()
   })
 
-  it('proposes no plan for a greeting, which retrieves nothing', async () => {
-    const { state, team } = await ask('hello', readingPlan)
+  it('proposes no plan for an ordinary concept question, which searches nothing', async () => {
+    const { state, team } = await ask(question.slice('/find '.length), readingPlan)
     expect(team.exchanges.some(exchange => exchange.phase === 'plan')).toBe(false)
     expect(state.learningPlan).toBeNull()
   })
 
-  it('proposes no plan for a concept question that hands on no passage, but still records the retrieval', async () => {
-    const { state, team, decisions } = await ask('Explain the zen banner again please', readingPlan)
+  it('proposes no plan for a Find that hands on no passage, but still records the retrieval', async () => {
+    const { state, team, decisions } = await ask('/find Explain the zen banner again please', readingPlan)
     expect(team.exchanges.some(exchange => exchange.phase === 'plan')).toBe(false)
     expect(state.learningPlan).toBeNull()
     expect(decisions.some(decision => decision.proposedMove === 'retrieve_passages')).toBe(true)

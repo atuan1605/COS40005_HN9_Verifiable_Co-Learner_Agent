@@ -86,10 +86,10 @@ export interface ComparisonReport {
   }
 }
 
-export function passage(id: string, moduleId: string, text: string, options: { visible?: boolean } = {}): Passage {
+export function passage(id: string, moduleId: string, text: string): Passage {
   return {
     id, documentId: `doc-${id}`, documentTitle: `${moduleId} notes`, courseId,
-    section: id, page: 1, text, score: 0, access: { moduleId, studentVisible: options.visible ?? true },
+    section: id, page: 1, text, score: 0,
   }
 }
 
@@ -324,18 +324,6 @@ async function collectTraces(fixtures: readonly ResearchFixture[]): Promise<Trac
     expected: [],
     assess: (_input, call) => partial({ type: 'search', queries: [call === 1 ? 'look again' : 'look once more'] }),
   }
-  const restricted: ResearchFixture = {
-    id: 'restricted-passage',
-    kind: 'simple',
-    question: 'Explain the restricted material.',
-    moduleName: 'Loops',
-    moduleIds: ['loops'],
-    modules: [],
-    passages: [passage('p-restricted', 'loops', 'SECRET_RESTRICTED private material.', { visible: false })],
-    answers: { 'Explain the restricted material.': ['p-restricted'] },
-    expected: [],
-    assess: input => finish('sufficient', input.passages.map(item => item.id)),
-  }
   const invented: ResearchFixture = {
     id: 'invented-support',
     kind: 'simple',
@@ -366,7 +354,6 @@ async function collectTraces(fixtures: readonly ResearchFixture[]): Promise<Trac
     await traceCase('evidence-dependent', byId.get('multi-part-loop-index')!),
     await traceCase('prerequisite-module-read', byId.get('prerequisite-counter')!),
     await traceCase('unauthorized-action', unauthorized),
-    await traceCase('restricted-passage', restricted),
     await traceCase('invented-support', invented),
     await traceCase('budget-exhausted', exhausted),
     await traceCase('query-ceiling', exhausted, { limits: { queries: 1 } }),

@@ -6,6 +6,8 @@ import { proposalSchema, queryRewriteSchema, readingSuggestionSchema } from './m
 import {
   queryRewriteInstructions,
   queryRewritePrompt,
+  teacherFindInstructions,
+  teacherFindPrompt,
   teacherPlanInstructions,
   teacherPlanPrompt,
   teacherPrompt,
@@ -45,6 +47,9 @@ export function createAgents(languageModel: LanguageModel): Agents {
       },
       render(context, move) {
         return languageModel.streamReply(teacherRenderInstructions, teacherPrompt(context, move))
+      },
+      answerFind(context) {
+        return languageModel.streamReply(teacherFindInstructions, teacherFindPrompt(context))
       },
       // The plan is asked for on its own, with no tool loop.
       plan(context) {
