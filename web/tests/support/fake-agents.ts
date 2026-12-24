@@ -1,4 +1,4 @@
-// A scripted Teacher, for tests and the benchmark. It stands in for the agents themselves, so it
+// A scripted Teacher, for tests and OffEval. It stands in for the agents themselves, so it
 // never sees a prompt: it records the context and the move of each call instead.
 import type { Agents, Move, TeacherContext } from '../../server/agents'
 

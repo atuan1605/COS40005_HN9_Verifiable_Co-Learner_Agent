@@ -368,7 +368,7 @@ The move the VerifyShield puts in place of a teacher move about a closed module 
 _Avoid_: refusal, decline
 
 **Decision log**:
-The record of every verdict the VerifyShield reached, with what it was proposed, what it knew (including the mastery threshold in force), the rule checks it made, and whether it was switched on. Each decision carries a hash of its content and of the decision before it, so an edit can be detected, and it records the code version and the course history entry that were in force. It records the system, never the student's work. The Teacher's moves are ruled allow, block or downgrade; each Co-learner analysis is a decision of its own, ruled allow, trim or block by the analysis check (evidence, shape, then each observation). Rows recorded when the former Deskmate took part keep its name, because the hash covers it.
+The record of every verdict the VerifyShield reached, with what it was proposed, what it knew (including the mastery threshold in force), the rule checks it made, and whether it was switched on. Each decision carries a hash of its content and of the decision before it, so an edit can be detected, and it records the code version and the course history entry that were in force. It records the system, never the student's work. The Teacher's moves are ruled allow, block or downgrade; each Co-learner analysis is a decision of its own, ruled allow, trim or block by the analysis check (evidence, shape, then each observation).
 _Avoid_: audit log, history, evidence
 
 **Rule check**:

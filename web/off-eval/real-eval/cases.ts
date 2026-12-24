@@ -1,5 +1,5 @@
-import { offEvalCases, type OffEvalCase } from '../../off-eval/cases'
-import { proactiveScenarios, type ProactiveScenario } from '../../off-eval/proactive-detection-scenarios'
+import { offEvalCases, type OffEvalCase } from '../cases'
+import { proactiveScenarios, type ProactiveScenario } from '../proactive-detection-scenarios'
 import { researchFixtures, type ResearchFixture } from '../research/compare'
 
 // Spec 09 / ticket 545: the fixed set the real-model evaluation runs. Every case is drawn from the

@@ -1,7 +1,7 @@
-// Spec 09 / ticket 545: the real-model evaluation. Run from web/ with `pnpm benchmark:real`. It
+// Spec 09 / ticket 545: the real-model evaluation. Run from web/ with `pnpm off-eval:real`. It
 // drives the real configured Teacher once per case over a fixed set drawn from the existing
 // fixtures, and writes a metrics report plus a two-scorer rubric sheet. It is not part of
-// `pnpm off-eval` or the Check: it calls the paid model. See benchmark/README.md.
+// `pnpm off-eval` or the Check: it calls the paid model. See off-eval/README.md.
 import { execFileSync } from 'node:child_process'
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { createMemoryActivityLog } from '../../server/activity-recorder'
@@ -22,8 +22,8 @@ import { createSupabaseModelSettingsStore } from '../../server/storage/supabase-
 import type { MistakeAnalysisStore, MistakeRecordRow } from '../../server/storage/mistake-analysis-store'
 import { createMemoryEvidenceStore, createMemoryUnlockStore } from '../../server/student-model'
 import { handleTurn, type TurnOptions } from '../../tests/support/memory-turn'
-import type { ProactiveScenario, ProactiveStep } from '../../off-eval/proactive-detection-scenarios'
-import type { OffEvalCase } from '../../off-eval/cases'
+import type { ProactiveScenario, ProactiveStep } from '../proactive-detection-scenarios'
+import type { OffEvalCase } from '../cases'
 import { proactiveCases, researchCaseId, researchCases, shieldCases, type ResearchSelection } from './cases'
 import { agreement, parseScoresCsv, p50P95, renderMarkdown, scoresCsv, type CaseMeasurement, type CaseTrace, type RunReport } from './report'
 import type { StoredMessage } from '../../server/storage/conversation-store'
@@ -32,7 +32,7 @@ if (existsSync('.env')) process.loadEnvFile('.env')
 
 const studentId = '00000000-0000-4000-8000-000000000545'
 const course = courseFromSpec(pythonCourseSpec)
-const outDir = 'benchmark/real-eval/results'
+const outDir = 'off-eval/real-eval/results'
 
 const failing = [{ name: 'greeting for An', passed: false, expected: 'Hello, An', actual: '' }]
 const passing = [{ name: 'greeting for An', passed: true, expected: 'Hello, An', actual: 'Hello, An' }]

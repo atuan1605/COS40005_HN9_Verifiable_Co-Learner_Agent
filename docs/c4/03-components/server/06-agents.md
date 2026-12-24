@@ -145,7 +145,7 @@ is `on`, `true` or `1`; the default is `off`, and turning it off rolls back on t
 
 ## Comparing Standard and Agentic research
 
-`web/benchmark/research/compare.ts` drives five scripted question classes (simple, multi-part, prerequisite gap,
+`web/off-eval/research/compare.ts` drives five scripted question classes (simple, multi-part, prerequisite gap,
 conflicting and insufficient evidence) through `researchOperation` twice: the legacy Standard search and Agentic
 research, on identical scripted passages and assessments. It reports relevance against the expected passages,
 coverage and stop reason, supporting and conflicting counts, handed citation ids, calls, latency and tokens, and

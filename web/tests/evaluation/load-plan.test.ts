@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { planLoadEvents, type LoadSource } from '../../benchmark/load/plan'
+import { planLoadEvents, type LoadSource } from '../../off-eval/load/plan'
 
 const student = '11111111-1111-4111-8111-111111111111'
 const sources: LoadSource[] = [

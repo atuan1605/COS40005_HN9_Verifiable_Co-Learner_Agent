@@ -14,7 +14,7 @@ interface QueuedLearningEvent {
   body: unknown
 }
 
-// The one entry point for queued Learning events: the Lambda handler, the tests and the benchmark
+// The one entry point for queued Learning events: the Lambda handler, the tests and OffEval
 // all call it (ADR 0025). Each event is analysed on its own, with the administrator's settings read
 // for it, so one failure does not hold up the others. It returns the queue ids that failed, which
 // SQS delivers again and, after three receives, moves to the dead-letter queue. An event this

@@ -1,9 +1,9 @@
 import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { fileURLToPath } from 'node:url'
 import { beforeAll, expect, it } from 'vitest'
-import { baselineProjection, markdownReport, researchFixtures, runResearchComparison, type ComparisonReport } from '../../benchmark/research/compare'
+import { baselineProjection, markdownReport, researchFixtures, runResearchComparison, type ComparisonReport } from '../../off-eval/research/compare'
 
-const directory = new URL('../../benchmark/research/', import.meta.url)
+const directory = new URL('../../off-eval/research/', import.meta.url)
 const baselineFile = new URL('baseline.json', directory)
 
 let report: ComparisonReport

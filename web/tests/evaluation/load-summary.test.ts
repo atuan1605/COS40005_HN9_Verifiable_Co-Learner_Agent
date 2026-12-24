@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { summariseLoad } from '../../benchmark/load/summary'
+import { summariseLoad } from '../../off-eval/load/summary'
 
 const price = { inputPerMillionUsd: 0.5, outputPerMillionUsd: 2 }
 

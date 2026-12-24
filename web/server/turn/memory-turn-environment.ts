@@ -12,7 +12,7 @@ import { createMemoryTeacherRunLog } from '../storage/teacher-run-log'
 import { createMemoryEvidenceStore, createMemoryMasteryStore, createMemoryUnlockStore } from '../student-model'
 import type { TurnEnvironment } from './turn-environment'
 
-// A turn environment that keeps everything in memory, for tests, the benchmark and the injection
+// A turn environment that keeps everything in memory, for tests, OffEval and the injection
 // suite. Pass the stores the caller seeds or reads; each one left out starts empty. Both daily
 // allowances admit every call, the sandbox refuses every submission, no plan is kept and there is
 // no corpus to search.

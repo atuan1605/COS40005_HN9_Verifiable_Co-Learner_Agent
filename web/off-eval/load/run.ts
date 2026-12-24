@@ -1,5 +1,5 @@
 // Load test of the deployed Learning event queue and Co-learner worker (Spec 08, #537).
-// Run from web/ with `pnpm benchmark:load`; see benchmark/README.md for the variables it needs.
+// Run from web/ with `pnpm off-eval:load`; see off-eval/README.md for the variables it needs.
 // It sends real events to the deployed queue, so the worker calls the model and costs money.
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs'
 import { createServerClient } from '@supabase/ssr'
@@ -187,9 +187,9 @@ async function main() {
     price: settings.price,
   })
   const report = { ranAt: new Date(startedAt).toISOString(), sources: sources.length, copies: settings.copies, deadLetters, summary, samples, probes }
-  mkdirSync('benchmark/results', { recursive: true })
-  writeFileSync('benchmark/results/load-latest.json', `${JSON.stringify(report, null, 2)}\n`)
-  writeFileSync('benchmark/results/load-latest.md', markdown(report))
+  mkdirSync('off-eval/results', { recursive: true })
+  writeFileSync('off-eval/results/load-latest.json', `${JSON.stringify(report, null, 2)}\n`)
+  writeFileSync('off-eval/results/load-latest.md', markdown(report))
   console.log(markdown(report))
   // Events the worker could not process, or a Teacher slowed by unrelated events, fail the run.
   if (deadLetters > 0 || summary.teacher.independentOfDepth !== true) process.exitCode = 1

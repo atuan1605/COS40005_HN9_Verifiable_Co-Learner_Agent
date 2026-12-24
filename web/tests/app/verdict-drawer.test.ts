@@ -93,10 +93,9 @@ describe('verdict drawer research findings', () => {
 })
 
 describe('verdict drawer agent', () => {
-  it('names the Teacher, a stored Co-learner row, and an agent since removed', () => {
+  it('names the Teacher and a stored Co-learner row', () => {
     expect(agentText('teacher')).toBe('Teacher')
     expect(agentText('co_learner')).toBe('Co-learner')
-    expect(agentText('deskmate')).toBe('Former assistant')
   })
 })
 

@@ -24,4 +24,4 @@ logs
 !.env.example
 
 # Real-model evaluation output (paid runs; never commit)
-benchmark/real-eval/results/
+off-eval/real-eval/results/

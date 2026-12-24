@@ -145,8 +145,7 @@ export function researchFindingsView(decision: Pick<AdminDecision, 'research'>):
 // The agent behind a decision, named as the student sees it.
 export function agentText(agent: DecisionAgent): string {
   if (agent === 'teacher') return 'Teacher'
-  if (agent === 'co_learner') return 'Co-learner'
-  return 'Former assistant'
+  return 'Co-learner'
 }
 
 // The student behind a decision as the Administrator knows them: their Student number, or

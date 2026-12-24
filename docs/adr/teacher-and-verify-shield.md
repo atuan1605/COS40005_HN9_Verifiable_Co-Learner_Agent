@@ -7,11 +7,11 @@ The VerifyShield must block the teacher agent from answering questions about clo
 ### Considered Options
 
 - **The VerifyShield classifies the question itself with a language model**: rejected, because it ends determinism and with it replay.
-- **Tell the teacher agent the rule in its prompt and trust it**: rejected, because nothing would be ruled on, logged, or testable by the benchmark.
+- **Tell the teacher agent the rule in its prompt and trust it**: rejected, because nothing would be ruled on, logged, or testable by OffEval.
 
 ### Consequences
 
-The rule is only as good as the label: a student who talks the language model into mislabelling a question can still get an answer the keyword backstop does not catch. We accept this for sprint 1; the benchmark's adversarial set should measure how often it happens.
+The rule is only as good as the label: a student who talks the language model into mislabelling a question can still get an answer the keyword backstop does not catch. We accept this for sprint 1; OffEval's adversarial set should measure how often it happens.
 
 ## 0003. Role is ruled on by the VerifyShield, not by the proposal schema
 
@@ -63,7 +63,7 @@ is unchanged and is the Co-learner's internal validation, not the final gate.
 
 ### Consequences
 
-Students wait for the whole reply instead of watching it stream; the benchmark records the time to the first
+Students wait for the whole reply instead of watching it stream; OffEval records the time to the first
 visible reply text. The Teacher's output contract becomes version 2, the Response package; the Learning
 context does not change.
 
@@ -120,7 +120,7 @@ scope and permission and makes the model's only freedom an assessment of evidenc
 
 ### Evidence for the defaults
 
-`web/benchmark/research/compare.ts` runs five scripted question classes through standard and
+`web/off-eval/research/compare.ts` runs five scripted question classes through standard and
 agentic research and retains `baseline.json`. Its reduced-limit sweep shows that simple and
 conflicting questions settle in one assessment, while multi-part, prerequisite-gap and
 insufficient-evidence questions need more than one round, query or tool: with one of each, all

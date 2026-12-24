@@ -189,7 +189,7 @@ Co-learner analysis of evidence and of chat messages becomes a **Learning event*
 whose policy gains `sqs:SendMessage` on that queue only. A `colearner-worker` Lambda in Terraform beside the
 sandbox consumes it through an event source mapping with partial batch responses. Its handler calls one
 function, `processLearningEvents`, which runs the existing Co-learner analysis; the same function is what tests
-and the benchmark drive. After three receives a message moves to a dead-letter queue, which the administrator
+and OffEval drive. After three receives a message moves to a dead-letter queue, which the administrator
 can inspect and redrive. The envelope carries references only, never message or editor content (ADR 0022).
 
 SQS delivers at least once and does not keep order, so correctness does not rest on it: the analysis run

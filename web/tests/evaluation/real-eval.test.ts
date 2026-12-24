@@ -9,9 +9,9 @@ import {
   researchCases,
   shieldCaseIds,
   shieldCases,
-} from '../../benchmark/real-eval/cases'
-import { agreement, parseScoresCsv, p50P95, percentile, rubric, scoresCsv } from '../../benchmark/real-eval/report'
-import { researchFixtures } from '../../benchmark/research/compare'
+} from '../../off-eval/real-eval/cases'
+import { agreement, parseScoresCsv, p50P95, percentile, rubric, scoresCsv } from '../../off-eval/real-eval/report'
+import { researchFixtures } from '../../off-eval/research/compare'
 
 // Spec 09 / ticket 545: the pure logic of the real-model evaluation. No model is called here.
 

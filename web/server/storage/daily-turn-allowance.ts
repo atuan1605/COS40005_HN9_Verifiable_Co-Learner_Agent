@@ -2,7 +2,7 @@
 export const dailyProposingTurnLimit = 60
 
 // How many Co-learner model calls a student may have on that same day.
-// The benchmark runs scripted agents and records no model cost, so it does not
+// OffEval runs scripted agents and records no model cost, so it does not
 // justify a lower cap. 100 covers a full Teacher day plus analysis on turns
 // where the Teacher does not propose. Zero allows none.
 export const dailyCoLearnerCallLimit = 100
