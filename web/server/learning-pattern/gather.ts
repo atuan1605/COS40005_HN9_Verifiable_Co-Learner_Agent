@@ -47,7 +47,7 @@ export async function gatherLearningRecords(
     sources.evidence?.forStudent(studentId) ?? [],
     sources.submissions?.forStudent(studentId) ?? [],
     sources.activity?.forStudent(studentId) ?? [],
-    sources.decisions?.list({ studentId }) ?? [],
+    sources.decisions?.list({ studentId, teachingOnly: true }) ?? [],
     quizAnswersInCourse(studentId, course, sources.quizAnswers),
     checkedChat,
   ])

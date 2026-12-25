@@ -34,6 +34,21 @@ const reasons: Record<string, string> = {
   all_observations_passed: 'Every observation is plain prose about the evidence and reveals no answer.',
   observations_trimmed: 'Some observations quoted code, the reference solution or the answer, and were removed.',
   no_observation_passed: 'No observation passed: each quoted code, the reference solution or the answer.',
+  one_question: 'The message asks one question.',
+  not_one_question: 'The message does not ask exactly one question.',
+  no_judgement: 'The question does not judge the last answer.',
+  judges_answer: 'The question judged the last answer.',
+  NO_DISCLOSURE: 'The text reveals no reference solution.',
+  SOLUTION_DISCLOSED: 'The text reveals part of a reference solution.',
+  module_in_course: 'The question is about a module of the course.',
+  module_not_in_course: 'The question names a module the course does not have.',
+  out_of_course_topic: 'The question names something outside the course.',
+  quotes_found: 'Every statement quotes an answer word for word.',
+  no_grade: 'No statement gives a score, level, pass or recommendation.',
+  grade_trimmed: 'Statements giving a score, level, pass or recommendation were removed.',
+  all_statements_passed: 'Every statement of the analysis passed.',
+  statements_trimmed: 'Some statements failed a check and were removed.',
+  no_statement_passed: 'No statement of the analysis passed.',
   PASSAGE_RETRIEVED: 'The Teacher\'s reading suggestion names a passage the Teacher retrieved this turn.',
   PASSAGE_NOT_RETRIEVED: 'The Teacher\'s reading suggestion named a passage not retrieved this turn, so it was refused and the reply went out without it.',
   NO_SUGGESTION: 'The Teacher retrieved passages and suggested no reading.',
@@ -172,10 +187,16 @@ export function averageMasteryText(decision: Pick<AdminDecision, 'masteries'>): 
   return (sum / decision.masteries.length).toFixed(2)
 }
 
+// How many modules were open, out of those whose mastery was read.
+export function unlockedText({ masteries, unlockedModuleIds }: MasteryPick): string {
+  return masteries.length ? `${unlockedModuleIds.length}/${masteries.length}` : String(unlockedModuleIds.length)
+}
+
 // What the mastery strip shows, in one sentence for a screen reader.
 export function masterySentence(decision: MasteryPick): string {
   const total = decision.masteries.length
-  if (!total) return 'No module mastery recorded.'
+  const open = decision.unlockedModuleIds.length
+  if (!total) return open ? `${open} ${open === 1 ? 'module' : 'modules'} unlocked, mastery not read.` : 'No module mastery recorded.'
   const unit = total === 1 ? 'module' : 'modules'
   return `${decision.unlockedModuleIds.length} of ${total} ${unit} unlocked, average mastery ${averageMasteryText(decision)}.`
 }

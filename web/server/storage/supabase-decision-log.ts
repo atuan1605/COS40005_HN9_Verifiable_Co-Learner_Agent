@@ -69,6 +69,7 @@ export function createSupabaseDecisionLogStore(options: {
           .range(from, to)
         if (query.verdict) request = request.eq('verdict', query.verdict)
         if (query.studentId) request = request.eq('student_id', query.studentId)
+        if (query.teachingOnly) request = request.neq('agent', 'interviewer')
         return request
       }
 

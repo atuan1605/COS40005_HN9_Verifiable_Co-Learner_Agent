@@ -1,3 +1,4 @@
+import { teacherPausedReason } from '#shared/interview'
 import type { FinishedRun, PracticeTestResult, QuizSelection, Quote, RedrawState, RunOutput, SubmissionStage, TurnEvent, TurnRequestEvent, TurnTrace } from '#shared/turn'
 import type { EditorSnapshot } from '../drafts/editor-snapshot'
 
@@ -75,6 +76,8 @@ export interface TurnHooks {
   report?: (body: Record<string, unknown>) => void
   // The Co-learner started on the student's work.
   onAnalysing?: () => void
+  // The server refused or withheld the Teacher because an Interview is open.
+  onTeacherPaused?: () => void
   // Waits for the browser to paint, so a buffered reply is seen being written.
   painted?: () => Promise<void>
   // Waits until a new stage has been seen; a buffered response can hold several.
@@ -105,6 +108,23 @@ export function createTurnClient(view: TurnView, hooks: TurnHooks = {}, send: ty
 
   const busy = () => view.selecting || view.sending
 
+  // The server's own words when it refuses a turn during an Interview (409).
+  class Refused extends Error {}
+  async function refusalIfAny(response: Response) {
+    if (response.status !== 409) return
+    const body = await response.json().catch(() => null) as { statusMessage?: string } | null
+    if (body?.statusMessage !== teacherPausedReason) return
+    hooks.onTeacherPaused?.()
+    throw new Refused(body.statusMessage)
+  }
+
+  // A turn whose work was kept but drew no reply says why beside the work, not only in the chat.
+  function noteTeacherPaused(state: RedrawState) {
+    if (state.notice !== teacherPausedReason) return
+    view.selectError = state.notice
+    hooks.onTeacherPaused?.()
+  }
+
   function post(event: TurnRequestEvent, accept: string): Promise<Response> {
     return send(turnUrl, {
       method: 'POST',
@@ -115,6 +135,7 @@ export function createTurnClient(view: TurnView, hooks: TurnHooks = {}, send: ty
 
   async function ask(event: TurnRequestEvent): Promise<RedrawState> {
     const response = await post(event, 'application/json')
+    await refusalIfAny(response)
     if (!response.ok) throw new Error(`The ${event.event} turn failed with status ${response.status}.`)
     return await response.json() as RedrawState
   }
@@ -122,6 +143,7 @@ export function createTurnClient(view: TurnView, hooks: TurnHooks = {}, send: ty
   // Shows a streamed turn as it arrives. False when no state came back.
   async function stream(event: TurnRequestEvent): Promise<boolean> {
     const response = await post(event, 'application/x-ndjson')
+    await refusalIfAny(response)
     if (!response.ok || !response.body) return false
 
     const reader = response.body.getReader()
@@ -162,6 +184,7 @@ export function createTurnClient(view: TurnView, hooks: TurnHooks = {}, send: ty
       if (event.type === 'state') {
         view.submissionStage = null
         show(event.state)
+        noteTeacherPaused(event.state)
         view.streamingTeacher = ''
         sawState = true
       }
@@ -284,14 +307,14 @@ export function createTurnClient(view: TurnView, hooks: TurnHooks = {}, send: ty
   }
 
   // Runs one turn under the lock that module, exercise, quiz and plan turns share.
-  async function selectTurn(turn: () => Promise<void>, failed: () => void) {
+  async function selectTurn(turn: () => Promise<void>, failed: (refusal: string | null) => void) {
     view.selecting = true
     view.selectError = ''
     try {
       await turn()
     }
-    catch {
-      failed()
+    catch (error) {
+      failed(error instanceof Refused ? error.message : null)
     }
     finally {
       view.selecting = false
@@ -353,8 +376,8 @@ export function createTurnClient(view: TurnView, hooks: TurnHooks = {}, send: ty
       if (asked !== version) return
       show(state)
       if (event === 'plan_request' && !state.learningPlan && state.notice) view.selectError = state.notice
-    }, () => {
-      if (asked === version) view.selectError = event === 'plan_start' ? 'That plan could not be started.' : 'Could not request a learning plan.'
+    }, (refusal) => {
+      if (asked === version) view.selectError = refusal ?? (event === 'plan_start' ? 'That plan could not be started.' : 'Could not request a learning plan.')
     })
   }
 
@@ -427,14 +450,16 @@ export function createTurnClient(view: TurnView, hooks: TurnHooks = {}, send: ty
   async function askTeacher(event: TurnRequestEvent, failure: string, stage: SubmissionStage | null = null): Promise<boolean> {
     view.sending = true
     view.sendError = ''
+    if (view.selectError === teacherPausedReason) view.selectError = ''
     view.streamingTeacher = ''
     view.submissionStage = stage
     let shown = false
     try {
       shown = await stream(event)
     }
-    catch {
+    catch (error) {
       view.streamingTeacher = ''
+      if (error instanceof Refused) failure = error.message
     }
     if (!shown) view.sendError = failure
     view.sending = false

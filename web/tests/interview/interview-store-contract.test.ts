@@ -151,6 +151,19 @@ function contract(harness: Harness) {
     expect(await store.claimAnalysis(id)).toBe(false)
   })
 
+  it('tells when the open Interview last heard from the student', async () => {
+    expect(await store.openSince(an)).toBeNull()
+    const { id, startedAt } = await started()
+    expect(await store.openSince(an)).toBe(startedAt)
+    const at = new Date(Date.parse(startedAt) + 60_000).toISOString()
+    await store.addQuestion(id, question)
+    await store.answer(id, 1, { ...answer, at })
+    expect(await store.openSince(an)).toBe(at)
+    expect(await store.openSince(binh)).toBeNull()
+    await store.end(id, 'completed', at)
+    expect(await store.openSince(an)).toBeNull()
+  })
+
   it('has nothing to claim or save where no analysis is wanted', async () => {
     const { id } = await started()
     expect(await store.claimAnalysis(id)).toBe(false)

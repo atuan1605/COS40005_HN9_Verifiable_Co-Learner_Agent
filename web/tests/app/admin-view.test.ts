@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { clockText, dayText } from '../../app/admin/time'
 import { rateText } from '../../app/admin/rate'
-import { averageMasteryText, chainBreakDetail, chainBreakTitle, copyIdLabel, filterDecisions, masterySentence, studentNumberText } from '../../app/admin/decisions'
+import { averageMasteryText, chainBreakDetail, chainBreakTitle, copyIdLabel, filterDecisions, masterySentence, studentNumberText, unlockedText } from '../../app/admin/decisions'
 import { explainChainBreak } from '../../server/storage/decision-log'
 import { shieldBanner } from '../../app/admin/verify-shield'
 import { closeMenuPastPhone, phoneMenuQuery, trappedFocus } from '../../app/admin/menu-focus'
@@ -67,6 +67,10 @@ describe('decision mastery', () => {
     expect(masterySentence({ masteries: [{ moduleId: 'm1', mastery: 0.3 }], unlockedModuleIds: ['m1'] }))
       .toBe('1 of 1 module unlocked, average mastery 0.30.')
     expect(masterySentence({ masteries: [], unlockedModuleIds: [] })).toBe('No module mastery recorded.')
+    // The Interviewer records the modules it knew to be open, and reads no mastery.
+    expect(masterySentence({ masteries: [], unlockedModuleIds: ['m1', 'm2'] })).toBe('2 modules unlocked, mastery not read.')
+    expect(unlockedText({ masteries: [], unlockedModuleIds: ['m1', 'm2'] })).toBe('2')
+    expect(unlockedText(decision)).toBe('2/3')
   })
 })
 

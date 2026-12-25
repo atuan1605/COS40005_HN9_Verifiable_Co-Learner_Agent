@@ -73,6 +73,12 @@ export function createMemoryInterviewStore({ now = () => new Date(), questionCou
       const interview = byId(interviewId)
       return interview ? copy(interview) : null
     },
+    async openSince(studentId) {
+      const open = openOf(studentId)
+      if (!open) return null
+      const answered = open.turns.flatMap(turn => turn.answeredAt === null ? [] : [turn.answeredAt])
+      return [open.startedAt, ...answered].sort().at(-1)!
+    },
     async addQuestion(interviewId, question) {
       const interview = stored(interviewId)
       if (interview.endedAt === null && !interview.turns.some(turn => turn.number === question.number)) {

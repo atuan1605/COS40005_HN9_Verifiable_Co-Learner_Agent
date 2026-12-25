@@ -91,6 +91,8 @@ const {
 const moduleChangeBlocked = computed(() => moduleChangeBlockedIn(view))
 const toast = useToast()
 const turns = createTurnClient(view, {
+  // The Interview began elsewhere: reading it pauses the Conversation here too.
+  onTeacherPaused: () => void interviews.read(),
   onAction: onStudentAction,
   report: body => void reportActivity(body),
   onAnalysing: () => toast.add({ title: 'The co-learner agent is working...', duration: 3000 }),
@@ -204,6 +206,11 @@ const coursePageNames = { syllabus: 'Syllabus', extras: 'Extra Materials', inter
 const interview = reactive(emptyInterviewState())
 const interviews = createInterviewClient(interview, body => $fetch<StudentInterviewView>(interviewUrl, { method: 'POST', body }))
 const teacherPause = computed(() => teacherPaused(interview.view) ? pausedReason : '')
+
+// The reason shown beside the work goes once the Interview has ended.
+watch(teacherPause, (paused) => {
+  if (!paused && selectError.value === pausedReason) selectError.value = ''
+})
 
 // Another tab or the lecturer may have started or ended it while this one was away.
 function readInterviewOnReturn() {
