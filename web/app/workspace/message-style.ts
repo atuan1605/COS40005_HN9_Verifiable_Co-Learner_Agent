@@ -27,5 +27,8 @@ export const metaClass = {
   teacher: 'text-ink-500',
 } as const
 
+// The `/find` of a Find, set apart from the question after it.
+export const findChipClass = 'rounded bg-paper px-1.5 py-0.5 font-mono text-xs font-semibold text-brand-700'
+
 // A system message: a centred pill, not a bubble.
 export const eventClass = 'rounded-full bg-ink-100 px-3 py-1 text-center text-xs text-ink-600'

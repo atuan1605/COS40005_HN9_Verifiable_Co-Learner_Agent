@@ -6,6 +6,16 @@ import { type MessageBoxKey, messageBoxKeyAction, type Pointer } from './message
 
 export const findCommand = '/find'
 
+/**
+ * A Find split into its command and the rest, to show the command apart, or null when the
+ * message is not a Find. As the server's `findQuestion`: `/find`, a space and a question.
+ * While `typing`, the command alone or before a space already counts.
+ */
+export function splitFind(text: string, { typing = false } = {}): { command: string, rest: string } | null {
+  const find = typing ? /^\/find(\s|$)/ : /^\/find\s+\S/
+  return find.test(text) ? { command: findCommand, rest: text.slice(findCommand.length) } : null
+}
+
 /** Whether to show the `/find` hint: the message so far is only the start of the command. */
 export function offersFindHint(text: string): boolean {
   return text.startsWith('/') && findCommand.startsWith(text)

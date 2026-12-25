@@ -24,6 +24,8 @@ export function createEdgeEmbed({ url, secretKey, fetch: send = fetch }: {
         body: JSON.stringify({ texts: sent }),
         signal: AbortSignal.timeout(timeoutMs),
       })
+      // 401 means the key, not the texts: a legacy service_role key is refused.
+      if (response.status === 401) throw new Error('The embed function answered 401: it refused the key. NUXT_SUPABASE_SECRET_KEY must be an sb_secret_ key.')
       if (!response.ok) throw new Error(`The embed function answered ${response.status}.`)
       const { embeddings } = await response.json() as { embeddings?: unknown }
       if (!Array.isArray(embeddings) || embeddings.length !== sent.length || !embeddings.every(isVector)) {

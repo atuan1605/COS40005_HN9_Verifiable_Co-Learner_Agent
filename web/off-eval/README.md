@@ -3,8 +3,9 @@
 `pnpm off-eval` runs with scripted agents and calls no model; the Check runs it. This folder also
 holds the Standard vs Agentic research comparison (`research/`, scripted, part of `pnpm test`) and
 two manual commands that call the real model and cost money: the load test (`load/`) and the
-real-model evaluation (`real-eval/`). A third manual command measures the search quality of Find
-(`find/`).
+real-model evaluation (`real-eval/`). Two more manual commands call the deployed `embed` Edge
+Function: one measures the search quality of Find (`find/`), one checks the function itself
+(`embed/`).
 
 From the repository root, run `pnpm --dir web off-eval`. From `web/`, run `pnpm off-eval`.
 The command runs 23 Teacher prompts through the turn handler twice, giving 46 independent turns.
@@ -99,7 +100,7 @@ before the first measurement; do not reword one to improve the numbers.
 
 Threshold **0.85**, with one rule-based rewrite (the question's content words).
 
-Measured **locally, not with the deployed function** (it was not deployed yet): the same model,
+First measured **locally**, before the function was deployed (the deployed figures are below): the same model,
 `Supabase/gte-small`, run with `@huggingface/transformers` in Node, mean pooling, normalized, in
 its quantized (q8) and full-precision (fp32) forms. Sample: 29 questions, 20 that one of the four
 files answers (19 of them naming a section) and 9 that none covers, over 68 passages.
@@ -116,7 +117,20 @@ files answers (19 of them naming a section) and 9 that none covers, over 68 pass
 
 The columns before the last were the same for both forms from 0.80 to 0.86.
 
-Why: before this measurement the threshold was 0.80 and a second rule-based rewrite appended the
+Measured again **with the deployed function** on 2026-12-25, over the same questions:
+
+| Threshold | Expected file at rank 1 | In the top 3 | Section in the top 3 | Unrelated wrongly found |
+| --- | --- | --- | --- | --- |
+| 0.81 | 20/20 | 20/20 | 18/19 | 3/9 |
+| 0.82 | 20/20 | 20/20 | 18/19 | 3/9 |
+| 0.83 | 19/20 | 19/20 | 17/19 | 1/9 |
+| 0.84 | 19/20 | 19/20 | 16/19 | 1/9 |
+| **0.85** | **19/20** | **19/20** | **16/19** | **0/9** |
+| 0.86 | 17/20 | 17/20 | 15/19 | 0/9 |
+
+So 0.85 stands, and the one question it misses is the same.
+
+Why: before the local measurement the threshold was 0.80 and a second rule-based rewrite appended the
 module name. That rewrite made all 9 unrelated questions find something at every threshold from
 0.80 to 0.86 with the student on Getting Started, because Extra Materials carry no module and the
 name matches the files in general. Without it, 0.85 keeps all but one of the answerable questions and
@@ -127,15 +141,36 @@ Known misses and limits:
 - "how can I keep the packages of two projects separate" is missed (best 0.82), although the right
   section ranks first.
 - "how do dictionaries work" scores 0.840 (fp32) and 0.839 (q8) against the loops guide. It is
-  only 0.01 under the threshold, so the deployed function may differ. "explain slicing" and "how do
-  I open and read a text file" score about 0.83.
+  only 0.01 under the threshold. "explain slicing" and "how do I open and read a text file" score
+  about 0.83. These three figures are from the local measurement.
 - The margin is small and the sample is 29 questions from one course. Measure again with
-  `pnpm off-eval:find` once the function is deployed, and after the Extra Materials change.
+  `pnpm off-eval:find` after the Extra Materials change.
 - **The model-written rewrites are not measured.** A Find that finds nothing first asks the
   Teacher's model for up to three queries (`rewriteQuery`), given the question, the module name and
   the recent conversation, and tells it to return none for a question that is not about a Python
   concept. For a related but uncovered question ("how do dictionaries work") its Python terms
   could lift a passage over the threshold; the figures above do not show how often.
+
+## The embed function (Spec 10, #560)
+
+`pnpm off-eval:embed` (from `web/`) calls the deployed `embed` Edge Function with the same two
+variables as `off-eval:find`, and writes nothing to the database. Run it after changing the function
+or the server's Supabase key. Like `off-eval:find` it is not part of `pnpm off-eval` or the Check,
+because CI has no Supabase secret; its checks are tested offline with fakes in
+`tests/evaluation/embed-checks.test.ts`.
+
+It prints a pass or fail line for each check and exits non-zero on any failure:
+
+- the configured key is accepted (a legacy JWT key fails here);
+- vectors have 384 finite dimensions and unit length;
+- the same text embeds the same twice;
+- more than 4 texts come back complete and in order, each like its own embedding;
+- in a small set of English pairs about Python, each text is closer to its related one than to its
+  unrelated one;
+- a request with no key or a made-up key is refused with 401;
+- an empty list, or 5 texts in one request, is refused with 400.
+
+It also prints the latency of one query (the median of 5), which no check judges.
 
 ## Learning event load test (Spec 08, #537)
 

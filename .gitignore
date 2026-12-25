@@ -12,8 +12,10 @@
 *.tfplan
 infra/sandbox/backend.hcl
 
-node_modules/
+node_modules/ 
 .pnpm-store/
 /web/.rag/
 
 TR-vi.md
+docs/papers/
+.claude/

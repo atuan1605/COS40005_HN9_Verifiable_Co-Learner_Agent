@@ -6,7 +6,7 @@ import AdminLoadFailed from '~/components/admin/AdminLoadFailed.vue'
 import AdminPageTitle from '~/components/admin/AdminPageTitle.vue'
 import TablePager from '~/components/admin/TablePager.vue'
 import VerdictDrawer from '~/components/admin/VerdictDrawer.vue'
-import { agentText, averageMasteryText, copyIdLabel, masterySentence, searchFailedText, chainBreakDetail, chainBreakTitle, filterDecisions, studentNumberText, type DecisionFilters } from '~/admin/decisions'
+import { agentText, averageMasteryText, copyIdLabel, masterySentence, chainBreakDetail, chainBreakTitle, filterDecisions, studentNumberText, type DecisionFilters } from '~/admin/decisions'
 import type { AdminDecision, AdminDecisions, AdminDecisionsRequest } from '#shared/admin'
 import { clockText, dayText } from '~/admin/time'
 import { usePager } from '~/admin/pager'
@@ -120,8 +120,8 @@ function verdictKey(decision: AdminDecision): keyof typeof verdictTones {
   return decision.outcome === 'step_cap' || !decision.verdict ? 'stepCap' : decision.verdict
 }
 
-const searchFailedLabel = searchFailedText.charAt(0).toUpperCase() + searchFailedText.slice(1)
-const verdictLabels = { allow: 'Allow', block: 'Block', downgrade: 'Downgrade', trim: 'Trim', stepCap: 'Step cap', searchFailed: searchFailedLabel } as const
+// A badge does not wrap, so it names a failed search shortly; the drawer says the whole sentence.
+const verdictLabels = { allow: 'Allow', block: 'Block', downgrade: 'Downgrade', trim: 'Trim', stepCap: 'Step cap', searchFailed: 'Search failed' } as const
 
 // Where a downgrade sent the move: "→ redirect_to_module · out_of_course".
 function downgradeText(decision: AdminDecision): string | null {

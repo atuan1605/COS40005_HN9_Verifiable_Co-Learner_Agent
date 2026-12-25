@@ -11,6 +11,7 @@ import SyllabusPanel from '~/components/workspace/SyllabusPanel.vue'
 import ExtraMaterialsPanel from '~/components/workspace/ExtraMaterialsPanel.vue'
 import CampusStep from '~/components/workspace/CampusStep.vue'
 import WorkspaceLoading from '~/components/workspace/WorkspaceLoading.vue'
+import BusySpinner from '~/components/BusySpinner.vue'
 import type { Campus } from '#shared/campus'
 import type { FinishedRun, StudySuggestionView, Quote, RedrawState, RunOutput, TurnRequestEvent } from '#shared/turn'
 import { sessionStudentId, studentIdFromAuth } from '#shared/student-id'
@@ -29,6 +30,20 @@ definePageMeta({
 })
 
 const menuOpen = ref(false)
+
+// The quick Sign out in the header and the phone menu; the profile page keeps its own.
+const endSession = useSignOut()
+const signingOut = ref(false)
+
+async function signOut() {
+  signingOut.value = true
+  try {
+    await endSession()
+  }
+  finally {
+    signingOut.value = false
+  }
+}
 
 const route = useRoute()
 const rememberedLayout = useCookie<string | null>(workspaceLayoutCookie, workspaceLayoutCookieOptions)
@@ -1112,6 +1127,17 @@ function initialsOf(name: string): string {
               </span>
               <UIcon name="i-lucide-chevron-right" class="ml-auto size-4 shrink-0 text-ink-400" aria-hidden="true" />
             </NuxtLink>
+            <button
+              type="button"
+              class="inline-flex size-11 shrink-0 items-center justify-center rounded-lg text-ink-600 hover:bg-ink-100 hover:text-ink-900 disabled:opacity-60"
+              aria-label="Sign out"
+              :disabled="signingOut"
+              data-menu-sign-out
+              @click="signOut"
+            >
+              <BusySpinner v-if="signingOut" />
+              <UIcon v-else name="i-lucide-log-out" class="size-5" aria-hidden="true" />
+            </button>
           </div>
         </div>
       </template>
@@ -1157,10 +1183,10 @@ function initialsOf(name: string): string {
           >{{ option.name }}</a>
         </NuxtLink>
       </nav>
-      <div class="flex items-center justify-self-end">
+      <div class="flex min-w-0 items-center gap-1 justify-self-end">
         <NuxtLink
           to="/profile"
-          class="flex items-center gap-2 rounded-md py-1 pr-3 pl-1 text-sm font-medium text-ink-700 hover:bg-ink-100 hover:text-ink-900"
+          class="flex min-w-0 items-center gap-2 rounded-md py-1 pr-3 pl-1 text-sm font-medium text-ink-700 hover:bg-ink-100 hover:text-ink-900"
         >
           <img
             v-if="portraitUrl"
@@ -1175,9 +1201,24 @@ function initialsOf(name: string): string {
             aria-hidden="true"
             data-navbar-initials
           >{{ initialsOf(workspace.displayName) }}</span>
-          {{ workspace.displayName }}
-          <UIcon name="i-lucide-chevron-right" class="size-4 text-ink-400" aria-hidden="true" />
+          <span class="truncate">{{ workspace.displayName }}</span>
+          <UIcon name="i-lucide-chevron-right" class="size-4 shrink-0 text-ink-400" aria-hidden="true" />
         </NuxtLink>
+        <button
+          type="button"
+          class="group relative inline-flex size-9 shrink-0 items-center justify-center rounded-md text-ink-600 hover:bg-ink-100 hover:text-ink-900 disabled:opacity-60"
+          aria-label="Sign out"
+          :disabled="signingOut"
+          data-navbar-sign-out
+          @click="signOut"
+        >
+          <BusySpinner v-if="signingOut" />
+          <UIcon v-else name="i-lucide-log-out" class="size-[18px]" aria-hidden="true" />
+          <span
+            class="pointer-events-none absolute top-full right-0 z-50 mt-2 rounded-md bg-ink-950 px-2 py-1 text-xs whitespace-nowrap text-paper opacity-0 shadow-md transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100"
+            aria-hidden="true"
+          >Sign out</span>
+        </button>
       </div>
     </header>
     <div

@@ -32,3 +32,15 @@ it.each([
   expect(failure).toBeInstanceOf(Error)
   expect(failure!.message).not.toContain('sb_secret_test')
 })
+
+it('says a 401 is the key, and which key the function takes', async () => {
+  const embed = createEdgeEmbed({ ...options, secretKey: 'eyJ.legacy.jwt', fetch: async () => new Response('no', { status: 401 }) })
+  await expect(embed(['loops'])).rejects.toThrow('NUXT_SUPABASE_SECRET_KEY must be an sb_secret_ key')
+  const failure = await embed(['loops']).catch((error: Error) => error.message)
+  expect(failure).not.toContain('eyJ')
+})
+
+it('names only the status of any other refusal', async () => {
+  const embed = createEdgeEmbed({ ...options, fetch: async () => new Response('no', { status: 500 }) })
+  await expect(embed(['loops'])).rejects.toThrow(/^The embed function answered 500\.$/)
+})

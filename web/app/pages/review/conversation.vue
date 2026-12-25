@@ -4,6 +4,7 @@ import ReviewNavbar from '~/components/review/ReviewNavbar.vue'
 import UnavailableNotice from '~/components/UnavailableNotice.vue'
 import type { StaffConversation } from '#shared/staff-review'
 import ChatMarkdown from '~/components/workspace/ChatMarkdown.vue'
+import StudentText from '~/components/workspace/StudentText.vue'
 import { bubbleClass, eventClass, metaClass, nameClass, portraitClass, portraitSrc } from '~/workspace/message-style'
 import { dateMessages } from '~/workspace/conversation-dates'
 import { zoneText } from '~/staff/local-time'
@@ -102,9 +103,7 @@ const rows = computed(() => {
                     </span>
                     <time v-if="row.sentAt" :datetime="row.sentAt" class="ml-auto pl-2 text-xs tabular-nums" :class="metaClass[row.author]">{{ row.time }}</time>
                   </p>
-                  <p v-if="row.author === 'student'" class="whitespace-pre-wrap">
-                    {{ row.text }}
-                  </p>
+                  <StudentText v-if="row.author === 'student'" :text="row.text" class="whitespace-pre-wrap" />
                   <ChatMarkdown v-else :text="row.text" :writing="false" />
                 </article>
               </div>

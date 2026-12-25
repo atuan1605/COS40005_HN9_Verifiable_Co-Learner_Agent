@@ -2,10 +2,11 @@
 import { teacherFallback, type ConversationMessage, type ExtraMaterial, type Quote, type ReadingSuggestion, type TurnTrace } from '#shared/turn'
 import { bubbleClass, eventClass, metaClass, nameClass, portraitClass, portraitSrc } from '~/workspace/message-style'
 import { dateMessages } from '~/workspace/conversation-dates'
-import { findCommand, findHintChosenBy, isEmptyFind, offersFindHint, suggestedFile } from '~/workspace/find'
+import { findCommand, findHintChosenBy, isEmptyFind, offersFindHint, splitFind, suggestedFile } from '~/workspace/find'
 import { messageBoxEnterKeyHint, messageBoxHeight, messageBoxKeyAction, type Pointer } from '~/workspace/message-box'
 import BusySpinner from '../BusySpinner.vue'
 import ChatMarkdown from './ChatMarkdown.vue'
+import StudentText from './StudentText.vue'
 
 const props = defineProps<{
   messages: ConversationMessage[]
@@ -90,6 +91,11 @@ function fitMessageBox() {
   box.style.height = `${height}px`
   box.style.overflowY = scrolls ? 'auto' : 'hidden'
 }
+
+// A textarea cannot style part of its text, so a layer behind it tints the command.
+const typedFind = computed(() => splitFind(text.value, { typing: true }))
+// How far the box has scrolled, so the tint moves with the first line.
+const boxScroll = ref(0)
 
 const findHint = computed(() => !props.sending && offersFindHint(text.value))
 // Raised when a `/find` with no question was to be sent; the message stays in the box.
@@ -435,9 +441,10 @@ watch(() => props.sending, (sending) => {
                 v-if="row.kind === 'bubble' && row.quote"
                 class="mb-2 border-l-2 border-current/30 pl-2 text-xs/5 whitespace-pre-wrap opacity-80"
               >{{ row.quote.text }}</blockquote>
-              <p v-if="row.author === 'student'">
-                {{ row.text }}
-              </p>
+              <StudentText
+                v-if="row.author === 'student'"
+                :text="row.text"
+              />
               <ChatMarkdown
                 v-else
                 :text="row.text"
@@ -530,23 +537,40 @@ watch(() => props.sending, (sending) => {
               <svg viewBox="0 0 24 24" width="10" height="10" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" /></svg>
             </button>
           </span>
-          <label class="min-w-0 flex-1">
-            <span class="sr-only">Message</span>
-            <textarea
-              ref="messageBox"
-              data-composer-input
-              v-model="text"
-              name="message"
-              rows="1"
-              :enterkeyhint="enterKeyHint"
-              :placeholder="askingApproach ? 'Write your approach in your own words, before you code' : 'Message the Teacher'"
-              autocomplete="off"
-              :disabled="sending"
-              class="block w-full resize-none overflow-y-hidden bg-transparent py-2.5 pr-3 pl-1 text-base leading-6 text-ink-800 outline-none placeholder:text-ink-500 disabled:opacity-60 md:py-1.5 md:text-sm md:leading-6"
-              @input="emit('active'); fitMessageBox()"
-              @keydown="onMessageKeydown"
-            />
-          </label>
+          <div class="relative min-w-0 flex-1">
+            <!-- Same padding and type as the textarea, so the tint sits right behind /find.
+                 The mark has no padding of its own: its shadow widens it without moving text. -->
+            <div
+              v-if="typedFind"
+              class="pointer-events-none absolute inset-0 overflow-hidden"
+              :class="sending ? 'opacity-60' : ''"
+              aria-hidden="true"
+              data-find-highlight
+            >
+              <p
+                class="py-2.5 pr-3 pl-1 text-base leading-6 whitespace-pre text-transparent select-none md:py-1.5 md:text-sm md:leading-6"
+                :style="{ transform: `translateY(-${boxScroll}px)` }"
+              ><span class="rounded-xs bg-brand-100 shadow-[0_0_0_2px_var(--color-brand-100)]">{{ typedFind.command }}</span></p>
+            </div>
+            <label class="block">
+              <span class="sr-only">Message</span>
+              <textarea
+                ref="messageBox"
+                data-composer-input
+                v-model="text"
+                name="message"
+                rows="1"
+                :enterkeyhint="enterKeyHint"
+                :placeholder="askingApproach ? 'Write your approach in your own words, before you code' : 'Message the Teacher'"
+                autocomplete="off"
+                :disabled="sending"
+                class="relative block w-full resize-none overflow-y-hidden bg-transparent py-2.5 pr-3 pl-1 text-base leading-6 text-ink-800 outline-none placeholder:text-ink-500 disabled:opacity-60 md:py-1.5 md:text-sm md:leading-6"
+                @input="emit('active'); fitMessageBox()"
+                @keydown="onMessageKeydown"
+                @scroll="boxScroll = ($event.target as HTMLTextAreaElement).scrollTop"
+              />
+            </label>
+          </div>
         </div>
         <button
           type="submit"

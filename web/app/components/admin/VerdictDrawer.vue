@@ -64,7 +64,7 @@ function moveText(move: string | null, scope: string | null): string {
       class="phone-safe-top phone-safe-bottom flex h-full flex-col overflow-y-auto"
     >
       <div class="flex items-start justify-between gap-4 border-b border-default px-4 py-4 md:px-6">
-        <div class="flex flex-col gap-1">
+        <div class="flex min-w-0 flex-col gap-1">
           <h2
             id="verdict-drawer-title"
             class="text-lg font-semibold tracking-tight text-highlighted"

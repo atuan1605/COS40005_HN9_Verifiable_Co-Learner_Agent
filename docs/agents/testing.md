@@ -21,6 +21,10 @@ Known noise, re-run the file before treating it as a regression:
 - It also runs the labelled proactive set (`off-eval/proactive-detection.test.ts`) through the in-turn and worker seams; it fails below 80% detection or above one false intervention, and prints both figures.
 - The real-model evaluation (`pnpm off-eval:real`, Spec 09 #545) is manual and is not part of this checklist or the Check; it calls the paid model and writes a two-scorer rubric sheet.
 
+## The embed function
+
+- `pnpm off-eval:embed` checks the deployed `embed` Edge Function. Run it after changing the function or the server's Supabase key. It needs the secret key, so it is not part of this checklist or the Check. See `web/off-eval/README.md`.
+
 ## Prompt snapshots
 
 - `pnpm vitest run tests/agents/teacher-prompts.test.ts` compares the Teacher's prompts against the byte-identical snapshots in `web/tests/agents/teacher-prompts/`.
