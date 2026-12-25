@@ -13,16 +13,14 @@ import { interviewInProgress } from '../interview'
 import { isRunErrorType, type QuizAnswerRequest, type RedrawState, type SubmissionRequest, type TurnEvent } from '../../shared/turn'
 import { checkInIsStale, quietPeriodOpen, supportSignFor, teacherCheckInsFor } from './check-in'
 import { analyseForReply, awaitPendingSubmission, scheduleAnalysisAfterNotice, scheduleChatAnalysis, scheduleSnapshotAnalysis } from './co-learner-analysis'
-import { agreePlan, ensurePlan, prepareRevision, reviseTurnPlan } from './learning-plans'
+import { dailyPlanFor, dailyPlanRecords, makeDailyPlan } from './daily-plans'
 import { chatWork, recordDiagnosticActivity } from './mistake-analysis'
-import type { PlanStep } from '../learning-plan'
-import { failedTest, canTeach, hanoiCalendarDay, noSeenWork, planStateFor, studentRecords, studyStepFor, teacherContext, teacherContextWithRecords, turnClock, wrongQuizAnswer, type Placement, type SeenWork, type StudentTurn, type TeachingTurn } from './student-turn'
+import { canTeach, noSeenWork, proposingTurnAllowed, studentRecords, studyStepFor, teacherContext, teacherContextWithRecords, turnClock, type Placement, type SeenWork, type StudentTurn, type TeachingTurn } from './student-turn'
 import { teacherFind, teacherReply } from './teacher-reply'
-import { recordPlanningBrief } from './turn-decisions'
 import type { TurnEnvironment, TurnModel } from './turn-environment'
 import { SignInRequiredError, UnknownExerciseError } from './turn-errors'
-import { findQuestion, isChoiceIndex, isDismissStudySuggestion, isEditorSnapshotRequest, isIdle, isMessage, isModuleEvent, isOpenEvent, isPlanStart, isPreviewModule, isQuizAnswer, isRunFinished, isSelectExercise, isSelectModule, isSubmission, messageDraft, messageQuote, messageRun } from './turn-request'
-import { composeState, presentedPlan, quizEventText, redrawn, studySuggestionFor, submissionSummary, type InnerEvent } from './turn-state'
+import { findQuestion, isChoiceIndex, isDismissStudySuggestion, isEditorSnapshotRequest, isIdle, isDailyPlan, isMessage, isOpenEvent, isPreviewModule, isQuizAnswer, isRunFinished, isSelectExercise, isSelectModule, isSubmission, messageDraft, messageQuote, messageRun } from './turn-request'
+import { composeState, quizEventText, redrawn, studySuggestionFor, submissionSummary, type InnerEvent } from './turn-state'
 
 const dailyTurnLimitNotice = `You have used your ${dailyProposingTurnLimit} turns for today. The Teacher will answer again tomorrow.`
 
@@ -31,8 +29,6 @@ const runReviewFallback = 'Start with the error shown for this Run. Check what t
 const quizReviewFallback = 'Read the question again and compare what your chosen answer does with what the question asks.'
 
 const submissionReviewFallback = 'Start with the first failed check. Compare the expected result with what your code produced.'
-
-const planFallback = 'The Teacher could not make a learning plan just now. Please try again.'
 
 // What the finished state says about the turn besides the workspace itself.
 interface TurnFlags {
@@ -145,17 +141,8 @@ async function* turnBody(
     return
   }
 
-  if (isModuleEvent(body, 'plan_request')) {
-    if (body.moduleId === placement.module.id && canTeach(turn) && environment.plans) {
-      const existing = await environment.plans.latest(studentId, placement.module.id)
-      if (!existing || existing.allStepsRetired) {
-        if (await proposingTurnAllowed(turn)) {
-          const plan = await ensurePlan(turn)
-          if (!plan || plan.allStepsRetired) flags.notice = planFallback
-        }
-        else flags.notice = dailyTurnLimitNotice
-      }
-    }
+  if (isDailyPlan(body)) {
+    await makeDailyPlan(turn)
     yield await redrawn(turn)
     return
   }
@@ -166,12 +153,6 @@ async function* turnBody(
     if (step && studySuggestionKey(step) === body.key) {
       await environment.studySuggestions.dismiss(studentId, step.identity, step.anchor, turnClock(environment))
     }
-    yield await redrawn(turn)
-    return
-  }
-
-  if (isPlanStart(body)) {
-    if (body.moduleId === undefined || body.moduleId === placement.module.id) await agreePlan(turn)
     yield await redrawn(turn)
     return
   }
@@ -189,12 +170,11 @@ async function* turnBody(
       ? chosen.exercises.find(item => item.id === openedPoint.exerciseId) ?? chosen.exercises[0]
       : chosen.exercises[0]
     const next: StudentTurn = { ...turn, placement: { course, module: chosen, exercise }, standing: standingFor(estimate, chosen.id) }
-    const [existing, displayName, quizAnswers, records, plan] = await Promise.all([
+    const [existing, displayName, quizAnswers, records] = await Promise.all([
       conversations.messages(studentId, chosen.id),
       conversations.displayName(studentId),
       environment.quizAnswers.forStudentModule(studentId, chosen.id),
       studentRecords(next),
-      environment.plans?.latest(studentId, chosen.id) ?? null,
       preview ? Promise.resolve() : adoptPlacement(next),
     ])
     // A preview of another module carries no suggestion: it records nothing and advises nothing.
@@ -202,7 +182,8 @@ async function* turnBody(
     const pattern = learningPattern(records)
     yield {
       type: 'state',
-      state: composeState(next.placement, next.standing, existing, displayName, existing.length === 0 ? 'learn' : null, quizAnswers, pattern, await presentedPlan(next, { known: plan, pattern, records }), suggestion),
+      state: composeState(next.placement, next.standing, existing, displayName, existing.length === 0 ? 'learn' : null, quizAnswers, pattern,
+        await dailyPlanFor(next, dailyPlanRecords(records, pattern)), suggestion),
     }
     return
   }
@@ -266,7 +247,6 @@ async function* turnBody(
       yield await redrawn(turn)
       return
     }
-    const stepBefore = (await planStateFor(turn))?.progress.currentStep
     const marked = await recordQuizAnswer(turn, body)
     if (!marked) {
       yield await redrawn(turn)
@@ -291,12 +271,9 @@ async function* turnBody(
       if (saved === 'stored' && eventId) diagnosis = quizAnalysis(turn, body, eventId)
       if (saved === 'stored' && repeated && marked.correct && !previousCorrect) flags.mistakePattern = 'resolved'
     }
-    // A wrong answer brings the agents in, as a failed submission does, and so does
-    // a right answer that finishes a step of the plan; any other right answer, and
+    // A wrong answer brings the agents in, as a failed submission does; a right one, and
     // a repeat of an answered question, does not.
-    const stepAfter = marked.stored ? (await planStateFor(turn))?.progress.currentStep : undefined
-    const finishedStep = stepBefore !== undefined && stepAfter !== undefined && stepAfter > stepBefore
-    if (marked.stored && (!marked.correct || finishedStep) && canTeach(turn)) {
+    if (marked.stored && !marked.correct && canTeach(turn)) {
       yield* replyToWork(turn, {
         ...noSeenWork(),
         quizAnswer: { correct: marked.correct, questionId: body.questionId, choice: body.choice },
@@ -352,7 +329,6 @@ async function* turnBody(
   if (isIdle(body)) {
     // The browser reports three quiet minutes in Practice mode. The Teacher checks in
     // once per quiet period, only on a Support sign, and only if the student allows it.
-    // With the server flag off the sign is the plan alone, as before Spec 06.
     if (canTeach(turn) && await teacherCheckInsFor(turn) && await quietPeriodOpen(turn)) {
       const { sign } = await supportSignFor(turn)
       if (sign) {
@@ -401,17 +377,6 @@ async function* turnBody(
       yield* answerFind(turn, quote ? `${question}\n${quote.text}` : question, quote ? `${quote.text}\n${text}` : text, flags)
       return
     }
-    // While the agreed plan asks for the student's approach, their next message is it.
-    const asking = await planStateFor(turn)
-    const approachStep = asking?.plan.agreedAt ? asking.plan.steps[asking.progress.currentStep] : undefined
-    if (approachStep?.kind === 'approach') {
-      await environment.activity.record({
-        studentId,
-        courseId: environment.courseId,
-        type: 'approach_written',
-        payload: { moduleId: placement.module.id, exerciseId: approachStep.ref },
-      })
-    }
     yield* answer(turn, {
       ...noSeenWork(),
       draft: messageDraft(body),
@@ -447,12 +412,6 @@ function interviewing({ studentId, environment }: StudentTurn): Promise<boolean>
   return interviewInProgress(environment.interviews, studentId, turnClock(environment))
 }
 
-// A proposing turn is allowed when no allowance is in use, or when this student still has one of
-// the 60 turns for the Hanoi calendar day. The reservation happens before any agent is called.
-async function proposingTurnAllowed({ studentId, environment }: StudentTurn): Promise<boolean> {
-  return environment.dailyTurns.take(studentId, hanoiCalendarDay(turnClock(environment)))
-}
-
 // The first visit to a module. The Teacher speaks first: whatever it proposes, only a teaching move
 // is spoken, and an introduction to the module stands in for any other.
 async function* introduceModule(turn: TeachingTurn, flags: TurnFlags): AsyncGenerator<InnerEvent> {
@@ -467,11 +426,11 @@ async function* introduceModule(turn: TeachingTurn, flags: TurnFlags): AsyncGene
     turnId: crypto.randomUUID(), context, seen, studentMessage: '',
     introduction: { type: 'explain_concept', scope: turn.placement.module.id },
   })
-  yield await redrawn(turn, { mode: 'learn', pattern: context.learning.learningPattern, trace })
+  yield await redrawn(turn, { mode: 'learn', trace })
 }
 
 // The Teacher's answer to what the student just did, with the Co-learner's analysis before it when
-// there is something to analyse, and the first learning plan after it when there is a sign for one.
+// there is something to analyse.
 async function* answer(
   turn: TeachingTurn,
   seen: SeenWork,
@@ -480,7 +439,7 @@ async function* answer(
   // Set on a check-in after a Quiet period: the Support sign it spends, and what became of it.
   checkIn?: { sign: SupportSign, stale: boolean },
 ): AsyncGenerator<InnerEvent> {
-  const { studentId, placement, environment } = turn
+  const { placement } = turn
   if (!(await proposingTurnAllowed(turn))) {
     flags.notice = dailyTurnLimitNotice
     scheduleAnalysisAfterNotice(turn, seen)
@@ -496,58 +455,24 @@ async function* answer(
   const activityBaseline = records.allActivity.length
   const turnId = crypto.randomUUID()
   yield* analyseForReply(turn, seen, context, turnId)
-  const brief = await prepareRevision(turn, context)
-
-  // The revision the Teacher's ruled move asks for, written once. A check-in writes it only after
-  // the stale check: a dropped check-in changes no plan, and its own rows must not make it stale.
-  let revision: readonly PlanStep[] | undefined
-  async function applyRevision(): Promise<void> {
-    const steps = revision
-    revision = undefined
-    if (!steps) return
-    if (brief) await recordPlanningBrief(turn, turnId, brief, context.learning.learningPattern)
-    await reviseTurnPlan(turn, context, steps, turnId)
-  }
 
   const reply = yield* teacherReply(turn, {
     turnId, context, seen, studentMessage,
-    mayRequestPlan: Boolean(studentMessage && environment.plans && !context.plan),
     guidance: context.learning.analysisUnavailable ? reviewGuidance(placement, seen) : undefined,
-    research: brief ? context.researchFindings : undefined,
-    async onMove(move) {
-      if (move.type !== 'revise_plan') return
-      revision = move.steps
-      if (!checkIn) await applyRevision()
-    },
     // Just before release the server recomputes the State version and the sign, and scans the
     // activity since the turn began. If any moved, the check-in is dropped.
     stillWanted: checkIn && (async () => {
       checkIn.stale = await checkInIsStale(turn, context, checkIn.sign, activityBaseline)
-      if (!checkIn.stale) await applyRevision()
       return !checkIn.stale
     }),
   })
-  // A check-in whose words could not be written was never checked for staleness; its ruled
-  // revision still stands.
-  if (!reply.dropped) await applyRevision()
-
-  if (!context.plan && !reply.dropped && (reply.planRequested || failedTest(seen) || wrongQuizAnswer(seen))) {
-    const plan = await ensurePlan(turn, { context, seen })
-    if (reply.planRequested) {
-      const text = plan && !plan.allStepsRetired ? 'I added a learning plan to the Learn panel.' : planFallback
-      yield { type: 'text', author: 'teacher', delta: text }
-      await environment.conversations.appendMessage(studentId, placement.module.id, {
-        author: 'teacher', approvedMove: 'request_plan', text, exerciseId: placement.exercise.id,
-      })
-    }
-  }
-  const state = await redrawn(turn, { pattern: context.learning.learningPattern, trace: reply.trace })
+  const state = await redrawn(turn, { trace: reply.trace })
   scheduleChatAnalysis(turn, seen, context, turnId)
   yield state
 }
 
-// The student's Find. It takes one of the daily turns like any other question, and a passage found
-// is a first sign for a learning plan. It is no approach and no work for the Co-learner to read.
+// The student's Find. It takes one of the daily turns like any other question, and is no work for
+// the Co-learner to read.
 async function* answerFind(turn: TeachingTurn, query: string, studentMessage: string, flags: TurnFlags): AsyncGenerator<InnerEvent> {
   if (!(await proposingTurnAllowed(turn))) {
     flags.notice = dailyTurnLimitNotice
@@ -558,8 +483,7 @@ async function* answerFind(turn: TeachingTurn, query: string, studentMessage: st
   const seen = noSeenWork()
   const context = await teacherContext(turn, seen)
   const reply = yield* teacherFind(turn, { turnId: crypto.randomUUID(), context, seen, studentMessage, query })
-  if (!context.plan && reply.retrieved) await ensurePlan(turn, { context, seen })
-  yield await redrawn(turn, { pattern: context.learning.learningPattern, trace: reply.trace })
+  yield await redrawn(turn, { trace: reply.trace })
 }
 
 // The Teacher speaks to a student who has gone quiet, spending the Support sign that allowed it.

@@ -6,24 +6,19 @@ import { z } from 'zod'
 // The module id a move is about, from the course roadmap, or out_of_course.
 const scope = z.string().min(1)
 
-// One step of a proposed learning plan: the kind of module content it points
-// at, and the quiz question or exercise id (empty for the materials and review
-// steps). The VerifyShield drops a step the module or the learning pattern does
-// not support.
+// One step of a proposed Daily plan: the candidate it picks, named by its module, kind and ref (the
+// quiz question or exercise id; empty for the materials and review steps). The VerifyShield drops a
+// step that is not a candidate.
 const planStepSchema = z.object({
-  kind: z.enum(['materials', 'quiz', 'exercise', 'approach', 'try', 'review_mistakes']),
+  moduleId: z.string().min(1),
+  kind: z.enum(['materials', 'quiz', 'exercise', 'review_mistakes']),
   ref: z.string(),
-  // Why the step is there, naming a Planning brief or research finding. The
-  // VerifyShield drops a reason that names no finding, or one whose finding
-  // names a record the records or the research do not hold.
+  // Why the step is there, naming a Planning brief finding or the candidate's own fact. The
+  // VerifyShield drops a reason that names neither.
   reason: z.object({
     findingId: z.string().min(1),
     text: z.string().min(1),
   }).optional(),
-  // A passage to read, on a materials step only, naming a passage of the
-  // research findings. The VerifyShield drops a reading on any other step or
-  // naming any other passage.
-  reading: z.object({ passageId: z.string().min(1) }).optional(),
 })
 
 // Every move an agent may propose. Which agent may make which is not a matter for the schema: the
@@ -35,13 +30,10 @@ const agentMoveSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('explain_mistake'), scope }).strict(),
   z.object({ type: z.literal('advance_to_module'), moduleId: z.string().min(1) }),
   z.object({ type: z.literal('stay_and_practise') }),
-  z.object({ type: z.literal('request_plan'), scope }),
-  // The list is not capped here: a plan with no steps or more than five is
+  // The list is not capped here: a plan with no steps or more than three is
   // refused by the VerifyShield, so the log says which rule refused it.
   z.object({ type: z.literal('propose_plan'), steps: z.array(planStepSchema).max(10) }),
-  // A new revision of the plan in force; ruled only when something happened since the last revision.
-  z.object({ type: z.literal('revise_plan'), steps: z.array(planStepSchema).max(10) }),
-  // A check-in on the current step of the plan in force: no payload.
+  // A check-in on a Support sign: no payload. The name is the one already stored.
   z.object({ type: z.literal('continue_plan') }),
 ])
 

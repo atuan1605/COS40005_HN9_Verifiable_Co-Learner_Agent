@@ -1,11 +1,13 @@
 import { courseProgress } from '../../shared/course-progress'
-import type { ReviewEvent, ReviewMastery, ReviewPlan, StaffReview } from '../../shared/staff-review'
+import type { ReviewDailyPlan, ReviewEvent, ReviewMastery, ReviewPlan, StaffReview } from '../../shared/staff-review'
 import { moduleStandings, needsEvidence, type TimedObservation } from '../student-model'
 import type { StaffAccessLog } from '../storage/staff-access-log'
 import type { StaffReviewStore } from '../storage/staff-review-store'
 import { moduleName, type Course } from '../course'
 import { checkInReport } from '../co-learner'
-import { gatherLearningPattern, type LearningPatternSources } from '../learning-pattern/gather'
+import { dailyPlanStepDone, dailyPlanStepTitle, type DailyPlan, type DailyPlanRecords } from '../daily-plan'
+import { learningPattern } from '../learning-pattern'
+import { gatherLearningRecords, type LearningPatternSources } from '../learning-pattern/gather'
 import { planStepTitle, type LearningPlan } from '../learning-plan'
 import type { CourseStore } from '../storage/course-store'
 import { conversationSummaries } from './conversation-summaries'
@@ -34,15 +36,17 @@ export async function handleStaffReview(request: StaffReviewRequest): Promise<St
   if (actorRole === 'lecturer') await request.accessLog.record({ actorEmail: email, actorRole, studentId: student.id, courseId, opened: 'student_review' })
 
   const course = await request.courses.course(courseId)
-  const [events, submissions, conversations, plans, learningPattern, storedMistakes, storedRuns] = await Promise.all([
+  const [events, submissions, conversations, plans, dailyPlans, records, storedMistakes, storedRuns] = await Promise.all([
     request.store.activity(student.id, courseId),
     request.store.submissions(student.id, courseId),
     request.store.conversations(student.id, courseId),
     request.store.learningPlans(student.id, courseId),
-    gatherLearningPattern(request.patternSources(courseId), student.id, course),
+    request.store.dailyPlans(student.id, courseId),
+    gatherLearningRecords(request.patternSources(courseId), student.id, course),
     request.store.mistakeRecords(student.id, courseId),
     request.store.coLearnerRuns(student.id, courseId),
   ])
+  const pattern = learningPattern(records)
   const signals = reviewSignals(events)
   const work = { submissions, events, conversations }
   const mistakeRecords = reviewMistakes(storedMistakes, work, course)
@@ -59,7 +63,13 @@ export async function handleStaffReview(request: StaffReviewRequest): Promise<St
     conversations: conversationSummaries(conversations, course),
     signals,
     plans: reviewPlans(plans, course),
-    learningPattern: namedLearningPattern(learningPattern, course),
+    dailyPlans: reviewDailyPlans(dailyPlans, course, {
+      quizAnswers: records.quizAnswers,
+      submissions: records.submissions,
+      materialsSeconds: pattern.materialsSeconds,
+      weakSpots: pattern.weakSpots,
+    }),
+    learningPattern: namedLearningPattern(pattern, course),
     checkIns: checkInReport(events),
     mistakeRecords,
     coLearnerRuns,
@@ -89,7 +99,27 @@ async function reviewMastery(request: StaffReviewRequest, studentId: string, cou
   }
 }
 
-// The plans by module, named, every revision of each, oldest first, with each step in words.
+// Each day's plan, named, with what the student's records show done now. A step the course no
+// longer has is kept, by its kind and ref.
+function reviewDailyPlans(plans: readonly DailyPlan[], course: Course, records: DailyPlanRecords): ReviewDailyPlan[] {
+  return plans.map(plan => ({
+    day: plan.day,
+    source: plan.source,
+    time: plan.createdAt,
+    steps: plan.steps.map((step) => {
+      const module = course.studyModules.find(candidate => candidate.id === step.moduleId)
+      return {
+        kind: step.kind,
+        title: (module ? dailyPlanStepTitle(step, module) : '') || (step.ref === '' ? step.kind : `${step.kind} ${step.ref}`),
+        moduleName: moduleName(course, step.moduleId),
+        done: dailyPlanStepDone(step, records),
+        reason: step.reason?.text ?? null,
+      }
+    }),
+  }))
+}
+
+// The module plans by module, named, every revision of each, oldest first, with each step in words.
 function reviewPlans(revisions: readonly LearningPlan[], course: Course): ReviewPlan[] {
   const byModule = new Map<string, ReviewPlan>()
   for (const plan of [...revisions].sort((left, right) => left.revision - right.revision)) {

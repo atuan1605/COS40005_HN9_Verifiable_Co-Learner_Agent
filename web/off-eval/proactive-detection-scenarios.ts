@@ -16,8 +16,8 @@ export type ProactiveStep =
   | { kind: 'select-exercise', exerciseId: string }
   // Two checked Mistake records of one kind in the module, as the Co-learner stores them.
   | { kind: 'verified-mistakes' }
-  // A plan the student agreed to, so the plan is in force.
-  | { kind: 'plan-in-force' }
+  // The student's Daily plan for today is made.
+  | { kind: 'daily-plan' }
   // A chat message from the student.
   | { kind: 'question' }
   // A finished run, which ends a Quiet period without clearing any sign.
@@ -55,10 +55,10 @@ export const proactiveScenarios: readonly ProactiveScenario[] = [
     ],
   },
   {
-    id: 'plan-in-force',
-    title: 'an agreed plan is in force',
-    shouldIntervene: true,
-    history: [{ kind: 'plan-in-force' }],
+    id: 'daily-plan-alone',
+    title: 'a Daily plan and nothing else',
+    shouldIntervene: false,
+    history: [{ kind: 'daily-plan' }],
   },
   {
     id: 'second-exercise-run',
@@ -86,9 +86,9 @@ export const proactiveScenarios: readonly ProactiveScenario[] = [
   },
   {
     id: 'recurring-mistake-and-plan',
-    title: 'a verified Recurring mistake outranks a plan in force',
+    title: 'a verified Recurring mistake while a Daily plan is under way',
     shouldIntervene: true,
-    history: [{ kind: 'plan-in-force' }, { kind: 'verified-mistakes' }],
+    history: [{ kind: 'daily-plan' }, { kind: 'verified-mistakes' }],
   },
   {
     id: 'mistake-already-fixed',

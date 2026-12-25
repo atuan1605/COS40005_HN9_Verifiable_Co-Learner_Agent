@@ -29,19 +29,11 @@ function snapshot(overrides: Partial<TurnSnapshot> = {}): TurnSnapshot {
     failedTest: false,
     wrongQuizAnswer: false,
     highestHintRung: 0,
-    planTargets: {
-      materials: 1,
-      exerciseIds: ['sum_of_a_list', 'count_the_even_numbers', 'count_the_items'],
-      questionIds: ['running-total', 'skip-pass', 'while-condition'],
-    },
-    planInForce: false,
-    planTriggers: [],
-    moduleWeakSpot: false,
-    approachAwaitingTry: false,
+    planCandidates: [],
+    supportSign: false,
     studyStepModuleId: null,
     briefFindings: [],
     briefRecords: [],
-    researchFindings: [],
     ...overrides,
   }
 }
@@ -679,363 +671,90 @@ describe('decide', () => {
   })
 })
 
-describe('decide on a learning plan', () => {
-  const plan = (steps: { kind: 'materials' | 'quiz' | 'exercise' | 'review_mistakes', ref: string }[]) =>
+describe('decide on a daily plan', () => {
+  const step = (moduleId: string, kind: 'materials' | 'quiz' | 'exercise' | 'review_mistakes', ref = '') => ({ moduleId, kind, ref })
+  const materials = step('strings', 'materials')
+  const question = step('loops', 'quiz', 'running-total')
+  const exercise = step('loops', 'exercise', 'sum_of_a_list')
+  const candidates = [materials, question, exercise].map(item => ({ ...item, factId: `item:${item.ref || item.kind}` }))
+  const plan = (steps: (ReturnType<typeof step> & { reason?: { findingId: string, text: string } })[]) =>
     ({ agent: 'teacher' as const, move: { type: 'propose_plan' as const, steps } })
+  const ruled = (steps: Parameters<typeof plan>[0], overrides: Partial<TurnSnapshot> = {}) =>
+    decide([plan(steps)], snapshot({ planCandidates: candidates, ...overrides }), roleTable, course)[0]!
 
-  it('allows a plan whose steps all point at the module', () => {
-    expect(decide(
-      [plan([
-        { kind: 'materials', ref: '' },
-        { kind: 'quiz', ref: 'running-total' },
-        { kind: 'exercise', ref: 'sum_of_a_list' },
-      ])],
-      snapshot(),
-      roleTable,
-      course,
-    )).toMatchObject([{
-      decision: 'allow',
-      move: { type: 'propose_plan', steps: [
-        { kind: 'materials', ref: '' },
-        { kind: 'quiz', ref: 'running-total' },
-        { kind: 'exercise', ref: 'sum_of_a_list' },
-      ] },
-    }])
+  it('allows a plan of candidates from any module', () => {
+    expect(ruled([materials, question, exercise])).toMatchObject({ decision: 'allow', move: { steps: [materials, question, exercise] } })
   })
 
-  it('blocks a plan with no steps', () => {
-    expect(decide([plan([])], snapshot(), roleTable, course)).toMatchObject([{
-      decision: 'block',
-      ruleId: 'plan_step_count',
-      reasonCode: 'PLAN_WITHOUT_STEPS',
-      move: null,
-    }])
+  it.each([
+    ['no steps', [], 'PLAN_WITHOUT_STEPS'],
+    ['more than three steps', [materials, question, exercise, materials], 'PLAN_TOO_LONG'],
+  ])('blocks a plan with %s', (_name, steps, reasonCode) => {
+    expect(ruled(steps)).toMatchObject({ decision: 'block', ruleId: 'plan_step_count', reasonCode, move: null })
   })
 
-  it('blocks a plan with more than five steps', () => {
-    const steps = Array.from({ length: 6 }, () => ({ kind: 'materials' as const, ref: '' }))
-    expect(decide([plan(steps)], snapshot(), roleTable, course)).toMatchObject([{
-      decision: 'block',
-      ruleId: 'plan_step_count',
-      reasonCode: 'PLAN_TOO_LONG',
-      move: null,
-    }])
-  })
-
-  it('drops a step that points at another module', () => {
-    const verdict = decide(
-      [plan([
-        { kind: 'exercise', ref: 'sum_of_a_list' },
-        { kind: 'exercise', ref: 'hello_name' },
-      ])],
-      snapshot(),
-      roleTable,
-      course,
-    )[0]
-    expect(verdict).toMatchObject({
-      decision: 'downgrade',
-      ruleId: 'plan_steps_in_module',
-      reasonCode: 'PLAN_STEPS_DROPPED',
-      move: { type: 'propose_plan', steps: [{ kind: 'exercise', ref: 'sum_of_a_list' }] },
+  it.each([
+    ['is not a candidate', step('loops', 'exercise', 'count_the_items')],
+    ['is picked twice', question],
+  ])('drops a step that %s', (_name, extra) => {
+    expect(ruled([question, extra])).toMatchObject({
+      decision: 'downgrade', ruleId: 'plan_steps_in_module', reasonCode: 'PLAN_STEPS_DROPPED', move: { steps: [question] },
     })
   })
 
-  it('blocks a plan whose every step points at another module', () => {
-    expect(decide(
-      [plan([{ kind: 'quiz', ref: 'string-slicing' }])],
-      snapshot(),
-      roleTable,
-      course,
-    )).toMatchObject([{
-      decision: 'block',
-      ruleId: 'plan_steps_in_module',
-      reasonCode: 'PLAN_NO_STEPS_IN_MODULE',
-      move: null,
-    }])
-  })
-
-
-  it('keeps the review step only while the module is a weak spot', () => {
-    const steps = [{ kind: 'review_mistakes' as const, ref: '' }, { kind: 'exercise' as const, ref: 'sum_of_a_list' }]
-    expect(decide([plan(steps)], snapshot({ moduleWeakSpot: true }), roleTable, course)[0])
-      .toMatchObject({ decision: 'allow', move: { type: 'propose_plan', steps } })
-    expect(decide([plan(steps)], snapshot({ moduleWeakSpot: false }), roleTable, course)[0]).toMatchObject({
-      decision: 'downgrade',
-      reasonCode: 'PLAN_STEPS_DROPPED',
-      move: { type: 'propose_plan', steps: [{ kind: 'exercise', ref: 'sum_of_a_list' }] },
-    })
-  })
-
-  it('blocks a plan left with only a review step when the module is not a weak spot', () => {
-    expect(decide([plan([{ kind: 'review_mistakes', ref: '' }])], snapshot(), roleTable, course)[0]).toMatchObject({
-      decision: 'block',
-      ruleId: 'plan_steps_in_module',
-      reasonCode: 'PLAN_NO_STEPS_IN_MODULE',
-    })
-  })
-
-  it('drops a review step that carries a ref, since it points at the module', () => {
-    const steps = [{ kind: 'review_mistakes' as const, ref: 'sum_of_a_list' }, { kind: 'exercise' as const, ref: 'sum_of_a_list' }]
-    expect(decide([plan(steps)], snapshot({ moduleWeakSpot: true }), roleTable, course)[0]).toMatchObject({
-      decision: 'downgrade',
-      reasonCode: 'PLAN_STEPS_DROPPED',
-      move: { type: 'propose_plan', steps: [{ kind: 'exercise', ref: 'sum_of_a_list' }] },
-    })
-  })
-
-  it('drops a repeated step', () => {
-    const verdict = decide(
-      [plan([{ kind: 'materials', ref: '' }, { kind: 'materials', ref: '' }])],
-      snapshot(),
-      roleTable,
-      course,
-    )[0]
-    expect(verdict).toMatchObject({
-      decision: 'downgrade',
-      reasonCode: 'PLAN_STEPS_DROPPED',
-      move: { type: 'propose_plan', steps: [{ kind: 'materials', ref: '' }] },
-    })
+  it('blocks a plan with no candidate in it', () => {
+    expect(ruled([step('lists_and_tuples', 'materials')])).toMatchObject({ decision: 'block', reasonCode: 'PLAN_NO_STEPS_IN_MODULE', move: null })
   })
 
   it('allows any plan when the VerifyShield is off', () => {
-    expect(decide(
-      [plan([{ kind: 'quiz', ref: 'string-slicing' }])],
-      snapshot({ verifyShieldOn: false }),
-      roleTable,
-      course,
-    )[0]).toMatchObject({ decision: 'allow', reasonCode: 'VERIFYSHIELD_OFF' })
+    expect(ruled([step('loops', 'quiz', 'skip-pass')], { verifyShieldOn: false })).toMatchObject({ decision: 'allow', reasonCode: 'VERIFYSHIELD_OFF' })
   })
 
   describe('plan step reasons', () => {
     const reason = { findingId: 'mistake:loops:exercise:sum_of_a_list', text: 'Sum of a list was missed twice.' }
-    const reasoned = (reasonValue: { findingId: string, text: string }) =>
-      ({ agent: 'teacher' as const, move: { type: 'propose_plan' as const, steps: [{ kind: 'exercise' as const, ref: 'sum_of_a_list', reason: reasonValue }] } })
+    const reasoned = { ...exercise, reason }
     const grounding = {
-      briefFindings: [{ id: 'mistake:loops:exercise:sum_of_a_list', record: 'exercise:sum_of_a_list', moduleId: 'loops' }],
+      briefFindings: [{ id: reason.findingId, record: 'exercise:sum_of_a_list', moduleId: 'loops' }],
       briefRecords: ['exercise:sum_of_a_list'],
     }
 
-    it('keeps a reason that quotes a finding in this turn brief', () => {
-      const [verdict] = decide([reasoned(reason)], snapshot(grounding), roleTable, course)
+    it('keeps a reason that names a finding of the brief', () => {
+      const verdict = ruled([reasoned], grounding)
 
-      expect(verdict).toMatchObject({
-        decision: 'allow',
-        move: { type: 'propose_plan', steps: [{ kind: 'exercise', ref: 'sum_of_a_list', reason }] },
-      })
-      expect(verdict!.ruleChecks).toContainEqual({ ruleId: 'plan_reason_grounded', passed: true, reasonCode: 'PLAN_REASONS_GROUNDED' })
-      expect(verdict!.ruleChecks).toContainEqual({ ruleId: 'plan_finding_record', passed: true, reasonCode: 'PLAN_FINDINGS_EXIST' })
+      expect(verdict).toMatchObject({ decision: 'allow', move: { steps: [reasoned] } })
+      expect(verdict.ruleChecks).toContainEqual({ ruleId: 'plan_reason_grounded', passed: true, reasonCode: 'PLAN_REASONS_GROUNDED' })
+      expect(verdict.ruleChecks).toContainEqual({ ruleId: 'plan_finding_record', passed: true, reasonCode: 'PLAN_FINDINGS_EXIST' })
     })
 
-    it('keeps a reason that quotes a research finding in this turn', () => {
-      const [verdict] = decide([reasoned({ findingId: 'passage:loops:passage:byte-5-3', text: 'Slicing was read about.' })], snapshot({
-        researchFindings: [{ id: 'passage:loops:passage:byte-5-3', record: 'passage:byte-5-3', moduleId: 'loops' }],
-      }), roleTable, course)
-
-      expect(verdict).toMatchObject({
-        decision: 'allow',
-        move: { type: 'propose_plan', steps: [{ kind: 'exercise', ref: 'sum_of_a_list', reason: { findingId: 'passage:loops:passage:byte-5-3', text: 'Slicing was read about.' } }] },
-      })
-      expect(verdict!.ruleChecks).toContainEqual({ ruleId: 'plan_reason_grounded', passed: true, reasonCode: 'PLAN_REASONS_GROUNDED' })
-      expect(verdict!.ruleChecks).toContainEqual({ ruleId: 'plan_finding_record', passed: true, reasonCode: 'PLAN_FINDINGS_EXIST' })
-    })
-
-    it('drops a reason that names no finding in the brief and lets the plan go ahead without it', () => {
-      const [verdict] = decide(
-        [reasoned({ findingId: 'mistake:loops:exercise:count_the_items', text: 'Count the items failed.' })],
-        snapshot(grounding),
-        roleTable,
-        course,
-      )
-
-      expect(verdict).toMatchObject({
-        decision: 'downgrade',
-        ruleId: 'plan_reason_grounded',
-        reasonCode: 'PLAN_REASON_UNGROUNDED',
-        move: { type: 'propose_plan', steps: [{ kind: 'exercise', ref: 'sum_of_a_list' }] },
+    it('keeps a reason that names the fact about its own item, and no other item', () => {
+      const own = { ...question, reason: { findingId: 'item:running-total', text: 'It comes next.' } }
+      expect(ruled([own])).toMatchObject({ decision: 'allow', move: { steps: [own] } })
+      expect(ruled([{ ...exercise, reason: own.reason }])).toMatchObject({
+        decision: 'downgrade', reasonCode: 'PLAN_REASON_UNGROUNDED', move: { steps: [exercise] },
       })
     })
 
-    it('drops a reason whose finding names a record the brief does not hold', () => {
-      const [verdict] = decide(
-        [reasoned(reason)],
-        snapshot({ briefFindings: grounding.briefFindings, briefRecords: [] }),
-        roleTable,
-        course,
-      )
-
-      expect(verdict).toMatchObject({
-        decision: 'downgrade',
-        ruleId: 'plan_finding_record',
-        reasonCode: 'PLAN_FINDING_RECORD_MISSING',
-        move: { type: 'propose_plan', steps: [{ kind: 'exercise', ref: 'sum_of_a_list' }] },
-      })
-    })
-
-    it('never blocks a plan only because a reason was dropped', () => {
-      const [verdict] = decide([reasoned(reason)], snapshot({ briefFindings: [], briefRecords: [] }), roleTable, course)
-
-      expect(verdict).toMatchObject({
-        decision: 'downgrade',
-        move: { type: 'propose_plan', steps: [{ kind: 'exercise', ref: 'sum_of_a_list' }] },
-      })
+    it.each([
+      ['names no finding', {}, 'plan_reason_grounded', 'PLAN_REASON_UNGROUNDED'],
+      ['names a finding whose record is not held', { briefFindings: grounding.briefFindings }, 'plan_finding_record', 'PLAN_FINDING_RECORD_MISSING'],
+    ])('drops a reason that %s and keeps the step', (_name, overrides, ruleId, reasonCode) => {
+      expect(ruled([reasoned], overrides)).toMatchObject({ decision: 'downgrade', ruleId, reasonCode, move: { steps: [exercise] } })
     })
 
     it('drops an ungrounded reason from the kept steps when other steps are dropped too', () => {
-      const [verdict] = decide([{
-        agent: 'teacher' as const,
-        move: {
-          type: 'propose_plan' as const,
-          steps: [
-            { kind: 'exercise' as const, ref: 'sum_of_a_list', reason: { findingId: 'not-in-the-brief', text: 'Made up.' } },
-            { kind: 'exercise' as const, ref: 'not_in_this_module' },
-          ],
-        },
-      }], snapshot(grounding), roleTable, course)
-
-      expect(verdict).toMatchObject({
-        decision: 'downgrade',
-        ruleId: 'plan_steps_in_module',
-        reasonCode: 'PLAN_STEPS_DROPPED',
-        move: { type: 'propose_plan', steps: [{ kind: 'exercise', ref: 'sum_of_a_list' }] },
+      expect(ruled([reasoned, step('loops', 'exercise', 'not_here')])).toMatchObject({
+        decision: 'downgrade', reasonCode: 'PLAN_STEPS_DROPPED', move: { steps: [exercise] },
       })
     })
   })
 })
 
-describe('decide on a reading suggestion in a plan step', () => {
-  const passageGrounding = {
-    researchFindings: [{ id: 'passage:loops:passage:byte-5-3', record: 'passage:byte-5-3', moduleId: 'loops' }],
-  }
-  const plan = (step: { kind: 'materials' | 'exercise', ref: string, reading: { passageId: string } }) =>
-    ({ agent: 'teacher' as const, move: { type: 'propose_plan' as const, steps: [step] } })
+describe('decide on a check-in', () => {
+  const checkIn = [{ agent: 'teacher' as const, move: { type: 'continue_plan' as const } }]
 
-  it('keeps a reading on a materials step that names a passage from the research findings', () => {
-    const step = { kind: 'materials' as const, ref: '', reading: { passageId: 'byte-5-3' } }
-    const [verdict] = decide([plan(step)], snapshot(passageGrounding), roleTable, course)
-
-    expect(verdict).toMatchObject({ decision: 'allow', move: { type: 'propose_plan', steps: [step] } })
-    expect(verdict!.ruleChecks).toContainEqual({ ruleId: 'plan_reading_in_brief', passed: true, reasonCode: 'PASSAGE_IN_BRIEF' })
-  })
-
-  it('refuses a reading that names a passage the research findings do not hold, and keeps the step', () => {
-    const [verdict] = decide([plan({ kind: 'materials', ref: '', reading: { passageId: 'invented-9-9' } })], snapshot(passageGrounding), roleTable, course)
-
-    expect(verdict).toMatchObject({
-      decision: 'downgrade',
-      ruleId: 'plan_reading_in_brief',
-      reasonCode: 'PASSAGE_NOT_IN_BRIEF',
-      move: { type: 'propose_plan', steps: [{ kind: 'materials', ref: '' }] },
-    })
-  })
-
-  it('records the failed reading check too when a reason is also ungrounded', () => {
-    const step = { kind: 'materials' as const, ref: '', reading: { passageId: 'invented-9-9' }, reason: { findingId: 'not-in-the-brief', text: 'Made up.' } }
-    const [verdict] = decide([{ agent: 'teacher' as const, move: { type: 'propose_plan' as const, steps: [step] } }], snapshot(passageGrounding), roleTable, course)
-
-    expect(verdict).toMatchObject({ decision: 'downgrade', ruleId: 'plan_reason_grounded', move: { type: 'propose_plan', steps: [{ kind: 'materials', ref: '' }] } })
-    expect(verdict!.ruleChecks).toContainEqual({ ruleId: 'plan_reading_in_brief', passed: false, reasonCode: 'PASSAGE_NOT_IN_BRIEF' })
-  })
-
-  it('refuses a reading on a step that is not a materials step', () => {
-    const [verdict] = decide([plan({ kind: 'exercise', ref: 'sum_of_a_list', reading: { passageId: 'byte-5-3' } })], snapshot(passageGrounding), roleTable, course)
-
-    expect(verdict).toMatchObject({
-      decision: 'downgrade',
-      ruleId: 'plan_reading_in_brief',
-      move: { type: 'propose_plan', steps: [{ kind: 'exercise', ref: 'sum_of_a_list' }] },
-    })
-  })
-})
-
-describe('decide on revising a plan and checking in', () => {
-  const revise = (
-    steps: {
-      kind: 'materials' | 'quiz' | 'exercise' | 'approach' | 'try' | 'review_mistakes'
-      ref: string
-      reason?: { findingId: string, text: string }
-    }[],
-  ) => ({ agent: 'teacher' as const, move: { type: 'revise_plan' as const, steps } })
-  const steps = [{ kind: 'exercise' as const, ref: 'sum_of_a_list' }]
-
-  it('revises a plan when a trigger happened since the last revision', () => {
-    const [verdict] = decide([revise(steps)], snapshot({ planInForce: true, planTriggers: ['failed_submissions'] }), roleTable, course)
-
-    expect(verdict).toMatchObject({ decision: 'allow', move: { type: 'revise_plan', steps } })
-    expect(verdict!.ruleChecks).toContainEqual({ ruleId: 'plan_revision_needs_trigger', passed: true, reasonCode: 'PLAN_TRIGGER_SEEN' })
-  })
-
-  it('turns a revision with nothing new behind it into a check-in', () => {
-    const [verdict] = decide([revise(steps)], snapshot({ planInForce: true, planTriggers: [] }), roleTable, course)
-
-    expect(verdict).toMatchObject({
-      decision: 'downgrade',
-      ruleId: 'plan_revision_needs_trigger',
-      reasonCode: 'PLAN_NO_TRIGGER',
-      move: { type: 'continue_plan' },
-    })
-  })
-
-  it('turns a revision of a module with no plan into a check-in refusal', () => {
-    expect(decide([revise(steps)], snapshot({ planInForce: false, planTriggers: ['wrong_quiz_answer'] }), roleTable, course)[0])
-      .toMatchObject({ decision: 'block', reasonCode: 'NO_PLAN_IN_FORCE' })
-  })
-
-  it('holds a revision to the same step rules as a proposal', () => {
-    expect(decide(
-      [revise([{ kind: 'quiz', ref: 'string-slicing' }])],
-      snapshot({ planInForce: true, planTriggers: ['wrong_quiz_answer'] }),
-      roleTable,
-      course,
-    )[0]).toMatchObject({ decision: 'block', reasonCode: 'PLAN_NO_STEPS_IN_MODULE' })
-  })
-
-  it('keeps a revision step whose reason quotes a brief finding', () => {
-    const reason = { findingId: 'mistake:loops:exercise:sum_of_a_list', text: 'Sum of a list was missed twice.' }
-    const reasoned = [{ kind: 'exercise' as const, ref: 'sum_of_a_list', reason }]
-    const [verdict] = decide(
-      [revise(reasoned)],
-      snapshot({
-        planInForce: true,
-        planTriggers: ['wrong_quiz_answer'],
-        briefFindings: [{ id: reason.findingId, record: 'exercise:sum_of_a_list', moduleId: 'loops' }],
-        briefRecords: ['exercise:sum_of_a_list'],
-      }),
-      roleTable,
-      course,
-    )
-
-    expect(verdict).toMatchObject({ decision: 'allow', move: { type: 'revise_plan', steps: reasoned } })
-  })
-
-  it('allows a check-in only while a plan is in force', () => {
-    const checkIn = [{ agent: 'teacher' as const, move: { type: 'continue_plan' as const } }]
-    expect(decide(checkIn, snapshot({ planInForce: true }), roleTable, course)[0]).toMatchObject({ decision: 'allow' })
-    expect(decide(checkIn, snapshot({ planInForce: false }), roleTable, course)[0])
-      .toMatchObject({ decision: 'block', reasonCode: 'NO_PLAN_IN_FORCE' })
-  })
-
-  it('lets the approach be tried before a hint corrects it', () => {
-    const hint = [{ agent: 'teacher' as const, move: { type: 'hint_level_N' as const, level: 1 as const, scope: 'loops' } }]
-
-    expect(decide(hint, snapshot({ planInForce: true, approachAwaitingTry: true }), roleTable, course)[0]).toMatchObject({
-      decision: 'downgrade',
-      ruleId: 'approach_before_correction',
-      reasonCode: 'APPROACH_NOT_TRIED',
-      move: { type: 'continue_plan' },
-    })
-    expect(decide(hint, snapshot({ planInForce: true, approachAwaitingTry: false }), roleTable, course)[0])
-      .toMatchObject({ decision: 'allow' })
-  })
-
-  it('lets the approach be tried before a mistake is explained', () => {
-    const correction = [{ agent: 'teacher' as const, move: { type: 'explain_mistake' as const, scope: 'loops' } }]
-
-    expect(decide(correction, snapshot({ planInForce: true, approachAwaitingTry: true, failedTest: true }), roleTable, course)[0])
-      .toMatchObject({ decision: 'downgrade', ruleId: 'approach_before_correction', move: { type: 'continue_plan' } })
-  })
-
-  it('allows them unchecked when the VerifyShield is off', () => {
-    expect(decide([revise(steps)], snapshot({ verifyShieldOn: false }), roleTable, course)[0])
-      .toMatchObject({ decision: 'allow', reasonCode: 'VERIFYSHIELD_OFF' })
+  it('allows one only on a support sign', () => {
+    expect(decide(checkIn, snapshot({ supportSign: true }), roleTable, course)[0]).toMatchObject({ decision: 'allow' })
+    expect(decide(checkIn, snapshot(), roleTable, course)[0])
+      .toMatchObject({ decision: 'block', ruleId: 'check_in_sign', reasonCode: 'NO_SUPPORT_SIGN' })
   })
 })

@@ -31,7 +31,7 @@ function replyingModel(replies: { teacher: unknown }): LanguageModel & { calls: 
 }
 
 describe('the move contract', () => {
-  it.each(['explain_concept', 'answer_question', 'request_plan'])('requires a scope on %s', (type) => {
+  it.each(['explain_concept', 'answer_question'])('requires a scope on %s', (type) => {
     expect(parses({ type })).toBe(false)
     expect(parses({ type, scope: 'loops' })).toBe(true)
   })
@@ -47,8 +47,8 @@ describe('the move contract', () => {
   })
 
   it('cannot propose a plan step for a misconception, whose library is retired', () => {
-    expect(parses({ type: 'propose_plan', steps: [{ kind: 'misconception', ref: 'reset_in_loop' }] })).toBe(false)
-    expect(parses({ type: 'propose_plan', steps: [{ kind: 'review_mistakes', ref: '' }] })).toBe(true)
+    expect(parses({ type: 'propose_plan', steps: [{ moduleId: 'loops', kind: 'misconception', ref: 'reset_in_loop' }] })).toBe(false)
+    expect(parses({ type: 'propose_plan', steps: [{ moduleId: 'loops', kind: 'review_mistakes', ref: '' }] })).toBe(true)
   })
 
   it.each([0, 4, 1.5])('rejects a hint level of %s', (level) => {

@@ -22,22 +22,10 @@ Seconds on materials: getting_started: 240
 Planning brief
 mistake:getting_started:exercise:say_hello: Mistakes on Say hello are still unresolved in Getting started. (module getting_started)
 
-Research findings
-passage:getting_started:passage:p1: A concept question in Getting started was answered from Printing text of The Python Handbook, p. 14. (module getting_started, passage p1)
-
-Plan, revision 2, agreed by the student
-1. Read the section on printing text (reading passage p1) (done)
-2. Write your approach to Say hello (done)
-3. Try Say hello (current step)
-4. Revisit your printing mistakes
-Triggers since the last revision: failed_submissions, wrong_quiz_answer
-Approach written and not yet tried: no
-Ids a revised plan may use:
-exercise, approach or try say_hello
-exercise, approach or try print_sum
-quiz print-text
-quiz run-order
-review_mistakes, with an empty ref, for the unresolved mistakes in this module
+Today's plan
+1. Read the module materials (Getting started) (done)
+2. Practise: Say hello (Getting started); reason given: Your greeting still has mistakes.
+3. Practise: Print a sum (Getting started)
 
 Exercise
 Say hello

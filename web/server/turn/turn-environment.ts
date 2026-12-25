@@ -5,10 +5,10 @@ import type { PassageSearch } from '../passage-search'
 import type { Sandbox } from '../sandbox'
 import type { ConversationStore } from '../storage/conversation-store'
 import type { CourseStore } from '../storage/course-store'
+import type { DailyPlanStore } from '../storage/daily-plan-store'
 import type { DailyTurnAllowance } from '../storage/daily-turn-allowance'
 import type { DecisionLogStore } from '../storage/decision-log'
 import type { InterviewStore } from '../storage/interview-store'
-import type { LearningPlanStore } from '../storage/learning-plan-store'
 import type { LearningStateSourceStore } from '../storage/learning-state-source-store'
 import type { MistakeAnalysisStore } from '../storage/mistake-analysis-store'
 import type { ProfileStore } from '../storage/profile-store'
@@ -40,9 +40,9 @@ export interface TurnEnvironment extends TurnSettings {
   sandbox: Sandbox
   // Keeps a submission's code, per-test results and outcome.
   submissions: SubmissionStore
-  // The Teacher's plans, append-only; null where plans are not kept, and then the Teacher is never
-  // asked for one, so the injection suite spends no model call on them.
-  plans: LearningPlanStore | null
+  // One Daily plan per student and day; null where plans are not kept, and then none is made, so
+  // the injection suite spends no model call on them.
+  dailyPlans: DailyPlanStore | null
   // The study suggestions the student has dismissed.
   studySuggestions: StudySuggestionStore
   decisions: DecisionLogStore
@@ -71,9 +71,11 @@ export interface TurnSettings {
   // Whether the server accepts Editor snapshots at all. On unless the configuration turns it off,
   // for a rollback without a deploy.
   editorSnapshotsOn?: boolean
-  // Whether students' Teacher check-ins switch is honoured. On by default; off restores the
-  // plan-only check-in for every student (Spec 06).
+  // Whether the Teacher may check in at all. On by default; off is a rollback without a deploy.
   teacherCheckInsOn?: boolean
+  // How long the Teacher has to pick a Daily plan before the next items are taken; 20 s unless a
+  // test shortens it.
+  dailyPlanWaitMs?: number
   // How long a turn waits for queued Submission analysis; 3 s unless a test shortens it.
   pendingEvidenceWaitMs?: number
   // The commit this server is running, and the course history entry in force, kept on decisions.

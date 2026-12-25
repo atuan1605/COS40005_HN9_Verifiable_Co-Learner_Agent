@@ -1,11 +1,13 @@
 import type { CourseDescription, ExtraMaterial, ModuleState, RoadmapModule as StudentRoadmapModule } from '../../shared/turn'
 import { moduleState, type CourseStanding } from '../student-model'
 import type { CourseScope } from '../verify-shield'
-import { defaultFailureLimit } from '../learning-plan'
 import type { CourseSpec } from './course-spec'
 import { normaliseCourseSpec } from './materials'
 import { pythonCourseSpec } from './python-course'
 import { canonicalModuleId, type StudyModule } from './study-module'
+
+// The failures in a row that make a Support sign, when the course spec says nothing else.
+const defaultFailureLimit = 3
 
 export interface CourseModule {
   id: string
@@ -27,7 +29,7 @@ export interface Course {
   id: string
   title: string
   masteryThreshold: number
-  // Failed submissions of one exercise after which the learning plan may be revised.
+  // Failures in a row on one exercise or question that make a Support sign.
   failuresBeforeRevision: number
   description?: CourseDescription
   extraMaterials?: readonly ExtraMaterial[]

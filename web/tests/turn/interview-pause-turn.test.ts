@@ -6,7 +6,8 @@ import { pythonCourse } from '../../server/course'
 import { gatherLearningPattern } from '../../server/learning-pattern/gather'
 import { createMemoryDecisionLogStore, type DecisionRecord } from '../../server/storage/decision-log'
 import { createMemoryConversationStore } from '../../server/storage/conversation-store'
-import { createMemoryLearningPlanStore } from '../../server/storage/learning-plan-store'
+import { createMemoryDailyPlanStore } from '../../server/storage/daily-plan-store'
+import { hanoiCalendarDay } from '../../server/turn/student-turn'
 import { createMemoryInterviewStore } from '../../server/storage/memory-interview-store'
 import { createMemorySubmissionStore } from '../../server/storage/submission-store'
 import { createMemoryTeacherRunLog } from '../../server/storage/teacher-run-log'
@@ -36,7 +37,7 @@ async function setup({ interviewing = true, idleHours = 0 } = {}) {
     submissions: createMemorySubmissionStore(),
     activity: createMemoryActivityLog(),
     teacherRuns: createMemoryTeacherRunLog(),
-    plans: createMemoryLearningPlanStore(),
+    dailyPlans: createMemoryDailyPlanStore(),
     sandbox: createFakeSandbox({ outcome: 'checked', results: [{ name: 'greeting for An', passed: false, expected: 'Hello, An', actual: 'An' }] }),
   }
   const turn = (body: object) => handleTurn({ sessionStudentId: studentId, body }, conversations, agents, options)
@@ -78,7 +79,7 @@ describe('a turn while an Interview is open', () => {
     { event: 'message', ...place, text: 'How do I print?', clientMessageId: 'm1' },
     { event: 'message', ...place, text: '/find print', clientMessageId: 'm2' },
     { event: 'idle' },
-    { event: 'plan_request', moduleId: 'getting_started' },
+    { event: 'daily_plan' },
   ])('refuses $event before anything is stored or a model is built', async (body) => {
     const { start, modelFor, messages, activity } = await setup()
     await expect(start(body)).rejects.toMatchObject({ statusCode: 409, message: teacherPausedReason })
@@ -88,14 +89,14 @@ describe('a turn while an Interview is open', () => {
   })
 
   it('records a submission and its evidence, and the Teacher says nothing', async () => {
-    const { turn, evidence, submissions, teacherRuns, plans, agents, messages } = await setup()
+    const { turn, evidence, submissions, teacherRuns, dailyPlans, agents, messages } = await setup()
     const state = await turn({ event: 'submission', ...place, code: 'print(1)', results: [{ name: 'greeting for An', passed: true, expected: 'Hello, An', actual: 'Hello, An' }], attemptId: crypto.randomUUID() })
     expect(state.notice).toBe(teacherPausedReason)
     expect(await evidence.forStudent(studentId)).toHaveLength(1)
     expect(await submissions.forStudent(studentId)).toHaveLength(1)
     expect(agents.exchanges).toEqual([])
     expect(teacherRuns.runs).toEqual([])
-    expect(await plans.latest(studentId, 'getting_started')).toBeNull()
+    expect(await dailyPlans.forDay(studentId, hanoiCalendarDay(new Date()))).toBeNull()
     expect((await messages()).map(message => message.author)).toEqual(['event'])
   })
 
@@ -125,7 +126,6 @@ describe('a turn while an Interview is open', () => {
   it.each([
     { event: 'select_module', moduleId: 'getting_started' },
     { event: 'select_exercise', exerciseId: 'say_hello' },
-    { event: 'plan_start' },
   ])('still allows $event', async (body) => {
     const { start } = await setup()
     await expect(start(body)).resolves.toHaveProperty('state')

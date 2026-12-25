@@ -2,9 +2,8 @@ import { describe, expectTypeOf, it } from 'vitest'
 import type { AnsweredQuizResult, SubmissionCheck, TeacherContext } from '../../server/agents'
 import type { LearningContext, PlanningBrief, RecurringMistake, SupportSign } from '../../server/co-learner'
 import type { LearningPattern, WeakSpotFailure } from '../../server/learning-pattern'
-import type { PlanStepKind, PlanTrigger } from '../../server/learning-plan'
 import type { MistakeAnalysis } from '../../shared/mistake-analysis'
-import type { ExerciseCheck, ModuleMaterials, ModuleState, ReadingSuggestion, ResearchFindings, RunOutput } from '../../shared/turn'
+import type { DailyPlanStepKind, ExerciseCheck, ModuleMaterials, ModuleState, RunOutput } from '../../shared/turn'
 
 // The Teacher's inputs are current-turn evidence and course content, plus exactly one nested Learning
 // context. Reintroducing a flat cross-event field (the learning pattern, this turn's analysis, earlier
@@ -14,7 +13,6 @@ describe('Teacher context contract', () => {
   it('gives the Teacher current-turn evidence, course content and one nested Learning context', () => {
     expectTypeOf<TeacherContext>().toEqualTypeOf<{
       learning: LearningContext
-      researchFindings: ResearchFindings
       submissionStanding: 'passed' | 'failed' | 'none'
       extraMaterials?: readonly string[]
       supportSign?: SupportSign
@@ -23,7 +21,6 @@ describe('Teacher context contract', () => {
       materials: ModuleMaterials
       hintLadder: readonly string[]
       moduleId: string
-      exercises: readonly { id: string, title: string }[]
       quiz: readonly { id: string, prompt: string }[]
       exercise: {
         id: string
@@ -48,20 +45,18 @@ describe('Teacher context contract', () => {
         state: ModuleState
         current: boolean
       }[]
-      plan: {
-        revision: number
-        agreed: boolean
-        steps: readonly {
-          kind: PlanStepKind
-          ref: string
-          title: string
-          done: boolean
-          current: boolean
-          reading?: ReadingSuggestion
-        }[]
-        triggers: readonly PlanTrigger[]
-        approachAwaitingTry: boolean
+      dailyPlan: {
+        day: string
+        steps: readonly { title: string, moduleName: string, done: boolean, reason: string | null }[]
       } | null
+      planCandidates: readonly {
+        moduleId: string
+        moduleName: string
+        kind: DailyPlanStepKind
+        ref: string
+        title: string
+        fact: { id: string, text: string }
+      }[]
       studySuggestion: { sentence: string, moduleId: string } | null
       passages: readonly {
         id: string
@@ -91,8 +86,7 @@ describe('Teacher context contract', () => {
     }>()
   })
 
-  // The brief is the student's verified records only; a passage finding belongs to the Teacher's
-  // research findings instead, so the checker refuses one smuggled back in.
+  // The brief is the student's verified records only, so the checker refuses a passage smuggled in.
   it('keeps passages out of the Planning brief', () => {
     expectTypeOf<PlanningBrief>().toEqualTypeOf<{
       findings: readonly { id: string, record: string, moduleId: string, text: string }[]

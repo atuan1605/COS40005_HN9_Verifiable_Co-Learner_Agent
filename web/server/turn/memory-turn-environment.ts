@@ -30,7 +30,7 @@ export function createMemoryTurnEnvironment(given: Partial<TurnEnvironment> = {}
     activity: createMemoryActivityLog(overrides.now),
     sandbox: { async check() { return { outcome: 'refused', message: couldNotCheck } } },
     submissions: createMemorySubmissionStore(),
-    plans: null,
+    dailyPlans: null,
     studySuggestions: createMemoryStudySuggestionStore(),
     decisions: createMemoryDecisionLogStore(),
     interviews: createMemoryInterviewStore(),

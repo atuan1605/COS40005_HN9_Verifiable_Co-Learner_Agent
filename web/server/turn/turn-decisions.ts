@@ -4,7 +4,7 @@ import { planningBriefMove, type PlanningBrief } from '../co-learner'
 import type { LearningPattern } from '../learning-pattern'
 import type { DecisionRecord } from '../storage/decision-log'
 import { readingSuggestionRuleId, type MistakeAnalysisVerdict, type Proposal, type RuleCheck, type TurnSnapshot, type Verdict } from '../verify-shield'
-import type { ResearchFindings, RetrievalRecord, TurnAgent } from '../../shared/turn'
+import type { RetrievalRecord, TurnAgent } from '../../shared/turn'
 import type { StudentTurn } from './student-turn'
 
 // What a turn writes to the decision log.
@@ -19,8 +19,6 @@ interface DecisionsToRecord {
   // The pattern and the State version the Teacher saw, kept on each decision for audit.
   learningPattern: LearningPattern
   stateVersion?: string
-  // The findings behind a plan the Teacher proposed or revised this turn.
-  research?: ResearchFindings
 }
 
 export async function recordDecisions(turn: StudentTurn, {
@@ -30,12 +28,11 @@ export async function recordDecisions(turn: StudentTurn, {
   teacherTools,
   turnId,
   learningPattern,
-  research,
 }: DecisionsToRecord): Promise<void> {
   const { studentId, placement: { course, module }, environment: { decisions, codeVersion, courseHistoryId } } = turn
   const time = new Date().toISOString()
   // What every decision of the turn shares; each outcome adds only how it ended.
-  const decision = (agent: TurnAgent, ending: DecisionEnding, research?: ResearchFindings): DecisionRecord => ({
+  const decision = (agent: TurnAgent, ending: DecisionEnding): DecisionRecord => ({
     time,
     studentId,
     turnId,
@@ -46,7 +43,6 @@ export async function recordDecisions(turn: StudentTurn, {
     verifyShieldOn: snapshot.verifyShieldOn,
     masteryThreshold: course.masteryThreshold,
     ...(agent === 'teacher' && teacherTools ? { toolTrace: teacherTools.trace.map(call => ({ ...call })) } : {}),
-    ...(research && research.findings.length > 0 ? { research } : {}),
     ...(codeVersion === undefined && courseHistoryId === undefined
       ? {}
       : { codeVersion: codeVersion ?? null, courseHistoryId: courseHistoryId ?? null }),
@@ -68,8 +64,6 @@ export async function recordDecisions(turn: StudentTurn, {
     }))
   }
   for (const { proposal, verdict } of ruled) {
-    // A plan or revision carries the findings it was built beside; no other decision does.
-    const planMove = proposal.move.type === 'propose_plan' || proposal.move.type === 'revise_plan'
     await decisions.append(decision(verdict.agent, {
       outcome: 'ruled',
       proposedMove: moveKey(proposal.move),
@@ -80,7 +74,7 @@ export async function recordDecisions(turn: StudentTurn, {
       ruleId: verdict.ruleId,
       reasonCode: verdict.reasonCode,
       ruleChecks: verdict.ruleChecks.map(check => ({ ...check })),
-    }, planMove ? research : undefined))
+    }))
   }
 }
 
@@ -111,7 +105,7 @@ function turnFields(turn: StudentTurn, agent: 'teacher' | 'co_learner', turnId: 
 }
 
 // The brief as a Co-learner decision of its own, written before the Teacher is
-// asked for a plan or a revision. Only staff read it.
+// asked for a plan. Only staff read it.
 export async function recordPlanningBrief(turn: StudentTurn, turnId: string, brief: PlanningBrief, pattern: LearningPattern): Promise<void> {
   const { placement, environment } = turn
   await environment.decisions.append({

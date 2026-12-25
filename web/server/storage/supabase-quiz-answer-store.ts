@@ -49,6 +49,13 @@ export function createSupabaseQuizAnswerStore(options: {
   }
 
   return {
+    async forStudent(studentId) {
+      const [answers, retries] = await Promise.all([allRows('quiz_answers', studentId), allRows('quiz_retries', studentId)])
+      return answers.map((row) => {
+        const latest = retries.filter(item => item.moduleId === row.moduleId && item.questionId === row.questionId).at(-1)
+        return { ...row, ...(latest ? { retry: { time: latest.time, choice: latest.choice, correct: latest.correct } } : {}) }
+      })
+    },
     async observationsForStudent(studentId) {
       const [answers, retries] = await Promise.all([allRows('quiz_answers', studentId), allRows('quiz_retries', studentId)])
       return byTime([...answers, ...retries]).map(quizObservation)

@@ -83,15 +83,13 @@ async function quizAnswersInCourse(
   quizStore: QuizAnswerStore | undefined,
 ): Promise<LearningPatternRecords['quizAnswers'][number][]> {
   if (!quizStore) return []
-  const answers = await Promise.all(course.studyModules.map(async (module) => {
-    const rows = await quizStore.forStudentModule(studentId, module.id)
-    return rows.map(row => ({
-      time: row.time,
-      moduleId: module.id,
-      questionId: row.questionId,
-      correct: row.correct,
-      ...(row.retry ? { retry: { time: row.retry.time, correct: row.retry.correct } } : {}),
-    }))
+  const moduleIds = new Set(course.studyModules.map(module => module.id))
+  const rows = await quizStore.forStudent(studentId)
+  return rows.filter(row => moduleIds.has(row.moduleId)).map(row => ({
+    time: row.time,
+    moduleId: row.moduleId,
+    questionId: row.questionId,
+    correct: row.correct,
+    ...(row.retry ? { retry: { time: row.retry.time, correct: row.retry.correct } } : {}),
   }))
-  return answers.flat()
 }

@@ -21,7 +21,6 @@ describe('startTurn', () => {
       { event: 'select_module', moduleId: 'getting_started' },
       { event: 'preview_module', moduleId: 'getting_started' },
       { event: 'select_exercise', exerciseId: 'join_words' },
-      { event: 'plan_start', moduleId: 'getting_started' },
       { event: 'dismiss_study_suggestion', key: 'none' },
       { event: 'editor_snapshot', moduleId: 'getting_started', exerciseId: 'say_hello', hash: '9b2f7c41', code: '' },
     ]) {

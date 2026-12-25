@@ -1,9 +1,7 @@
-// The Planning brief the Co-learner writes for the Teacher before a plan and
-// before every revision. It is read from the student's verified records across
+// The Planning brief the Co-learner writes for the Teacher before a Daily plan. It is read from the student's verified records across
 // every unlocked module, never from what an agent said. Each finding names the
 // record it rests on and the module that record belongs to, so a plan step can
-// carry a reason that quotes it. Passages are the Teacher's research findings,
-// kept apart from the brief.
+// carry a reason that quotes it. It carries no passages.
 
 // One finding: what the records show, in one short sentence.
 export interface BriefFinding {
@@ -46,15 +44,13 @@ export interface PlanningBriefInput {
   quizAnswers: readonly { moduleId: string, questionId: string, correct: boolean }[]
   masteries: readonly { moduleId: string, mastery: number }[]
   masteryThreshold: number
-  // Each approach the student wrote, by module and exercise.
-  approaches: readonly { moduleId: string, exerciseId: string }[]
 }
 
 export function buildPlanningBrief(input: PlanningBriefInput): PlanningBrief {
   const modules = new Map(input.modules.map(module => [module.id, module]))
   const records = new Set<string>()
   // One finding per record: a mistake is the stronger signal, so it wins over a
-  // quiz answer or an approach on the same record.
+  // quiz answer on the same record.
   const findings = new Map<string, BriefFinding>()
 
   const add = (finding: BriefFinding) => {
@@ -111,18 +107,6 @@ export function buildPlanningBrief(input: PlanningBriefInput): PlanningBrief {
       record: `module:${mastery.moduleId}`,
       moduleId: mastery.moduleId,
       text: `Mastery of ${module.name} is ${Math.round(mastery.mastery * 100)} percent.`,
-    })
-  }
-
-  for (const approach of input.approaches) {
-    const module = modules.get(approach.moduleId)
-    const exercise = module?.exercises.find(item => item.id === approach.exerciseId)
-    if (!module || !exercise) continue
-    add({
-      id: `approach:${approach.moduleId}:exercise:${approach.exerciseId}`,
-      record: `exercise:${approach.exerciseId}`,
-      moduleId: approach.moduleId,
-      text: `An approach for ${exercise.title} is written in ${module.name} but not yet tried.`,
     })
   }
 

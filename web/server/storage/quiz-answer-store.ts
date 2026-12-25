@@ -54,6 +54,8 @@ export interface QuizAnswerStore {
   // The student's answers for one module, in the order they were written.
   // Each row carries its latest retry.
   forStudentModule: (studentId: string, moduleId: string) => Promise<QuizAnswerRow[]>
+  // The same across every module, for a read that covers them all.
+  forStudent: (studentId: string) => Promise<QuizAnswerRow[]>
   // First answers and retries alike, in the order they were written.
   observationsForStudent: (studentId: string) => Promise<TimedObservation[]>
   // Records a retry of a question whose first answer was wrong. Nothing is
@@ -82,7 +84,17 @@ export function createMemoryQuizAnswerStore(): QuizAnswerStore {
       && row.questionId === questionId)
   }
 
+  function answersWhere(matches: (row: QuizAnswerRow) => boolean): QuizAnswerRow[] {
+    return rows.filter(matches).map((row) => {
+      const latest = retries.filter(item => item.studentId === row.studentId && item.moduleId === row.moduleId && item.questionId === row.questionId).at(-1)
+      return { ...row, ...(latest ? { retry: { time: latest.time, choice: latest.choice, correct: latest.correct } } : {}) }
+    })
+  }
+
   return {
+    async forStudent(studentId) {
+      return answersWhere(row => row.studentId === studentId)
+    },
     async observationsForStudent(studentId) {
       return byTime([...rows, ...retries].filter(row => row.studentId === studentId)).map(quizObservation)
     },
@@ -112,12 +124,7 @@ export function createMemoryQuizAnswerStore(): QuizAnswerStore {
       return { row: { ...row }, stored: true }
     },
     async forStudentModule(studentId, moduleId) {
-      return rows
-        .filter(row => row.studentId === studentId && row.moduleId === moduleId)
-        .map((row) => {
-          const latest = retries.filter(item => item.studentId === studentId && item.moduleId === moduleId && item.questionId === row.questionId).at(-1)
-          return { ...row, ...(latest ? { retry: { time: latest.time, choice: latest.choice, correct: latest.correct } } : {}) }
-        })
+      return answersWhere(row => row.studentId === studentId && row.moduleId === moduleId)
     },
   }
 }

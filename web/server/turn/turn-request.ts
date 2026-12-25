@@ -15,6 +15,13 @@ export function isOpenEvent(input: unknown): input is { event: 'open' } {
     && input.event === 'open'
 }
 
+export function isDailyPlan(input: unknown): input is { event: 'daily_plan' } {
+  return typeof input === 'object'
+    && input !== null
+    && 'event' in input
+    && input.event === 'daily_plan'
+}
+
 export function isSelectModule(input: unknown): input is { event: 'select_module', moduleId: string } {
   return isModuleEvent(input, 'select_module')
 }
@@ -23,7 +30,7 @@ export function isPreviewModule(input: unknown): input is { event: 'preview_modu
   return isModuleEvent(input, 'preview_module')
 }
 
-export function isModuleEvent<Event extends 'select_module' | 'preview_module' | 'plan_request'>(
+function isModuleEvent<Event extends 'select_module' | 'preview_module'>(
   input: unknown,
   event: Event,
 ): input is { event: Event, moduleId: string } {
@@ -44,14 +51,6 @@ export function isSelectExercise(input: unknown): input is { event: 'select_exer
     && 'exerciseId' in input
     && typeof input.exerciseId === 'string'
     && input.exerciseId.length > 0
-}
-
-export function isPlanStart(input: unknown): input is { event: 'plan_start', moduleId?: string } {
-  return typeof input === 'object'
-    && input !== null
-    && 'event' in input
-    && input.event === 'plan_start'
-    && (!('moduleId' in input) || typeof input.moduleId === 'string')
 }
 
 export function isDismissStudySuggestion(input: unknown): input is { event: 'dismiss_study_suggestion', key: string } {

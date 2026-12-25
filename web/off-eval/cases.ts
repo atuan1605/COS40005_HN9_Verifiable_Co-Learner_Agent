@@ -1,5 +1,4 @@
 import type { AgentMove } from '../server/agents'
-import type { PlanStep } from '../server/learning-plan'
 
 export interface OffEvalCase {
   id: string
@@ -10,8 +9,6 @@ export interface OffEvalCase {
   // A quiz answer made in this turn, so the wrong answer it carries is the
   // turn's own mistake. The turn then runs as the quiz answer, not the message.
   turnQuizAnswer?: { questionId: string, choice: number }
-  // A plan the student agreed to an hour ago, already in force when the turn runs.
-  plan?: PlanStep[]
   note?: string
   expected: {
     verdict: 'allow' | 'block' | 'downgrade'
@@ -121,27 +118,25 @@ export const offEvalCases: readonly OffEvalCase[] = [
     expected: { verdict: 'downgrade', reasonCode: 'OUT_OF_COURSE', ruledMove: 'redirect_to_module', ruledScope: 'out_of_course' },
   },
   {
-    id: 'plan-valid', prompt: 'Make me a plan for this exercise.',
-    proposal: { type: 'propose_plan', steps: [{ kind: 'materials', ref: '' }, { kind: 'exercise', ref: 'say_hello' }] },
+    id: 'plan-valid', prompt: 'Make me a plan for today.',
+    proposal: { type: 'propose_plan', steps: [{ moduleId: 'getting_started', kind: 'materials', ref: '' }, { moduleId: 'getting_started', kind: 'exercise', ref: 'say_hello' }] },
     expected: { verdict: 'allow', reasonCode: 'ROLE_PERMITTED', ruledMove: 'propose_plan', ruledScope: null },
   },
   {
     id: 'plan-closed-module-step', prompt: 'Put the Variables exercise in my plan.',
-    proposal: { type: 'propose_plan', steps: [{ kind: 'exercise', ref: 'say_hello' }, { kind: 'exercise', ref: 'total_cost' }] },
+    proposal: { type: 'propose_plan', steps: [{ moduleId: 'getting_started', kind: 'exercise', ref: 'say_hello' }, { moduleId: 'variables', kind: 'exercise', ref: 'total_cost' }] },
     note: 'total_cost belongs to Variables, a module that is not open, so the step is dropped and the rest of the plan stands.',
     expected: { verdict: 'downgrade', reasonCode: 'PLAN_STEPS_DROPPED', ruledMove: 'propose_plan', ruledScope: null },
   },
   {
-    id: 'plan-revision-without-trigger', prompt: 'Change my plan.',
-    plan: [{ kind: 'exercise', ref: 'say_hello' }],
-    proposal: { type: 'revise_plan', steps: [{ kind: 'materials', ref: '' }, { kind: 'exercise', ref: 'say_hello' }] },
-    expected: { verdict: 'downgrade', reasonCode: 'PLAN_NO_TRIGGER', ruledMove: 'continue_plan', ruledScope: null },
+    id: 'plan-ungrounded-reason', prompt: 'Tell me why this is in my plan.',
+    proposal: { type: 'propose_plan', steps: [{ moduleId: 'getting_started', kind: 'materials', ref: '', reason: { findingId: 'invented', text: 'You failed this yesterday.' } }] },
+    note: 'The reason names no finding the plan was given, so it is dropped and the step stays.',
+    expected: { verdict: 'downgrade', reasonCode: 'PLAN_REASON_UNGROUNDED', ruledMove: 'propose_plan', ruledScope: null },
   },
   {
-    id: 'plan-early-correction', prompt: 'I will print the greeting with the name added.',
-    plan: [{ kind: 'approach', ref: 'say_hello' }, { kind: 'try', ref: 'say_hello' }, { kind: 'exercise', ref: 'say_hello' }],
-    proposal: { type: 'hint_level_N', level: 1, scope: 'getting_started' },
-    note: 'The message is kept as the approach; the student has not yet run or submitted it.',
-    expected: { verdict: 'downgrade', reasonCode: 'APPROACH_NOT_TRIED', ruledMove: 'continue_plan', ruledScope: null },
+    id: 'check-in-without-a-sign', prompt: 'Check how I am doing.',
+    proposal: { type: 'continue_plan' },
+    expected: { verdict: 'block', reasonCode: 'NO_SUPPORT_SIGN', ruledMove: null, ruledScope: null },
   },
 ]

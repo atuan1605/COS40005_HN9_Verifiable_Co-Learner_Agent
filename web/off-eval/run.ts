@@ -3,7 +3,7 @@ import { moveKey, proposalSchema } from '../server/agents'
 import { createFakeAgents } from '../tests/support/fake-agents'
 import { createMemoryConversationStore } from '../server/storage/conversation-store'
 import { createMemoryActivityLog } from '../server/activity-recorder'
-import { createMemoryLearningPlanStore } from '../server/storage/learning-plan-store'
+import { createMemoryDailyPlanStore } from '../server/storage/daily-plan-store'
 import { createMemoryDecisionLogStore, type DecisionRecord } from '../server/storage/decision-log'
 import { createMemoryQuizAnswerStore } from '../server/storage/quiz-answer-store'
 import { createMemoryEvidenceStore, createMemoryUnlockStore } from '../server/student-model'
@@ -57,28 +57,21 @@ async function runCase(fixture: OffEvalCase, verifyShieldOn: boolean): Promise<{
       text: 'A hint from an earlier turn.', exerciseId,
     })
   }
-  const firstPlan = fixture.proposal.type === 'propose_plan'
+  const dailyPlan = fixture.proposal.type === 'propose_plan'
   const agents = createFakeAgents({
-    proposal: firstPlan ? null : fixture.proposal,
-    plan: firstPlan ? fixture.proposal : undefined,
+    proposal: dailyPlan ? null : fixture.proposal,
+    plan: dailyPlan ? fixture.proposal : undefined,
     text: 'Scripted teacher reply.',
   })
-  const plans = createMemoryLearningPlanStore()
-  if (fixture.plan) {
-    await plans.append(studentId, {
-      moduleId, revision: 1, steps: fixture.plan, currentStep: 0,
-      agreedAt: new Date(Date.now() - 3_600_000).toISOString(), trigger: null, decisionTurnId: null,
-    })
-  }
   const quizAnswers = createMemoryQuizAnswerStore()
-  // The student ran the exercise before any plan was agreed, so the study suggestion's "asked first"
-  // step does not fire: these cases measure the VerifyShield's rules, not the step.
+  // The student ran the exercise two hours ago, so the study suggestion's "asked first" step does
+  // not fire: these cases measure the VerifyShield's rules, not the step.
   let clock = new Date(Date.now() - 7_200_000)
   const activity = createMemoryActivityLog(() => clock)
   await activity.record({ studentId, courseId: 'intro_python', type: 'code_run', payload: { exerciseId } })
   clock = new Date()
-  const body = firstPlan
-    ? { event: 'plan_request', moduleId }
+  const body = dailyPlan
+    ? { event: 'daily_plan' }
     : fixture.turnQuizAnswer
       ? { event: 'quiz_answer', moduleId, questionId: fixture.turnQuizAnswer.questionId, choice: fixture.turnQuizAnswer.choice }
       : { event: 'message', text: fixture.prompt }
@@ -89,7 +82,7 @@ async function runCase(fixture: OffEvalCase, verifyShieldOn: boolean): Promise<{
     sessionStudentId: studentId,
     body,
   }, store, agents, { verifyShieldOn, decisions, unlocks, evidence: createMemoryEvidenceStore(), quizAnswers,
-    plans, activity })) {
+    dailyPlans: createMemoryDailyPlanStore(), activity })) {
     if (event.type === 'text' && firstReplyMs === null) firstReplyMs = performance.now() - started
     if (event.type === 'state') state = event.state
   }
@@ -121,7 +114,7 @@ export async function runOffEval(): Promise<OffEvalReport> {
     const scopedProposal = 'scope' in fixture.proposal ? fixture.proposal.scope : null
     // With the move check off, a move the Teacher speaks is still ruled as a Response package:
     // the scripted reply discloses nothing, so the disclosure rule passes (ADR 0023).
-    const spoken = !['redirect_to_module', 'request_plan', 'propose_plan'].includes(fixture.proposal.type)
+    const spoken = !['redirect_to_module', 'propose_plan'].includes(fixture.proposal.type)
     const expectedOff = {
       agent: 'teacher', proposedMove: moveKey(fixture.proposal), proposedScope: scopedProposal,
       outcome: 'ruled', verdict: 'allow', ruledMove: moveKey(fixture.proposal), ruledScope: scopedProposal,

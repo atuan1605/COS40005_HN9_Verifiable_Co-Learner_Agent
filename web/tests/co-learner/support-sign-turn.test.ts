@@ -5,8 +5,9 @@ import { courseFromSpec, pythonCourseSpec } from '../../server/course'
 import { createFakeSandbox } from '../../server/sandbox'
 import { createMemoryCourseStore } from '../../server/storage/course-store'
 import { createMemoryConversationStore } from '../../server/storage/conversation-store'
+import { createMemoryDailyPlanStore } from '../../server/storage/daily-plan-store'
 import { createMemoryDecisionLogStore } from '../../server/storage/decision-log'
-import { createMemoryLearningPlanStore } from '../../server/storage/learning-plan-store'
+import { createMemoryProfileStore } from '../../server/storage/profile-store'
 import { createMemoryQuizAnswerStore } from '../../server/storage/quiz-answer-store'
 import { createMemorySubmissionStore } from '../../server/storage/submission-store'
 import { createMemoryEvidenceStore } from '../../server/student-model'
@@ -16,8 +17,7 @@ import type { TeacherContext } from '../../server/agents'
 import { handleTurn } from '../support/memory-turn'
 
 // Spec 06: after a Quiet period the Teacher may check in on a Support sign. These
-// cases drive the turn handler's idle event over records with no learning plan, so
-// the only sign there can be is a run of verified failures.
+// cases drive the turn handler's idle event over the student's verified records.
 const student = '6f1b0c1e-4444-4444-8444-444444444444'
 const failing = [{ name: 'greeting for An', passed: false, expected: 'Hello, An', actual: '' }]
 const passing = [{ name: 'greeting for An', passed: true, expected: 'Hello, An', actual: 'Hello, An' }]
@@ -26,7 +26,6 @@ const offer: FakeAgentScript<TeacherContext> = { proposal: { type: 'continue_pla
 function world(script: FakeAgentScript<TeacherContext> = offer, extra: object = {}) {
   let results = failing
   const stores = {
-    plans: createMemoryLearningPlanStore(),
     activity: createMemoryActivityLog(),
     decisions: createMemoryDecisionLogStore(),
     quizAnswers: createMemoryQuizAnswerStore(),
@@ -282,6 +281,45 @@ describe('a check-in on a verified Recurring mistake', () => {
   })
 })
 
+describe('checking in after a quiet period', () => {
+  const idle = (turn: ReturnType<typeof world>['turn']) => turn({ event: 'idle' })
+  const profile = (teacherCheckIns: boolean) => createMemoryProfileStore({
+    [student]: { displayName: 'An', studentNumber: 'SWB0002', campus: 'Hanoi', picturePath: null, teacherCheckIns },
+  })
+
+  it('does not end the quiet period by going quiet again', async () => {
+    const { turn, submit, activity, idleProposals } = world(offer, { analysisRuns: mistakeStore(verifiedLogic) })
+    await submit(3)
+    await idle(turn)
+    await activity.record({ studentId: student, courseId: 'intro_python', type: 'went_idle', payload: { moduleId: recurringModule, exerciseId: 'say_hello' } })
+    await idle(turn)
+
+    expect(idleProposals()).toHaveLength(1)
+  })
+
+  it.each([
+    ['the student switched Teacher check-ins off', { profile: profile(false) }],
+    ['the server flag turns them off, whatever the switch', { profile: profile(true), teacherCheckInsOn: false }],
+  ])('stays quiet when %s', async (_name, setting) => {
+    const { turn, submit, checkIns, idleProposals } = world(offer, setting)
+    await submit(3)
+    await idle(turn)
+
+    expect(idleProposals()).toEqual([])
+    expect(await checkIns()).toEqual([])
+  })
+
+  it('never checks in because of a Daily plan', async () => {
+    const { turn, checkIns, idleProposals } = world(offer, { dailyPlans: createMemoryDailyPlanStore() })
+    const planned = await turn({ event: 'daily_plan' })
+    await idle(turn)
+
+    expect(planned.dailyPlan.status).toBe('ready')
+    expect(idleProposals()).toEqual([])
+    expect(await checkIns()).toEqual([])
+  })
+})
+
 describe('the check-in report', () => {
   const minute = (value: number) => new Date(Date.UTC(2026, 3, 1, 0, value)).toISOString()
 
@@ -305,63 +343,6 @@ describe('the check-in report', () => {
   })
 })
 
-describe('a check-in that revises the plan', () => {
-  // The real State version covers the decision log, so the turn's own writes move it too.
-  function revising(onPropose: () => void = () => {}) {
-    const decisions = createMemoryDecisionLogStore()
-    const stateVersions = { async read() { return { decisions: (await decisions.list({ studentId: student })).length } } }
-    let revise = false
-    const script: FakeAgentScript<TeacherContext> = {
-      proposal: () => {
-        if (!revise) return { type: 'continue_plan' }
-        onPropose()
-        return { type: 'revise_plan', steps: [{ kind: 'exercise', ref: 'say_hello' }] }
-      },
-      plan: { type: 'propose_plan', steps: [{ kind: 'exercise', ref: 'say_hello' }] },
-      text: 'Want to look at it together?',
-    }
-    const under = world(script, { decisions, stateVersions })
-    // Triggers count only on an agreed plan, from failures after its latest revision.
-    const startRevising = async () => {
-      await under.turn({ event: 'plan_start' })
-      await under.submit(3)
-      revise = true
-    }
-    return { ...under, startRevising }
-  }
-
-  it('is delivered, though the revision writes its own decision', async () => {
-    const { turn, submit, stir, checkIns, plans, startRevising } = revising()
-    await submit(1)
-    await startRevising()
-    const before = (await plans.latest(student, recurringModule))!.revision
-    await stir()
-    const state = await turn({ event: 'idle' })
-
-    expect((await checkIns()).map(event => event.payload.outcome)).toEqual(['delivered'])
-    expect(state.conversation.at(-1)).toMatchObject({ author: 'teacher' })
-    expect((await plans.latest(student, recurringModule))!.revision).toBe(before + 1)
-  })
-
-  it('leaves the plan alone when the student acts before release', async () => {
-    let act = () => {}
-    const under = revising(() => act())
-    await under.submit(1)
-    await under.startRevising()
-    const before = (await under.plans.latest(student, recurringModule))!.revision
-    await under.stir()
-    act = () => {
-      void under.activity.record({
-        studentId: student, courseId: 'intro_python', type: 'message_sent', payload: { moduleId: recurringModule },
-      })
-    }
-    await under.turn({ event: 'idle' })
-
-    expect((await under.checkIns()).map(event => event.payload.outcome)).toEqual(['stale'])
-    expect((await under.plans.latest(student, recurringModule))!.revision).toBe(before)
-  })
-})
-
 // How often one step reads the whole activity log. Each read pages the student's full history,
 // so a step reads it once and works every figure out from that.
 describe('activity log reads', () => {
@@ -371,11 +352,10 @@ describe('activity log reads', () => {
     const activity = { ...log, forStudent: (id: string) => { reads++; return log.forStudent(id) } }
     const under = world({
       proposal: { type: 'continue_plan' },
-      plan: { type: 'propose_plan', steps: [{ kind: 'exercise', ref: 'say_hello' }] },
       text: 'Want to look at it together?',
-    }, { activity })
+    }, { activity, analysisRuns: mistakeStore(verifiedLogic), dailyPlans: createMemoryDailyPlanStore() })
     await under.submit(1)
-    await under.turn({ event: 'plan_start' })
+    await under.turn({ event: 'daily_plan' })
     const during = async (act: () => Promise<unknown>) => {
       reads = 0
       await act()
@@ -384,7 +364,7 @@ describe('activity log reads', () => {
     return { ...under, during }
   }
 
-  it('reads it once to redraw the workspace with a plan in force', async () => {
+  it('reads it once to redraw the workspace with a plan for today', async () => {
     const { turn, during } = await counted()
 
     expect(await during(() => turn({ event: 'open' }))).toBe(1)
@@ -394,8 +374,8 @@ describe('activity log reads', () => {
   it('reads it once per step of a message', async () => {
     const { turn, during } = await counted()
 
-    // The approach check, the Teacher's context and the final redraw.
-    expect(await during(() => turn({ event: 'message', text: 'What does print do?' }))).toBe(3)
+    // The Teacher's context and the final redraw.
+    expect(await during(() => turn({ event: 'message', text: 'What does print do?' }))).toBe(2)
   })
 
   it('reads it a bounded number of times for a delivered check-in', async () => {

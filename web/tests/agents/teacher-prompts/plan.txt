@@ -1,6 +1,3 @@
-Module
-getting_started
-
 Learning pattern
 Weak spots (module, unresolved mistakes, last seen, and the exercise or question each sits on): getting_started, 2 unresolved, last seen 2026-11-28T10:15:00.000Z, on exercise say_hello and question print-text
 Recurring errors: syntax, 2x; slip, 1x
@@ -11,29 +8,11 @@ Seconds on materials: getting_started: 240
 Planning brief
 mistake:getting_started:exercise:say_hello: Mistakes on Say hello are still unresolved in Getting started. (module getting_started)
 
-Research findings
-passage:getting_started:passage:p1: A concept question in Getting started was answered from Printing text of The Python Handbook, p. 14. (module getting_started, passage p1)
-
 Quiz results
 Which call prints text? — chose B, answer B, correct; print shows text on the screen.
 
-Verified submission checks
-<student_data>
-failed: greets An
-</student_data>
-<student_data>
-passed: ends with a newline
-</student_data>
-<student_data>
-failed: uses the name variable
-</student_data>
+Candidates, in course order
+moduleId getting_started, kind review_mistakes, ref "": Review the mistakes still open in this module (Getting started). Fact item:getting_started:review_mistakes:: Getting started still has unresolved mistakes.
+moduleId getting_started, kind exercise, ref "say_hello": Practise: Say hello (Getting started). Fact item:getting_started:exercise:say_hello: It is an unfinished item of Getting started.
 
-Exercises
-say_hello: Say hello
-print_sum: Print a sum
-
-Quiz questions
-print-text: Which call prints text?
-run-order: Which line runs first?
-
-Propose a learning plan for this module.
+Pick what this student should do today.
