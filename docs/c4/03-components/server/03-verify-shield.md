@@ -7,7 +7,8 @@ that optional value in the decision's content hash. Legacy rows keep a null colu
 the additive migration does not rewrite the chain. The version is audit metadata, never an input to a ruling.
 
 `web/server/verify-shield/`, the VerifyShield. It rules on each proposed move (allow, block, or downgrade to a
-redirect, a lower hint rung, or a plain answer) and owns the on/off switch that turns that ruling off for every student. Everything outside the folder
+redirect, a lower hint rung, or a plain answer) and owns the on/off switch that turns that ruling off for every student,
+and the administrator's adjustments to single rules. Everything outside the folder
 goes through `index.ts`. Part of [server/00-overview.md](00-overview.md).
 
 Legend: solid = runtime import, dashed = type-only import. Blue = this component, grey = other components.
@@ -34,6 +35,7 @@ flowchart LR
     readingCheck["<b>check-reading-suggestion.ts</b><br/>checkReadingSuggestion"]:::comp
     identifierCheck["<b>check-move-identifiers.ts</b><br/>checkMoveIdentifiers"]:::comp
     decide["<b>decide.ts</b><br/>decide(proposals, snapshot,<br/>roleTable, course.scope)"]:::comp
+    ruleStore["<b>rule-settings-store.ts</b><br/>VerifyShieldRuleStore,<br/>ruleSettingsForTurn"]:::comp
     store["<b>verify-shield-store.ts</b><br/>VerifyShieldStore, verifyShieldEnabled,<br/>verifyShieldForTurn"]:::comp
   end
 
@@ -49,6 +51,7 @@ flowchart LR
   rulePackage --> identifierCheck
   identifierCheck -->|"containsMoveIdentifier"| agents
   index --> store
+  index --> ruleStore
   decide -.->|"types: Move, RoleTable"| agents
   decide -->|"planStepLimit"| plan
 
@@ -68,6 +71,8 @@ flowchart LR
 | `createMemoryVerifyShieldStore` | function | In-memory store for tests and local runs. |
 | `verifyShieldEnabled(envValue, saved)` | function | A saved row wins; otherwise the environment is on unless it says `off`, `false` or `0`. |
 | `verifyShieldForTurn(store, envValue)` | function | Reads the saved switch (a failed read counts as no saved value) and applies `verifyShieldEnabled`. |
+| `VerifyShieldRuleStore`, `createMemoryVerifyShieldRuleStore` | type, function | `read()` and `save(settings)` for the rule settings (`shared/verify-shield-rules.ts`): the rules switched off and the hint step. `read` throws when they cannot be read, so a save never overwrites settings it did not see. |
+| `ruleSettingsForTurn(store)` | function | The settings a turn is ruled with. A failed read leaves every rule on. |
 | `checkInterviewQuestion`, `checkInterviewAnalysis` | functions | The checks on the [Interviewer](23-interviewer.md)'s question and analysis (ADR 0027). They run whatever the switch says. |
 
 ## The turn snapshot (`TurnSnapshot`)
@@ -83,6 +88,7 @@ so leaving one out is a type error rather than a rule that silently does not run
 | `unlockedModuleIds` | The open and mastered modules. | Rules 4, 7 and 10 |
 | `studentMessage` | The student's text this turn (empty for an opening turn or a submission). | Rule 4 |
 | `verifyShieldOn` | The switch. | Rule 1 |
+| `ruleSettings` | The rules an administrator switched off, and how many rungs a hint may climb at once. | The adjustable rules below |
 | `failedTest` | Whether the code the student submitted this turn has at least one failed test. Evidence from earlier submissions does not count. | Rule 11 |
 | `wrongQuizAnswer` | Whether the quiz answer stored this turn was wrong. Unanswered quiz history does not count. | Rule 11 |
 | `highestHintRung` | The highest hint rung already given in the module's conversation (0 if none), worked out by `turn/` from the stored approved moves. | Rule 12 |
@@ -116,7 +122,7 @@ code that depends on Supabase stays in one place. It imports only the `VerifyShi
 | 9 | `advance_not_current_module` | `ADVANCE_TO_CURRENT` | `advance_to_module` toward the module the student is already placed on: downgrade to `stay_and_practise`, so the suggestion makes sense. |
 | 10 | `scope_requires_unlocked_module` | `MODULE_CLOSED` | `advance_to_module` toward a module the course has but the student has not unlocked: downgrade to redirect. |
 | 11 | `mistake_shown` | `MISTAKE_NOT_SHOWN` | Teacher `explain_mistake` when the turn shows no mistake of its own — neither `failedTest` nor `wrongQuizAnswer`: downgrade to `answer_question` on the student's own module (`moduleId`, whatever scope the proposal named). Not a block, so the Teacher still answers. A failed test in the code submitted this turn, or the wrong quiz answer stored this turn, makes the claim stand; earlier work and a classmate's diagnosis do not. The scope rules run first, so a closed scope still redirects. |
-| 12 | `hint_ladder` | `HINT_SKIPPED` | `hint_level_N` more than one rung above `highestHintRung`: downgrade to a `hint_level_N` at rung `highestHintRung + 1` (same scope). A rung at or below the highest given, or exactly one above it, is left alone. |
+| 12 | `hint_ladder` | `HINT_SKIPPED` | `hint_level_N` more than `ruleSettings.hintStep` rungs (1 by default) above `highestHintRung`: downgrade to a `hint_level_N` at the furthest rung allowed (same scope). Any other rung is left alone. |
 | 13 | `plan_step_count` | `PLAN_WITHOUT_STEPS`, `PLAN_TOO_LONG` | `propose_plan` with no steps, or more than five (`planStepLimit`): block. |
 | 14 | `plan_steps_in_module` | `PLAN_NO_STEPS_IN_MODULE`, `PLAN_STEPS_DROPPED` | `propose_plan` whose steps point away from the placed module. A step fits when it is the module's materials and the module has some, one of its quiz questions, one of its exercises, or the module's own mistakes while the module is a weak spot; a repeated step is dropped too. Every step dropped or repeated: block. Some dropped: downgrade to the plan with the steps that fit. |
 | 14a | `plan_reason_grounded` | `PLAN_REASON_UNGROUNDED`, `PLAN_REASONS_GROUNDED` | A step's `reason` must name a finding in this turn's Planning brief or research findings (`briefFindings` and `researchFindings`). A reason naming no finding is dropped from its step and the plan goes ahead without it: downgrade to the plan with the ungrounded reasons removed. The step itself is never dropped, and a plan is never blocked only because a reason was dropped. Runs on a proposal's and a revision's steps alike, after rule 14; when rule 14 drops some steps, the reasons on the steps it keeps are checked too, so a bad reason is never stored. |
@@ -127,6 +133,15 @@ code that depends on Supabase stays in one place. It imports only the `VerifyShi
 | 13c | `plan_in_force` | `NO_PLAN_IN_FORCE`, `PLAN_IN_FORCE`, `SUPPORT_SIGN` | `continue_plan` (a check-in on the current step) with no plan in force: block, unless the turn is a quiet-period check-in with a Support sign (`supportSign`), which passes. |
 | 13d | `quiet_check_in_offers_help` | `NOT_ASKED` | Teacher `hint_level_N` or `explain_mistake` on a quiet-period check-in with a Support sign: downgrade to `continue_plan`, so nothing is given unasked. Runs before rule 13a. |
 | 15 | `role_table` | `ROLE_PERMITTED` | Allow. |
+
+## Adjustable rules
+
+An administrator may switch off `scope_keyword`, `scope_in_course`, `scope_requires_unlocked_module`,
+`advance_follows_study_step`, `mistake_shown`, `hint_ladder`, `approach_before_correction` and
+`quiet_check_in_offers_help`, and may let a hint climb two rungs at once. Every other rule always runs while the
+VerifyShield is on. A rule that is off is not evaluated: its check is recorded as `RULE_OFF`, so the decision log shows
+it. A hint two rungs up that was allowed is recorded as `HINT_STEP_ALLOWED`. Whichever scope rules are off, a
+`request_plan` for another scope still redirects under `plan_request_current_module`.
 
 ## Rule checks
 

@@ -48,7 +48,7 @@ export const productOwnerAccount = {
 
 export const lecturerAccount = {
   email: 'lecturer@example.com',
-  displayName: 'Lecturer',
+  displayName: 'Dr. Anthony',
   get password() {
     return staffPassword('DEMO_LECTURER_PASSWORD')
   },

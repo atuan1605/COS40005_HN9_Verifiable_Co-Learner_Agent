@@ -1,6 +1,7 @@
 import { describe, expectTypeOf, it } from 'vitest'
 import type { PlanTrigger } from '../../server/learning-plan'
 import { decide, type CourseScope, type TurnSnapshot } from '../../server/verify-shield'
+import type { VerifyShieldRuleSettings } from '../../shared/verify-shield-rules'
 
 // Leaving a snapshot field or the course scope out would silently skip a rule
 // (or leave a gap in the decision log),
@@ -14,6 +15,7 @@ describe('VerifyShield snapshot contract', () => {
       unlockedModuleIds: readonly string[]
       studentMessage: string
       verifyShieldOn: boolean
+      ruleSettings: VerifyShieldRuleSettings
       failedTest: boolean
       wrongQuizAnswer: boolean
       highestHintRung: number

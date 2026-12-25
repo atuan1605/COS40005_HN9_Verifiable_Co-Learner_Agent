@@ -1,13 +1,13 @@
 import { closeMenuPastPhone, phoneMenuQuery, trappedFocus } from '~/admin/menu-focus'
 
-// The full-screen menu a staff header folds its tabs into below lg, behind a burger button. The
+// The full-screen menu a staff header folds its tabs into below lg (xl for the administrator's), behind a burger button. The
 // open menu behaves like a dialog: focus moves to its first link, Tab and Shift+Tab stay among its
 // controls and the burger button, the page can't scroll, and Escape or the button returns focus
 // to the button. `onToggle` hears each open and close, so the page holding the header can make
 // everything below it inert. Any navigation closes the menu, and so does widening the window
-// past lg, so a menu nobody can see never leaves the page inert. Bind `menu` and `menuButton` as
+// past that, so a menu nobody can see never leaves the page inert. Bind `menu` and `menuButton` as
 // template refs.
-export function usePhoneMenu(onToggle: (open: boolean) => void) {
+export function usePhoneMenu(onToggle: (open: boolean) => void, foldedQuery = phoneMenuQuery) {
   const route = useRoute()
   const menuOpen = ref(false)
   const menu = ref<HTMLElement | null>(null)
@@ -62,7 +62,7 @@ export function usePhoneMenu(onToggle: (open: boolean) => void) {
 
   let stopWidthWatch: (() => void) | null = null
   onMounted(() => {
-    stopWidthWatch = closeMenuPastPhone(window.matchMedia(phoneMenuQuery), () => { menuOpen.value = false })
+    stopWidthWatch = closeMenuPastPhone(window.matchMedia(foldedQuery), () => { menuOpen.value = false })
   })
   onBeforeUnmount(() => {
     stopWidthWatch?.()

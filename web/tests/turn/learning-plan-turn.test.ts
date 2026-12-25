@@ -187,6 +187,21 @@ describe('the learning plan in the turn', () => {
     expect(state.conversation.at(-1)?.text).toBe('Open Variables, Data Types, and Operators and ask for a learning plan there.')
   })
 
+  it.each([
+    ['out_of_course', /^That's outside this course\./],
+    ['invented', /^That's outside this course\./],
+    ['loops', /^That's part of Module \d+: /],
+  ])('never sends the student to %s for a plan with the scope rules off', async (scope, text) => {
+    const state = await handleTurn({
+      sessionStudentId: student, body: { event: 'message', text: 'Can you make me a learning plan?' },
+    }, store(), agents({ type: 'request_plan', scope }), {
+      plans: plans(), ruleSettings: { disabledRules: ['scope_in_course', 'scope_requires_unlocked_module'], hintStep: 1 },
+    })
+
+    expect(state.learningPlan).toBeNull()
+    expect(state.conversation.at(-1)?.text).toMatch(text)
+  })
+
   it('leaves the module without a plan when the student passes every exercise at first try', async () => {
     const conversation = store()
     const teacher = agents()

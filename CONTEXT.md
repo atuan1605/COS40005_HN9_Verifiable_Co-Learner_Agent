@@ -35,7 +35,7 @@ The agent that asks the questions of an **Interview** and afterwards writes its 
 _Avoid_: examiner, assessor, marker
 
 **Administrator**:
-The person who reviews what the VerifyShield decided, switches it on or off, and chooses the language model. Also sees every student by name, student number and email, and is the only person who can change a student number or a student's campus, or delete one student and every record of theirs (including the staff access entries about them). No one can edit a single row of a ledger. May open any student's records for review (see **Staff review**) and reads the **Staff access log**, which only an administrator can read; their own openings are not recorded in it. Never sees a student's mastery. Does not manage courses: that is the lecturer.
+The person who reviews what the VerifyShield decided, switches it on or off, adjusts its teaching rules, and chooses the language model. Also sees every student by name, student number and email, and is the only person who can change a student number or a student's campus, or delete one student and every record of theirs (including the staff access entries about them). No one can edit a single row of a ledger. May open any student's records for review (see **Staff review**) and reads the **Staff access log**, which only an administrator can read; their own openings are not recorded in it. Never sees a student's mastery. Does not manage courses: that is the lecturer.
 _Avoid_: product owner, admin, assessor
 
 **Lecturer**:
@@ -179,7 +179,7 @@ The administrator's page of what each agent cost and how often it failed: totals
 _Avoid_: trace, transcript
 
 **Hint ladder**:
-The three hints of a module, from gentlest (1) to most direct (3). The teacher agent gives one rung at a time, may repeat a rung already given, never skips ahead to a rung beyond the next one, and never goes past rung 3; no rung is the finished solution. The Teacher words each rung for the student; when its words are blocked or missing, the student gets the rung as the course wrote it.
+The three hints of a module, from gentlest (1) to most direct (3). The teacher agent gives one rung at a time, may repeat a rung already given, never skips ahead to a rung beyond the next one (or the one after, when the administrator allows two), and never goes past rung 3; no rung is the finished solution. The Teacher words each rung for the student; when its words are blocked or missing, the student gets the rung as the course wrote it.
 _Avoid_: hint list, hint level
 
 **Course roadmap**:
@@ -386,7 +386,7 @@ A typed pedagogical action an agent proposes from a closed set; the agent writes
 _Avoid_: action, intent, response
 
 **VerifyShield**:
-The deterministic checks around the Teacher and Co-learner. The move check allows, blocks or downgrades a proposed move before the Teacher writes. It can be switched off for every student. The Teacher renders the approved move's words, and the VerifyShield then rules the whole **Response package** once, before anything reaches the student. A separate check allows, trims or blocks Mistake analysis and always runs before the analysis reaches the Teacher or storage; it is the Co-learner's internal validation, not the final gate.
+The deterministic checks around the Teacher and Co-learner. The move check allows, blocks or downgrades a proposed move before the Teacher writes. It can be switched off for every student, whole or by single teaching rules on the administrator's **Rules page**. The Teacher renders the approved move's words, and the VerifyShield then rules the whole **Response package** once, before anything reaches the student. A separate check allows, trims or blocks Mistake analysis and always runs before the analysis reaches the Teacher or storage; it is the Co-learner's internal validation, not the final gate.
 _Avoid_: shield, guard, filter, harness
 
 **Response package**:

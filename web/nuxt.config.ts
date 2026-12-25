@@ -16,7 +16,7 @@ export default defineNuxtConfig({
     adminEmails: 'owner@example.com',
     lecturerEmails: process.env.LECTURER_EMAILS ?? 'lecturer@example.com',
     // Shown on /help for technical problems. Blank shows no contact.
-    ownerEmail: '',
+    ownerEmail: 'owner@example.com',
     // on unless set to off, false, or 0. A saved verify_shield_settings row replaces this.
     verifyShield: 'on',
     // on unless set to off, false, or 0. Turns Editor snapshot ingestion off for a rollback (ADR 0022).

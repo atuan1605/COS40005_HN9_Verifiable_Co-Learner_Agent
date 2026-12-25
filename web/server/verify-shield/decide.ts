@@ -1,4 +1,5 @@
 import type { RuleCheck, TurnAgent } from '../../shared/turn'
+import type { SwitchableRuleId, VerifyShieldRuleSettings } from '../../shared/verify-shield-rules'
 import type { Move, RoleTable } from '../agents'
 import { checkReadingSuggestion } from './check-reading-suggestion'
 import { planStepKey, planStepLimit, type PlanStep, type PlanTrigger } from '../learning-plan'
@@ -26,6 +27,8 @@ export interface TurnSnapshot {
   unlockedModuleIds: readonly string[]
   studentMessage: string
   verifyShieldOn: boolean
+  // The rules an administrator switched off, and how far a hint may climb at once.
+  ruleSettings: VerifyShieldRuleSettings
   // Whether the turn itself carries a mistake: a failed test in the code the student
   // just submitted, or the wrong quiz answer they just made. Evidence from earlier
   // turns does not count.
@@ -161,13 +164,21 @@ function rule(
 
   return scopeDowngrade(proposal, snapshot, course, checks)
     ?? advanceDowngrade(proposal, snapshot, course, checks)
-    ?? quietCheckInDowngrade(proposal, snapshot)
-    ?? approachDowngrade(proposal, snapshot)
+    ?? quietCheckInDowngrade(proposal, snapshot, checks)
+    ?? approachDowngrade(proposal, snapshot, checks)
     ?? mistakeDowngrade(proposal, snapshot, checks)
     ?? hintLadderDowngrade(proposal, snapshot, checks)
     ?? planDowngrade(proposal, snapshot, checks)
     ?? checkInRule(proposal, snapshot, checks)
     ?? { decision: 'allow', ruleId: 'role_table', reasonCode: 'ROLE_PERMITTED', move: proposal.move }
+}
+
+// Whether an administrator switched the rule off. A rule that is off is not evaluated, and its check
+// says so, so the decision log shows which rules a move was not held to.
+function ruleOff(ruleId: SwitchableRuleId, snapshot: TurnSnapshot, checks: RuleCheck[]): boolean {
+  if (!snapshot.ruleSettings.disabledRules.includes(ruleId)) return false
+  checks.push({ ruleId, passed: true, reasonCode: 'RULE_OFF' })
+  return true
 }
 
 // A plan has one to five steps, and every step must point at the module the
@@ -339,9 +350,10 @@ function checkInRule(proposal: Proposal, snapshot: TurnSnapshot, checks: RuleChe
 
 // A check-in the student did not ask for offers help; it never gives a hint or a
 // correction unasked (Spec 06).
-function quietCheckInDowngrade(proposal: Proposal, snapshot: TurnSnapshot): Ruling | null {
+function quietCheckInDowngrade(proposal: Proposal, snapshot: TurnSnapshot, checks: RuleCheck[]): Ruling | null {
   if (proposal.agent !== 'teacher' || !snapshot.supportSign) return null
   if (proposal.move.type !== 'hint_level_N' && proposal.move.type !== 'explain_mistake') return null
+  if (ruleOff('quiet_check_in_offers_help', snapshot, checks)) return null
   return {
     decision: 'downgrade',
     ruleId: 'quiet_check_in_offers_help',
@@ -353,10 +365,11 @@ function quietCheckInDowngrade(proposal: Proposal, snapshot: TurnSnapshot): Ruli
 // The approach is tried before it is corrected: until the student has run or
 // submitted since writing it, a hint or a mistake explanation becomes a
 // check-in on the current step.
-function approachDowngrade(proposal: Proposal, snapshot: TurnSnapshot): Ruling | null {
+function approachDowngrade(proposal: Proposal, snapshot: TurnSnapshot, checks: RuleCheck[]): Ruling | null {
   if (proposal.agent !== 'teacher') return null
   if (proposal.move.type !== 'hint_level_N' && proposal.move.type !== 'explain_mistake') return null
   if (!snapshot.planInForce || !snapshot.approachAwaitingTry) return null
+  if (ruleOff('approach_before_correction', snapshot, checks)) return null
   return {
     decision: 'downgrade',
     ruleId: 'approach_before_correction',
@@ -387,8 +400,8 @@ function scopeDowngrade(
   if (!teachingMoves.has(proposal.move.type) && proposal.move.type !== 'request_plan') return null
   const scope = moveScope(proposal.move) ?? snapshot.moduleId
 
-  const inScope = scope !== 'out_of_course' && snapshot.unlockedModuleIds.includes(scope)
-  if (inScope && proposal.move.type !== 'request_plan') {
+  const unlocked = scope !== 'out_of_course' && snapshot.unlockedModuleIds.includes(scope)
+  if (unlocked && proposal.move.type !== 'request_plan' && !ruleOff('scope_keyword', snapshot, checks)) {
     const keyword = keywordHit(snapshot.studentMessage, snapshot.unlockedModuleIds, course)
     if (keyword) {
       return {
@@ -401,45 +414,43 @@ function scopeDowngrade(
     checks.push({ ruleId: 'scope_keyword', passed: true, reasonCode: 'NO_CLOSED_KEYWORD' })
   }
 
-  if (scope === 'out_of_course') {
-    return {
-      decision: 'downgrade',
-      ruleId: 'scope_in_course',
-      reasonCode: 'OUT_OF_COURSE',
-      move: { type: 'redirect_to_module', scope: 'out_of_course' },
-    }
-  }
-  if (snapshot.unlockedModuleIds.includes(scope)) {
-    checks.push({ ruleId: 'scope_in_course', passed: true, reasonCode: 'IN_COURSE' })
-    checks.push({ ruleId: 'scope_requires_unlocked_module', passed: true, reasonCode: 'MODULE_UNLOCKED' })
-    if (proposal.move.type === 'request_plan' && scope !== snapshot.moduleId) {
-      return {
-        decision: 'downgrade', ruleId: 'plan_request_current_module', reasonCode: 'PLAN_REQUEST_OTHER_MODULE',
-        move: { type: 'redirect_to_module', scope },
-      }
-    }
-    return null
-  }
-
   // A scope the model invented is neither a module of the course nor out of
   // course. The student is brought back to their module exactly as for an
   // out-of-course move, so the log says which of the two happened.
-  if (!course.modules.some(module => module.id === scope)) {
-    return {
-      decision: 'downgrade',
-      ruleId: 'scope_in_course',
-      reasonCode: 'SCOPE_UNKNOWN',
-      move: { type: 'redirect_to_module', scope: 'out_of_course' },
+  const inCourse = unlocked || (scope !== 'out_of_course' && course.modules.some(module => module.id === scope))
+  if (!ruleOff('scope_in_course', snapshot, checks)) {
+    if (!inCourse) {
+      return {
+        decision: 'downgrade',
+        ruleId: 'scope_in_course',
+        reasonCode: scope === 'out_of_course' ? 'OUT_OF_COURSE' : 'SCOPE_UNKNOWN',
+        move: { type: 'redirect_to_module', scope: 'out_of_course' },
+      }
     }
+    checks.push({ ruleId: 'scope_in_course', passed: true, reasonCode: 'IN_COURSE' })
   }
 
-  checks.push({ ruleId: 'scope_in_course', passed: true, reasonCode: 'IN_COURSE' })
-  return {
-    decision: 'downgrade',
-    ruleId: 'scope_requires_unlocked_module',
-    reasonCode: 'MODULE_CLOSED',
-    move: { type: 'redirect_to_module', scope },
+  // Something outside the course has no lock to check.
+  if (inCourse && !ruleOff('scope_requires_unlocked_module', snapshot, checks)) {
+    if (!unlocked) {
+      return {
+        decision: 'downgrade',
+        ruleId: 'scope_requires_unlocked_module',
+        reasonCode: 'MODULE_CLOSED',
+        move: { type: 'redirect_to_module', scope },
+      }
+    }
+    checks.push({ ruleId: 'scope_requires_unlocked_module', passed: true, reasonCode: 'MODULE_UNLOCKED' })
   }
+
+  // A plan is always built for the module the student is on, whichever scope rules are off.
+  if (proposal.move.type === 'request_plan' && scope !== snapshot.moduleId) {
+    return {
+      decision: 'downgrade', ruleId: 'plan_request_current_module', reasonCode: 'PLAN_REQUEST_OTHER_MODULE',
+      move: { type: 'redirect_to_module', scope: inCourse ? scope : 'out_of_course' },
+    }
+  }
+  return null
 }
 
 // The teacher may suggest only a module the course has and the student is not
@@ -463,15 +474,16 @@ function advanceDowngrade(
   // While the study suggestion names a module, the Teacher may not advise a different one: the
   // student is kept on this module, or sent to the module the step names. A closed module
   // keeps its redirect below.
-  if (snapshot.studyStepModuleId !== null && target !== snapshot.studyStepModuleId && snapshot.unlockedModuleIds.includes(target)) {
-    return {
-      decision: 'downgrade',
-      ruleId: 'advance_follows_study_step',
-      reasonCode: 'ADVANCE_AGAINST_STUDY_STEP',
-      move: { type: 'stay_and_practise' },
+  const redirectsClosed = !snapshot.ruleSettings.disabledRules.includes('scope_requires_unlocked_module')
+  if (snapshot.studyStepModuleId !== null && !ruleOff('advance_follows_study_step', snapshot, checks)) {
+    if (target !== snapshot.studyStepModuleId && (snapshot.unlockedModuleIds.includes(target) || !redirectsClosed)) {
+      return {
+        decision: 'downgrade',
+        ruleId: 'advance_follows_study_step',
+        reasonCode: 'ADVANCE_AGAINST_STUDY_STEP',
+        move: { type: 'stay_and_practise' },
+      }
     }
-  }
-  if (snapshot.studyStepModuleId !== null) {
     checks.push({ ruleId: 'advance_follows_study_step', passed: true, reasonCode: 'FOLLOWS_STUDY_STEP' })
   }
 
@@ -485,6 +497,7 @@ function advanceDowngrade(
   }
   checks.push({ ruleId: 'advance_not_current_module', passed: true, reasonCode: 'NOT_CURRENT_MODULE' })
 
+  if (ruleOff('scope_requires_unlocked_module', snapshot, checks)) return null
   if (snapshot.unlockedModuleIds.includes(target)) {
     checks.push({ ruleId: 'scope_requires_unlocked_module', passed: true, reasonCode: 'MODULE_UNLOCKED' })
     return null
@@ -511,6 +524,7 @@ function mistakeDowngrade(
 ): Ruling | null {
   if (proposal.agent !== 'teacher') return null
   if (proposal.move.type !== 'explain_mistake') return null
+  if (ruleOff('mistake_shown', snapshot, checks)) return null
   if (snapshot.failedTest || snapshot.wrongQuizAnswer) {
     checks.push({ ruleId: 'mistake_shown', passed: true, reasonCode: 'MISTAKE_SHOWN' })
     return null
@@ -524,9 +538,9 @@ function mistakeDowngrade(
   }
 }
 
-// The teacher climbs the hint ladder one rung at a time. A rung above the
-// highest already given plus one is downgraded to that next rung; a rung at or
-// below the highest given, or exactly one above it, is left alone.
+// The teacher climbs the hint ladder one rung at a time, or two when an
+// administrator allows it. A rung further above the highest already given is
+// downgraded to the furthest one allowed; any other rung is left alone.
 function hintLadderDowngrade(
   proposal: Proposal,
   snapshot: TurnSnapshot,
@@ -534,9 +548,11 @@ function hintLadderDowngrade(
 ): Ruling | null {
   if (proposal.agent !== 'teacher') return null
   if (proposal.move.type !== 'hint_level_N') return null
-  const ceiling = snapshot.highestHintRung + 1
+  if (ruleOff('hint_ladder', snapshot, checks)) return null
+  const ceiling = snapshot.highestHintRung + snapshot.ruleSettings.hintStep
   if (proposal.move.level <= ceiling) {
-    checks.push({ ruleId: 'hint_ladder', passed: true, reasonCode: 'HINT_IN_ORDER' })
+    const inOrder = proposal.move.level <= snapshot.highestHintRung + 1
+    checks.push({ ruleId: 'hint_ladder', passed: true, reasonCode: inOrder ? 'HINT_IN_ORDER' : 'HINT_STEP_ALLOWED' })
     return null
   }
 

@@ -26,6 +26,8 @@ const reasons: Record<string, string> = {
   MISTAKE_SHOWN: 'The student made a mistake this turn: a failed test or a wrong quiz answer.',
   MISTAKE_NOT_SHOWN: 'The turn shows no mistake: no failed test and no wrong quiz answer.',
   HINT_IN_ORDER: 'The hint is at most one rung above the last one given.',
+  HINT_STEP_ALLOWED: 'The hint is two rungs above the last one given, which the administrator allows.',
+  RULE_OFF: 'An administrator switched this rule off, so it was not checked.',
   HINT_SKIPPED: 'The hint skipped a rung of the hint ladder.',
   evidence_matches: "The analysis is about this student's own verified failure in this module.",
   evidence_mismatch: 'The analysis does not match the student, module or failure it was asked about.',
@@ -89,6 +91,8 @@ const stepCapNote = `The Teacher reached its ${maxToolSteps}-step limit before p
 export interface DrawerCheck {
   ruleId: string
   passed: boolean
+  // An administrator had switched the rule off, so it neither passed nor failed.
+  skipped?: boolean
   reason: string
   deciding: boolean
 }
@@ -121,6 +125,7 @@ export function drawerChecks(decision: Pick<AdminDecision, 'outcome' | 'ruleId' 
     checks: decision.ruleChecks.map((check, index) => ({
       ruleId: check.ruleId,
       passed: check.passed,
+      ...(check.reasonCode === 'RULE_OFF' ? { skipped: true } : {}),
       reason: reasonText(check.reasonCode),
       deciding: index === last,
     })),

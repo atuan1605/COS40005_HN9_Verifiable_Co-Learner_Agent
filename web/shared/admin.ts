@@ -3,6 +3,7 @@ import type { CoLearnerRunOverview } from './co-learner-run-log'
 import type { ModelMode, ModelSettingsView } from './model-settings'
 import type { StaffAccessEntry } from './staff-review'
 import type { TeacherRunOverview } from './teacher-run-log'
+import type { SwitchableRuleId, HintStep, VerifyShieldRuleSettings } from './verify-shield-rules'
 import type { DecisionAgent, DecisionVerdict, ResearchFindings, RetrievalRecord, RuleCheck, ToolCallRecord } from './turn'
 
 // What the administrator's pages send to and read from `/api/admin/*`: one request and one
@@ -33,6 +34,15 @@ export interface AdminSettings {
   // The Asynchronous Co-learner switch (ADR 0025).
   asyncCoLearnerOn: boolean
 }
+
+// ---- /api/admin/verify-shield-rules
+
+export type AdminVerifyShieldRulesRequest =
+  | { event: 'read' | 'reset' }
+  | { event: 'rule', ruleId: SwitchableRuleId, enabled: boolean }
+  | { event: 'hintStep', hintStep: HintStep }
+
+export type AdminVerifyShieldRules = VerifyShieldRuleSettings
 
 // ---- /api/admin/decisions
 

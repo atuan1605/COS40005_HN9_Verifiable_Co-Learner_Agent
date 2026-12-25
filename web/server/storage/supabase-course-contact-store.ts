@@ -17,7 +17,12 @@ export function createSupabaseCourseContactStore({ url, secretKey }: {
       const courses = await supabase.from('courses').select('id, title, owner_email')
         .in('id', enrollments.data.map(row => row.course_id)).order('title').order('id')
       if (courses.error) throw new Error(courses.error.message)
-      return courses.data.map(row => ({ courseId: row.id, title: row.title, lecturerEmail: row.owner_email }))
+      // Without the names the addresses still help, so a failed read leaves them out.
+      const lecturers = await supabase.from('course_lecturers').select('course_id, name').in('course_id', courses.data.map(row => row.id))
+      const names = new Map((lecturers.data ?? []).map(row => [row.course_id, row.name]))
+      return courses.data.map(row => ({
+        courseId: row.id, title: row.title, lecturerName: names.get(row.id) ?? null, lecturerEmail: row.owner_email,
+      }))
     },
   }
 }
