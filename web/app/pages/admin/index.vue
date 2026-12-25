@@ -55,7 +55,7 @@ const moves = computed(() => {
   if (filters.move) seen.add(filters.move)
   return [...seen].sort()
 })
-const agents: readonly DecisionAgent[] = ['teacher', 'co_learner']
+const agents: readonly DecisionAgent[] = ['teacher', 'co_learner', 'interviewer']
 const filtersOn = computed(() => Boolean(verdict.value || appliedStudentId.value || filters.agent || filters.move || filters.shield))
 
 const refused = computed(() => refusedRead(error.value))

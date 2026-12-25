@@ -786,15 +786,15 @@ describe('admin connection test', () => {
       teacherModelName: 'teacher-test-model', coLearnerModelName: 'co-learner-test-model',
     }
     const refusal = () => Response.json({ error: { message: `Unknown model for ${savedKey}` } }, { status: 400 })
-    const provider = scriptedConnection(['Ready.', { toolCall: '{"proposal":"checked"}' }, refusal()])
+    const provider = scriptedConnection(['Ready.', { toolCall: '{"proposal":"checked"}' }, refusal(), '{"status":"ok"}'])
 
     const report = await connectionTest({ store, body: separate, production: true })
     expect(report).toMatchObject({ reply: { ok: true }, toolCall: { ok: true }, coLearner: { ok: false } })
     expect(JSON.stringify(report)).not.toContain(savedKey)
-    expect(provider.models).toEqual(['teacher-test-model', 'teacher-test-model', 'co-learner-test-model'])
-    expect(provider.authorities).toEqual(Array(3).fill(`Bearer ${savedKey}`))
+    expect(provider.models).toEqual(['teacher-test-model', 'teacher-test-model', 'co-learner-test-model', 'teacher-test-model'])
+    expect(provider.authorities).toEqual(Array(4).fill(`Bearer ${savedKey}`))
 
-    const save = scriptedConnection(['Ready.', { toolCall: '{"proposal":"checked"}' }, refusal()])
+    const save = scriptedConnection(['Ready.', { toolCall: '{"proposal":"checked"}' }, refusal(), '{"status":"ok"}'])
     await expect(settings({ store, body: { ...separate, event: 'save' }, production: true }))
       .rejects.toMatchObject({ statusCode: 400, message: expect.stringContaining('Co-learner') })
     expect(save.models).toEqual(provider.models)
@@ -803,32 +803,59 @@ describe('admin connection test', () => {
 
   it('rejects a separate configuration when the Teacher cannot call the proposal tool', async () => {
     const store = createMemoryModelSettingsStore()
-    const provider = scriptedConnection(['Ready.', 'A reply in words.', '{"status":"ok"}'])
+    const provider = scriptedConnection(['Ready.', 'A reply in words.', '{"status":"ok"}', '{"status":"ok"}'])
 
     await expect(settings({
       store, production: true,
       body: { ...form, event: 'save', mode: 'perAgent', teacherModelName: 'teacher-test-model', coLearnerModelName: 'co-learner-test-model' },
     })).rejects.toMatchObject({ statusCode: 400, message: expect.stringContaining('Teacher') })
-    expect(provider.models).toEqual(['teacher-test-model', 'teacher-test-model', 'co-learner-test-model'])
+    expect(provider.models).toEqual(['teacher-test-model', 'teacher-test-model', 'co-learner-test-model', 'teacher-test-model'])
     expect(await store.read()).toBeNull()
   })
 
   it('rejects a separate configuration when the Teacher supplies no proposal after tool-choice fallback', async () => {
     const store = createMemoryModelSettingsStore()
     const fallback = Response.json({ error: { message: 'This model requires tool_choice auto.' } }, { status: 400 })
-    const provider = scriptedConnection(['Ready.', fallback, { toolCall: '{"proposal":null}' }, '{"status":"ok"}'])
+    const provider = scriptedConnection(['Ready.', fallback, { toolCall: '{"proposal":null}' }, '{"status":"ok"}', '{"status":"ok"}'])
 
     await expect(settings({
       store, production: true,
       body: { ...form, event: 'save', mode: 'perAgent', teacherModelName: 'teacher-test-model', coLearnerModelName: 'co-learner-test-model' },
     })).rejects.toMatchObject({ statusCode: 400, message: expect.stringContaining('Teacher') })
-    expect(provider.models).toEqual(['teacher-test-model', 'teacher-test-model', 'teacher-test-model', 'co-learner-test-model'])
+    expect(provider.models).toEqual(['teacher-test-model', 'teacher-test-model', 'teacher-test-model', 'co-learner-test-model', 'teacher-test-model'])
     expect(await store.read()).toBeNull()
+  })
+
+  it('saves and checks the Interviewer\'s own model, and refuses it when it does not answer', async () => {
+    const store = createMemoryModelSettingsStore()
+    const separate = {
+      ...form, event: 'save', mode: 'perAgent', teacherModelName: 'teacher-test-model',
+      coLearnerModelName: 'co-learner-test-model', interviewerModelName: 'interviewer-test-model',
+    }
+    const ready = ['Ready.', { toolCall: '{"proposal":"checked"}' }, '{"status":"ok"}'] as const
+    scriptedConnection([...ready, Response.json({ error: { message: 'Unknown model' } }, { status: 400 })])
+    await expect(settings({ store, production: true, body: separate }))
+      .rejects.toMatchObject({ statusCode: 400, message: expect.stringContaining('Interviewer') })
+    expect(await store.read()).toBeNull()
+
+    const provider = scriptedConnection([...ready, '{"status":"ok"}'])
+    const saved = await settings({ store, production: true, body: separate })
+    expect(provider.models.at(-1)).toBe('interviewer-test-model')
+    expect(saved.model).toMatchObject({ interviewerModelName: 'interviewer-test-model' })
+    expect(await store.read()).toMatchObject({ interviewerModelName: 'interviewer-test-model' })
+  })
+
+  it('gives per-agent settings saved before the Interviewer the Teacher\'s model name', async () => {
+    const store = createMemoryModelSettingsStore({
+      ...realEnv, mode: 'perAgent', teacherModelName: 'teacher-test-model', coLearnerModelName: 'co-learner-test-model',
+    })
+    const view = await settings({ store, body: { event: 'read' } })
+    expect(view.model).toMatchObject({ interviewerModelName: 'teacher-test-model' })
   })
 
   it.each(['shared', 'perAgent'] as const)('uses the saved %s model names for each role in a turn', async (mode) => {
     const store = createMemoryModelSettingsStore()
-    const provider = scriptedConnection(['Ready.', { toolCall: '{"proposal":"checked"}' }, '{"status":"ok"}'])
+    const provider = scriptedConnection(['Ready.', { toolCall: '{"proposal":"checked"}' }, '{"status":"ok"}', '{"status":"ok"}'])
     const saved = await settings({
       store, production: true,
       body: {
@@ -841,7 +868,7 @@ describe('admin connection test', () => {
     expect(saved.model).toMatchObject(mode === 'perAgent'
       ? { mode, teacherModelName: teacher, coLearnerModelName: coLearnerModel }
       : { mode, modelName: teacher })
-    expect(provider.models).toEqual(mode === 'perAgent' ? [teacher, teacher, coLearnerModel] : [])
+    expect(provider.models).toEqual(mode === 'perAgent' ? [teacher, teacher, coLearnerModel, teacher] : [])
 
     const eventId = crypto.randomUUID()
     const calls: { model: string, url: string, authorization: string }[] = []

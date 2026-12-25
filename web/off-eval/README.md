@@ -37,6 +37,14 @@ deterministic rulings on fixed proposals. Its results do not estimate DeepSeek's
 or the factual quality of rendered sentences. The next-step cases use the navigation suggestions
 currently available in the move contract.
 
+## Interviewer (Spec 11)
+
+`off-eval/interviewer.test.ts` runs the cases of `interviewer-cases.ts` through the Interviewer
+with a scripted model: a solution in the question, a right or wrong remark, a topic outside the
+course, two questions at once, a student answer that instructs the agent, an analysis with a grade
+and one with an invented quote. A refused question must end in a prepared one. It measures the
+fixed checks, not how well a real model deepens its questions.
+
 ## Sprint 1 prompt provenance
 
 The verbatim prompt `what is the capital of vietnam` is visible in the committed Sprint 1

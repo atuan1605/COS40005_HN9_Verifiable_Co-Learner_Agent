@@ -32,6 +32,8 @@ export function createSupabaseModelSettingsStore(options: {
         ...(result.data.model_mode === 'perAgent' ? {
           teacherModelName: result.data.teacher_model_name,
           coLearnerModelName: result.data.co_learner_model_name,
+          // Null on settings saved before there was an Interviewer.
+          ...(result.data.interviewer_model_name ? { interviewerModelName: result.data.interviewer_model_name } : {}),
         } : {}),
       }
     },
@@ -45,6 +47,7 @@ export function createSupabaseModelSettingsStore(options: {
         model_mode: settings.mode ?? 'shared',
         teacher_model_name: settings.mode === 'perAgent' ? settings.teacherModelName : null,
         co_learner_model_name: settings.mode === 'perAgent' ? settings.coLearnerModelName : null,
+        interviewer_model_name: settings.mode === 'perAgent' ? settings.interviewerModelName?.trim() || null : null,
       }, { onConflict: 'id' })
       if (result.error) throw new Error(result.error.message)
     },
