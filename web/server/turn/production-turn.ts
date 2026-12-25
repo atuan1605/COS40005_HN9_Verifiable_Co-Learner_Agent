@@ -12,6 +12,7 @@ import { createSupabaseCourseStore } from '../storage/supabase-course-store'
 import { createSupabaseCoLearnerAllowance, createSupabaseDailyTurnAllowance } from '../storage/supabase-daily-turn-allowance'
 import { createSupabaseDecisionLogStore } from '../storage/supabase-decision-log'
 import { createSupabaseEvidenceStore } from '../storage/supabase-evidence-store'
+import { createSupabaseInterviewStore } from '../storage/supabase-interview-store'
 import { createSupabaseLearningPlanStore } from '../storage/supabase-learning-plan-store'
 import { createSupabaseLearningStateSourceStore } from '../storage/supabase-learning-state-source-store'
 import { createSupabaseMasteryStore } from '../storage/supabase-mastery-store'
@@ -71,6 +72,7 @@ export function createProductionTurn(config: ProductionTurnConfig): TurnSource {
     studySuggestions: createSupabaseStudySuggestionStore(studentData),
     decisions: createSupabaseDecisionLogStore(studentData),
     profile: createSupabaseProfileStore(connection),
+    interviews: createSupabaseInterviewStore(studentData),
     analysisRuns: createSupabaseMistakeAnalysisStore(connection),
     stateVersions: createSupabaseLearningStateSourceStore(connection),
     teacherRuns: createSupabaseTeacherRunLog(connection),

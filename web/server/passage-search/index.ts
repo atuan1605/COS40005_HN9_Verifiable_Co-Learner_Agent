@@ -1,6 +1,6 @@
 export { createMemoryPassageSearch } from './memory'
 export { createSupabasePassageSearch } from './supabase'
-export { createEdgeEmbed } from './embed'
+export { createEdgeEmbed, embeddingDimensions } from './embed'
 export { splitPassages } from './split'
 export { readSections } from './read-sections'
 export { prepareExtraMaterials, indexExtraMaterials, indexExtraMaterial, type ReadExtraMaterial } from './index-extra-materials'

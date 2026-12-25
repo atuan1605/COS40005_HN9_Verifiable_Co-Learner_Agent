@@ -6,7 +6,7 @@ The Passage search component makes the published Extra Materials of each course 
 |---|---|
 | Read documents | `read-sections.ts`: PDF.js extracts text and one-based pages. PDF bookmarks or larger visible headings give the section names, with the file's title as the fallback. |
 | Prepare passages | `split.ts` cuts sections by characters, at most 1200 with 150 overlap, on whitespace, which keeps code-heavy text under the model's 512 tokens without a tokenizer. |
-| Embed | `embed.ts` calls the `embed` Edge Function (`supabase/functions/embed`), which runs `gte-small`, mean pooled and normalized, and accepts only the server's `sb_secret_` key in the `apikey` header. |
+| Embed | `embed.ts` calls the `embed` Edge Function (`supabase/functions/embed`), which runs `gte-small`, mean pooled and normalized, and accepts the server's `sb_secret_` key in the `apikey` header (for now also the project's legacy `service_role` key); a 401 is reported as the key being refused. `pnpm off-eval:embed` checks the deployed function. |
 | Store and search | `supabase.ts` writes `extra_material_files` (status and passage count per file) and `extra_material_passages` (a `vector(384)` each), both server-only. `match_extra_material_passages` ranks by cosine similarity inside one course and returns only files in the published spec, under the title the spec gives. |
 
 `createMemoryPassageSearch` is the in-memory implementation that tests and the injection run use.

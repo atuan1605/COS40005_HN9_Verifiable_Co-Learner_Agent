@@ -56,6 +56,7 @@ const refused = computed(() => refusedRead(error.value))
 const agentTabs = [
   { id: 'teacher', label: 'Teacher' },
   { id: 'co-learner', label: 'Co-learner' },
+  { id: 'interviewer', label: 'Interviewer' },
 ] as const
 const agentTab = ref<typeof agentTabs[number]['id']>('teacher')
 
@@ -90,6 +91,7 @@ const agents = computed(() => {
   if (!data.value) return []
   const teacher = data.value.teacherRuns.totals
   const coLearner = data.value.coLearnerRuns.totals
+  const interviewer = data.value.interviewer.totals
   return [
     {
       id: 'teacher' as const,
@@ -109,6 +111,14 @@ const agents = computed(() => {
         countTile('Timed out', coLearner.lastThirtyDays.timeout, coLearner.lastThirtyDays.runs, coLearner.allTime.timeout),
         countTile('Blocked', coLearner.lastThirtyDays.blocked, coLearner.lastThirtyDays.runs, coLearner.allTime.blocked, false),
         tokenTile(coLearner.lastThirtyDays, coLearner.allTime),
+      ] satisfies Tile[],
+    },
+    {
+      id: 'interviewer' as const,
+      note: 'Questions and analyses, counted on the Interview they were for.',
+      tiles: [
+        { label: 'Interviews', value: interviewer.lastThirtyDays.interviews.toLocaleString('en'), allTime: interviewer.allTime.interviews.toLocaleString('en') },
+        tokenTile(interviewer.lastThirtyDays, interviewer.allTime),
       ] satisfies Tile[],
     },
   ]
@@ -132,7 +142,7 @@ function msText(ms: number): string {
   >
     <AdminPageTitle
       title="Agents"
-      description="What each agent costs and how often it fails, then its newest 200 runs. No student, prompt or code is shown. Times are UTC."
+      description="What each agent costs and how often it fails, then the newest 200 runs of the Teacher and Co-learner. No student, prompt or code is shown. Times are UTC."
     />
 
     <AdminTabs
@@ -381,7 +391,7 @@ function msText(ms: number): string {
         </div>
       </template>
 
-      <template v-else>
+      <template v-else-if="agent.id === 'co-learner'">
         <p
           v-if="!data.coLearnerRuns.runs.length"
           class="rounded-xl border border-dashed border-ink-300 px-4 py-12 text-center text-sm text-muted"

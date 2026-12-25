@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { handleAgentRuns } from '../../server/admin/agent-runs'
+import { createMemoryInterviewUsageLog } from '../../server/storage/interview-usage-log'
 import { createMemoryCoLearnerRunLog, type CoLearnerRunLogRow } from '../../server/storage/co-learner-run-log'
 import { createMemoryCourseStore } from '../../server/storage/course-store'
 import { createMemoryTeacherRunLog } from '../../server/storage/teacher-run-log'
@@ -27,7 +28,7 @@ function read(email: string | null, runs = createMemoryCoLearnerRunLog([])) {
       email,
       adminEmails,
       teacherRuns: createMemoryTeacherRunLog(),
-      courses: createMemoryCourseStore(),
+      courses: createMemoryCourseStore(), interviews: createMemoryInterviewUsageLog(),
       coLearnerRuns: runs,
       now: () => new Date('2026-12-01T00:00:00Z'),
     }),

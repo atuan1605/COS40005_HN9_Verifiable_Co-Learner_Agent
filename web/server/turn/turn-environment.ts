@@ -7,6 +7,7 @@ import type { ConversationStore } from '../storage/conversation-store'
 import type { CourseStore } from '../storage/course-store'
 import type { DailyTurnAllowance } from '../storage/daily-turn-allowance'
 import type { DecisionLogStore } from '../storage/decision-log'
+import type { InterviewStore } from '../storage/interview-store'
 import type { LearningPlanStore } from '../storage/learning-plan-store'
 import type { LearningStateSourceStore } from '../storage/learning-state-source-store'
 import type { MistakeAnalysisStore } from '../storage/mistake-analysis-store'
@@ -44,6 +45,8 @@ export interface TurnEnvironment extends TurnSettings {
   // The study suggestions the student has dismissed.
   studySuggestions: StudySuggestionStore
   decisions: DecisionLogStore
+  // Read before the Teacher writes anything: it is paused while an Interview is open (ADR 0027).
+  interviews: Pick<InterviewStore, 'openSince'>
   // The student's profile, read for their editor observation (ADR 0022) and check-in choices.
   profile: ProfileStore
   analysisRuns: MistakeAnalysisStore

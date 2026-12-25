@@ -19,6 +19,7 @@ export interface ModelSettingsForm {
   mode?: ModelMode
   teacherModelName?: string
   coLearnerModelName?: string
+  interviewerModelName?: string
 }
 
 export type AdminSettingsRequest =
@@ -141,6 +142,14 @@ export interface AdminAgentRuns {
   // The newest runs of each agent, and their totals.
   teacherRuns: TeacherRunOverview
   coLearnerRuns: CoLearnerRunOverview
+  // The Interviewer keeps no run rows: only its totals.
+  interviewer: { totals: { allTime: InterviewUsageTotals, lastThirtyDays: InterviewUsageTotals } }
+}
+
+export interface InterviewUsageTotals {
+  interviews: number
+  inputTokens: number
+  outputTokens: number
 }
 
 // ---- /api/admin/learning-event-queue

@@ -12,25 +12,37 @@ export interface QuizOption {
 // solution when it holds one of the solution's statements (comments skipped, whitespace and
 // quote style ignored, statements shorter than six characters skipped) or any three-token
 // window of a solution line that holds an operator, literal or bracket.
-export function solutionScreen(referenceSolution: string): (text: string) => boolean {
+//
+// `shown` is for an Interview question (ADR 0027): code the student wrote or the course already
+// shows them is no disclosure, and nor is naming a call with at most one simple argument, such
+// as `range(5)`. Without it, as for the Teacher, everything above counts.
+export function solutionScreen(referenceSolution: string, shown?: readonly string[]): (text: string) => boolean {
   const solutionLines = referenceSolution.split(/\r?\n/)
     .filter(line => !line.trim().startsWith('#'))
-  const statements = solutionLines.map(compactCode).filter(line => line.length >= 6)
-  const fragments = new Set(solutionLines.flatMap((line) => {
-    const tokens = codeTokens(line)
-    return tokens.slice(0, -2).flatMap((_, index) => {
-      const fragment = tokens.slice(index, index + 3)
-      // Ignore windows of ordinary words. Operators, literals and Python
-      // brackets make a three-token sequence specific enough to check.
-      return fragment.some(token => /^["()[\]+*/%=<>-]/.test(token)) ? [fragment.join('\0')] : []
-    })
-  }))
+  const shownLines = (shown ?? []).flatMap(item => item.split(/\r?\n/))
+  const shownStatements = shownLines.map(compactCode)
+  const shownFragments = new Set(shownLines.flatMap(windows))
+  const statements = solutionLines.map(compactCode).filter(line => line.length >= 6
+    && !(shown && (simpleCallLine.test(line) || shownStatements.some(item => item.includes(line)))))
+  // Ignore windows of ordinary words. Operators, literals and Python
+  // brackets make a three-token sequence specific enough to check.
+  const fragments = new Set(solutionLines.flatMap(windows)
+    .filter(fragment => !shownFragments.has(fragment) && fragment.split('\0').some(token => /^["()[\]+*/%=<>-]/.test(token))))
   return (text) => {
     const compact = compactCode(text)
-    const tokens = codeTokens(text)
     return statements.some(line => compact.includes(line))
-      || tokens.slice(0, -2).some((_, index) => fragments.has(tokens.slice(index, index + 3).join('\0')))
+      || windows(shown ? text.replace(simpleCall, ' _ ') : text).some(fragment => fragments.has(fragment))
   }
+}
+
+const simpleCall = /(?<!\w)[A-Za-z_]\w*\(\s*(?:"[^"\n]*"|'[^'\n]*'|\w+)?\s*\)/g
+// The same call as a whole line, compacted.
+const simpleCallLine = /^[a-z_]\w*\((?:"[^"]*"|\w*)\)$/
+
+// Every three tokens in a row.
+function windows(line: string): string[] {
+  const tokens = codeTokens(line)
+  return tokens.slice(0, -2).map((_, index) => tokens.slice(index, index + 3).join('\0'))
 }
 
 // Does the text name the correct option, by its words or by its letter?

@@ -1,6 +1,7 @@
 import { expect, it, vi } from 'vitest'
 import { createFakeAgents } from '../support/fake-agents'
 import { handleAgentRuns } from '../../server/admin/agent-runs'
+import { createMemoryInterviewUsageLog } from '../../server/storage/interview-usage-log'
 import { createMemoryActivityLog } from '../../server/activity-recorder'
 import { createCoLearner, type AnalysisModel } from '../../server/co-learner'
 import { courseFromSpec, pythonCourseSpec } from '../../server/course'
@@ -411,7 +412,7 @@ it('reports a background Co-learner run on the Agents page like any other run', 
 
   const response = await handleAgentRuns({
     email: 'owner@example.com', adminEmails: 'owner@example.com',
-    teacherRuns: createMemoryTeacherRunLog(), courses: createMemoryCourseStore(),
+    teacherRuns: createMemoryTeacherRunLog(), courses: createMemoryCourseStore(), interviews: createMemoryInterviewUsageLog(),
     coLearnerRuns: createMemoryCoLearnerRunLog([{
       turnId: run.turnId, courseId: run.courseId, source: run.source, moduleId: run.moduleId,
       startedAt: run.startedAt, modelMs: run.modelMs, verificationMs: run.verificationMs,

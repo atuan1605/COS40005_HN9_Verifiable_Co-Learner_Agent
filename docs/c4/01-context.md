@@ -21,7 +21,7 @@ flowchart TB
 
   student(["<b>Student</b><br/>First-year learner"]):::person
   owner(["<b>Administrator</b><br/>Reviews decisions,<br/>sets model and shield"]):::person
-  lecturer(["<b>Lecturer</b><br/>Views enrollment and course history"]):::person
+  lecturer(["<b>Lecturer</b><br/>Views enrollment and course<br/>history, unlocks Interviews"]):::person
 
   app["<b>Verifiable Co-Learner</b><br/>Python course with a Teacher<br/>inside a VerifyShield"]:::system
 
@@ -33,7 +33,7 @@ flowchart TB
   owner -->|"Reviews decisions and<br/>configures in, HTTPS"| app
   lecturer -->|"Views owned courses, HTTPS"| app
   app -->|"Stores data in and<br/>signs users in with"| supabase
-  app -->|"Requests moves and<br/>message text from"| llm
+  app -->|"Requests moves, message text<br/>and Interview questions from"| llm
   app -->|"Downloads Pyodide from"| cdn
 ```
 
@@ -43,7 +43,7 @@ flowchart TB
 |---|---|---|
 | Student | Person | Signs in with Supabase Auth to study and practise. |
 | Administrator | Person | Identified by email against the `adminEmails` setting. Sees decisions and settings, never a student's code. |
-| Lecturer | Person | Identified by the `LECTURER_EMAILS` list. Sees enrollment counts and course history for owned courses. |
+| Lecturer | Person | Identified by the `LECTURER_EMAILS` list. Sees enrollment counts and course history for owned courses, unlocks a student's Interview and reads its log and analysis. |
 | Verifiable Co-Learner | System | The system in scope. Detailed in [02-containers.md](02-containers.md). |
 | Supabase | External system | Hosts Postgres (schema in `supabase/migrations/`) and Supabase Auth. |
 | LLM provider | External system | Configured by env (`NUXT_MODEL_*`) or by the administrator on `/admin`. |

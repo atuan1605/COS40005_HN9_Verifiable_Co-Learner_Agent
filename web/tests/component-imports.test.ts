@@ -6,7 +6,7 @@ import { describe, expect, it } from 'vitest'
 
 const webRoot = fileURLToPath(new URL('../', import.meta.url))
 const serverRoot = resolve(webRoot, 'server')
-const components = ['agents', 'co-learner', 'verify-shield'] as const
+const components = ['agents', 'co-learner', 'verify-shield', 'interviewer'] as const
 type Component = typeof components[number]
 
 // ADR 0020 records spec #420's ownership decision (originally named ADR 0019,
@@ -97,6 +97,7 @@ function ruleFor(component: Component, source: string, target: string): string |
     return 'VerifyShield must not import the Co-learner at runtime'
   }
   if (component === 'verify-shield' && store) return 'VerifyShield must not import stores at runtime'
+  if (component === 'interviewer' && store) return 'Interviewer must not import stores at runtime'
   return null
 }
 

@@ -69,6 +69,7 @@ export function createSupabaseDecisionLogStore(options: {
           .range(from, to)
         if (query.verdict) request = request.eq('verdict', query.verdict)
         if (query.studentId) request = request.eq('student_id', query.studentId)
+        if (query.teachingOnly) request = request.neq('agent', 'interviewer')
         return request
       }
 
@@ -145,7 +146,7 @@ interface DecisionRow {
 }
 
 function presentDecision(row: DecisionRow): DecisionRecord {
-  if (row.agent !== 'teacher' && row.agent !== 'co_learner') {
+  if (row.agent !== 'teacher' && row.agent !== 'co_learner' && row.agent !== 'interviewer') {
     throw new Error('A decision row has an unexpected agent.')
   }
   if (row.outcome !== 'ruled' && row.outcome !== 'step_cap' && row.outcome !== 'search_failed') {

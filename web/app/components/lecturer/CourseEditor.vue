@@ -1005,7 +1005,7 @@ const card = 'flex flex-col gap-4 rounded-xl border border-default bg-default p-
 
           <!-- Hints -->
           <template v-else-if="step === 'hints' && selected.content">
-            <p class="-mt-2 max-w-prose text-sm text-muted">Three hints a stuck student unlocks one at a time, each giving a little more away.</p>
+            <p class="-mt-2 max-w-prose text-sm text-muted">Three hints a stuck student unlocks one at a time, each giving a little more away. The Teacher puts them in its own words; if it cannot, students see yours, so leave out any code from the solutions.</p>
             <div :class="card">
               <label v-for="(rung, index) in selected.content.hintLadder" :key="index" :class="labelClass">
                 <span :class="labelText">Hint {{ index + 1 }} <span class="font-normal text-muted">· {{ hintLabels[index] }}</span></span>

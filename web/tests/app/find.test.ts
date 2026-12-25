@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { findHintChosenBy, isEmptyFind, offersFindHint, suggestedFile } from '../../app/workspace/find'
+import { findHintChosenBy, isEmptyFind, offersFindHint, splitFind, suggestedFile } from '../../app/workspace/find'
+import { findQuestion } from '../../server/turn/turn-request'
 
 describe('offersFindHint', () => {
   it('offers /find while the message is still the start of the command', () => {
@@ -60,5 +61,26 @@ describe('suggestedFile', () => {
 
   it('is none when the file is no longer listed', () => {
     expect(suggestedFile({ ...suggestion, url: '/extra-materials/removed.pdf' }, files)).toBeNull()
+  })
+})
+
+describe('splitFind', () => {
+  it('splits a Find into the command and the rest, losing nothing', () => {
+    for (const text of ['/find loops', '/find  for loops', '/find\nwhile']) {
+      const find = splitFind(text)!
+      expect(find.command).toBe('/find')
+      expect(find.command + find.rest).toBe(text)
+    }
+  })
+
+  it('is a Find exactly when the server reads one', () => {
+    for (const text of ['/find loops', '/find\nloops', '/find', '/find ', '/finder x', '/findx', ' /find x', 'a /find x', '/FIND x', '']) {
+      expect(splitFind(text) !== null, JSON.stringify(text)).toBe(findQuestion(text) !== null)
+    }
+  })
+
+  it('counts the command before its question while the student types', () => {
+    for (const text of ['/find', '/find ', '/find\n', '/find loops']) expect(splitFind(text, { typing: true })?.command).toBe('/find')
+    for (const text of ['/fin', '/finder', ' /find x', 'how do I /find']) expect(splitFind(text, { typing: true })).toBeNull()
   })
 })

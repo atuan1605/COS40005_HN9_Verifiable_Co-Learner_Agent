@@ -41,7 +41,8 @@ function choiceFeedbackOf(question: CoursePreviewModule['quiz'][number], index: 
       </article>
     </div>
     <div v-if="module.hintLadder">
-      <h2 class="text-sm font-semibold">Hint ladder <span class="rounded-full bg-amber-100 px-2 py-0.5 text-xs text-amber-900">Teacher only</span></h2>
+      <h2 class="text-sm font-semibold">Hint ladder <span class="rounded-full bg-amber-100 px-2 py-0.5 text-xs text-amber-900">Given one at a time</span></h2>
+      <p class="mt-1 text-xs text-ink-600">The Teacher puts each hint in its own words. If it cannot, students see the hint as written here.</p>
       <ol class="mt-2 list-decimal pl-5 text-sm">
         <li v-for="(rung, index) in module.hintLadder.rungs" :key="index">{{ rung }}</li>
       </ol>

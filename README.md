@@ -89,7 +89,7 @@ The schema and the demo accounts live in [`supabase/`](supabase/). To build them
 
 A student types `/find` and a question to search the course's Extra Materials. Publishing a course in the editor indexes its files; nothing needs to run on a developer machine. The index is in the Supabase database, and the vectors come from the `embed` Edge Function, which the schema push workflow deploys after the migrations. For a project of your own, deploy it with `supabase functions deploy embed --project-ref <your-project-ref>`.
 
-`NUXT_SUPABASE_SECRET_KEY` must be a secret key that starts with `sb_secret_`. The legacy `service_role` JWT is refused by the function.
+`NUXT_SUPABASE_SECRET_KEY` must be a secret key that starts with `sb_secret_`. For now the function also accepts the project's legacy `service_role` JWT; that is temporary.
 
 Once, after the first deploy (and after seeding or changing a course some other way than publishing it), run from `web/`:
 

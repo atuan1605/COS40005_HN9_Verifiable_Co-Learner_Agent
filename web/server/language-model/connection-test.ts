@@ -23,10 +23,11 @@ const analysisProbe = z.object({ status: z.literal('ok') })
 const probePrompt = 'This is a connection check, not a lesson.'
 
 // Probe plain replies and proposals for the Teacher. Separate mode adds a
-// structured-output check for the Co-learner.
+// structured-output check for the Co-learner and one for the Interviewer.
 export async function testConnection(settings: ModelSettings, options?: { production?: boolean }): Promise<ConnectionReport> {
   const choice = realChoice(settings, options)
   const coLearner = settings.mode === 'perAgent' ? realChoice(settings, { ...options, role: 'coLearner' }) : null
+  const interviewer = settings.mode === 'perAgent' ? realChoice(settings, { ...options, role: 'interviewer' }) : null
   const model = createRealLanguageModel({ apiKey: choice.apiKey, baseUrl: choice.baseUrl, model: choice.model })
 
   const report: ConnectionReport = {
@@ -46,15 +47,19 @@ export async function testConnection(settings: ModelSettings, options?: { produc
       return true
     }, choice.apiKey),
   }
-  if (coLearner) {
-    const analysisModel = createRealLanguageModel(coLearner)
-    report.coLearner = await check(async () => {
-      const result = await analysisModel.analyse?.('Return a JSON object with status set to "ok".', probePrompt, analysisProbe, AbortSignal.timeout(5_000))
-      if (!analysisProbe.safeParse(result?.output).success) throw new Error('The model did not return the expected structured response.')
-      return true
-    }, coLearner.apiKey)
-  }
+  if (coLearner) report.coLearner = await structuredCheck(coLearner)
+  if (interviewer) report.interviewer = await structuredCheck(interviewer)
   return report
+}
+
+// The bounded structured call the Co-learner and the Interviewer make.
+function structuredCheck(choice: ModelChoice): Promise<ConnectionCheck> {
+  const model = createRealLanguageModel(choice)
+  return check(async () => {
+    const result = await model.analyse?.('Return a JSON object with status set to "ok".', probePrompt, analysisProbe, AbortSignal.timeout(5_000))
+    if (!analysisProbe.safeParse(result?.output).success) throw new Error('The model did not return the expected structured response.')
+    return true
+  }, choice.apiKey)
 }
 
 // A real model needs every field: a blank one is answered before a call is made, so the administrator is told what to fix instead of watching two timeouts.

@@ -1,6 +1,6 @@
 # Verifiable Co-Learner Agent
 
-A web-based co-learner for first-year students learning Python. Two agents work together: the Teacher guides the student, and the Co-learner diagnoses their mistakes for the Teacher. A deterministic VerifyShield rules on the Teacher's proposed moves and checks the Co-learner's analysis before either reaches the student.
+A web-based co-learner for first-year students learning Python. Two agents work together: the Teacher guides the student, and the Co-learner diagnoses their mistakes for the Teacher. A third, the Interviewer, works apart from them and only when the lecturer allows it. A deterministic VerifyShield rules on the Teacher's proposed moves and checks the Co-learner's analysis and the Interviewer's questions before any of them is used.
 
 ## Language
 
@@ -29,6 +29,10 @@ _Avoid_: tutor, assistant, bot, instructor
 **Co-learner agent**:
 The student-intelligence side that prepares the Learning context and Planning brief, analyses the student's work and reads mastery for the Teacher (ADR 0020). Its Mistake analysis passes VerifyShield before reaching the Teacher or storage. It analyses the student's work under its own daily allowance, even on a turn where the Teacher does not reply.
 _Avoid_: diagnostic step, deskmate, classmate
+
+**Interviewer agent**:
+The agent that asks the questions of an **Interview** and afterwards writes its **Interview analysis**. It reads the course and the student's submissions, never their mastery or Mistake records. It never teaches, hints or says whether an answer is right, and neither the Teacher nor the Co-learner reads anything it produces (ADR 0027).
+_Avoid_: examiner, assessor, marker
 
 **Administrator**:
 The person who reviews what the VerifyShield decided, switches it on or off, and chooses the language model. Also sees every student by name, student number and email, and is the only person who can change a student number or a student's campus, or delete one student and every record of theirs (including the staff access entries about them). No one can edit a single row of a ledger. May open any student's records for review (see **Staff review**) and reads the **Staff access log**, which only an administrator can read; their own openings are not recorded in it. Never sees a student's mastery. Does not manage courses: that is the lecturer.
@@ -175,7 +179,7 @@ The administrator's page of what each agent cost and how often it failed: totals
 _Avoid_: trace, transcript
 
 **Hint ladder**:
-The three hints of a module, from gentlest (1) to most direct (3). The teacher agent gives one rung at a time, may repeat a rung already given, never skips ahead to a rung beyond the next one, and never goes past rung 3; no rung is the finished solution.
+The three hints of a module, from gentlest (1) to most direct (3). The teacher agent gives one rung at a time, may repeat a rung already given, never skips ahead to a rung beyond the next one, and never goes past rung 3; no rung is the finished solution. The Teacher words each rung for the student; when its words are blocked or missing, the student gets the rung as the course wrote it.
 _Avoid_: hint list, hint level
 
 **Course roadmap**:
@@ -278,8 +282,34 @@ A prompt on the staff review page for a person to look at some work: a large pas
 _Avoid_: flag, alert, cheating detection, score
 
 **Staff access log**:
-The record of every time a lecturer opened a student's records: who, which student, what they opened (the staff review, one module's conversation, or one module's Knowledge Tracing) and when. An administrator's openings are not recorded. Written before any record is handed over, append-only, and readable only by an administrator.
+The record of every time a lecturer opened a student's records: who, which student, what they opened (the staff review, one module's conversation, one module's Knowledge Tracing, or their Interviews) and when. An administrator's openings are not recorded. Written before any record is handed over, append-only, and readable only by an administrator.
 _Avoid_: audit log, activity log
+
+### Interviews
+
+**InterOn**:
+The part of the system that runs Interviews: the lecturer's locks, the Interviewer agent, the log and the analysis. Students see it as "Interview", listed under the Extra Materials.
+_Avoid_: exam, viva, oral test
+
+**Interview**:
+One sitting in which the Interviewer agent asks a student a fixed number of questions about the whole course, one at a time, each going deeper or changing topic according to the last answer, to show how deeply the student understands. It has no right or wrong, no grade and no approval, is not **Evidence**, and changes nothing else in the system. A student may sit several, one for each time the lecturer unlocks it.
+_Avoid_: conversation, quiz, assessment, exam
+
+**Interview lock**:
+Whether one student may start an Interview. Locked by default. The lecturer unlocks it for one student or for every enrolled student, with a **Start window**; it locks again once an Interview ends, when the window passes, or when the lecturer locks it. A locked student can still open the page, which tells them to contact their lecturer.
+_Avoid_: access code, permission, invitation
+
+**Start window**:
+The number of minutes after unlocking in which a student must start their Interview. It limits only the start: an Interview begun in time may be finished after it. A student who does not start in time has missed it, which says nothing about them.
+_Avoid_: time limit, deadline, duration
+
+**Interview log**:
+Every question and answer of one Interview in order, with when each was sent, how long the student took, and whether text was pasted. Those are facts for a person to read, never a verdict. The student can read their own questions and answers again.
+_Avoid_: transcript, conversation, activity log
+
+**Interview analysis**:
+What the Interviewer agent writes for the lecturer once an Interview ends: a summary, how far the student could explain each topic, what they misunderstood or left vague, and questions the lecturer may want to ask in person. Every statement points to an answer, quoted word for word. It holds no score, level, pass or recommendation. Only the owning lecturer reads it.
+_Avoid_: result, grade, report, assessment
 
 ### Standing
 
@@ -360,7 +390,7 @@ The deterministic checks around the Teacher and Co-learner. The move check allow
 _Avoid_: shield, guard, filter, harness
 
 **Response package**:
-The Teacher's complete proposed output for one turn: the move, the reply and any reading suggestion. It is released only when the VerifyShield approves it whole; a blocked package is replaced by a fixed message and never rewritten.
+The Teacher's complete proposed output for one turn: the move, the reply and any reading suggestion. It is released only when the VerifyShield approves it whole; a blocked package is replaced by a fixed message, or by the course's own words when the move is a hint, and never rewritten.
 _Avoid_: draft reply, candidate response
 
 **Redirect**:

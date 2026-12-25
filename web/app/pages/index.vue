@@ -9,9 +9,12 @@ import WorkingArea from '~/components/workspace/WorkingArea.vue'
 import StudySuggestionToast from '~/components/workspace/StudySuggestionToast.vue'
 import SyllabusPanel from '~/components/workspace/SyllabusPanel.vue'
 import ExtraMaterialsPanel from '~/components/workspace/ExtraMaterialsPanel.vue'
+import InterviewPanel from '~/components/workspace/InterviewPanel.vue'
 import CampusStep from '~/components/workspace/CampusStep.vue'
 import WorkspaceLoading from '~/components/workspace/WorkspaceLoading.vue'
+import BusySpinner from '~/components/BusySpinner.vue'
 import type { Campus } from '#shared/campus'
+import type { StudentInterviewView } from '#shared/interview'
 import type { FinishedRun, StudySuggestionView, Quote, RedrawState, RunOutput, TurnRequestEvent } from '#shared/turn'
 import { sessionStudentId, studentIdFromAuth } from '#shared/student-id'
 import { createDraftStore } from '~/drafts/store'
@@ -22,6 +25,7 @@ import { clampStudyPanelWidth, initialStudyPanelWidths, resolveWorkspaceLayout, 
 import { type PhonePanelEvent, phoneMediaQuery, phonePanelAfter } from '~/workspace/phone-panel'
 import { askButtonPlace, type Box, type SelectionEdges } from '~/workspace/ask-button'
 import { tabAfterKey } from '~/workspace/panel-tabs'
+import { createInterviewClient, emptyInterviewState, interviewUrl, pausedReason, teacherPaused } from '~/workspace/interview'
 import { createTurnClient, emptyTurnView, moduleChangeBlocked as moduleChangeBlockedIn, type StudentAction } from '~/turn/turn-client'
 
 definePageMeta({
@@ -29,6 +33,20 @@ definePageMeta({
 })
 
 const menuOpen = ref(false)
+
+// The quick Sign out in the header and the phone menu; the profile page keeps its own.
+const endSession = useSignOut()
+const signingOut = ref(false)
+
+async function signOut() {
+  signingOut.value = true
+  try {
+    await endSession()
+  }
+  finally {
+    signingOut.value = false
+  }
+}
 
 const route = useRoute()
 const rememberedLayout = useCookie<string | null>(workspaceLayoutCookie, workspaceLayoutCookieOptions)
@@ -73,6 +91,8 @@ const {
 const moduleChangeBlocked = computed(() => moduleChangeBlockedIn(view))
 const toast = useToast()
 const turns = createTurnClient(view, {
+  // The Interview began elsewhere: reading it pauses the Conversation here too.
+  onTeacherPaused: () => void interviews.read(),
   onAction: onStudentAction,
   report: body => void reportActivity(body),
   onAnalysing: () => toast.add({ title: 'The co-learner agent is working...', duration: 3000 }),
@@ -145,7 +165,7 @@ function armQuietTimer() {
     practiceQuiet = true
     quietPlace = place
     void reportActivity({ event: 'went_idle', moduleId: place.moduleId, exerciseId: place.exerciseId })
-    void turns.checkIn()
+    if (!teacherPause.value) void turns.checkIn()
   }, practiceQuietMs)
 }
 
@@ -178,9 +198,24 @@ onBeforeUnmount(() => {
   clearQuietTimer()
 })
 const studentId = ref('')
-// A course page (the Syllabus or the Extra Materials) takes the middle column until a module
+// A course page (the Syllabus, the Extra Materials or the Interview) takes the middle column until a module
 // is chosen; it is only a view, so no turn is sent.
-const coursePage = ref<'syllabus' | 'extras' | null>(null)
+const coursePage = ref<'syllabus' | 'extras' | 'interview' | null>(null)
+const coursePageNames = { syllabus: 'Syllabus', extras: 'Extra Materials', interview: 'Interview' }
+// The Interview is held here: the Conversation pauses with it, and typed text outlives the panel.
+const interview = reactive(emptyInterviewState())
+const interviews = createInterviewClient(interview, body => $fetch<StudentInterviewView>(interviewUrl, { method: 'POST', body }))
+const teacherPause = computed(() => teacherPaused(interview.view) ? pausedReason : '')
+
+// The reason shown beside the work goes once the Interview has ended.
+watch(teacherPause, (paused) => {
+  if (!paused && selectError.value === pausedReason) selectError.value = ''
+})
+
+// Another tab or the lecturer may have started or ended it while this one was away.
+function readInterviewOnReturn() {
+  if (document.visibilityState === 'visible') void interviews.read()
+}
 // The file and page the Extra Materials open at, when a reading suggestion card asked.
 const extrasTarget = ref<{ url: string, page: number | null } | null>(null)
 // Shared with the profile page, so a new picture shows here at once.
@@ -406,7 +441,7 @@ const currentModuleName = computed(() => workspace.value?.workingArea.moduleName
 const phoneTitle = computed(() => {
   const layoutName = workspaceLayouts.find(option => option.id === layout.value)?.name
   if (layout.value !== 'study') return layoutName
-  if (coursePage.value && phonePanel.value === 'working') return coursePage.value === 'syllabus' ? 'Syllabus' : 'Extra Materials'
+  if (coursePage.value && phonePanel.value === 'working') return coursePageNames[coursePage.value]
   return pendingModuleName.value || currentModuleName.value || layoutName
 })
 
@@ -436,6 +471,11 @@ function openSyllabusFromMenu() {
 function openExtrasFromMenu() {
   menuOpen.value = false
   openExtras()
+  if (layout.value !== 'study') void navigateTo(layoutTarget('study'))
+}
+function openInterviewFromMenu() {
+  menuOpen.value = false
+  openInterview()
   if (layout.value !== 'study') void navigateTo(layoutTarget('study'))
 }
 const selectedMindmapModuleId = ref('')
@@ -530,6 +570,8 @@ onMounted(() => {
   document.addEventListener('click', onImageClick)
   turns.warmModules()
   void loadPortrait()
+  void interviews.read()
+  document.addEventListener('visibilitychange', readInterviewOnReturn)
 })
 
 onBeforeUnmount(() => {
@@ -537,6 +579,7 @@ onBeforeUnmount(() => {
   phoneMedia?.removeEventListener('change', syncPhone)
   document.removeEventListener('selectionchange', onSelectionChange)
   document.removeEventListener('click', onImageClick)
+  document.removeEventListener('visibilitychange', readInterviewOnReturn)
 })
 
 type ArrangementChange =
@@ -803,6 +846,11 @@ function openExtras() {
   phonePanel.value = 'working'
 }
 
+function openInterview() {
+  coursePage.value = 'interview'
+  phonePanel.value = 'working'
+}
+
 // The card is in the Conversation, so on a phone this also leaves it for the work panel.
 function openReading(url: string, page: number | null) {
   openExtras()
@@ -1050,6 +1098,15 @@ function initialsOf(name: string): string {
               <UIcon name="i-lucide-folder-open" class="size-5 shrink-0 text-ink-500" aria-hidden="true" />
               Extra Materials
             </button>
+            <button
+              type="button"
+              class="flex min-h-12 w-full items-center gap-3 px-4 text-left text-sm"
+              :class="coursePage === 'interview' && layout === 'study' ? 'bg-brand-50 font-medium text-ink-900' : 'text-ink-700 hover:bg-ink-100'"
+              @click="openInterviewFromMenu"
+            >
+              <UIcon name="i-lucide-messages-square" class="size-5 shrink-0 text-ink-500" aria-hidden="true" />
+              Interview
+            </button>
             <ul aria-label="Course modules">
               <template v-for="(module, index) in workspace.courseRoadmap" :key="module.id">
                 <li
@@ -1112,6 +1169,17 @@ function initialsOf(name: string): string {
               </span>
               <UIcon name="i-lucide-chevron-right" class="ml-auto size-4 shrink-0 text-ink-400" aria-hidden="true" />
             </NuxtLink>
+            <button
+              type="button"
+              class="inline-flex size-11 shrink-0 items-center justify-center rounded-lg text-ink-600 hover:bg-ink-100 hover:text-ink-900 disabled:opacity-60"
+              aria-label="Sign out"
+              :disabled="signingOut"
+              data-menu-sign-out
+              @click="signOut"
+            >
+              <BusySpinner v-if="signingOut" />
+              <UIcon v-else name="i-lucide-log-out" class="size-5" aria-hidden="true" />
+            </button>
           </div>
         </div>
       </template>
@@ -1157,10 +1225,10 @@ function initialsOf(name: string): string {
           >{{ option.name }}</a>
         </NuxtLink>
       </nav>
-      <div class="flex items-center justify-self-end">
+      <div class="flex min-w-0 items-center gap-1 justify-self-end">
         <NuxtLink
           to="/profile"
-          class="flex items-center gap-2 rounded-md py-1 pr-3 pl-1 text-sm font-medium text-ink-700 hover:bg-ink-100 hover:text-ink-900"
+          class="flex min-w-0 items-center gap-2 rounded-md py-1 pr-3 pl-1 text-sm font-medium text-ink-700 hover:bg-ink-100 hover:text-ink-900"
         >
           <img
             v-if="portraitUrl"
@@ -1175,9 +1243,24 @@ function initialsOf(name: string): string {
             aria-hidden="true"
             data-navbar-initials
           >{{ initialsOf(workspace.displayName) }}</span>
-          {{ workspace.displayName }}
-          <UIcon name="i-lucide-chevron-right" class="size-4 text-ink-400" aria-hidden="true" />
+          <span class="truncate">{{ workspace.displayName }}</span>
+          <UIcon name="i-lucide-chevron-right" class="size-4 shrink-0 text-ink-400" aria-hidden="true" />
         </NuxtLink>
+        <button
+          type="button"
+          class="group relative inline-flex size-9 shrink-0 items-center justify-center rounded-md text-ink-600 hover:bg-ink-100 hover:text-ink-900 disabled:opacity-60"
+          aria-label="Sign out"
+          :disabled="signingOut"
+          data-navbar-sign-out
+          @click="signOut"
+        >
+          <BusySpinner v-if="signingOut" />
+          <UIcon v-else name="i-lucide-log-out" class="size-[18px]" aria-hidden="true" />
+          <span
+            class="pointer-events-none absolute top-full right-0 z-50 mt-2 rounded-md bg-ink-950 px-2 py-1 text-xs whitespace-nowrap text-paper opacity-0 shadow-md transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100"
+            aria-hidden="true"
+          >Sign out</span>
+        </button>
       </div>
     </header>
     <div
@@ -1327,6 +1410,8 @@ function initialsOf(name: string): string {
         :syllabus-open="coursePage === 'syllabus'"
         :extras-open="coursePage === 'extras'"
         @open-extras="openExtras"
+        :interview-open="coursePage === 'interview'"
+        @open-interview="openInterview"
         :pending-module-id="pendingModuleId"
         :selecting-module-id="selectingModuleId"
         @open-syllabus="openSyllabus"
@@ -1353,6 +1438,16 @@ function initialsOf(name: string): string {
           :files="workspace.courseExtraMaterials ?? []"
           :target="extrasTarget"
           @close="coursePage = null"
+        />
+        <InterviewPanel
+          v-if="coursePage === 'interview'"
+          :state="interview"
+          @close="coursePage = null"
+          @read="interviews.read()"
+          @start="interviews.start()"
+          @type="interviews.type"
+          @send="interviews.send()"
+          @end="interviews.end()"
         />
         <WorkingArea
           v-show="!coursePage"
@@ -1461,6 +1556,8 @@ function initialsOf(name: string): string {
           :notice="workspace.notice"
           :sending="sending || answering !== null"
           :send-error="sendError"
+          :paused="teacherPause"
+          @open-interview="openInterview"
           :streaming-teacher="streamingTeacher"
           :submission-progress="submissionProgress"
           :loading="pendingModuleName.length > 0"

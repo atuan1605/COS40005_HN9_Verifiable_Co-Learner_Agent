@@ -43,6 +43,8 @@ flowchart LR
     plan["<b>learning-plan</b><br/>Plan steps, titles,<br/>the plan in force"]:::comp
     suggestion["<b>study-suggestion</b><br/>The one next step<br/>from the activity log"]:::comp
     passage["<b>passage-search</b><br/>Indexes the Extra Materials<br/>and searches their passages"]:::comp
+    interview["<b>interview</b><br/>InterOn: locks, log,<br/>analysis claims"]:::comp
+    interviewer["<b>interviewer</b><br/>Asks the questions,<br/>writes the analysis"]:::comp
     shared["<b>shared</b><br/>Session helpers, types"]:::comp
   end
 
@@ -70,6 +72,15 @@ flowchart LR
   staffReview -.->|"StaffReviewStore, StaffAccessLog, DecisionLogStore"| storage
   staffReview -->|"traceMastery, masteryParametersFor"| studentModel
   staffReview -->|"hintRung, materialsStretches"| pattern
+  routes -->|"handleStudentInterview,<br/>handleLecturerInterviews,<br/>handleStaffInterviews"| interview
+  interview -->|"createConfiguredInterviewer"| interviewer
+  turn -->|"interviewInProgress"| interview
+  interview -->|"Supabase stores"| storage
+  interview -->|"moduleStandings"| studentModel
+  interview -->|"isLecturer"| lecturer
+  interview -->|"reviewAccess"| staffReview
+  interviewer -->|"checkInterviewQuestion,<br/>checkInterviewAnalysis"| shield
+  interviewer -->|"createRealLanguageModel,<br/>resolveModelChoice"| lm
   routes -->|"handleStudent"| student
   student -->|"isNoteColour"| shared
   storage -->|"activityPayload"| activity
@@ -146,6 +157,8 @@ flowchart LR
 | learning-plan | `web/server/learning-plan/` | [server/17-learning-plan.md](17-learning-plan.md) |
 | study-suggestion | `web/server/study-suggestion/` | [server/18-study-suggestion.md](18-study-suggestion.md) |
 | passage-search | `web/server/passage-search/` | [server/20-passage-search.md](20-passage-search.md) |
+| interview | `web/server/interview/` | [server/22-interview.md](22-interview.md) |
+| interviewer | `web/server/interviewer/` | [server/23-interviewer.md](23-interviewer.md) |
 | shared | `web/shared/` | [shared.md](../shared.md) |
 
 `server/request-error.ts`, `server/api-route.ts` and `server/injection-suite-asset.ts` are the route shell shared by every endpoint ([routes](01-routes.md)).

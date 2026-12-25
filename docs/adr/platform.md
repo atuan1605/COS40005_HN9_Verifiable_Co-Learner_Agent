@@ -85,7 +85,7 @@ The passage index was an embedded vector store in a git-ignored folder on a deve
 ### Decision
 
 - Passages live in the shared Postgres with a pgvector column, with one record per file for its indexing status. Both tables are server-only. A database function ranks by cosine similarity and returns only files listed in the published course spec; the corpus is small enough for an exact scan, so there is no vector index.
-- The `embed` Supabase Edge Function turns texts into vectors with its built-in `gte-small` (384 dimensions, English only, at most 512 tokens), for indexing and for queries. It accepts only an `sb_secret_` server key.
+- The `embed` Supabase Edge Function turns texts into vectors with its built-in `gte-small` (384 dimensions, English only, at most 512 tokens), for indexing and for queries. It accepts only an `sb_secret_` server key. For now (December 2026) it also accepts the project's legacy `service_role` key, until the deployed server has an `sb_secret_` one.
 - The searchable documents are exactly the published Extra Materials files. They are indexed when the course is published, and are open to every student of the course.
 - Research runs only when the student sends `/find` and a question. The search does not wait for a move from the Teacher. An ordinary message never searches.
 - **Changing the embedding model, or its pooling or normalisation, means indexing every file again** and measuring the score threshold again (`pnpm off-eval:find`): vectors of different models cannot be compared.

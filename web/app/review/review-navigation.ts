@@ -19,6 +19,7 @@ export function reviewSections(review: { readonly mastery: boolean }): ReviewSec
     { id: 'co-learner-runs-heading', label: 'Co-learner runs' },
     { id: 'submissions-heading', label: 'Submissions' },
     { id: 'conversation-heading', label: 'Conversations' },
+    { id: 'interviews-heading', label: 'Interviews' },
     { id: 'activity-heading', label: 'Latest activity' },
   ]
 }
