@@ -93,10 +93,8 @@ two, so the two views never count differently.
   provenance, from `weakSpotFailures`, outside that section.
 - The VerifyShield's snapshot carries whether the placed module is a weak spot (`moduleWeakSpot`), so
   a plan may review that module's mistakes.
-- The plan reads the same weak spots: while the module is a weak spot and the plan's latest revision
-  does not review it, `planProgress` raises the `repeated_mistakes` trigger, and a `review_mistakes`
-  step counts done only once the module is no longer a weak spot. See
-  [learning plan](17-learning-plan.md).
+- The [Daily plan](17-daily-plan.md) reads the same weak spots: a module that is one offers a
+  `review_mistakes` item, done once it no longer is.
 - Every decision the turn records carries the turn's module id and the pattern snapshot the Teacher
   saw (`module_id` and `learning_pattern` on `decisions`), for audit against the hash chain. A
   snapshot recorded before [ADR 0015](../../../adr/learning-record.md#0015-a-mistake-is-a-mistake-and-the-misconception-library-is-retired)
