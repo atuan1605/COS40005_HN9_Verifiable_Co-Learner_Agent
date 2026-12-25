@@ -82,17 +82,17 @@ export function createInterviewClient(
     clearDraft()
   }
 
-  // Answers may arrive out of order; an older one never replaces a newer one.
+  // Answers may arrive out of order; an older one never replaces a newer one. True when this
+  // reply is the one shown.
   async function exchange(body: InterviewRequest): Promise<boolean> {
     const order = ++asked
     try {
       const view = await post(body)
-      if (order > shown) {
-        shown = order
-        settleDraft(view)
-        state.view = view
-        state.receivedAt = Date.now()
-      }
+      if (order < shown) return false
+      shown = order
+      settleDraft(view)
+      state.view = view
+      state.receivedAt = Date.now()
       return true
     }
     catch {
@@ -107,7 +107,8 @@ export function createInterviewClient(
     else if (!state.view) state.error = 'The interview could not be opened.'
   }
 
-  // A failed action reads again: the server may have done it and only the reply was lost.
+  // A failed action reads again: the server may have done it and only the reply was lost, or a
+  // read sent after it came back first with the view from before it.
   async function act(busy: 'start' | 'answer' | 'end', body: InterviewRequest, done: () => boolean, failure: string) {
     if (state.busy) return
     state.busy = busy

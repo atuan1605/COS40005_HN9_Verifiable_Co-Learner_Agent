@@ -193,3 +193,24 @@ describe('the Teacher', () => {
     expect(teacherPaused(null)).toBe(false)
   })
 })
+
+it('keeps an answer that was stored when a read sent after it came back first', async () => {
+  const state = emptyInterviewState()
+  const stored = asking(turn(1, 'A loop repeats.'), turn(2))
+  let reply = (_: StudentInterviewView) => {}
+  let reads = 0
+  const client = createInterviewClient(state, (body) => {
+    if (body.action === 'answer') return new Promise((resolve) => { reply = resolve })
+    reads += 1
+    return Promise.resolve(reads < 3 ? asking(turn(1)) : stored)
+  })
+  await client.read()
+  client.type('A loop repeats.', 'insertText')
+  const sending = client.send()
+  await client.read()
+  reply(stored)
+  await sending
+  expect(state.error).toBe('')
+  expect(openQuestion(state.view)?.number).toBe(2)
+  expect(state.unsent).toBeNull()
+})
