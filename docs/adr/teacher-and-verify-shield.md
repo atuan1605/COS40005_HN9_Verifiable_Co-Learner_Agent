@@ -78,6 +78,14 @@ context does not change.
 - **A gate that throws is recorded.** If the gate raises while ruling the move or the package, the turn fails
   closed with the could-not-answer message, and the Teacher decision records verdict `block` with the rule
   check `{ ruleId: 'response_package', passed: false, reasonCode: 'GATE_FAILED' }`.
+- **A hint that could not be worded is given in the course's words** (added December 2026). When the approved
+  move is a hint of the current module and the Teacher's words are blocked, or the model writes none, the
+  student gets that rung of the Hint ladder as the course wrote it, instead of the could-not-answer message.
+  The rung is not generated, but it goes through the gate all the same, so one that holds part of the current
+  exercise's solution is withheld and the fixed message stands. It counts as the rung given. A blocked
+  wording is then recorded as `downgrade` to that hint with the failing rule, and the Teacher run stays
+  `blocked` or `failed`. So a lecturer's hints may be read by students word for word, and the lecturer's
+  pages say so.
 - **The current Quiz question is the open one.** It is the question answered on this turn, otherwise the
   module's first question the student has not yet solved. Its correct option is screened on every gated
   path, the module introduction and plain messages included, not only on a Quiz answer turn.

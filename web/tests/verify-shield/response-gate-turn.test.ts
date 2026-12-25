@@ -155,6 +155,55 @@ describe('the Teacher\'s answer to a student message is checked whole before rel
   })
 })
 
+describe('a hint the Teacher could not word is given in the course\'s own words', () => {
+  const ladder = pythonCourseSpec.modules[0]!.content!.hintLadder
+  const hint: Move = { type: 'hint_level_N', level: 1, scope: moduleId }
+  const ask = { event: 'message', text: 'Can I have a hint?' }
+  const hintDecision = async (turn: ReturnType<typeof setup>) => (await turn.decisions.list()).find(record => record.proposedMove === 'hint_level_1')!
+
+  it('sends the rung when the written hint discloses the solution, and records why', async () => {
+    const turn = setup(leak, { proposal: hint })
+    const events = await turn.send(ask)
+    expect(events.filter(event => event.type === 'text')).toEqual([{ type: 'text', author: 'teacher', delta: ladder[0] }])
+    expect(await turn.stored()).toMatchObject([{ text: ladder[0], approvedMove: 'hint_level_1' }])
+    expect(await hintDecision(turn)).toMatchObject({ verdict: 'downgrade', ruledMove: 'hint_level_1', ruleId: 'solution_disclosure', reasonCode: 'SOLUTION_DISCLOSED' })
+    expect(turn.teacherRuns.runs).toMatchObject([{ outcome: 'blocked', verdict: 'block' }])
+  })
+
+  it('sends the rung when the model fails to write', async () => {
+    const turn = setup('', { agents: createFakeAgents({ proposal: hint, fail: 'render' }) })
+    const events = await turn.send(ask)
+    expect(events.filter(event => event.type === 'text')).toEqual([{ type: 'text', author: 'teacher', delta: ladder[0] }])
+    expect(turn.teacherRuns.runs).toMatchObject([{ outcome: 'failed' }])
+  })
+
+  it('counts as the rung given, so the next hint is the next rung', async () => {
+    const turn = setup(leak, { proposal: { ...hint, level: 3 } })
+    await turn.send(ask)
+    await turn.send(ask)
+    expect((await turn.stored()).map(message => message.text)).toEqual([ladder[0], ladder[1]])
+  })
+
+  it('keeps the fallback when the course\'s own hint holds the solution', async () => {
+    const spec = structuredClone(pythonCourseSpec)
+    spec.modules[0]!.content!.hintLadder = [leak, ladder[1], ladder[2]]
+    const turn = setup(leak, { proposal: hint, extra: { courses: createMemoryCourseStore([courseFromSpec(spec)]) } })
+    const events = await turn.send(ask)
+    expect(events.filter(event => event.type === 'text')).toEqual([{ type: 'text', author: 'teacher', delta: fallback }])
+    expect(await hintDecision(turn)).toMatchObject({ verdict: 'block', ruledMove: null })
+  })
+
+  it('keeps the fallback when the gate throws', async () => {
+    const gate: NonNullable<TurnOptions['responseGate']> = (pkg, context) => {
+      if (pkg.reply !== null) throw new Error('gate broke')
+      return ruleResponsePackage(pkg, context)
+    }
+    const turn = setup('Look at the quotes.', { proposal: hint, extra: { responseGate: gate } })
+    const events = await turn.send(ask)
+    expect(events.filter(event => event.type === 'text')).toEqual([{ type: 'text', author: 'teacher', delta: fallback }])
+  })
+})
+
 const failedTest = { name: 'greeting for An', passed: false, expected: 'Hello, An', actual: 'An' }
 const sandbox = () => createFakeSandbox({ outcome: 'checked', results: [failedTest] })
 

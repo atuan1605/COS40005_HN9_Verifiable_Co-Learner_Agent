@@ -1,10 +1,14 @@
 <script setup lang="ts">
 import type { LecturerCourse, LecturerStudent } from '#shared/lecturer'
+import InterviewControls from '~/components/lecturer/InterviewControls.vue'
+import InterviewStatus from '~/components/lecturer/InterviewStatus.vue'
 import ModuleRing from '~/components/lecturer/ModuleRing.vue'
 import PagePicker from '~/components/lecturer/PagePicker.vue'
 import StudentPortrait from '~/components/lecturer/StudentPortrait.vue'
 import { carriedFrom } from '~/lecturer/place'
 import { studentPage } from '~/lecturer/course-insights'
+import type { LecturerInterviews } from '~/lecturer/interviews'
+import { interviewStartMinutes } from '#shared/interview'
 import { defaultRosterSort, rosterSortOf, rosterSortOptions, rosterSortValue, sortRoster, toggledSort, type RosterSort, type RosterSortKey } from '~/lecturer/roster-sort'
 import { currentModule } from '~/lecturer/student-filters'
 
@@ -20,7 +24,12 @@ const props = defineProps<{
   students: LecturerStudent[]
   // The lecturer's place, carried to the Staff review so its Back link returns here.
   from: string
+  // The Interview locks, shown beside each student where the page gives them.
+  interviews?: LecturerInterviews
+  // The server's clock now, for the minutes left to start.
+  now?: number
 }>()
+const minutes = ref<number | string>(interviewStartMinutes.default)
 const page = defineModel<number>('page', { required: true })
 // Enough rows to compare at a glance, few enough that the page picker stays near them.
 const studentsPerPage = 25
@@ -138,7 +147,13 @@ const selectUi = {
       <p class="text-sm font-medium text-highlighted">No students match these filters</p>
       <p class="mt-1 text-sm text-muted">Try a different search, or clear a filter above.</p>
     </div>
-    <template v-else>
+    <InterviewControls
+      v-if="interviews && course.students.length"
+      v-model:minutes="minutes"
+      :course="course"
+      :interviews="interviews"
+    />
+    <template v-if="course.students.length && students.length">
       <!-- The pages lead the list, so the range and the way to the next page are seen first. -->
       <div
         v-if="shown.pageCount > 1"
@@ -177,6 +192,10 @@ const selectUi = {
             </div>
             <UIcon name="i-lucide-chevron-right" class="-ml-1 size-5 shrink-0 text-ink-400" aria-hidden="true" />
           </NuxtLink>
+          <!-- Outside the link, so the Interview button is a target of its own. -->
+          <div v-if="interviews" class="flex items-center justify-between gap-3 px-4 pb-3 empty:hidden">
+            <InterviewStatus :student="student" :interviews="interviews" :minutes="minutes" :now="now ?? 0" />
+          </div>
         </li>
       </ul>
 
@@ -208,7 +227,8 @@ const selectUi = {
               </button>
             </th>
             <th scope="col" class="hidden px-3 py-1 font-medium lg:table-cell">Current module</th>
-            <th scope="col" class="px-3 py-1 font-medium" :aria-sort="ariaSort('enrolledAt')">
+            <th v-if="interviews" scope="col" class="px-3 py-1 font-medium">Interview</th>
+            <th scope="col" class="px-3 py-1 font-medium" :class="interviews ? 'max-xl:hidden' : ''" :aria-sort="ariaSort('enrolledAt')">
               <button
                 type="button"
                 class="group -mx-1.5 inline-flex min-h-8 items-center gap-1 rounded-md px-1.5 hover:bg-ink-100 hover:text-highlighted"
@@ -259,7 +279,12 @@ const selectUi = {
               <span v-if="moduleName" class="text-ink-700">{{ moduleName }}</span>
               <span v-else class="text-muted">{{ student.progress.percent === 100 ? 'Finished' : 'None open' }}</span>
             </td>
-            <td class="px-3 py-3 whitespace-nowrap text-ink-700">
+            <td v-if="interviews" class="px-3 py-3">
+              <div class="flex min-w-28 flex-col items-start gap-1 xl:flex-row xl:items-center xl:justify-between xl:gap-3">
+                <InterviewStatus :student="student" :interviews="interviews" :minutes="minutes" :now="now ?? 0" />
+              </div>
+            </td>
+            <td class="px-3 py-3 whitespace-nowrap text-ink-700" :class="interviews ? 'max-xl:hidden' : ''">
               <time :datetime="student.enrolledAt">{{ enrolledText(student.enrolledAt) }}</time>
             </td>
             <td class="py-3 pr-5 pl-3 text-right whitespace-nowrap">
