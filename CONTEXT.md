@@ -23,7 +23,7 @@ A student's short identifier in the form SWB followed by at least four digits (S
 _Avoid_: student id, user id
 
 **Teacher agent**:
-The agent that speaks to the student and owns teaching, course-material research, explanations, hints, reading suggestions and learning-plan proposals and revisions. It uses current-turn evidence and the Co-learner's Learning context to guide the student through unlocked modules (ADR 0020).
+The agent that speaks to the student and owns teaching, course-material research, explanations, hints, reading suggestions and the choice of each **Daily plan**. It uses current-turn evidence and the Co-learner's Learning context to guide the student through unlocked modules (ADR 0020).
 _Avoid_: tutor, assistant, bot, instructor
 
 **Co-learner agent**:
@@ -171,7 +171,7 @@ _Avoid_: outbox, job queue
 One entry per Co-learner run: its source and target, how long the model call and the VerifyShield check took, the tokens used, whether it ended `ok`, timed out or was blocked, the checked analysis, and the raw output: what the model returned before the VerifyShield screened it, which may quote code or an answer the check removed. It keeps no prompt or student message. Staff (the owning lecturer and the administrator) read one student's runs, raw output included, on the **Staff review**, which writes the **Staff access log** when the reader is a lecturer; the administrator also sees the latest runs of every student, with their raw output, on the **Agents page**, with no student named and no checked analysis.
 
 **Teacher run log**:
-One entry per Teacher proposing turn (propose, the VerifyShield's ruling, the reply) or first learning plan call. It records how long it took, the tokens used, the verdict, and whether the Teacher replied, stayed quiet, reached its step cap or failed. It keeps no prompt, reply or student work.
+One entry per Teacher proposing turn (propose, the VerifyShield's ruling, the reply) or Daily plan call. It records how long it took, the tokens used, the verdict, and whether the Teacher replied, stayed quiet, reached its step cap or failed. It keeps no prompt, reply or student work.
 _Avoid_: trace, transcript
 
 **Agents page**:
@@ -274,7 +274,7 @@ The student's choice in their profile, off by default, to let the Co-learner rec
 _Avoid_: editor tracking, live coding monitor
 
 **Staff review**:
-The read-only page where a lecturer, for a student enrolled in a course they own, or an administrator, for any student, looks at that student's latest activity, submissions with their code and test results, learning plans, **Course progress** with each module's mastery and whether it is unlocked or closed, and a list of their conversations, beside the **Review signals**. Each conversation, the student's messages included, opens on a page of its own. A student never sees it, and a lecturer opening it or one of its conversation pages is recorded in the **Staff access log**.
+The read-only page where a lecturer, for a student enrolled in a course they own, or an administrator, for any student, looks at that student's latest activity, submissions with their code and test results, Daily plans (and the module plans made before them, as earlier plans), **Course progress** with each module's mastery and whether it is unlocked or closed, and a list of their conversations, beside the **Review signals**. Each conversation, the student's messages included, opens on a page of its own. A student never sees it, and a lecturer opening it or one of its conversation pages is recorded in the **Staff access log**.
 _Avoid_: monitoring, surveillance, audit
 
 **Review signal**:
@@ -338,42 +338,34 @@ What the Co-learner hands the Teacher about one student for one turn: the learni
 _Avoid_: student profile
 
 **Teacher context**:
-Everything the Teacher reads to propose and render one turn: current-turn evidence and course content on the Teacher's side (the submission and its results, this turn's Quiz answer, the draft, the latest Run output, the conversation, materials, hint ladder, exercise and tests, roadmap without mastery, the plan in force, the study suggestion and the retrieved passages), plus one nested **Learning context** carrying what the Co-learner knows about the student. A flat cross-event field or raw history on the Teacher's side is a contract breach, pinned by a type-level test.
+Everything the Teacher reads to propose and render one turn: current-turn evidence and course content on the Teacher's side (the submission and its results, this turn's Quiz answer, the draft, the latest Run output, the conversation, materials, hint ladder, exercise and tests, roadmap without mastery, today's Daily plan, the study suggestion and the retrieved passages), plus one nested **Learning context** carrying what the Co-learner knows about the student. A flat cross-event field or raw history on the Teacher's side is a contract breach, pinned by a type-level test.
 _Avoid_: prompt context, model input
 
 **Planning brief**:
-The Co-learner's findings from the student's verified records in unlocked modules, used by the Teacher to propose or revise a learning plan, with each finding naming its source. It carries no passages: the Teacher's research findings are kept apart from it.
+The Co-learner's findings from the student's verified records in unlocked modules, used by the Teacher to choose a Daily plan, with each finding naming its source. It carries no passages: the Teacher's research findings are kept apart from it.
 _Avoid_: student brief, profile, mistake analysis
 
-**Research findings**:
-The passages a learning plan may rest on, held on the Teacher's side and apart from the Planning brief: those handed to the Teacher for this turn's question, or, when the plan is revised, the readings of the plan in force. Each names its passage. A plan step's reason may name a research finding as it names a brief finding, and a materials step's reading may name only a research finding. The server, not a model, decides which passages they hold.
-_Avoid_: passage findings, citations, sources
-
-**Learning plan**:
-The Teacher's suggestion, for one module, of what the student should do there and in what order: one to five steps, each with a short reason drawn from the Planning brief or the research findings. A module has no plan until its first sign: a failed verified submission, a wrong quiz answer, or a Find that found a passage; or until the student asks for one. A module the student passes cleanly never gets one. The student agrees to it with Start, and from then on it is in progress, with one step current. A plan is kept as revisions, each a new record rather than an edit, and the newest revision is the one in force. A step is done only when the student's verified records show it: a sandbox result, a quiz answer, a run, or time on the materials. The Teacher may revise a plan only after something new: the same exercise failed three times (the course spec may say otherwise), a wrong quiz answer, a finished step, or the module becoming a weak spot that the current revision does not review; a revision with nothing new behind it becomes a check-in. Each revision records what brought it about and the decision-log entry that ruled on it. It never changes mastery or opens a module.
-_Avoid_: roadmap, syllabus, to-do list
-
-**Approach**:
-The student's own plain-words account of how they will solve an exercise, written before they code it. While the agreed plan's current step asks for it, the student's next message is kept as their approach. It is tried, not judged: until the student has run or submitted since writing it, the Teacher gives no hint or correction and only checks in.
-_Avoid_: plan (that is the Teacher's), answer, solution
+**Daily plan**:
+What a student should do today in one course: one to three plan steps in course order, across the modules they have unlocked, shown to them as "Today's plan". The Teacher chooses the steps from the unfinished items the server lists, with a short reason for each where one is grounded, and the VerifyShield rules on the choice; when the Teacher cannot deliver one, the server takes the next unfinished items in order, without reasons. It is made once, the first time the student opens the workspace that day, and stays the same until the next day, which starts at midnight in Vietnam for every campus. There is nothing to start or agree to, and an unfinished step is never late: it may simply be chosen again. A step is done only when the student's verified records show it. It never changes mastery or opens a module.
+_Avoid_: learning plan (the retired plan for one module), roadmap, syllabus, to-do list, goal, streak
 
 **Quiet period**:
 Three minutes in Practice mode without activity. When the student allows **Teacher check-ins**, the Teacher may check in once, in the chat, and only on a **Support sign**, offering help but never a hint rung; any activity of the student ends the period, and only then may it check in again. Quiet alone is never a reason to speak.
 _Avoid_: timeout, inactivity
 
 **Support sign**:
-The Co-learner's reason, chosen by fixed rules, that a student may welcome a check-in: a learning plan in force, three verified failures in a row on one exercise or quiz question, or an unresolved verified **Recurring mistake** in the current module. A pass or right answer clears a failure run, and each sign is used once, whether the Teacher spoke or chose silence. It never comes from a Run, a message or an **Editor snapshot**, and it changes no mastery.
+The Co-learner's reason, chosen by fixed rules, that a student may welcome a check-in: three verified failures in a row on one exercise or quiz question, or an unresolved verified **Recurring mistake** in the current module. A pass or right answer clears a failure run, and each sign is used once, whether the Teacher spoke or chose silence. It never comes from a Run, a message or an **Editor snapshot**, and it changes no mastery.
 _Avoid_: trigger, stuck, nudge
 
 **Teacher check-ins**:
-The student's choice in their profile, on by default, to let the Teacher check in during a **Quiet period**. While it is off the Teacher never speaks unasked, and each change is recorded in the **Activity log**. Only a server rollback, which restores the plan-only check-in for everyone, sets it aside.
+The student's choice in their profile, on by default, to let the Teacher check in during a **Quiet period**. While it is off the Teacher never speaks unasked, and each change is recorded in the **Activity log**. A server rollback turns check-ins off for everyone.
 
 **Study suggestion**:
-The one next step a student is shown, drawn from how they have actually been studying: fixed rules read their activity log for the current course and choose at most one, among the modules they have unlocked and the work of the current module. They see it in a toast at the bottom of the workspace on a computer, under the panel tabs on a phone, and the workspace stays usable; it closes itself after ten seconds (paused while they point at, touch or focus it), or when they close it or follow it, and each of these dismisses it; following it only moves them somewhere they could already open, and never submits code for them. A closed step stays dismissed until it has ended and the rules choose it again, and a lower step does not take its place at the moment of dismissal. After any dismissal no step is shown for 15 minutes. The rules, not a language model, choose it. The Teacher's prompt includes the current step and the VerifyShield stops it advising the opposite. It is not a learning plan, and since the activity log is not evidence it changes no mastery, unlock or roadmap.
-_Avoid_: nudge, alert, learning plan
+The one next step a student is shown, drawn from how they have actually been studying: fixed rules read their activity log for the current course and choose at most one, among the modules they have unlocked and the work of the current module. They see it in a toast at the bottom of the workspace on a computer, under the panel tabs on a phone, and the workspace stays usable; it closes itself after ten seconds (paused while they point at, touch or focus it), or when they close it or follow it, and each of these dismisses it; following it only moves them somewhere they could already open, and never submits code for them. A closed step stays dismissed until it has ended and the rules choose it again, and a lower step does not take its place at the moment of dismissal. After any dismissal no step is shown for 15 minutes. The rules, not a language model, choose it. The Teacher's prompt includes the current step and the VerifyShield stops it advising the opposite. It is independent of the **Daily plan**, and since the activity log is not evidence it changes no mastery, unlock or roadmap.
+_Avoid_: nudge, alert, daily plan
 
 **Plan step**:
-One item of a learning plan: the module's materials, one of its quiz questions, one of its exercises, or a review of the module's unresolved mistakes while that module is a weak spot. A step the module no longer holds, or a review while the module is not a weak spot is dropped or refuses the plan, so a plan never points outside its module or answers a weakness that is not there.
+One item of a Daily plan: a module's materials, one of its quiz questions, one of its exercises, or a review of a module's unresolved mistakes while that module is a weak spot. It must be unfinished and in an unlocked module when the plan is made, so a plan never points at a closed module, at finished work or at a weakness that is not there.
 _Avoid_: task, milestone
 
 ### VerifyShield
@@ -386,7 +378,7 @@ A typed pedagogical action an agent proposes from a closed set; the agent writes
 _Avoid_: action, intent, response
 
 **VerifyShield**:
-The deterministic checks around the Teacher and Co-learner. The move check allows, blocks or downgrades a proposed move before the Teacher writes. It can be switched off for every student, whole or by single teaching rules on the administrator's **Rules page**. The Teacher renders the approved move's words, and the VerifyShield then rules the whole **Response package** once, before anything reaches the student. A separate check allows, trims or blocks Mistake analysis and always runs before the analysis reaches the Teacher or storage; it is the Co-learner's internal validation, not the final gate.
+The deterministic checks around the Teacher and Co-learner. The move check allows, blocks or downgrades a proposed move before the Teacher writes. It can be switched off for every student, whole or by single teaching rules on the administrator's VerifyShield page. The Teacher renders the approved move's words, and the VerifyShield then rules the whole **Response package** once, before anything reaches the student. A separate check allows, trims or blocks Mistake analysis and always runs before the analysis reaches the Teacher or storage; it is the Co-learner's internal validation, not the final gate.
 _Avoid_: shield, guard, filter, harness
 
 **Response package**:

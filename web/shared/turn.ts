@@ -241,6 +241,8 @@ export type TurnRequestEvent =
   | { event: 'open' }
   | { event: 'select_module' | 'preview_module' | 'plan_request', moduleId: string }
   | { event: 'plan_start', moduleId?: string }
+  // Today has no Daily plan yet: the Teacher is asked for one. Does nothing once there is one.
+  | { event: 'daily_plan' }
   | { event: 'select_exercise', exerciseId: string }
   | { event: 'dismiss_study_suggestion', key: string }
   // The student has been quiet in Practice mode, so the Teacher may check in.
@@ -351,6 +353,35 @@ export interface LearningPlanView {
   currentStep: number
 }
 
+export type DailyPlanStepKind = 'materials' | 'quiz' | 'exercise' | 'review_mistakes'
+
+export interface DailyPlanStepView {
+  // Unique in the plan.
+  id: string
+  kind: DailyPlanStepKind
+  // The quiz question or exercise id; empty for the materials and review steps.
+  ref: string
+  moduleId: string
+  moduleName: string
+  title: string
+  // Verified by the student's records, never by an agent.
+  done: boolean
+  // Null when the server chose the step or its reason was not grounded.
+  reason: string | null
+}
+
+// Today's plan, the same whichever module is open (ADR 0028).
+export type DailyPlanView =
+  // Not made yet: the page asks for it with `daily_plan`.
+  | { status: 'missing' }
+  // Not made and not to be asked for now, as during an Interview.
+  | { status: 'unavailable' }
+  // Every step is in course order. `day` is the Vietnam date, YYYY-MM-DD.
+  | { status: 'ready', day: string, steps: readonly DailyPlanStepView[] }
+  // Every item of the open modules is done, but this module is not mastered yet.
+  | { status: 'practise', moduleId: string, moduleName: string }
+  | { status: 'complete' }
+
 // What the student has finished in the course, for the progress panel: each passed
 // exercise and the verified attempts it took. Mastery per module is the roadmap's.
 export interface ProgressView {
@@ -408,6 +439,7 @@ export interface RedrawState {
   progress: ProgressView
   // The plan the Teacher proposed for the current module, or null when there is none.
   learningPlan: LearningPlanView | null
+  dailyPlan?: DailyPlanView
   // The study suggestion to show, or null when there is none or it was dismissed.
   studySuggestion: StudySuggestionView | null
   trace?: TurnTrace

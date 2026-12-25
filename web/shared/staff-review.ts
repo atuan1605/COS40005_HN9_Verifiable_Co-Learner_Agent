@@ -101,6 +101,16 @@ export interface ReviewPlan {
   revisions: ReviewPlanRevision[]
 }
 
+// One day's plan, with what the student's records show done now.
+export interface ReviewDailyPlan {
+  // The Vietnam date, YYYY-MM-DD.
+  day: string
+  // Whether the Teacher chose the steps or the server took the next items in order.
+  source: 'teacher' | 'fallback'
+  time: string
+  steps: { kind: string, title: string, moduleName: string, done: boolean, reason: string | null }[]
+}
+
 // An exercise or quiz question with the words staff read it by: the exercise's title, or
 // "Quiz question 2" by its place in the module's quiz; its id when the course no longer has it.
 export interface ReviewNamedTarget extends MistakeTarget {
@@ -220,7 +230,10 @@ export interface StaffReview {
   // Newest first.
   conversations: ReviewConversationSummary[]
   signals: ReviewSignal[]
+  // The module plans made before the Daily plan (ADR 0028).
   plans: ReviewPlan[]
+  // Newest first.
+  dailyPlans?: ReviewDailyPlan[]
   learningPattern: ReviewLearningPattern
   // The Teacher check-ins from the whole Activity log, counted by outcome.
   checkIns: ReviewCheckIns

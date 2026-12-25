@@ -26,6 +26,7 @@ const eventNeeds: Record<TurnRequestEvent['event'], EventNeeds> = {
   quiz_answer: { model: true, streams: 'when_accepted', interviewing: 'no_reply' },
   idle: { model: true, streams: 'never', interviewing: 'refused' },
   plan_request: { model: true, streams: 'never', interviewing: 'refused' },
+  daily_plan: { model: true, streams: 'never', interviewing: 'refused' },
   plan_start: { model: false, streams: 'never', interviewing: 'allowed' },
   select_module: { model: false, streams: 'never', interviewing: 'allowed' },
   preview_module: { model: false, streams: 'never', interviewing: 'allowed' },

@@ -3,7 +3,7 @@
 The records are grouped by topic. Each keeps its own number, so "ADR 0008" in code and docs still names one record.
 
 - [Teacher and VerifyShield](teacher-and-verify-shield.md): 0001, 0003, 0023, 0024
-- [Co-learner](co-learner.md): 0014, 0017, 0020, 0021, 0022, 0025
+- [Co-learner](co-learner.md): 0014, 0017, 0020, 0021, 0022, 0025, 0028
 - [Evidence, mastery and mistakes](learning-record.md): 0002, 0005, 0008, 0012, 0015, 0018, 0019
 - [Course content and staff access](course-and-staff.md): 0004, 0006, 0009, 0013, 0027
 - [Platform, deployment and data](platform.md): 0007, 0010, 0011, 0016, 0026
@@ -39,3 +39,4 @@ A new decision takes the next number and goes at the end of the topic file it be
 | [0025](co-learner.md#0025-co-learner-analysis-runs-from-an-sqs-queue-on-a-lambda-worker) | Co-learner analysis runs from an SQS queue on a Lambda worker |
 | [0026](platform.md#0026-extra-materials-are-searched-in-pgvector-with-gte-small-when-a-student-asks-with-find) | Extra Materials are searched in pgvector with gte-small, when a student asks with /find |
 | [0027](course-and-staff.md#0027-the-interviewer-asks-and-describes-and-never-judges) | The Interviewer asks and describes, and never judges |
+| [0028](co-learner.md#0028-the-teacher-plans-a-day-not-a-module) | The Teacher plans a day, not a module |
