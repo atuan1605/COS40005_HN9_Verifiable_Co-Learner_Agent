@@ -43,6 +43,8 @@ Components are ordered the way a request travels through them (server) or the wa
 | [19-cyber-security.md](03-components/server/19-cyber-security.md) | cyber-security | The injection suite, its validation, the streamed run that tests the agents with it, and the record each run leaves |
 | [20-passage-search.md](03-components/server/20-passage-search.md) | passage search | Indexing the published Extra Materials and searching them by course |
 | [21-co-learner.md](03-components/server/21-co-learner.md) | co-learner | The Learning context for a turn, Mistake analysis of this turn's evidence, the analysis after a chat message, and the Planning brief |
+| [22-interview.md](03-components/server/22-interview.md) | interview | InterOn: the lecturer's locks, the student's Interview, its log and who reads the analysis |
+| [23-interviewer.md](03-components/server/23-interviewer.md) | interviewer | The agent that asks an Interview's questions and writes its analysis |
 
 ### Web app (`web/app/`)
 

@@ -7,9 +7,17 @@ export function abandonedBy(lastHeard: number, now: Date): boolean {
 }
 
 // Whether the student has an Interview in progress, so the Teacher writes nothing for them. It
-// ends nothing: a page's read does that.
+// ends nothing: a page's read does that. When it cannot be read the Teacher is not paused, so a
+// fault in InterOn never stops the course.
 export async function interviewInProgress(store: Pick<InterviewStore, 'openSince'>, studentId: string, now: Date): Promise<boolean> {
-  const since = await store.openSince(studentId)
+  let since: string | null
+  try {
+    since = await store.openSince(studentId)
+  }
+  catch (error) {
+    console.error('Could not read whether an Interview is open.', error)
+    return false
+  }
   return since !== null && !abandonedBy(Date.parse(since), now)
 }
 

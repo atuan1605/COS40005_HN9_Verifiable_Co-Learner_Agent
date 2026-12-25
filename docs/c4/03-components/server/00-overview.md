@@ -72,9 +72,11 @@ flowchart LR
   staffReview -.->|"StaffReviewStore, StaffAccessLog, DecisionLogStore"| storage
   staffReview -->|"traceMastery, masteryParametersFor"| studentModel
   staffReview -->|"hintRung, materialsStretches"| pattern
-  routes -->|"handleLecturerInterviews,<br/>handleStaffInterviews"| interview
-  routes -->|"createConfiguredInterviewer"| interviewer
-  interview -.->|"InterviewStore"| storage
+  routes -->|"handleStudentInterview,<br/>handleLecturerInterviews,<br/>handleStaffInterviews"| interview
+  interview -->|"createConfiguredInterviewer"| interviewer
+  turn -->|"interviewInProgress"| interview
+  interview -->|"Supabase stores"| storage
+  interview -->|"moduleStandings"| studentModel
   interview -->|"isLecturer"| lecturer
   interview -->|"reviewAccess"| staffReview
   interviewer -->|"checkInterviewQuestion,<br/>checkInterviewAnalysis"| shield

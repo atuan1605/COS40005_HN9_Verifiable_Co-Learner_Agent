@@ -66,6 +66,14 @@ describe('the Interviewer\'s verdicts in the decision log', () => {
 })
 
 describe('a turn while an Interview is open', () => {
+  it('does not pause the Teacher when the Interview cannot be read', async () => {
+    const turn = await setup()
+    turn.interviews.openSince = async () => { throw new Error('no such function') }
+    const reported = vi.spyOn(console, 'error').mockImplementation(() => {})
+    await expect(turn.start({ event: 'message', ...place, text: 'How do I print?', clientMessageId: 'm1' })).resolves.toHaveProperty('events')
+    reported.mockRestore()
+  })
+
   it.each([
     { event: 'message', ...place, text: 'How do I print?', clientMessageId: 'm1' },
     { event: 'message', ...place, text: '/find print', clientMessageId: 'm2' },
