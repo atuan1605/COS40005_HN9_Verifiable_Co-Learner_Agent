@@ -47,7 +47,7 @@ blocked text is not kept. Fixed texts, such as the daily-limit notice, skip the 
 
 The gate's checks join the Teacher decision's existing hashed `rule_checks`; no column and no hash changes.
 The administrator's switch that turns the move check off leaves the disclosure rule and the fallback on.
-The Rules page can also switch off single teaching rules of the move check, and never one of the reply rules;
+The VerifyShield page can also switch off single teaching rules of the move check, and never one of the reply rules;
 a rule that is off is recorded in the decision's rule checks as `RULE_OFF`.
 A plan proposal stays a separate, later Teacher decision with its own ruling. The Co-learner's analysis check
 is unchanged and is the Co-learner's internal validation, not the final gate.
