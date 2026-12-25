@@ -13,6 +13,8 @@ const props = defineProps<{
   syllabusOpen?: boolean
   // The same for the Extra Materials.
   extrasOpen?: boolean
+  // And for the Interview.
+  interviewOpen?: boolean
   pendingModuleId?: string
   // The module a select turn is opening, marked busy for assistive tech.
   selectingModuleId?: string
@@ -21,6 +23,7 @@ const props = defineProps<{
 const emit = defineEmits<{
   openSyllabus: []
   openExtras: []
+  openInterview: []
   selectModule: [moduleId: string]
   prefetchModule: [moduleId: string]
 }>()
@@ -118,6 +121,22 @@ function ringStyle(module: RoadmapModule) {
           >
             <UIcon name="i-lucide-folder-open" class="size-5 shrink-0 text-ink-500" aria-hidden="true" />
             Extra Materials
+          </button>
+        </li>
+        <li
+          class="md:max-lg:shrink-0"
+          :aria-current="interviewOpen ? 'true' : undefined"
+        >
+          <button
+            type="button"
+            class="flex min-h-10 w-full cursor-pointer items-center gap-3 rounded-md px-2.5 text-left text-sm"
+            :class="interviewOpen
+              ? 'bg-paper font-semibold text-ink-900 shadow-[0_0_0_1px_var(--color-brand-300),0_1px_2px_rgba(15,23,42,0.06)]'
+              : 'font-medium text-ink-700 hover:bg-ink-100 hover:text-ink-900'"
+            @click="emit('openInterview')"
+          >
+            <UIcon name="i-lucide-messages-square" class="size-5 shrink-0 text-ink-500" aria-hidden="true" />
+            Interview
           </button>
         </li>
         <template
