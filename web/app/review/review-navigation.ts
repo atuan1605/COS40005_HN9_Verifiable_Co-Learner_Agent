@@ -13,7 +13,7 @@ export function reviewSections(review: { readonly mastery: boolean }): ReviewSec
   return [
     { id: 'signals-heading', label: 'Worth a look' },
     ...(review.mastery ? [{ id: 'course-progress-heading', label: 'Course progress' }] : []),
-    { id: 'plan-heading', label: 'Learning plan' },
+    { id: 'plan-heading', label: 'Daily plans' },
     { id: 'pattern-heading', label: 'Learning pattern' },
     { id: 'mistakes-heading', label: 'Mistake records' },
     { id: 'co-learner-runs-heading', label: 'Co-learner runs' },

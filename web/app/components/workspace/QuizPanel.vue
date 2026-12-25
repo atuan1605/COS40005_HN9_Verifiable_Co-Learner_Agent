@@ -11,10 +11,13 @@ const props = defineProps<{
   answeringId?: string
   // The choice being marked.
   answeringChoice?: number
+  // A question to open the quiz at, as a step of today's plan asks.
+  targetId?: string
 }>()
 
 const emit = defineEmits<{
   answer: [answer: QuizSelection]
+  targetShown: []
 }>()
 
 const letters = ['A', 'B', 'C', 'D']
@@ -28,6 +31,16 @@ const practisingId = ref<string | null>(null)
 const chosen = ref<Record<string, number>>({})
 const progress = computed(() => quizProgressText(quizProgress(props.questions)))
 const toneClass = { plain: '', right: 'font-medium text-emerald-700', retry: 'font-medium text-rose-700' } as const
+
+const list = ref<HTMLElement | null>(null)
+watch(() => props.targetId, async (targetId) => {
+  const index = props.questions.findIndex(question => question.id === targetId)
+  if (index < 0) return
+  open.value = true
+  await nextTick()
+  list.value?.children[index]?.scrollIntoView({ block: 'nearest' })
+  emit('targetShown')
+}, { immediate: true, flush: 'post' })
 
 watch(() => props.answeringId, (answeringId, previous) => {
   if (answeringId || !previous) return
@@ -133,7 +146,7 @@ function choiceClass(question: QuizQuestionView, choice: number): string {
       ><path d="M6 9l6 6 6-6" /></svg>
     </button>
 
-    <ol v-if="open" class="flex flex-col gap-5">
+    <ol v-if="open" ref="list" class="flex flex-col gap-5">
       <li
         v-for="(question, index) in props.questions"
         :key="question.id"

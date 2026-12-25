@@ -23,8 +23,6 @@ const props = defineProps<{
   notice?: string
   portraitUrl?: string | null
   incomingQuote?: Quote | null
-  // The plan's current step asks for the student's approach, so the box invites it.
-  askingApproach?: boolean
   // The Extra Materials a reading suggestion card can open.
   files?: readonly ExtraMaterial[]
 }>()
@@ -130,7 +128,7 @@ function onMessageKeydown(event: KeyboardEvent) {
   submit()
 }
 
-watch([text, () => props.askingApproach], () => nextTick(fitMessageBox))
+watch(text, () => nextTick(fitMessageBox))
 const quote = ref<Quote | null>(null)
 watch(() => props.incomingQuote, (value) => {
   quote.value = value ?? null
@@ -577,7 +575,7 @@ watch(() => props.sending, (sending) => {
                 name="message"
                 rows="1"
                 :enterkeyhint="enterKeyHint"
-                :placeholder="askingApproach ? 'Write your approach in your own words, before you code' : 'Message the Teacher'"
+                placeholder="Message the Teacher"
                 autocomplete="off"
                 :disabled="sending || !!paused"
                 :aria-describedby="paused ? 'teacher-paused' : undefined"
