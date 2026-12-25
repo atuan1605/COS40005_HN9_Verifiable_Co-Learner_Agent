@@ -5,6 +5,7 @@ import type { ReviewMistakeRecord, ReviewNamedTarget, StaffReview } from '#share
 import CoLearnerRunsTable from '~/components/review/CoLearnerRunsTable.vue'
 import ConversationList from '~/components/review/ConversationList.vue'
 import CourseProgressSection from '~/components/review/CourseProgressSection.vue'
+import DailyPlanCard from '~/components/review/DailyPlanCard.vue'
 import InterviewsSection from '~/components/review/InterviewsSection.vue'
 import LatestActivityTable from '~/components/review/LatestActivityTable.vue'
 import LearningPlanCard from '~/components/review/LearningPlanCard.vue'
@@ -287,12 +288,20 @@ function backToRecord() {
 
         <section aria-labelledby="plan-heading" class="flex flex-col gap-3" data-testid="review-plans">
           <h2 id="plan-heading" class="text-base font-semibold text-highlighted">
-            Learning plan
+            Daily plans
           </h2>
-          <p v-if="!data.plans.length" class="text-sm text-muted">
-            No plan yet.
+          <p v-if="!data.dailyPlans?.length" class="text-sm text-muted">
+            No daily plan yet.
           </p>
-          <LearningPlanCard v-for="plan in data.plans" :key="plan.moduleId" :plan="plan" />
+          <DailyPlanCard v-for="plan in data.dailyPlans ?? []" :key="plan.day" :plan="plan" />
+          <details v-if="data.plans.length" class="text-sm">
+            <summary class="flex min-h-11 cursor-pointer items-center font-medium text-brand-700 md:min-h-8">
+              Earlier plans ({{ data.plans.length }})
+            </summary>
+            <div class="flex flex-col gap-3 pt-2">
+              <LearningPlanCard v-for="plan in data.plans" :key="plan.moduleId" :plan="plan" />
+            </div>
+          </details>
         </section>
 
         <section aria-labelledby="pattern-heading" class="flex flex-col gap-3" data-testid="review-pattern">
