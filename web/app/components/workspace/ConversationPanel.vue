@@ -14,6 +14,8 @@ const props = defineProps<{
   trace: TurnTrace | null
   sending: boolean
   sendError: string
+  // Why the Teacher takes no messages just now; empty when it does.
+  paused?: string
   streamingTeacher: string
   submissionProgress?: string
   loading?: boolean
@@ -32,6 +34,7 @@ const emit = defineEmits<{
   openLearn: []
   openReading: [url: string, page: number | null]
   close: []
+  openInterview: []
   active: []
 }>()
 
@@ -260,7 +263,7 @@ onBeforeUnmount(() => {
 
 function submit() {
   const value = text.value.trim()
-  if (!value || props.sending) return
+  if (!value || props.sending || props.paused) return
   if (isEmptyFind(value)) {
     findReminder.value = true
     messageBox.value?.focus()
@@ -520,6 +523,19 @@ watch(() => props.sending, (sending) => {
       >
         Type your question after {{ findCommand }}, for example “{{ findCommand }} how does a for loop work?”
       </p>
+      <div
+        v-if="paused"
+        class="mb-2 flex min-w-0 items-center justify-between gap-3 rounded-md border border-amber-300 bg-amber-50 px-3 py-1 text-sm text-ink-900"
+      >
+        <p id="teacher-paused" role="status" class="min-w-0">{{ paused }}</p>
+        <button
+          type="button"
+          class="min-h-11 shrink-0 rounded-md px-2 font-medium text-brand-700 hover:bg-amber-100 md:min-h-9"
+          @click="emit('openInterview')"
+        >
+          Interview
+        </button>
+      </div>
       <div class="flex items-end gap-2">
         <div class="flex min-w-0 flex-1 items-start gap-1.5 rounded-md border border-ink-200 bg-paper pl-2 focus-within:border-brand-500 focus-within:ring-1 focus-within:ring-brand-500">
           <span
@@ -563,7 +579,8 @@ watch(() => props.sending, (sending) => {
                 :enterkeyhint="enterKeyHint"
                 :placeholder="askingApproach ? 'Write your approach in your own words, before you code' : 'Message the Teacher'"
                 autocomplete="off"
-                :disabled="sending"
+                :disabled="sending || !!paused"
+                :aria-describedby="paused ? 'teacher-paused' : undefined"
                 class="relative block w-full resize-none overflow-y-hidden bg-transparent py-2.5 pr-3 pl-1 text-base leading-6 text-ink-800 outline-none placeholder:text-ink-500 disabled:opacity-60 md:py-1.5 md:text-sm md:leading-6"
                 @input="emit('active'); fitMessageBox()"
                 @keydown="onMessageKeydown"
@@ -575,7 +592,7 @@ watch(() => props.sending, (sending) => {
         <button
           type="submit"
           class="min-h-11 min-w-11 shrink-0 rounded-md bg-accent px-4 text-sm font-medium text-on-accent shadow-xs hover:bg-accent-hover disabled:bg-accent disabled:text-on-accent disabled:opacity-100 md:h-9 md:min-h-0 md:min-w-0"
-          :disabled="sending || text.trim().length === 0"
+          :disabled="sending || !!paused || text.trim().length === 0"
           :aria-busy="sending"
         >
           <span class="inline-flex items-center gap-1.5">

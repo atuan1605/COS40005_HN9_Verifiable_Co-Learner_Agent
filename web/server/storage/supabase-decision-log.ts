@@ -145,7 +145,7 @@ interface DecisionRow {
 }
 
 function presentDecision(row: DecisionRow): DecisionRecord {
-  if (row.agent !== 'teacher' && row.agent !== 'co_learner') {
+  if (row.agent !== 'teacher' && row.agent !== 'co_learner' && row.agent !== 'interviewer') {
     throw new Error('A decision row has an unexpected agent.')
   }
   if (row.outcome !== 'ruled' && row.outcome !== 'step_cap' && row.outcome !== 'search_failed') {

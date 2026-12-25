@@ -19,6 +19,7 @@ export interface ModelSettingsForm {
   mode?: ModelMode
   teacherModelName?: string
   coLearnerModelName?: string
+  interviewerModelName?: string
 }
 
 export type AdminSettingsRequest =

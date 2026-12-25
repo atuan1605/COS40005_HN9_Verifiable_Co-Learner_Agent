@@ -431,6 +431,8 @@ async function sendPicture(file: File) {
           </section>
         </div>
 
+        <RecordingNotice class="text-xs/5 text-ink-500" />
+
         <section aria-labelledby="profile-sign-out-heading" class="page-enter flex flex-col gap-4 rounded-xl border border-ink-200 bg-paper p-4 shadow-xs sm:flex-row sm:items-center sm:justify-between md:p-6">
           <div class="flex flex-col gap-1">
             <h2 id="profile-sign-out-heading" class="text-base font-semibold text-ink-900">
