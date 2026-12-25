@@ -1,6 +1,8 @@
 export interface CourseContact {
   courseId: string
   title: string
+  // Null when the course's owner has no account.
+  lecturerName: string | null
   // Null when the course has no owner on record.
   lecturerEmail: string | null
 }

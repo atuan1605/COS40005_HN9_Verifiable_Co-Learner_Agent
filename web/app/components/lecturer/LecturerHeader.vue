@@ -41,7 +41,7 @@ const signOut = useSignOut()
 
       <span class="my-4 hidden w-px shrink-0 bg-feature-line lg:block" aria-hidden="true" />
 
-      <nav aria-label="Lecturer sections" class="-ml-3 hidden min-w-0 items-stretch lg:flex">
+      <nav aria-label="Lecturer sections" class="-ml-3 hidden min-w-0 items-stretch lg:flex xl:gap-2">
         <NuxtLink
           v-for="item in lecturerTabs"
           :key="item.key"
@@ -54,7 +54,7 @@ const signOut = useSignOut()
         </NuxtLink>
       </nav>
 
-      <div class="ml-auto hidden shrink-0 items-center gap-1 lg:flex">
+      <div class="ml-auto hidden shrink-0 items-center gap-1 lg:flex xl:gap-3">
         <NuxtLink
           v-if="productOwner"
           to="/admin"

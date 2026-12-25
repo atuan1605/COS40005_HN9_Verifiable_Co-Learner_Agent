@@ -67,6 +67,7 @@ const mailLink = 'inline-flex min-h-11 w-fit max-w-full min-w-0 items-center gap
           <ul v-else class="flex flex-col divide-y divide-ink-200">
             <li v-for="course in help.courses" :key="course.courseId" class="flex min-w-0 flex-col gap-1 p-4 md:px-6">
               <h3 class="text-sm font-medium wrap-break-word text-ink-900">{{ course.title }}</h3>
+              <p v-if="course.lecturerName" class="text-sm wrap-break-word text-ink-700">{{ course.lecturerName }}</p>
               <a v-if="course.lecturerEmail" :href="`mailto:${course.lecturerEmail}`" :class="mailLink">
                 <UIcon name="i-lucide-mail" class="size-4 shrink-0" aria-hidden="true" />
                 <span class="min-w-0 break-all">{{ course.lecturerEmail }}</span>

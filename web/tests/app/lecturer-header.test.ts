@@ -100,6 +100,6 @@ describe('the lecturer header below lg', () => {
     const cluster = header.slice(header.lastIndexOf('</nav>', header.indexOf('id="lecturer-menu"')))
     const link = classes(classOf(cluster, 'NuxtLink', attributes => attributes.includes('to="/admin"') && attributes.includes('v-if="productOwner"')))
     expect(link).toEqual(expect.arrayContaining(['inline-flex']))
-    expect(cluster).toMatch(/<div class="ml-auto hidden shrink-0 items-center gap-1 lg:flex">/)
+    expect(cluster).toMatch(/<div class="ml-auto hidden shrink-0 items-center gap-1 lg:flex xl:gap-3">/)
   })
 })
