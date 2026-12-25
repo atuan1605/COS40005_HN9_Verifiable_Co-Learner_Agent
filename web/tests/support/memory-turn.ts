@@ -13,8 +13,8 @@ export type { TurnRequest } from '../../server/turn/handle-turn'
 export type TurnOptions = Partial<TurnEnvironment> & Partial<Omit<TurnModel, 'agents'>>
 
 function memoryTurn(conversations: ConversationStore, agents: Agents | undefined, options: TurnOptions = {}): [TurnEnvironment, TurnModel] {
-  const { coLearner, learningEvents, verifyShieldOn = true, ...stores } = options
-  return [createMemoryTurnEnvironment({ ...stores, conversations }), { agents: agents ?? null, coLearner, learningEvents, verifyShieldOn }]
+  const { coLearner, learningEvents, verifyShieldOn = true, ruleSettings, ...stores } = options
+  return [createMemoryTurnEnvironment({ ...stores, conversations }), { agents: agents ?? null, coLearner, learningEvents, verifyShieldOn, ruleSettings }]
 }
 
 export function handleTurn(request: turn.TurnRequest, conversations: ConversationStore, agents?: Agents, options?: TurnOptions): Promise<RedrawState> {

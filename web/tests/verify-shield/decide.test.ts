@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { pythonCourse } from '../../server/course'
 import { roleTable } from '../../server/agents'
 import { decide, type CourseScope, type TurnSnapshot } from '../../server/verify-shield'
+import { defaultRuleSettings } from '../../shared/verify-shield-rules'
 
 const course: CourseScope = {
   modules: [
@@ -24,6 +25,7 @@ function snapshot(overrides: Partial<TurnSnapshot> = {}): TurnSnapshot {
     unlockedModuleIds: ['loops'],
     studentMessage: 'How does a for loop work?',
     verifyShieldOn: true,
+    ruleSettings: defaultRuleSettings,
     failedTest: false,
     wrongQuizAnswer: false,
     highestHintRung: 0,

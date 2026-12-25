@@ -5,6 +5,7 @@ import { redirectText } from '../course'
 import { weakSpotFor } from '../learning-pattern'
 import type { PlanStep } from '../learning-plan'
 import type { TeacherRun } from '../storage/teacher-run-log'
+import { defaultRuleSettings } from '../../shared/verify-shield-rules'
 import { ruleResponsePackage, type Proposal, type ResponsePackageGate, type ResponsePackageVerdict, type RuleCheck, type TurnSnapshot, type Verdict } from '../verify-shield'
 import { materialsText } from '../../shared/materials'
 import type { TeacherRunOutcome } from '../../shared/teacher-run-log'
@@ -95,7 +96,7 @@ export async function* teacherReply(turn: TeachingTurn, request: ReplyRequest): 
   }
   else if (approved?.type === 'redirect_to_module') {
     // A redirect is fixed text, released without the gate.
-    const text = verdict?.reasonCode === 'PLAN_REQUEST_OTHER_MODULE'
+    const text = verdict?.reasonCode === 'PLAN_REQUEST_OTHER_MODULE' && snapshot.unlockedModuleIds.includes(approved.scope)
       ? `Open ${nameOfModule(placement.course, approved.scope)} and ask for a learning plan there.`
       : redirectText(placement.course, approved.scope, snapshot.moduleId)
     yield { type: 'text', author: 'teacher', delta: text }
@@ -390,6 +391,7 @@ function turnSnapshot(
     unlockedModuleIds: standing.unlockedModuleIds,
     studentMessage,
     verifyShieldOn: model.verifyShieldOn,
+    ruleSettings: model.ruleSettings ?? defaultRuleSettings,
     failedTest: failedTest(seen),
     wrongQuizAnswer: wrongQuizAnswer(seen),
     highestHintRung: highestHintRung(context.conversation),

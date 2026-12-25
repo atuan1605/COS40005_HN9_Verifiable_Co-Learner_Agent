@@ -11,15 +11,17 @@ export function trappedFocus(move: { count: number, current: number, backwards: 
   return null
 }
 
-// Below Tailwind's lg the header's tabs fold into the phone menu, which is hidden from lg up.
+// Below Tailwind's lg the lecturer header's tabs fold into the phone menu.
 export const phoneMenuQuery = '(width < 64rem)'
+// The administrator's header has more tabs, so it folds below xl.
+export const adminMenuQuery = '(width < 80rem)'
 
 export interface MenuMedia {
   addEventListener(type: 'change', listener: (event: { matches: boolean }) => void): void
   removeEventListener(type: 'change', listener: (event: { matches: boolean }) => void): void
 }
 
-// Closes the menu whenever the window widens past lg, so a menu hidden while open never leaves the
+// Closes the menu whenever the window widens past the menu's breakpoint, so a menu hidden while open never leaves the
 // page behind it inert and unscrollable. Returns the call that stops listening.
 export function closeMenuPastPhone(media: MenuMedia, close: () => void): () => void {
   const onChange = (event: { matches: boolean }) => {

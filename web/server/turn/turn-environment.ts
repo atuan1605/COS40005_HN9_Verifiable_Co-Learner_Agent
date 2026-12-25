@@ -18,6 +18,7 @@ import type { SubmissionStore } from '../storage/submission-store'
 import type { TeacherRunStore } from '../storage/teacher-run-log'
 import type { EvidenceStore, MasteryStore, UnlockStore } from '../student-model'
 import type { ruleResponsePackage } from '../verify-shield'
+import type { VerifyShieldRuleSettings } from '../../shared/verify-shield-rules'
 
 // Everything a turn works with besides the language model: the stores it reads and writes, the
 // sandbox, and a few settings. The turn route and the Co-learner worker get theirs from
@@ -98,6 +99,8 @@ export interface TurnModel {
   // instead of analysed here; a send that fails is analysed here as before.
   learningEvents?: EventQueue
   verifyShieldOn: boolean
+  // The administrator's adjustments to the move check. Without them every rule is on.
+  ruleSettings?: VerifyShieldRuleSettings
 }
 
 // What a student's turn is run with: its environment, and the model it asks for only when the event

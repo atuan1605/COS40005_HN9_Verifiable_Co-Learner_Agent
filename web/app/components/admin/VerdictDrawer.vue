@@ -113,9 +113,9 @@ function moveText(move: string | null, scope: string | null): string {
           >
             <span
               class="mt-px font-semibold"
-              :class="check.passed ? 'text-emerald-700' : 'text-rose-700'"
-              :aria-label="check.passed ? 'Passed' : 'Failed'"
-            >{{ check.passed ? '✓' : '✗' }}</span>
+              :class="check.skipped ? 'text-muted' : check.passed ? 'text-emerald-700' : 'text-rose-700'"
+              :aria-label="check.skipped ? 'Not checked' : check.passed ? 'Passed' : 'Failed'"
+            >{{ check.skipped ? '–' : check.passed ? '✓' : '✗' }}</span>
             <span class="flex min-w-0 flex-col">
               <span class="font-mono text-sm md:text-xs text-muted [overflow-wrap:anywhere]">{{ check.ruleId }}</span>
               <span class="text-default">{{ check.reason }}</span>

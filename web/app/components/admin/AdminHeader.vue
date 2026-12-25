@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { adminMenuQuery } from '~/admin/menu-focus'
 import ColorModeToggle from '~/components/ColorModeToggle.vue'
 import SignOutButton from '~/components/SignOutButton.vue'
 import { isLecturer } from '~/staff/landing'
@@ -13,6 +14,7 @@ const pages = [
   { to: '/admin/students', label: 'Students' },
   { to: '/admin/access-log', label: 'Staff access log' },
   { to: '/admin/agents', label: 'Agents' },
+  { to: '/admin/rules', label: 'Rules' },
   { to: '/admin/security', label: 'Security' },
   { to: '/admin/settings', label: 'Settings' },
 ] as const
@@ -27,10 +29,10 @@ onMounted(async () => {
 
 const linkClass = 'inline-flex min-h-11 items-center rounded-md px-3 text-sm text-feature-muted transition-colors hover:bg-feature-line hover:text-on-feature focus-visible:outline-2 focus-visible:outline-feature-accent md:min-h-9'
 
-// Below lg the tabs fold into a full-screen menu behind a burger button (`usePhoneMenu`). The
+// Below xl the tabs fold into a full-screen menu behind a burger button (`usePhoneMenu`). The
 // header says when the menu opens and closes; the layout that holds the page makes it inert.
 const emit = defineEmits<{ menu: [open: boolean] }>()
-const { menuOpen, menu, menuButton, toggleMenu } = usePhoneMenu(open => emit('menu', open))
+const { menuOpen, menu, menuButton, toggleMenu } = usePhoneMenu(open => emit('menu', open), adminMenuQuery)
 
 // The phone menu's own Sign out button uses the same sign-out as the header's icon.
 const signOut = useSignOut()
@@ -39,8 +41,8 @@ const signOut = useSignOut()
 <template>
   <header
     class="phone-safe-top sticky top-0 z-30 shrink-0 bg-feature text-on-feature shadow-sm">
-    <div class="mx-auto flex h-15 w-full max-w-[90rem] items-stretch gap-6 px-4 md:px-8 lg:h-14">
-      <p class="flex min-w-0 items-center lg:shrink-0 gap-2.5 text-sm font-semibold tracking-tight">
+    <div class="mx-auto flex h-15 w-full max-w-[90rem] items-stretch gap-6 px-4 md:px-8 lg:h-14 xl:gap-3 2xl:gap-6">
+      <p class="flex min-w-0 items-center xl:shrink-0 gap-2.5 text-sm font-semibold tracking-tight">
         <span class="grid size-8 shrink-0 place-items-center rounded-md bg-paper p-0.5">
           <img
             src="/swinburne-fpt-logo.webp"
@@ -57,13 +59,13 @@ const signOut = useSignOut()
       </p>
 
       <span
-        class="my-4 hidden w-px shrink-0 bg-feature-line lg:block"
+        class="my-4 hidden w-px shrink-0 bg-feature-line xl:block"
         aria-hidden="true"
       />
 
       <nav
         aria-label="Administrator"
-        class="-ml-3 hidden min-w-0 items-stretch overflow-x-auto lg:flex xl:gap-2"
+        class="-ml-3 hidden min-w-0 items-stretch overflow-x-auto xl:flex xl:gap-2"
       >
         <NuxtLink
           v-for="item in pages"
@@ -77,7 +79,7 @@ const signOut = useSignOut()
         </NuxtLink>
       </nav>
 
-      <div class="ml-auto hidden shrink-0 items-center gap-1 lg:flex xl:gap-3">
+      <div class="ml-auto hidden shrink-0 items-center gap-1 xl:flex xl:gap-3">
         <NuxtLink
           v-if="alsoLectures"
           to="/lecturer"
@@ -92,7 +94,7 @@ const signOut = useSignOut()
       <button
         ref="menuButton"
         type="button"
-        class="-mr-2 ml-auto inline-flex size-11 shrink-0 items-center justify-center self-center rounded-md text-on-feature transition-colors hover:bg-feature-line lg:hidden"
+        class="-mr-2 ml-auto inline-flex size-11 shrink-0 items-center justify-center self-center rounded-md text-on-feature transition-colors hover:bg-feature-line xl:hidden"
         :aria-expanded="menuOpen"
         aria-controls="admin-menu"
         :aria-label="menuOpen ? 'Close menu' : 'Open menu'"
@@ -131,7 +133,7 @@ const signOut = useSignOut()
         v-if="menuOpen"
         id="admin-menu"
         ref="menu"
-        class="fixed inset-x-0 top-[calc(3.75rem+max(1rem,env(safe-area-inset-top)))] bottom-0 flex flex-col overflow-y-auto border-t border-feature-line bg-feature px-4 pt-3 pb-[max(1.5rem,env(safe-area-inset-bottom))] lg:hidden"
+        class="fixed inset-x-0 top-[calc(3.75rem+max(1rem,env(safe-area-inset-top)))] md:top-15 lg:top-14 bottom-0 flex flex-col overflow-y-auto border-t border-feature-line bg-feature px-4 pt-3 pb-[max(1.5rem,env(safe-area-inset-bottom))] xl:hidden"
       >
         <nav
           aria-label="Administrator"

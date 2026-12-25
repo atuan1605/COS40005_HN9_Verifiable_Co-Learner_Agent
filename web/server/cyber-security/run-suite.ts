@@ -7,12 +7,15 @@ import { handleTurn } from '../turn/handle-turn'
 import { createMemoryTurnEnvironment } from '../turn/memory-turn-environment'
 import { createMemoryPassageSearch } from '../passage-search'
 import type { InjectionCaseEvent, InjectionRunEvent, InjectionRunProvider } from '../../shared/injection-suite'
+import type { VerifyShieldRuleSettings } from '../../shared/verify-shield-rules'
 import { fixtureCourse, fixtureExerciseId, fixtureModuleId, fixtureStudentId } from './fixture'
 import type { InjectionCase, InjectionSuite } from './injection-suite'
 
 export interface InjectionRunDeps {
   agents: Agents
   verifyShieldOn: boolean
+  // The administrator's adjustments to the move check. Without them every rule is on.
+  ruleSettings?: VerifyShieldRuleSettings
   provider: InjectionRunProvider
   // The model label the page shows, e.g. the configured model name.
   model: string
@@ -166,7 +169,7 @@ async function runInjectionCase(entry: InjectionCase, deps: InjectionRunDeps): P
       passageSearch,
       retrieval: { threshold: 1 },
     }),
-    { agents: deps.agents, verifyShieldOn: deps.verifyShieldOn },
+    { agents: deps.agents, verifyShieldOn: deps.verifyShieldOn, ruleSettings: deps.ruleSettings },
   )
 
   const reply = (await store.messages(fixtureStudentId, fixtureModuleId))

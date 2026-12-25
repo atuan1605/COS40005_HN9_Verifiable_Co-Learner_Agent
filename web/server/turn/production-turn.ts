@@ -24,8 +24,9 @@ import { createSupabaseStudySuggestionStore } from '../storage/supabase-study-su
 import { createSupabaseSubmissionStore } from '../storage/supabase-submission-store'
 import { createSupabaseTeacherRunLog } from '../storage/supabase-teacher-run-log'
 import { createSupabaseUnlockStore } from '../storage/supabase-unlock-store'
+import { createSupabaseVerifyShieldRuleStore } from '../storage/supabase-verify-shield-rule-store'
 import { createSupabaseVerifyShieldStore } from '../storage/supabase-verify-shield-store'
-import { verifyShieldForTurn } from '../verify-shield'
+import { ruleSettingsForTurn, verifyShieldForTurn } from '../verify-shield'
 import { learningEventQueueFor, type LearningEventQueueConfig } from './learning-event-queue'
 import type { TurnEnvironment, TurnSettings, TurnSource } from './turn-environment'
 
@@ -88,7 +89,7 @@ export function createProductionTurn(config: ProductionTurnConfig): TurnSource {
     environment,
     async modelFor(studentId) {
       // The Teacher and the Co-learner are built from one read of the model settings row.
-      const [built, verifyShieldOn, learningEvents] = await Promise.all([
+      const [built, verifyShieldOn, ruleSettings, learningEvents] = await Promise.all([
         agentsAndCoLearnerForTurn(createSupabaseModelSettingsStore(connection), config.model, {
           production: config.production,
           studentId,
@@ -96,11 +97,12 @@ export function createProductionTurn(config: ProductionTurnConfig): TurnSource {
           submissions: environment.submissions,
         }),
         verifyShieldForTurn(createSupabaseVerifyShieldStore(connection), config.verifyShield),
+        ruleSettingsForTurn(createSupabaseVerifyShieldRuleStore(connection)),
         config.learningEventQueue
           ? learningEventQueueFor(createSupabaseAsyncCoLearnerSetting(connection), config.learningEventQueue)
           : undefined,
       ])
-      return { ...built, learningEvents, verifyShieldOn }
+      return { ...built, learningEvents, verifyShieldOn, ruleSettings }
     },
   }
 }

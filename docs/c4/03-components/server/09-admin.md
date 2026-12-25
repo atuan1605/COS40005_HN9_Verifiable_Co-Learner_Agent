@@ -15,10 +15,11 @@ flowchart LR
   classDef near fill:#4a5568,stroke:#2d3748,color:#ffffff
   linkStyle default stroke:#8b949e,stroke-width:1.5px
 
-  routes["<b>api/admin/*.post.ts</b><br/>settings, connection-test, decisions,<br/>students, staff-access, agent-runs,<br/>learning-event-queue"]:::near
+  routes["<b>api/admin/*.post.ts</b><br/>settings, connection-test, decisions,<br/>students, staff-access, agent-runs,<br/>learning-event-queue, verify-shield-rules"]:::near
   adminRoute["<b>admin-route.ts</b><br/>adminRoute"]:::comp
   guard["<b>administrator.ts</b><br/>requireProductOwner, isProductOwner"]:::comp
   settings["<b>settings.ts</b><br/>handleSettings, handleConnectionTest"]:::comp
+  shieldRules["<b>verify-shield-rules.ts</b><br/>handleVerifyShieldRules"]:::comp
   decisions["<b>decisions.ts</b><br/>handleDecisions"]:::comp
   students["<b>students.ts</b><br/>handleStudents"]:::comp
   access["<b>staff-access.ts</b><br/>handleStaffAccess"]:::comp
@@ -36,13 +37,14 @@ flowchart LR
   coLearner["<b>co-learner/index.ts</b>"]:::near
 
   routes -->|"adminRoute"| adminRoute
-  routes --> settings & decisions & students & access & runs & queue
+  routes --> settings & shieldRules & decisions & students & access & runs & queue
   adminRoute -->|"staffSessionEmail"| email
-  settings & decisions & students & access & runs & queue -->|"requireProductOwner"| guard
+  settings & shieldRules & decisions & students & access & runs & queue -->|"requireProductOwner"| guard
   cyber -->|"requireProductOwner"| guard
   staff -->|"isProductOwner"| guard
   settings -->|"resolveModelChoice,<br/>testConnection"| choice
   settings -->|"verifyShieldEnabled"| shield
+  shieldRules -.->|"type: VerifyShieldRuleStore"| shield
   access & runs --> names
   names -->|"moduleName"| course
   settings & decisions & students & access & runs -.-> storage
@@ -57,6 +59,7 @@ flowchart LR
 | `connection-test` | `handleConnectionTest` checks administrator access and uses the form's settings with the saved key when the field is blank. The report contains `reply` and `toolCall` for the Teacher and adds `coLearner` for the separate model's structured response. Each result has success, elapsed time and any failure message with the API key redacted. |
 | `settings`, `save` | Validates the provider, keeps the saved key if the field is blank and writes one settings row. Shared is the default. Separate mode checks the Teacher and Co-learner before writing either name. Production requests use the existing `https://api.deepseek.com` address lock. |
 | `settings`, `verifyShield` | Saves the on or off switch. |
+| `verify-shield-rules` | `read` returns the adjustable rules switched off and the hint step; `rule` switches one, `hintStep` sets the step to 1 or 2, `reset` restores the defaults. A rule that always runs is refused with 400. |
 | `settings`, `asyncCoLearner` | Saves the Asynchronous Co-learner switch (ADR 0025). Every settings response carries `asyncCoLearnerOn`, false unless saved on. |
 | `learning-event-queue`, `read` | Reads the Learning event queue (the `EventQueue` the route builds from configuration): depth, the oldest event's age from CloudWatch, and the dead-letter count, as `learningEventQueue`. With no queue configured, or a read that fails, it is null and `learningEventQueueMessage` says why. |
 | `learning-event-queue`, `redrive` | Starts an SQS message move task from the dead-letter queue back to the Learning event queue, then reads the queue as above. Refused when no queue is configured. Settings shows both in `LearningEventQueuePanel.vue`, under the Asynchronous Co-learner switch. |

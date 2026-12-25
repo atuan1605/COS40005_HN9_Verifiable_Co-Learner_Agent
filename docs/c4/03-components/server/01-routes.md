@@ -18,7 +18,7 @@ flowchart LR
   subgraph routes["routes"]
     direction TB
     turnRoute["<b>routes/turn.post.ts</b><br/>POST /turn"]:::comp
-    adminRoute["<b>api/admin/*.post.ts</b><br/>POST /api/admin/settings, connection-test,<br/>decisions, students, staff-access,<br/>agent-runs, learning-event-queue"]:::comp
+    adminRoute["<b>api/admin/*.post.ts</b><br/>POST /api/admin/settings, connection-test,<br/>decisions, students, staff-access,<br/>agent-runs, learning-event-queue,<br/>verify-shield-rules"]:::comp
     suiteRoute["<b>api/admin/security-suite.get.ts</b><br/>GET /api/admin/security-suite"]:::comp
     runRoute["<b>api/admin/security-run.post.ts</b><br/>POST /api/admin/security-run"]:::comp
     recordsRoute["<b>api/admin/security-records.get.ts</b><br/>GET /api/admin/security-records"]:::comp
@@ -103,7 +103,7 @@ flowchart LR
 |---|---|
 | `routes/turn.post.ts` | Returns 401 when there is no session. Builds the production turn (`createProductionTurn`) and hands the event to `startTurn`, which decides whether it needs the model and whether it streams; the route writes the answer as JSON or NDJSON ([turn](02-turn.md)). It uses Vercel `waitUntil` to keep the invocation alive for analysis after the response finishes. The database stamps the course history entry on decisions. |
 | `api/student.post.ts` | Returns 401 when there is no session and 400 for a rejected report. Builds the activity log, course, profile, mindmap and student-file stores and passes them to `handleStudent`. A preview is not selected here. |
-| `api/admin/{settings,connection-test,decisions,students,staff-access,agent-runs,learning-event-queue}.post.ts` | One endpoint per area of the administrator's pages, each building only the stores its handler reads. `adminRoute` reads the confirmed email from the user record (never a JWT claim, the body or user metadata) and maps the handlers' refusals to 401, 403, 400 and 404. See [server/09-admin.md](09-admin.md). |
+| `api/admin/{settings,connection-test,decisions,students,staff-access,agent-runs,learning-event-queue,verify-shield-rules}.post.ts` | One endpoint per area of the administrator's pages, each building only the stores its handler reads. `adminRoute` reads the confirmed email from the user record (never a JWT claim, the body or user metadata) and maps the handlers' refusals to 401, 403, 400 and 404. See [server/09-admin.md](09-admin.md). |
 | `api/staff/knowledge-tracing.get.ts` | `GET ?studentNumber=&moduleId=`. Reads the confirmed email, builds the staff review, staff access log, course and course-scoped evidence stores and calls `handleKnowledgeTracing`; a refusal (`StaffReviewError`) answers with its status (401, 403, 404). See [server/15-staff-review.md](15-staff-review.md). |
 | `api/staff/conversation.get.ts` | `GET ?studentNumber=&moduleId=`. Reads the confirmed email, builds the staff review, staff access log and course stores and calls `handleStaffConversation`; a refusal (`StaffReviewError`) answers with its status (401, 403, 404). See [server/15-staff-review.md](15-staff-review.md). |
 | `api/staff/review.get.ts` | `GET ?studentNumber=`. Reads the confirmed email, builds the staff review and staff access log stores and calls `handleStaffReview`; a refusal (`StaffReviewError`) answers with its status (401, 403, 404). See [server/15-staff-review.md](15-staff-review.md). |

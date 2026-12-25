@@ -2,8 +2,9 @@ import { createConfiguredAgents } from '../../agents'
 import { modelAddressLocked, resolveModelChoice } from '../../language-model'
 import { createSupabaseCyberTestRecordStore } from '../../storage/supabase-cyber-test-record-store'
 import { createSupabaseModelSettingsStore } from '../../storage/supabase-model-settings-store'
+import { createSupabaseVerifyShieldRuleStore } from '../../storage/supabase-verify-shield-rule-store'
 import { createSupabaseVerifyShieldStore } from '../../storage/supabase-verify-shield-store'
-import { verifyShieldForTurn } from '../../verify-shield'
+import { ruleSettingsForTurn, verifyShieldForTurn } from '../../verify-shield'
 import { staffSessionEmail } from '../../auth/staff-session-email'
 import {
   handleRunRequest,
@@ -31,6 +32,7 @@ export default apiRoute(async (event, { config, connection }) => {
     yield* runInjectionSuite(suite, {
       agents: createConfiguredAgents(settings, { production }),
       verifyShieldOn: await verifyShieldForTurn(createSupabaseVerifyShieldStore(connection), config.verifyShield),
+      ruleSettings: await ruleSettingsForTurn(createSupabaseVerifyShieldRuleStore(connection)),
       provider: choice.kind,
       model: choice.model,
       budgetMs: injectionRunBudgetMs,
