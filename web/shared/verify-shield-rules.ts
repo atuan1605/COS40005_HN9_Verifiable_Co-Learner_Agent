@@ -8,7 +8,6 @@ export const switchableRuleIds = [
   'advance_follows_study_step',
   'mistake_shown',
   'hint_ladder',
-  'approach_before_correction',
   'quiet_check_in_offers_help',
 ] as const
 

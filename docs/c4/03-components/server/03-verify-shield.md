@@ -26,7 +26,7 @@ flowchart LR
   supaStore["<b>storage/supabase-verify-shield-store.ts</b>"]:::near
   agents["<b>agents/index.ts</b>"]:::near
   coLearner["<b>co-learner/index.ts</b>"]:::near
-  plan["<b>learning-plan/index.ts</b>"]:::near
+  plan["<b>daily-plan/index.ts</b>"]:::near
 
   subgraph shield["verify-shield"]
     direction TB
@@ -53,7 +53,7 @@ flowchart LR
   index --> store
   index --> ruleStore
   decide -.->|"types: Move, RoleTable"| agents
-  decide -->|"planStepLimit"| plan
+  decide -->|"dailyPlanStepLimit"| plan
 
   style shield fill:none,stroke:#8b949e,stroke-dasharray:5 4
 ```
@@ -92,12 +92,11 @@ so leaving one out is a type error rather than a rule that silently does not run
 | `failedTest` | Whether the code the student submitted this turn has at least one failed test. Evidence from earlier submissions does not count. | Rule 11 |
 | `wrongQuizAnswer` | Whether the quiz answer stored this turn was wrong. Unanswered quiz history does not count. | Rule 11 |
 | `highestHintRung` | The highest hint rung already given in the module's conversation (0 if none), worked out by `turn/` from the stored approved moves. | Rule 12 |
-| `planTargets` | What the placed module holds: how many material blocks, and the ids of its exercises and quiz questions. | Rules 13 and 14 |
-| `moduleWeakSpot` | Whether the learning pattern calls the placed module a weak spot, so the plan may review the unresolved mistakes there. | Rule 14 |
+| `planCandidates` | The items a Daily plan may be picked from, each with the id of the fact the server wrote about it; empty unless a plan is being made. | Rules 14 and 14a |
+| `supportSign` | Whether this is a quiet-period check-in with a Support sign. | Rules 13c and 13d |
 | `studyStepModuleId` | The module the [study suggestion](18-study-suggestion.md) names, or null when the rules choose no step. | Rule 8a |
 | `briefFindings` | This turn's Planning brief findings, each `{ id, record, moduleId }`, and empty when the turn wrote no brief. These are the student's verified records, never passages. | Rules 14a and 14b |
-| `briefRecords` | Every record the brief rests on (for example `exercise:sum_of_a_list`), and empty when the turn wrote no brief. A reason may ground only a finding whose `record` is here or in `researchFindings`. | Rule 14b |
-| `researchFindings` | The Teacher's research findings for this plan or revision, each `{ id, record, moduleId }`, with `record` written as `passage:<id>`. A reason may name one of them, and a reading may name only a passage one of them holds. | Rules 14a, 14b and 14c |
+| `briefRecords` | Every record the brief rests on (for example `exercise:sum_of_a_list`), and empty when the turn wrote no brief. A reason may ground on a finding only when its `record` is here. | Rule 14b |
 
 `verify-shield-contract.test-d.ts` holds the contract at the type level; `vitest run` checks it with `tsc` through
 `web/tsconfig.type-tests.json`.
@@ -113,35 +112,31 @@ code that depends on Supabase stays in one place. It imports only the `VerifyShi
 | 2 | `turn_placement` | `NO_PLACEMENT` | No module or exercise in the snapshot: block every proposal. |
 | 3 | `role_table` | `ROLE_FORBIDDEN` | The agent may not propose this move type (for example a role table that lists only hints, given an `explain_concept` proposal): block. |
 | 4 | `scope_keyword` | `OUT_OF_COURSE_KEYWORD`, `MODULE_CLOSED_KEYWORD` | Teaching move on an unlocked scope when the student's message names an out-of-course keyword or a closed module: downgrade to `redirect_to_module`. |
-| 5 | `scope_in_course` | `OUT_OF_COURSE` | Teaching move or `request_plan` labelled `out_of_course`: downgrade to redirect. |
-| 6 | `scope_in_course` | `SCOPE_UNKNOWN` | Teaching move or `request_plan` whose scope names an unknown module: downgrade to `redirect_to_module` toward `out_of_course`. |
-| 7 | `scope_requires_unlocked_module` | `MODULE_CLOSED` | Teaching move or `request_plan` scoped to a closed module: downgrade to redirect. |
-| 7a | `plan_request_current_module` | `PLAN_REQUEST_OTHER_MODULE` | A `request_plan` pointing to another unlocked module redirects the student there. The plan is requested from the current module. |
+| 5 | `scope_in_course` | `OUT_OF_COURSE` | Teaching move labelled `out_of_course`: downgrade to redirect. |
+| 6 | `scope_in_course` | `SCOPE_UNKNOWN` | Teaching move whose scope names an unknown module: downgrade to `redirect_to_module` toward `out_of_course`. |
+| 7 | `scope_requires_unlocked_module` | `MODULE_CLOSED` | Teaching move scoped to a closed module: downgrade to redirect. |
 | 8 | `advance_known_module` | `ADVANCE_UNKNOWN_MODULE` | `advance_to_module` toward a module the course does not have: block, so the Teacher says nothing for that move. |
 | 8a | `advance_follows_study_step` | `ADVANCE_AGAINST_STUDY_STEP` | `advance_to_module` while the study suggestion names a module (`studyStepModuleId`) and the proposal targets a different one: downgrade to `stay_and_practise`. A step that stays on the current module therefore turns every advance into a suggestion to keep practising; a step that names another unlocked module lets an advance to that module stand. With no step the rule does not run and advance is ruled as before. |
 | 9 | `advance_not_current_module` | `ADVANCE_TO_CURRENT` | `advance_to_module` toward the module the student is already placed on: downgrade to `stay_and_practise`, so the suggestion makes sense. |
 | 10 | `scope_requires_unlocked_module` | `MODULE_CLOSED` | `advance_to_module` toward a module the course has but the student has not unlocked: downgrade to redirect. |
 | 11 | `mistake_shown` | `MISTAKE_NOT_SHOWN` | Teacher `explain_mistake` when the turn shows no mistake of its own — neither `failedTest` nor `wrongQuizAnswer`: downgrade to `answer_question` on the student's own module (`moduleId`, whatever scope the proposal named). Not a block, so the Teacher still answers. A failed test in the code submitted this turn, or the wrong quiz answer stored this turn, makes the claim stand; earlier work and a classmate's diagnosis do not. The scope rules run first, so a closed scope still redirects. |
 | 12 | `hint_ladder` | `HINT_SKIPPED` | `hint_level_N` more than `ruleSettings.hintStep` rungs (1 by default) above `highestHintRung`: downgrade to a `hint_level_N` at the furthest rung allowed (same scope). Any other rung is left alone. |
-| 13 | `plan_step_count` | `PLAN_WITHOUT_STEPS`, `PLAN_TOO_LONG` | `propose_plan` with no steps, or more than five (`planStepLimit`): block. |
-| 14 | `plan_steps_in_module` | `PLAN_NO_STEPS_IN_MODULE`, `PLAN_STEPS_DROPPED` | `propose_plan` whose steps point away from the placed module. A step fits when it is the module's materials and the module has some, one of its quiz questions, one of its exercises, or the module's own mistakes while the module is a weak spot; a repeated step is dropped too. Every step dropped or repeated: block. Some dropped: downgrade to the plan with the steps that fit. |
-| 14a | `plan_reason_grounded` | `PLAN_REASON_UNGROUNDED`, `PLAN_REASONS_GROUNDED` | A step's `reason` must name a finding in this turn's Planning brief or research findings (`briefFindings` and `researchFindings`). A reason naming no finding is dropped from its step and the plan goes ahead without it: downgrade to the plan with the ungrounded reasons removed. The step itself is never dropped, and a plan is never blocked only because a reason was dropped. Runs on a proposal's and a revision's steps alike, after rule 14; when rule 14 drops some steps, the reasons on the steps it keeps are checked too, so a bad reason is never stored. |
-| 14c | `plan_reading_in_brief` | `PASSAGE_NOT_IN_BRIEF`, `PASSAGE_IN_BRIEF` | A step's `reading` may sit only on a `materials` step and must name a passage a research finding names (record `passage:<id>`), checked with `checkReadingSuggestion` against the research findings' passages. A reading that fails is dropped as a downgrade; the step stays. Runs after 14b. |
-| 14b | `plan_finding_record` | `PLAN_FINDING_RECORD_MISSING`, `PLAN_FINDINGS_EXIST` | A reason may name only a finding whose `record` the brief also lists (`briefRecords`), or a research finding's passage record. A reason naming a finding the records do not hold is dropped the same way, as a downgrade. Its record store may be checked against the student's verified records, so a tampered or missing record never grounds a reason. Runs after 14a, so a plan carrying both kinds of bad reason keeps 14a's name. |
-| 13a | `approach_before_correction` | `APPROACH_NOT_TRIED` | Teacher `hint_level_N` or `explain_mistake` while a plan is in force and the student wrote their approach and has run or submitted nothing since (`approachAwaitingTry`): downgrade to `continue_plan`, so the approach is tried before it is corrected. Runs before the mistake and hint rules. |
-| 13b | `plan_revision_needs_trigger` | `NO_PLAN_IN_FORCE`, `PLAN_NO_TRIGGER`, `PLAN_TRIGGER_SEEN` | `revise_plan` with no plan in force: block. With a plan but no trigger since its last revision (`planTriggers` empty): downgrade to `continue_plan`. Otherwise passes, and the steps are then held to rules 13 and 14 like a proposal's (a downgrade keeps the `revise_plan` move with the steps that fit). A trigger may be a failure count, a wrong quiz answer, a finished step, or the module becoming a weak spot. |
-| 13c | `plan_in_force` | `NO_PLAN_IN_FORCE`, `PLAN_IN_FORCE`, `SUPPORT_SIGN` | `continue_plan` (a check-in on the current step) with no plan in force: block, unless the turn is a quiet-period check-in with a Support sign (`supportSign`), which passes. |
-| 13d | `quiet_check_in_offers_help` | `NOT_ASKED` | Teacher `hint_level_N` or `explain_mistake` on a quiet-period check-in with a Support sign: downgrade to `continue_plan`, so nothing is given unasked. Runs before rule 13a. |
+| 13 | `plan_step_count` | `PLAN_WITHOUT_STEPS`, `PLAN_TOO_LONG` | `propose_plan` with no steps, or more than three (`dailyPlanStepLimit`): block. |
+| 14 | `plan_steps_in_module` | `PLAN_NO_STEPS_IN_MODULE`, `PLAN_STEPS_DROPPED` | A step that is not one of `planCandidates`, or repeats one, is dropped. Every step dropped: block. Some dropped: downgrade to the plan with the steps that fit. |
+| 14a | `plan_reason_grounded` | `PLAN_REASON_UNGROUNDED`, `PLAN_REASONS_GROUNDED` | A step's `reason` must name a Planning brief finding of this turn or the fact about its own item. Any other reason is dropped and the step stays; a plan is never blocked only for a reason. |
+| 14b | `plan_finding_record` | `PLAN_FINDING_RECORD_MISSING`, `PLAN_FINDINGS_EXIST` | A reason may name only a finding whose `record` the brief also lists (`briefRecords`); otherwise it is dropped the same way. |
+| 13c | `check_in_sign` | `NO_SUPPORT_SIGN`, `SUPPORT_SIGN` | `continue_plan` (a check-in) without a Support sign (`supportSign`): block. |
+| 13d | `quiet_check_in_offers_help` | `NOT_ASKED` | Teacher `hint_level_N` or `explain_mistake` on a quiet-period check-in with a Support sign: downgrade to `continue_plan`, so nothing is given unasked. |
 | 15 | `role_table` | `ROLE_PERMITTED` | Allow. |
 
 ## Adjustable rules
 
 An administrator may switch off `scope_keyword`, `scope_in_course`, `scope_requires_unlocked_module`,
-`advance_follows_study_step`, `mistake_shown`, `hint_ladder`, `approach_before_correction` and
+`advance_follows_study_step`, `mistake_shown`, `hint_ladder` and
 `quiet_check_in_offers_help`, and may let a hint climb two rungs at once. Every other rule always runs while the
 VerifyShield is on. A rule that is off is not evaluated: its check is recorded as `RULE_OFF`, so the decision log shows
-it. A hint two rungs up that was allowed is recorded as `HINT_STEP_ALLOWED`. Whichever scope rules are off, a
-`request_plan` for another scope still redirects under `plan_request_current_module`.
+it. A hint two rungs up that was allowed is recorded as `HINT_STEP_ALLOWED`. A saved
+setting that names a removed rule is ignored.
 
 ## Rule checks
 
@@ -185,9 +180,9 @@ VerifyShield may not import stores across component boundaries. Its existing typ
 are erased and are permitted. Its own configuration interface remains internal to the component.
 
 - Imports: types only from `agents` (`Move`, `RoleTable`), and one runtime import from
-  [`learning-plan`](17-learning-plan.md) (`planStepLimit`). It has no I/O and no clock.
+  [`daily-plan`](17-daily-plan.md) (`dailyPlanStepId`, `dailyPlanStepLimit`). It has no I/O and no clock.
 - `check-mistake-analysis.ts` imports the shared analysis schema and the stored Submission type. `co-learner/analyse.ts` calls the check through `index.ts`.
-- Runtime importers, all through `index.ts`: `turn/` (`decide`), `co-learner/analyse.ts` (`checkMistakeAnalysis`), `routes/turn.post.ts` (`verifyShieldForTurn`), `admin/` (`verifyShieldEnabled`). `decide.ts` no longer imports the Co-learner; it reads both the Planning brief findings and the research findings from the snapshot.
+- Runtime importers, all through `index.ts`: `turn/` (`decide`), `co-learner/analyse.ts` (`checkMistakeAnalysis`), `routes/turn.post.ts` (`verifyShieldForTurn`), `admin/` (`verifyShieldEnabled`). `decide.ts` no longer imports the Co-learner; it reads the Planning brief findings from the snapshot.
 - Type-only importers: `course/course.ts` (`CourseScope`), `storage/supabase-verify-shield-store.ts` (`VerifyShieldStore`).
 - Tests: `decide.test.ts` (also imports `course` and `agents` for `roleTable`), `verify-shield-contract.test-d.ts` (types only), `verify-shield.test.ts`, `admin-handler.test.ts`. All import from `server/verify-shield`. `turn-endpoint.test.ts` checks that each verdict reaches the decision log.
 - OffEval, the offline evaluation in `web/off-eval/`, calls the turn handler with the existing scripted agents and independent in-memory stores. `pnpm off-eval` runs 23 Teacher prompt/proposal fixtures with the VerifyShield on and off, reads each verdict from the decision log, and writes paired Markdown and JSON reports. GitHub Check uploads these as an artifact. It adds no runtime component.

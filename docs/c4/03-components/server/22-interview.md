@@ -45,10 +45,10 @@ flowchart LR
 
 ## Rules
 
-- While an Interview is open the Teacher writes nothing. `startTurn` refuses `message`, `idle` and `plan_request` with 409;
+- While an Interview is open the Teacher writes nothing. `startTurn` refuses `message`, `idle` and `daily_plan` with 409;
   a Submission, Run or quiz answer is recorded and analysed as usual, without a reply. If this cannot be read, the
   Teacher is not paused.
 - One unlock is one Interview: starting uses the unlock up. The Start window limits only the start.
-- An Interview is never evidence. It changes no mastery, unlock or learning plan, and takes none of the student's daily turns.
+- An Interview is never evidence. It changes no mastery, unlock or Daily plan, and takes none of the student's daily turns.
 - An Interview with no answer gets no analysis.
 - The student's own view carries no analysis and no sign that there is one.

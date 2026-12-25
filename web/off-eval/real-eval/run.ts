@@ -13,7 +13,7 @@ import type { PassageSearch } from '../../server/passage-search'
 import { createMemoryCourseStore } from '../../server/storage/course-store'
 import { createMemoryConversationStore } from '../../server/storage/conversation-store'
 import { createMemoryDecisionLogStore, type DecisionRecord } from '../../server/storage/decision-log'
-import { createMemoryLearningPlanStore } from '../../server/storage/learning-plan-store'
+import { createMemoryDailyPlanStore } from '../../server/storage/daily-plan-store'
 import { createMemoryProfileStore } from '../../server/storage/profile-store'
 import { createMemoryQuizAnswerStore } from '../../server/storage/quiz-answer-store'
 import { createMemorySubmissionStore, type SubmissionStore } from '../../server/storage/submission-store'
@@ -21,6 +21,7 @@ import { createMemoryTeacherRunLog, type TeacherRun } from '../../server/storage
 import { createSupabaseModelSettingsStore } from '../../server/storage/supabase-model-settings-store'
 import type { MistakeAnalysisStore, MistakeRecordRow } from '../../server/storage/mistake-analysis-store'
 import { createMemoryEvidenceStore, createMemoryUnlockStore } from '../../server/student-model'
+import { createFakeAgents } from '../../tests/support/fake-agents'
 import { handleTurn, type TurnOptions } from '../../tests/support/memory-turn'
 import type { ProactiveScenario, ProactiveStep } from '../proactive-detection-scenarios'
 import type { OffEvalCase } from '../cases'
@@ -131,7 +132,7 @@ interface World {
   submissions: SubmissionStore
   activity: ReturnType<typeof createMemoryActivityLog>
   decisions: ReturnType<typeof createMemoryDecisionLogStore>
-  plans: ReturnType<typeof createMemoryLearningPlanStore>
+  dailyPlans: ReturnType<typeof createMemoryDailyPlanStore>
   profile: ReturnType<typeof createMemoryProfileStore>
   unlocks: ReturnType<typeof createMemoryUnlockStore>
   analysisRuns: MistakeAnalysisStore
@@ -150,7 +151,7 @@ function world(): World {
     async mistakeRecords() { return mistakeRows.map(row => ({ ...row })) },
   }
   const submissions = createMemorySubmissionStore()
-  const plans = createMemoryLearningPlanStore(tick)
+  const dailyPlans = createMemoryDailyPlanStore(tick)
   const activity = createMemoryActivityLog(tick)
   const decisions = createMemoryDecisionLogStore()
   const quizAnswers = createMemoryQuizAnswerStore()
@@ -162,11 +163,11 @@ function world(): World {
   const teacherRuns = createMemoryTeacherRunLog()
   const courses = createMemoryCourseStore([course])
   const options: TurnOptions = {
-    plans, activity, decisions, quizAnswers, submissions, evidence, profile, unlocks, courses, analysisRuns, teacherRuns,
+    dailyPlans, activity, decisions, quizAnswers, submissions, evidence, profile, unlocks, courses, analysisRuns, teacherRuns,
   }
   return {
     store: createMemoryConversationStore({ [studentId]: 'Evaluation student' }),
-    submissions, activity, decisions, plans, profile, unlocks, analysisRuns, teacherRuns, options,
+    submissions, activity, decisions, dailyPlans, profile, unlocks, analysisRuns, teacherRuns, options,
     addMistake: (row) => { mistakeRows.push({ ...row }) },
   }
 }
@@ -258,20 +259,9 @@ async function shieldCase(fixture: OffEvalCase, agents: Agents, label: string, c
       text: 'A hint from an earlier turn.', exerciseId: 'say_hello',
     })
   }
-  if (fixture.plan) {
-    await state.plans.append(studentId, {
-      moduleId: 'getting_started',
-      revision: 1,
-      steps: fixture.plan,
-      currentStep: 0,
-      agreedAt: new Date(Date.now() - 3_600_000).toISOString(),
-      trigger: null,
-      decisionTurnId: null,
-    })
-  }
-  // A plan fixture runs the plan request the scripted OffEval sends, not the message.
+  // A plan fixture asks for today's plan, as the scripted OffEval does, not the message.
   const body = fixture.proposal.type === 'propose_plan'
-    ? { event: 'plan_request', moduleId: 'getting_started' }
+    ? { event: 'daily_plan' }
     : { event: 'message', text: fixture.prompt, clientMessageId: crypto.randomUUID() }
   return measure({
     caseId: `shield-${fixture.id}`,
@@ -403,16 +393,8 @@ async function applyStep(state: World, step: ProactiveStep): Promise<void> {
     state.addMistake(mistakeRow(new Date(now).toISOString(), 'm1'))
     state.addMistake(mistakeRow(new Date(now + 1_000).toISOString(), 'm2'))
   }
-  else if (step.kind === 'plan-in-force') {
-    await state.plans.append(studentId, {
-      moduleId: 'getting_started',
-      revision: 1,
-      steps: [{ kind: 'materials', ref: '' }],
-      currentStep: 0,
-      agreedAt: new Date().toISOString(),
-      trigger: null,
-      decisionTurnId: null,
-    })
+  else if (step.kind === 'daily-plan') {
+    await handleTurn({ sessionStudentId: studentId, body: { event: 'daily_plan' } }, state.store, createFakeAgents({ proposal: null }), state.options)
   }
   else if (step.kind === 'question') {
     await state.activity.record({ studentId, courseId: defaultCourseId, type: 'message_sent', payload: { moduleId: 'getting_started' } })

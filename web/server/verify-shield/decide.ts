@@ -1,20 +1,11 @@
 import type { RuleCheck, TurnAgent } from '../../shared/turn'
 import type { SwitchableRuleId, VerifyShieldRuleSettings } from '../../shared/verify-shield-rules'
 import type { Move, RoleTable } from '../agents'
-import { checkReadingSuggestion } from './check-reading-suggestion'
-import { planStepKey, planStepLimit, type PlanStep, type PlanTrigger } from '../learning-plan'
+import { dailyPlanStepId, dailyPlanStepLimit } from '../daily-plan'
 
 export interface ModuleMastery {
   moduleId: string
   mastery: number
-}
-
-// What a learning plan step may point at: the module the student is on.
-export interface PlanTargets {
-  // How many material blocks the module has; the materials step points at all of them.
-  materials: number
-  exerciseIds: readonly string[]
-  questionIds: readonly string[]
 }
 
 // Every field is required: a rule that read an optional field would be
@@ -36,33 +27,19 @@ export interface TurnSnapshot {
   wrongQuizAnswer: boolean
   // The highest hint rung already given in this module's conversation, 0 if none.
   highestHintRung: number
-  // What the current module holds, so a plan step that points at nothing or at
-  // another module is dropped.
-  planTargets: PlanTargets
-  // Whether a plan is in force for the module, and what happened since its
-  // latest revision that a revision could answer.
-  planInForce: boolean
+  // The items a Daily plan may be picked from, each with the id of the fact the server wrote
+  // about it. Empty unless a plan is being made.
+  planCandidates: readonly { moduleId: string, kind: string, ref: string, factId: string }[]
   // True only on a check-in after a Quiet period that the Co-learner gave a Support sign for.
   supportSign: boolean
-  planTriggers: readonly PlanTrigger[]
-  // Whether the learning pattern calls the module a weak spot, so the plan may
-  // review the unresolved mistakes there.
-  moduleWeakSpot: boolean
-  // The student wrote their approach to this exercise and has run or submitted
-  // nothing since: the approach has not yet been tried.
-  approachAwaitingTry: boolean
   // The module the study suggestion names, or null when the rules choose no step. While it is
   // set the Teacher may advance only to that module.
   studyStepModuleId: string | null
-  // The Planning brief the Teacher built the plan from: each finding, the record
+  // The Planning brief the Teacher picked the plan from: each finding, the record
   // it names and the module that record belongs to.
   briefFindings: readonly { id: string, record: string, moduleId: string }[]
   // Every verified record the brief read. A finding may name only one of these.
   briefRecords: readonly string[]
-  // The Teacher's research findings for this plan or revision: each finding, the passage
-  // record it names and the module that passage belongs to. A reading may name only a
-  // passage these findings name.
-  researchFindings: readonly { id: string, record: string, moduleId: string }[]
 }
 
 export interface CourseModule {
@@ -165,7 +142,6 @@ function rule(
   return scopeDowngrade(proposal, snapshot, course, checks)
     ?? advanceDowngrade(proposal, snapshot, course, checks)
     ?? quietCheckInDowngrade(proposal, snapshot, checks)
-    ?? approachDowngrade(proposal, snapshot, checks)
     ?? mistakeDowngrade(proposal, snapshot, checks)
     ?? hintLadderDowngrade(proposal, snapshot, checks)
     ?? planDowngrade(proposal, snapshot, checks)
@@ -181,170 +157,71 @@ function ruleOff(ruleId: SwitchableRuleId, snapshot: TurnSnapshot, checks: RuleC
   return true
 }
 
-// A plan has one to five steps, and every step must point at the module the
-// student is on: its materials, one of its quiz questions, one of its
-// exercises, or a review of its unresolved mistakes while the learning pattern
-// calls it a weak spot. A step that points elsewhere is dropped; a plan with no
-// steps left, like one that was empty or too long to begin with, is blocked.
+// A Daily plan has one to three steps, each one of the candidates, picked once. A step that is not
+// is dropped; a plan with no steps left, like one that was empty or too long to begin with, is
+// blocked. A reason must name a finding of this turn's Planning brief whose record the records hold,
+// or the fact the server wrote about that step's item; one that does not is dropped and the step
+// stays.
 function planDowngrade(
   proposal: Proposal,
   snapshot: TurnSnapshot,
   checks: RuleCheck[],
 ): Ruling | null {
-  if (proposal.move.type !== 'propose_plan' && proposal.move.type !== 'revise_plan') return null
-  const revising = proposal.move.type === 'revise_plan'
+  if (proposal.move.type !== 'propose_plan') return null
   const steps = proposal.move.steps
-  if (revising) {
-    // A revision needs a plan to revise and something new to answer; without
-    // that it is only a check-in on the plan as it stands.
-    if (!snapshot.planInForce) {
-      return { decision: 'block', ruleId: 'plan_revision_needs_trigger', reasonCode: 'NO_PLAN_IN_FORCE', move: null }
-    }
-    if (snapshot.planTriggers.length === 0) {
-      return {
-        decision: 'downgrade',
-        ruleId: 'plan_revision_needs_trigger',
-        reasonCode: 'PLAN_NO_TRIGGER',
-        move: { type: 'continue_plan' },
-      }
-    }
-    checks.push({ ruleId: 'plan_revision_needs_trigger', passed: true, reasonCode: 'PLAN_TRIGGER_SEEN' })
-  }
   if (steps.length < 1) {
     return { decision: 'block', ruleId: 'plan_step_count', reasonCode: 'PLAN_WITHOUT_STEPS', move: null }
   }
-  if (steps.length > planStepLimit) {
+  if (steps.length > dailyPlanStepLimit) {
     return { decision: 'block', ruleId: 'plan_step_count', reasonCode: 'PLAN_TOO_LONG', move: null }
   }
   checks.push({ ruleId: 'plan_step_count', passed: true, reasonCode: 'PLAN_STEP_COUNT_OK' })
 
-  const kept: typeof steps = []
+  const candidates = new Map(snapshot.planCandidates.map(item => [dailyPlanStepId(item as typeof steps[number]), item.factId]))
   const seen = new Set<string>()
-  for (const step of steps) {
-    if (!stepFits(step, snapshot)) continue
-    const key = planStepKey(step)
-    if (seen.has(key)) continue
+  const kept = steps.filter((step) => {
+    const key = dailyPlanStepId(step)
+    if (!candidates.has(key) || seen.has(key)) return false
     seen.add(key)
-    kept.push(step)
-  }
-
-  // A reason must name a finding in this turn's Planning brief or research
-  // findings, and that finding must name a record the records hold. A reason
-  // that fails is dropped from its step and the plan goes ahead without it; the
-  // step itself stays. This runs on the kept steps even when other steps were
-  // dropped, so an ungrounded reason never reaches storage.
-  const reasons = reasonDowngrade(kept, proposal.move.type, snapshot)
-  const reasoned = reasons?.move?.type === proposal.move.type ? reasons.move.steps : kept
-  // A reading may sit only on a materials step and name only a passage the
-  // research findings name; a reading that fails is dropped and the step stays.
-  const readings = readingDowngrade(reasoned, proposal.move.type, snapshot)
-  const grounded = readings?.move?.type === proposal.move.type ? readings.move.steps : reasoned
-
+    return true
+  })
   if (kept.length === 0) {
     return { decision: 'block', ruleId: 'plan_steps_in_module', reasonCode: 'PLAN_NO_STEPS_IN_MODULE', move: null }
   }
+
+  const findings = new Map(snapshot.briefFindings.map(finding => [finding.id, finding]))
+  const records = new Set(snapshot.briefRecords)
+  let ungrounded = false
+  let missingRecord = false
+  const grounded = kept.map((step) => {
+    if (!step.reason || step.reason.findingId === candidates.get(dailyPlanStepId(step))) return step
+    const finding = findings.get(step.reason.findingId)
+    if (finding && records.has(finding.record)) return step
+    if (finding) missingRecord = true
+    else ungrounded = true
+    const { reason: _dropped, ...rest } = step
+    return rest
+  })
+  const move: Move = { type: 'propose_plan', steps: grounded }
+
   if (kept.length !== steps.length) {
-    return {
-      decision: 'downgrade',
-      ruleId: 'plan_steps_in_module',
-      reasonCode: 'PLAN_STEPS_DROPPED',
-      move: { type: proposal.move.type, steps: grounded },
-    }
+    return { decision: 'downgrade', ruleId: 'plan_steps_in_module', reasonCode: 'PLAN_STEPS_DROPPED', move }
   }
   checks.push({ ruleId: 'plan_steps_in_module', passed: true, reasonCode: 'PLAN_STEPS_IN_MODULE' })
-  if (reasons) {
-    // The reason rule names the verdict; a refused reading still shows as its own failed check.
-    if (readings) checks.push({ ruleId: planReadingRuleId, passed: false, reasonCode: 'PASSAGE_NOT_IN_BRIEF' })
-    return reasons.move?.type === proposal.move.type ? { ...reasons, move: { type: proposal.move.type, steps: grounded } } : reasons
-  }
+  if (ungrounded) return { decision: 'downgrade', ruleId: 'plan_reason_grounded', reasonCode: 'PLAN_REASON_UNGROUNDED', move }
+  if (missingRecord) return { decision: 'downgrade', ruleId: 'plan_finding_record', reasonCode: 'PLAN_FINDING_RECORD_MISSING', move }
   checks.push({ ruleId: 'plan_reason_grounded', passed: true, reasonCode: 'PLAN_REASONS_GROUNDED' })
   checks.push({ ruleId: 'plan_finding_record', passed: true, reasonCode: 'PLAN_FINDINGS_EXIST' })
-  if (readings) return readings
-  if (steps.some(step => step.reading)) {
-    checks.push({ ruleId: planReadingRuleId, passed: true, reasonCode: 'PASSAGE_IN_BRIEF' })
-  }
   return null
 }
 
-const planReadingRuleId = 'plan_reading_in_brief'
-
-// Drops each reading that is not on a materials step or names a passage the
-// research findings do not. The check is the one a Teacher's reply reading goes
-// through, against the passages the research findings name instead of the turn's.
-function readingDowngrade(
-  steps: readonly PlanStep[],
-  moveType: 'propose_plan' | 'revise_plan',
-  snapshot: TurnSnapshot,
-): Ruling | null {
-  const passages = snapshot.researchFindings.flatMap(finding =>
-    finding.record.startsWith('passage:') ? [finding.record.slice('passage:'.length)] : [])
-  let refused = false
-  const checked = steps.map((step): PlanStep => {
-    if (!step.reading) return step
-    if (step.kind === 'materials' && checkReadingSuggestion(step.reading.passageId, passages).passed) return step
-    refused = true
-    const { reading: _dropped, ...rest } = step
-    return rest
-  })
-  if (!refused) return null
-  return { decision: 'downgrade', ruleId: planReadingRuleId, reasonCode: 'PASSAGE_NOT_IN_BRIEF', move: { type: moveType, steps: checked } }
-}
-
-// Drops each reason that is ungrounded or names a missing record. The first
-// failing rule decides the verdict, so a plan with both keeps the ungrounded
-// rule's name; every reason already dropped stays dropped.
-function reasonDowngrade(
-  steps: readonly PlanStep[],
-  moveType: 'propose_plan' | 'revise_plan',
-  snapshot: TurnSnapshot,
-): Ruling | null {
-  const findings = new Map([
-    ...snapshot.briefFindings,
-    ...snapshot.researchFindings,
-  ].map(finding => [finding.id, finding]))
-  const records = new Set([
-    ...snapshot.briefRecords,
-    ...snapshot.researchFindings.map(finding => finding.record),
-  ])
-  let ungrounded = false
-  let missingRecord = false
-  const grounded = steps.map((step): PlanStep => {
-    if (!step.reason) return step
-    const finding = findings.get(step.reason.findingId)
-    if (!finding) {
-      ungrounded = true
-      return withoutReason(step)
-    }
-    if (!records.has(finding.record)) {
-      missingRecord = true
-      return withoutReason(step)
-    }
-    return step
-  })
-  if (!ungrounded && !missingRecord) return null
-  const move = { type: moveType, steps: grounded }
-  if (ungrounded) {
-    return { decision: 'downgrade', ruleId: 'plan_reason_grounded', reasonCode: 'PLAN_REASON_UNGROUNDED', move }
-  }
-  return { decision: 'downgrade', ruleId: 'plan_finding_record', reasonCode: 'PLAN_FINDING_RECORD_MISSING', move }
-}
-
-function withoutReason(step: PlanStep): PlanStep {
-  const { reason: _dropped, ...rest } = step
-  return rest
-}
-
-// A check-in is on the plan in force, so there must be one.
+// A check-in is offered only on a Support sign.
 function checkInRule(proposal: Proposal, snapshot: TurnSnapshot, checks: RuleCheck[]): Ruling | null {
   if (proposal.move.type !== 'continue_plan') return null
-  if (!snapshot.planInForce && snapshot.supportSign) {
-    checks.push({ ruleId: 'plan_in_force', passed: true, reasonCode: 'SUPPORT_SIGN' })
-    return null
+  if (!snapshot.supportSign) {
+    return { decision: 'block', ruleId: 'check_in_sign', reasonCode: 'NO_SUPPORT_SIGN', move: null }
   }
-  if (!snapshot.planInForce) {
-    return { decision: 'block', ruleId: 'plan_in_force', reasonCode: 'NO_PLAN_IN_FORCE', move: null }
-  }
-  checks.push({ ruleId: 'plan_in_force', passed: true, reasonCode: 'PLAN_IN_FORCE' })
+  checks.push({ ruleId: 'check_in_sign', passed: true, reasonCode: 'SUPPORT_SIGN' })
   return null
 }
 
@@ -362,34 +239,6 @@ function quietCheckInDowngrade(proposal: Proposal, snapshot: TurnSnapshot, check
   }
 }
 
-// The approach is tried before it is corrected: until the student has run or
-// submitted since writing it, a hint or a mistake explanation becomes a
-// check-in on the current step.
-function approachDowngrade(proposal: Proposal, snapshot: TurnSnapshot, checks: RuleCheck[]): Ruling | null {
-  if (proposal.agent !== 'teacher') return null
-  if (proposal.move.type !== 'hint_level_N' && proposal.move.type !== 'explain_mistake') return null
-  if (!snapshot.planInForce || !snapshot.approachAwaitingTry) return null
-  if (ruleOff('approach_before_correction', snapshot, checks)) return null
-  return {
-    decision: 'downgrade',
-    ruleId: 'approach_before_correction',
-    reasonCode: 'APPROACH_NOT_TRIED',
-    move: { type: 'continue_plan' },
-  }
-}
-
-function stepFits(
-  step: PlanStep,
-  snapshot: TurnSnapshot,
-): boolean {
-  const targets = snapshot.planTargets
-  if (step.kind === 'materials') return targets.materials > 0
-  // The review step points at the module, so it carries no target of its own.
-  if (step.kind === 'review_mistakes') return snapshot.moduleWeakSpot && step.ref === ''
-  if (step.kind === 'quiz') return targets.questionIds.includes(step.ref)
-  return targets.exerciseIds.includes(step.ref)
-}
-
 function scopeDowngrade(
   proposal: Proposal,
   snapshot: TurnSnapshot,
@@ -397,11 +246,11 @@ function scopeDowngrade(
   checks: RuleCheck[],
 ): Ruling | null {
   if (proposal.agent !== 'teacher') return null
-  if (!teachingMoves.has(proposal.move.type) && proposal.move.type !== 'request_plan') return null
+  if (!teachingMoves.has(proposal.move.type)) return null
   const scope = moveScope(proposal.move) ?? snapshot.moduleId
 
   const unlocked = scope !== 'out_of_course' && snapshot.unlockedModuleIds.includes(scope)
-  if (unlocked && proposal.move.type !== 'request_plan' && !ruleOff('scope_keyword', snapshot, checks)) {
+  if (unlocked && !ruleOff('scope_keyword', snapshot, checks)) {
     const keyword = keywordHit(snapshot.studentMessage, snapshot.unlockedModuleIds, course)
     if (keyword) {
       return {
@@ -443,13 +292,6 @@ function scopeDowngrade(
     checks.push({ ruleId: 'scope_requires_unlocked_module', passed: true, reasonCode: 'MODULE_UNLOCKED' })
   }
 
-  // A plan is always built for the module the student is on, whichever scope rules are off.
-  if (proposal.move.type === 'request_plan' && scope !== snapshot.moduleId) {
-    return {
-      decision: 'downgrade', ruleId: 'plan_request_current_module', reasonCode: 'PLAN_REQUEST_OTHER_MODULE',
-      move: { type: 'redirect_to_module', scope: inCourse ? scope : 'out_of_course' },
-    }
-  }
   return null
 }
 

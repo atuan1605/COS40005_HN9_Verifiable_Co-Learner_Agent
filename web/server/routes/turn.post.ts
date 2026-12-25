@@ -38,7 +38,7 @@ export default apiRoute(async (event, { config, connection }) => {
       // Editor snapshots are refused unless the student turned observation on and
       // the server flag is on (ADR 0022).
       editorSnapshotsOn: flagOnUnlessOff(config.editorSnapshots),
-      // Off ignores students' Teacher check-ins switch, restoring the plan-only check-in (Spec 06).
+      // Off stops every Teacher check-in, whatever a student chose.
       teacherCheckInsOn: flagOnUnlessOff(config.teacherCheckIns),
       agenticResearch: ['on', 'true', '1'].includes(String(config.agenticResearch).trim().toLowerCase()) ? {} : undefined,
     },

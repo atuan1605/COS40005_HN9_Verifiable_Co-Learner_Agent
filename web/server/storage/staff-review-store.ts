@@ -1,4 +1,5 @@
 import type { CourseHistoryEntry } from '../../shared/lecturer'
+import type { DailyPlan } from '../daily-plan'
 import type { LearningPlan } from '../learning-plan'
 import type { StoredMastery } from '../student-model'
 import type {
@@ -56,7 +57,9 @@ export interface StaffReviewStore {
   conversations: (studentId: string, courseId: string, moduleId?: string) => Promise<ReviewConversation[]>
   // Whether the student has a conversation in the module. It reads no message.
   hasConversation: (studentId: string, courseId: string, moduleId: string) => Promise<boolean>
-  // Every revision of every plan, oldest first.
+  // The student's Daily plans in the course, newest first.
+  dailyPlans: (studentId: string, courseId: string) => Promise<DailyPlan[]>
+  // Every revision of every module plan made before the Daily plan, oldest first.
   learningPlans: (studentId: string, courseId: string) => Promise<LearningPlan[]>
   // The student's stored mastery rows in the course (ADR 0008). Read only for the owning lecturer (ADR 0013).
   masteries: (studentId: string, courseId: string) => Promise<StoredMastery[]>
@@ -80,6 +83,7 @@ export interface MemoryStaffReviewData {
   activity?: Readonly<Record<string, readonly InCourse<ReviewEvent>[]>>
   submissions?: Readonly<Record<string, readonly StoredSubmission[]>>
   learningPlans?: Readonly<Record<string, readonly LearningPlan[]>>
+  dailyPlans?: Readonly<Record<string, readonly DailyPlan[]>>
   conversations?: Readonly<Record<string, readonly InCourse<ReviewConversation>[]>>
   masteries?: Readonly<Record<string, readonly StoredMastery[]>>
   unlocks?: Readonly<Record<string, readonly string[]>>
@@ -108,6 +112,9 @@ export function createMemoryStaffReviewStore(data: MemoryStaffReviewData): Staff
     },
     async submissions(studentId) {
       return (data.submissions?.[studentId] ?? []).map(submission => ({ ...submission }))
+    },
+    async dailyPlans(studentId) {
+      return structuredClone([...data.dailyPlans?.[studentId] ?? []]).sort((left, right) => right.day.localeCompare(left.day))
     },
     async learningPlans(studentId) {
       return (data.learningPlans?.[studentId] ?? []).map(plan => ({ ...plan, steps: plan.steps.map(step => ({ ...step })) }))

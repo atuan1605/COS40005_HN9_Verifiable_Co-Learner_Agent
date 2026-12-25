@@ -233,7 +233,6 @@ describe('Co-learner component', () => {
       quizAnswers: [{ moduleId, questionId: question.id, correct: false }],
       masteries: [],
       masteryThreshold: 0.95,
-      approaches: [{ moduleId, exerciseId: exercise.id }],
     }
 
     const brief = buildPlanningBrief(input)
@@ -294,7 +293,6 @@ function briefFor(): PlanningBrief {
     quizAnswers: [],
     masteries: [],
     masteryThreshold: 0.95,
-    approaches: [],
   })
 }
 

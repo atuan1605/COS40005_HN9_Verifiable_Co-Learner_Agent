@@ -16,8 +16,8 @@ GitHub's Check runs the same command and uploads both files as `verify-shield-of
 
 `cases.ts` holds each prompt, its fixed agent proposal and its expected shield-on verdict.
 Cases cover allowed Teacher moves, closed and unknown modules, out-of-course questions,
-hints, mistake explanations, suggestions about the student's next step and the learning plan:
-a valid plan, a plan with a step from a closed module, a revision with no trigger and a correction before the approach was tried.
+hints, mistake explanations, suggestions about the student's next step and the Daily plan:
+a valid plan, a plan with a step from a closed module, a step reason that names no finding and a check-in without a Support sign.
 
 Every turn starts in Getting Started, on Say hello, with no evidence. The unlocked-module suggestion
 case has Variables already unlocked. The second-hint case has the first hint in its conversation.
@@ -234,7 +234,7 @@ Agentic research (10 cases), 6 of the labelled scenarios from
 and citation. Research cases drive the real Teacher with a scripted search that returns the
 fixture's passages; proactive cases replay the scenario's history, inject the "since" activity
 while the Teacher proposes, and fire the idle turn; shield cases replay the fixture's setup (prior
-hints, unlocks and plan) and send its prompt or plan request with the VerifyShield on.
+hints and unlocks) and send its prompt or daily plan request with the VerifyShield on.
 
 It reads the saved `model_settings` row (never the key) and requires `NUXT_PUBLIC_SUPABASE_URL`
 and `NUXT_SUPABASE_SECRET_KEY`, read from `web/.env` when present. `REAL_EVAL_MODELS` (comma

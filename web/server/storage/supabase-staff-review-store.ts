@@ -1,6 +1,7 @@
 import { createClient } from '@supabase/supabase-js'
 import { mistakeAnalysisSchema } from '../../shared/mistake-analysis'
 import type { PracticeTestResult } from '../../shared/turn'
+import { dailyPlanColumns, presentDailyPlan } from './supabase-daily-plan-store'
 import { learningPlanColumns, presentPlan } from './supabase-learning-plan-store'
 import type { StaffReviewStore } from './staff-review-store'
 
@@ -76,6 +77,15 @@ export function createSupabaseStaffReviewStore({ url, secretKey }: { url: string
         message: row.message,
         time: row.created_at,
       }))
+    },
+    async dailyPlans(studentId, courseId) {
+      const result = await supabase.from('daily_plans')
+        .select(dailyPlanColumns)
+        .eq('student_id', studentId)
+        .eq('course_id', courseId)
+        .order('day', { ascending: false })
+      if (result.error) throw new Error(result.error.message)
+      return result.data.map(presentDailyPlan)
     },
     async learningPlans(studentId, courseId) {
       const result = await supabase.from('learning_plans')

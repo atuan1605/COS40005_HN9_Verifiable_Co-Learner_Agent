@@ -97,7 +97,7 @@ export interface ReviewPlan {
   moduleId: string
   // The module's name; its id when the course no longer has it.
   moduleName: string
-  // Oldest first; the last is the plan in force.
+  // Oldest first; the last is the latest.
   revisions: ReviewPlanRevision[]
 }
 
@@ -233,7 +233,7 @@ export interface StaffReview {
   // The module plans made before the Daily plan (ADR 0028).
   plans: ReviewPlan[]
   // Newest first.
-  dailyPlans?: ReviewDailyPlan[]
+  dailyPlans: ReviewDailyPlan[]
   learningPattern: ReviewLearningPattern
   // The Teacher check-ins from the whole Activity log, counted by outcome.
   checkIns: ReviewCheckIns

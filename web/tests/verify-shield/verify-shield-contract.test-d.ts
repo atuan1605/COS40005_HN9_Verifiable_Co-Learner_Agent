@@ -1,5 +1,4 @@
 import { describe, expectTypeOf, it } from 'vitest'
-import type { PlanTrigger } from '../../server/learning-plan'
 import { decide, type CourseScope, type TurnSnapshot } from '../../server/verify-shield'
 import type { VerifyShieldRuleSettings } from '../../shared/verify-shield-rules'
 
@@ -19,20 +18,11 @@ describe('VerifyShield snapshot contract', () => {
       failedTest: boolean
       wrongQuizAnswer: boolean
       highestHintRung: number
-      planTargets: {
-        materials: number
-        exerciseIds: readonly string[]
-        questionIds: readonly string[]
-      }
-      planInForce: boolean
+      planCandidates: readonly { moduleId: string, kind: string, ref: string, factId: string }[]
       supportSign: boolean
-      planTriggers: readonly PlanTrigger[]
-      moduleWeakSpot: boolean
-      approachAwaitingTry: boolean
       studyStepModuleId: string | null
       briefFindings: readonly { id: string, record: string, moduleId: string }[]
       briefRecords: readonly string[]
-      researchFindings: readonly { id: string, record: string, moduleId: string }[]
     }>()
   })
 

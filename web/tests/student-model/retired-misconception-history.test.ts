@@ -32,40 +32,6 @@ function row(steps: unknown[], overrides: Partial<LearningPlanRow> = {}): Learni
   }
 }
 
-// A plan store over stored rows, read the way the Supabase store reads them.
-function rowStore(seeded: LearningPlanRow[]): LearningPlanStore & { rows: LearningPlanRow[] } {
-  const rows = [...seeded]
-  return {
-    rows,
-    async latest(_studentId, moduleId) {
-      const latest = rows.filter(item => item.module_id === moduleId).at(-1)
-      return latest ? presentPlan(latest) : null
-    },
-    async append(_studentId, plan) {
-      rows.push({
-        module_id: plan.moduleId,
-        revision: plan.revision,
-        steps: plan.steps.map(step => ({ ...step })),
-        current_step: plan.currentStep,
-        agreed_at: plan.agreedAt,
-        created_at: new Date().toISOString(),
-        trigger: plan.trigger,
-        decision_turn_id: plan.decisionTurnId,
-      })
-    },
-  }
-}
-
-function turn(event: string, plans: LearningPlanStore, agents = createFakeAgents({
-  proposal: null,
-  plan: () => ({ type: 'propose_plan', steps: [{ kind: 'materials', ref: '' }, { kind: 'exercise', ref: 'say_hello' }] }),
-})) {
-  return handleTurn({ sessionStudentId: student, body: { event, moduleId: 'getting_started' } }, createMemoryConversationStore({ [student]: 'An' }), agents, {
-    evidence: createMemoryEvidenceStore(),
-    plans,
-  })
-}
-
 // Records kept before the misconception library was retired (ADR 0015) stay readable.
 describe('history kept before the misconception library was retired', () => {
   it('leaves a stored misconception step out, and counts the current step over the steps that remain', () => {
@@ -74,12 +40,10 @@ describe('history kept before the misconception library was retired', () => {
     expect(plan.steps).toEqual([{ kind: 'exercise', ref: 'sum_of_a_list' }])
     expect(plan.currentStep).toBe(0)
     expect(plan.trigger).toBe('misconception')
-    expect(plan).not.toHaveProperty('allStepsRetired')
-    expect(presentPlan(row([retired('accumulator_reset_inside_loop')]))).toMatchObject({ steps: [], allStepsRetired: true })
-    expect(presentPlan(row([]))).not.toHaveProperty('allStepsRetired')
+    expect(presentPlan(row([retired('accumulator_reset_inside_loop')])).steps).toEqual([])
   })
 
-  it('keeps each remaining step once, so the plan view never repeats a step id', () => {
+  it('keeps each remaining step once', () => {
     const plan = presentPlan(row([
       retired('accumulator_reset_inside_loop'),
       retired('sum_instead_of_loop'),
@@ -90,46 +54,10 @@ describe('history kept before the misconception library was retired', () => {
 
     expect(plan.steps).toEqual([{ kind: 'review_mistakes', ref: '' }, { kind: 'exercise', ref: 'sum_of_a_list' }])
     expect(plan.currentStep).toBe(1)
-    const view = planView(plan, loopsModule)
-    expect(new Set(view.steps.map(step => step.id)).size).toBe(view.steps.length)
-  })
-
-  it('does not stand a retired step in for a review: a weak spot still asks for one', () => {
-    const plan = presentPlan(row([retired('accumulator_reset_inside_loop'), { kind: 'exercise', ref: 'sum_of_a_list' }]))
-    const records = { quizAnswers: [], submissions: [], activity: [], materialsSeconds: 0 }
-
-    expect(planProgress(plan, { ...records, weakSpot: true }, 3).triggers).toContain('repeated_mistakes')
-    expect(planProgress(plan, { ...records, weakSpot: false }, 3).done).toEqual([false])
   })
 
   it('still refuses a stored plan step of a kind that never existed', () => {
     expect(() => presentPlan(row([{ kind: 'guess', ref: '' }]))).toThrow('unexpected kind')
-  })
-
-  it('agrees to a stored plan with only the steps it still has, and without the retired trigger', async () => {
-    const plans = rowStore([row([retired('missing_quotes'), retired('missing_quotes'), { kind: 'exercise', ref: 'say_hello' }], {
-      module_id: 'getting_started',
-      agreed_at: null,
-    })])
-
-    await turn('plan_start', plans)
-
-    expect(plans.rows.at(-1)).toMatchObject({ revision: 2, steps: [{ kind: 'exercise', ref: 'say_hello' }], trigger: null })
-    expect(plans.rows.at(-1)?.agreed_at).not.toBeNull()
-  })
-
-  it('replaces a fully retired plan only after a request', async () => {
-    const plans = rowStore([row([retired('missing_quotes')], { module_id: 'getting_started', agreed_at: null })])
-
-    await turn('plan_start', plans)
-    expect(plans.rows).toHaveLength(1)
-
-    expect((await turn('open', plans)).learningPlan).toBeNull()
-    expect(plans.rows).toHaveLength(1)
-
-    const state = await turn('plan_request', plans)
-    expect(plans.rows.at(-1)).toMatchObject({ revision: 2, agreed_at: null, steps: [{ kind: 'materials', ref: '' }, { kind: 'exercise', ref: 'say_hello' }] })
-    expect(state.learningPlan).toMatchObject({ revision: 2, agreed: false })
   })
 
   it('reads a decision\'s learning pattern snapshot that still lists misconception sightings', () => {

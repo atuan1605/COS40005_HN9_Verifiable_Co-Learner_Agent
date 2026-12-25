@@ -6,7 +6,8 @@ import type { AskedQuestion, Interviewer, WrittenAnalysis } from '../../server/i
 import { createMemoryCourseStore } from '../../server/storage/course-store'
 import { createMemoryDecisionLogStore } from '../../server/storage/decision-log'
 import { createMemoryInterviewStore } from '../../server/storage/memory-interview-store'
-import { createMemoryLearningPlanStore } from '../../server/storage/learning-plan-store'
+import { createMemoryDailyPlanStore } from '../../server/storage/daily-plan-store'
+import { hanoiCalendarDay } from '../../server/turn/student-turn'
 import { createMemorySubmissionStore } from '../../server/storage/submission-store'
 import { createMemoryEvidenceStore, createMemoryMasteryStore, createMemoryUnlockStore } from '../../server/student-model'
 
@@ -35,7 +36,7 @@ function setup({ questionCount = 3 } = {}) {
   const mastery = createMemoryMasteryStore()
   const evidence = createMemoryEvidenceStore()
   const unlocks = createMemoryUnlockStore()
-  const plans = createMemoryLearningPlanStore()
+  const plans = createMemoryDailyPlanStore()
   const interviewer = {
     askQuestion: vi.fn<Interviewer['askQuestion']>(async input => asked(input.number)),
     writeAnalysis: vi.fn<Interviewer['writeAnalysis']>(async (): Promise<WrittenAnalysis> => ({
@@ -74,7 +75,7 @@ function setup({ questionCount = 3 } = {}) {
   const answer = (interviewId: string, number: number, text = 'It shows text.', studentId = an) =>
     call({ action: 'answer', interviewId, number, answer: text, pasted: false }, studentId)
   return {
-    interviews, decisions, mastery, evidence, unlocks, plans, interviewer, call, unlock, start, answer,
+    interviews, decisions, mastery, evidence, unlocks, dailyPlans: plans, interviewer, call, unlock, start, answer,
     async runDeferred() {
       while (deferred.length) await deferred.shift()!()
     },
@@ -247,14 +248,14 @@ describe('the student\'s Interview', () => {
     vi.restoreAllMocks()
   })
 
-  it('leaves evidence, mastery, unlocks and learning plans as they were', async () => {
-    const { start, answer, evidence, mastery, unlocks, plans, runDeferred } = setup()
+  it('leaves evidence, mastery, unlocks and Daily plans as they were', async () => {
+    const { start, answer, evidence, mastery, unlocks, dailyPlans: plans, runDeferred } = setup()
     const id = (await start()).current!.id
     for (const number of [1, 2, 3]) await answer(id, number)
     await runDeferred()
     expect(await evidence.forStudent(an)).toEqual([])
     expect(await mastery.forStudent(an)).toEqual([])
     expect(await unlocks.forStudent(an)).toEqual([])
-    expect(await plans.latest(an, 'getting_started')).toBeNull()
+    expect(await plans.forDay(an, hanoiCalendarDay(new Date('2026-12-26T10:00:00.000Z')))).toBeNull()
   })
 })

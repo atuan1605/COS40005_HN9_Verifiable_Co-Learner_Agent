@@ -9,11 +9,11 @@ import { createSupabaseActivityLog } from '../storage/supabase-activity-log'
 import { createSupabaseAsyncCoLearnerSetting } from '../storage/supabase-async-co-learner-setting'
 import { createSupabaseConversationStore } from '../storage/supabase-conversation-store'
 import { createSupabaseCourseStore } from '../storage/supabase-course-store'
+import { createSupabaseDailyPlanStore } from '../storage/supabase-daily-plan-store'
 import { createSupabaseCoLearnerAllowance, createSupabaseDailyTurnAllowance } from '../storage/supabase-daily-turn-allowance'
 import { createSupabaseDecisionLogStore } from '../storage/supabase-decision-log'
 import { createSupabaseEvidenceStore } from '../storage/supabase-evidence-store'
 import { createSupabaseInterviewStore } from '../storage/supabase-interview-store'
-import { createSupabaseLearningPlanStore } from '../storage/supabase-learning-plan-store'
 import { createSupabaseLearningStateSourceStore } from '../storage/supabase-learning-state-source-store'
 import { createSupabaseMasteryStore } from '../storage/supabase-mastery-store'
 import { createSupabaseMistakeAnalysisStore } from '../storage/supabase-mistake-analysis-store'
@@ -69,7 +69,7 @@ export function createProductionTurn(config: ProductionTurnConfig): TurnSource {
     activity: createSupabaseActivityLog(connection),
     sandbox: createSubmissionSandbox(config.sandbox),
     submissions: createSupabaseSubmissionStore(studentData),
-    plans: createSupabaseLearningPlanStore(studentData),
+    dailyPlans: createSupabaseDailyPlanStore(studentData),
     studySuggestions: createSupabaseStudySuggestionStore(studentData),
     decisions: createSupabaseDecisionLogStore(studentData),
     profile: createSupabaseProfileStore(connection),

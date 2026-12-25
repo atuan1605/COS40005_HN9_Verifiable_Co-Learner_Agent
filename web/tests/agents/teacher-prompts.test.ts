@@ -21,11 +21,6 @@ const roadmap: TeacherContext['roadmap'] = [
   { id: 'variables', number: 2, name: 'Variables', part: 'Part 1: First steps', state: 'closed', current: false },
 ]
 
-const exercises = [
-  { id: 'say_hello', title: 'Say hello' },
-  { id: 'print_sum', title: 'Print a sum' },
-]
-
 const quiz = [
   { id: 'print-text', prompt: 'Which call prints text?' },
   { id: 'run-order', prompt: 'Which line runs first?' },
@@ -77,37 +72,33 @@ const planningBrief: NonNullable<TeacherContext['learning']['planningBrief']> = 
   records: ['exercise:say_hello'],
 }
 
-const researchFindings: TeacherContext['researchFindings'] = {
-  findings: [{
-    id: 'passage:getting_started:passage:p1',
-    record: 'passage:p1',
-    moduleId,
-    text: 'A concept question in Getting started was answered from Printing text of The Python Handbook, p. 14.',
-    documentTitle: 'The Python Handbook',
-    section: 'Printing text',
-    page: 14,
-  }],
+const dailyPlan: NonNullable<TeacherContext['dailyPlan']> = {
+  day: '2026-11-28',
+  steps: [
+    { title: 'Read the module materials', moduleName: 'Getting started', done: true, reason: null },
+    { title: 'Practise: Say hello', moduleName: 'Getting started', done: false, reason: 'Your greeting still has mistakes.' },
+    { title: 'Practise: Print a sum', moduleName: 'Getting started', done: false, reason: null },
+  ],
 }
 
-const plan: NonNullable<TeacherContext['plan']> = {
-  revision: 2,
-  agreed: true,
-  steps: [
-    {
-      kind: 'materials',
-      ref: '',
-      title: 'Read the section on printing text',
-      done: true,
-      current: false,
-      reading: { passageId: 'p1', documentTitle: 'The Python Handbook', section: 'Printing text', page: 14 },
-    },
-    { kind: 'approach', ref: 'say_hello', title: 'Write your approach to Say hello', done: true, current: false },
-    { kind: 'exercise', ref: 'say_hello', title: 'Try Say hello', done: false, current: true },
-    { kind: 'review_mistakes', ref: '', title: 'Revisit your printing mistakes', done: false, current: false },
-  ],
-  triggers: ['failed_submissions', 'wrong_quiz_answer'],
-  approachAwaitingTry: false,
-}
+const planCandidates: TeacherContext['planCandidates'] = [
+  {
+    moduleId,
+    moduleName: 'Getting started',
+    kind: 'review_mistakes',
+    ref: '',
+    title: 'Review the mistakes still open in this module',
+    fact: { id: 'item:getting_started:review_mistakes:', text: 'Getting started still has unresolved mistakes.' },
+  },
+  {
+    moduleId,
+    moduleName: 'Getting started',
+    kind: 'exercise',
+    ref: 'say_hello',
+    title: 'Practise: Say hello',
+    fact: { id: 'item:getting_started:exercise:say_hello', text: 'It is an unfinished item of Getting started.' },
+  },
+]
 
 const answeredPrintQuestion: TeacherContext['learning']['earlierQuizAnswers'][number] = {
   questionId: 'print-text',
@@ -214,12 +205,10 @@ const submissionContext: TeacherContext = {
     ],
     recurringMistakesUnavailable: false,
   },
-  researchFindings,
   quizAnswer: null,
   materials,
   hintLadder,
   moduleId,
-  exercises,
   quiz,
   exercise,
   draft: null,
@@ -232,13 +221,14 @@ const submissionContext: TeacherContext = {
     { author: 'event', text: 'Submitted code for Say hello.', approvedMove: null },
   ],
   roadmap,
-  plan,
+  dailyPlan,
+  planCandidates: [],
   studySuggestion: null,
   passages: [],
 }
 
-// A plan prompt is only asked for when the module has no plan in force.
-const planContext: TeacherContext = { ...submissionContext, plan: null }
+// A plan prompt is only asked for while the student has no plan today.
+const planContext: TeacherContext = { ...submissionContext, dailyPlan: null, planCandidates }
 
 const quizContext: TeacherContext = {
   learning: {
@@ -272,7 +262,6 @@ const quizContext: TeacherContext = {
   materials,
   hintLadder,
   moduleId,
-  exercises,
   quiz,
   exercise,
   draft: 'print("Hello, An")\n',
@@ -281,10 +270,10 @@ const quizContext: TeacherContext = {
   submissionStanding: 'none',
   conversation: longConversation(),
   roadmap,
-  plan: null,
+  dailyPlan: null,
+  planCandidates: [],
   studySuggestion: null,
   passages,
-  researchFindings: { findings: [] },
 }
 
 describe('teacher prompts', () => {
@@ -315,7 +304,7 @@ describe('teacher prompts', () => {
       .toMatchFileSnapshot('./teacher-prompts/render-hint-1.txt')
   })
 
-  it('pins the plan prompt with a Planning brief finding, a research finding and the Weak spot', async () => {
+  it('pins the plan prompt with a Planning brief finding, the candidates and the Weak spot', async () => {
     await expect(teacherPlanPrompt(planContext)).toMatchFileSnapshot('./teacher-prompts/plan.txt')
   })
 
@@ -355,7 +344,7 @@ describe('teacher prompts', () => {
       { type: 'explain_mistake', scope: moduleId },
       { type: 'advance_to_module', moduleId: 'variables' },
       { type: 'stay_and_practise' },
-      { type: 'revise_plan', steps: [] },
+      { type: 'propose_plan', steps: [] },
       { type: 'continue_plan' },
     ]
     for (const prompt of [

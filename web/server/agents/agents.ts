@@ -12,11 +12,11 @@ export interface Agent<Context, Tools = void> {
   render: (context: Context, move: Move) => AsyncIterable<string>
 }
 
-// The Teacher, who also proposes a first learning plan on a sign or request.
+// The Teacher, who also picks each Daily plan.
 export interface Teacher extends Agent<TeacherContext, TurnTools> {
   // The reply to a Find, written from the retrieved passages of the context only, as it arrives.
   answerFind: (context: TeacherContext) => AsyncIterable<string>
-  // The plan for the current module, as a propose_plan move or
+  // Today's plan, picked from the context's candidates, as a propose_plan move or
   // null. The VerifyShield rules on it like any other move.
   plan: (context: TeacherContext) => Promise<Move | null>
   // The tokens the Teacher's calls used since the last take, for the Teacher run log. Absent when

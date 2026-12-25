@@ -2,13 +2,13 @@ import type { ActivityRow } from '../activity-recorder'
 import { stripMoveLabel } from '../agents'
 import { presentedRoadmap, type Course, type Exercise, type StudyModule } from '../course'
 import { learningPattern, type LearningPattern, type MistakeTarget } from '../learning-pattern'
-import { planView, type LearningPlan } from '../learning-plan'
 import type { StoredMessage } from '../storage/conversation-store'
 import type { QuizAnswerRow } from '../storage/quiz-answer-store'
 import type { CourseStanding } from '../student-model'
 import { visibleStudySuggestion } from '../study-suggestion'
-import type { ConversationMessage, CurrentExercise, LearningPlanView, ProgressView, QuizQuestionView, RedrawState, StudySuggestionView, TurnEvent, TurnTrace, WeakSpotCard } from '../../shared/turn'
-import { nameOfModule, planStateFor, studentRecords, studyStepFor, turnClock, type Placement, type StudentTurn } from './student-turn'
+import type { ConversationMessage, CurrentExercise, DailyPlanView, ProgressView, QuizQuestionView, RedrawState, StudySuggestionView, TurnEvent, TurnTrace, WeakSpotCard } from '../../shared/turn'
+import { dailyPlanFor, dailyPlanRecords } from './daily-plans'
+import { nameOfModule, studentRecords, studyStepFor, turnClock, type Placement, type StudentTurn } from './student-turn'
 
 // The screen state a turn answers with. Nothing here decides anything or writes a record.
 
@@ -19,33 +19,24 @@ export type InnerEvent = Exclude<TurnEvent, { type: 'state' }> | { type: 'state'
 // The state event that ends most turns: the workspace as the records now stand.
 export async function redrawn(
   turn: StudentTurn,
-  shown: { mode?: 'learn' | null, pattern?: LearningPattern, trace?: TurnTrace } = {},
+  shown: { mode?: 'learn' | null, trace?: TurnTrace } = {},
 ): Promise<InnerEvent> {
-  const state = await redraw(turn, shown.mode, shown.pattern)
+  const state = await redraw(turn, shown.mode)
   return { type: 'state', state: shown.trace ? { ...state, trace: shown.trace } : state }
 }
 
-async function redraw(turn: StudentTurn, mode: 'learn' | null = null, pattern?: LearningPattern): Promise<TurnState> {
+async function redraw(turn: StudentTurn, mode: 'learn' | null = null): Promise<TurnState> {
   const { studentId, placement, standing, environment } = turn
-  // A turn that already holds the pattern only needs the log; any other reads the records once.
-  const records = pattern ? undefined : await studentRecords(turn)
-  const seen = pattern ?? learningPattern(records!)
-  const activity = records?.allActivity ?? await environment.activity.forStudent(studentId)
-  const [messages, displayName, quizAnswers, learningPlan, suggestion] = await Promise.all([
+  const records = await studentRecords(turn)
+  const pattern = learningPattern(records)
+  const [messages, displayName, quizAnswers, dailyPlan, suggestion] = await Promise.all([
     environment.conversations.messages(studentId, placement.module.id),
     environment.conversations.displayName(studentId),
     environment.quizAnswers.forStudentModule(studentId, placement.module.id),
-    presentedPlan(turn, { pattern: seen, records, activity }),
-    studySuggestionFor(turn, activity),
+    dailyPlanFor(turn, dailyPlanRecords(records, pattern)),
+    studySuggestionFor(turn, records.allActivity),
   ])
-  return composeState(placement, standing, messages, displayName, mode, quizAnswers, seen, learningPlan, suggestion)
-}
-
-// The plan as the student sees it, with its steps marked done from their records.
-export async function presentedPlan(turn: StudentTurn, read: Parameters<typeof planStateFor>[1]): Promise<LearningPlanView | null> {
-  const { placement } = turn
-  const state = await planStateFor(turn, read)
-  return state ? planView(state.plan, placement.module, state.progress) : null
+  return composeState(placement, standing, messages, displayName, mode, quizAnswers, pattern, dailyPlan, suggestion)
 }
 
 // The step as the dialog shows it: null once this episode of it was dismissed.
@@ -65,7 +56,7 @@ export function composeState(
   mode: 'learn' | null,
   quizAnswers: readonly QuizAnswerRow[],
   pattern: LearningPattern,
-  learningPlan: LearningPlanView | null = null,
+  dailyPlan: DailyPlanView,
   studySuggestion: StudySuggestionView | null = null,
 ): TurnState {
   const weakSpotCards = weakSpotCardsFor(pattern, placement)
@@ -79,7 +70,7 @@ export function composeState(
     weakSpots: weakSpotTexts(weakSpotCards),
     weakSpotCards,
     progress: presentedProgress(placement.course, pattern),
-    learningPlan,
+    dailyPlan,
     studySuggestion,
     workingArea: {
       mode,

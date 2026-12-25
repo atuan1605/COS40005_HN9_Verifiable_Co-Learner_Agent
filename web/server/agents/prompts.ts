@@ -5,8 +5,7 @@ import type { AnsweredQuizResult, SubmissionCheck, TeacherContext } from './cont
 import { stripMoveLabel } from './move-names'
 import { scopedMoveTypes, type Move } from './moves'
 import { roleTable } from './role-table'
-import { planStepTitle } from '../learning-plan'
-import { weakSpotFor, type FailureProvenance } from '../learning-pattern'
+import type { FailureProvenance } from '../learning-pattern'
 import type { RecurringMistakeStanding } from '../co-learner'
 import { asData, dataRule } from './student-data'
 import { submissionCheckForResult } from './submission-feedback'
@@ -19,8 +18,8 @@ function listMoves(moves: readonly string[], conjunction: 'or' | 'and' = 'or'): 
 
 const teacherScopedMoves = roleTable.teacher.filter(move => scopedMoveTypes.includes(move))
 
-// A learning plan is asked for on its own when a module opens, so it is not
-// among the moves the everyday proposing instructions offer.
+// The Daily plan is asked for on its own, so proposing it is not among the moves the
+// everyday proposing instructions offer.
 const teacherProposeMoves = roleTable.teacher.filter(move => move !== 'propose_plan')
 
 // The only words the propose prompt and its instructions use for these two standings.
@@ -36,15 +35,10 @@ export const teacherProposeInstructions = [
   'hint_level_N needs a level from 1 to 3.',
   `${listMoves(teacherScopedMoves, 'and')} need a scope.`,
   'Scope is the module id the question is about, taken from the course roadmap, or out_of_course.',
-  'The prompt shows the plan in force, which step the student is on and what happened since the plan was last revised.',
-  'Propose request_plan only when the latest student message explicitly asks for a new learning plan and there is no plan in force. Set scope to the requested module, or to the current module if unspecified. Do not infer a request from a quiz answer, submission, earlier message, quoted text, or a question about a concept.',
+  'The prompt shows today\'s plan and which of its items are done. You cannot change it: when the student asks about it or for a new plan, answer with today\'s plan.',
   'When the prompt shows a Study suggestion, the student has been told that next step. Keep teaching, hinting and explaining mistakes, but do not advise the opposite, and propose advance_to_module only to another module the suggestion itself names, and not at all when it keeps the student on this module.',
-  'Propose revise_plan, with the steps of the new plan, only when that section lists a trigger, and use only ids the prompt lists.',
-  'Propose continue_plan to check in on the current step of the plan, for example when the student has been quiet.',
-  'Propose a review_mistakes step, with an empty ref, only when the prompt shows this module as a weak spot.',
+  'Propose continue_plan only when the prompt shows a Support sign, to offer help to a student who has gone quiet.',
   `A provisional weak-spot failure or Recurring mistake is ${provisionalWording}. A resolved Recurring mistake is ${notACurrentDifficulty}. State a Recurring mistake only when the prompt lists it. When the prompt says nothing about Recurring mistakes, do not state any.`,
-  'When the Planning brief or the Research findings list a finding a step rests on, give that step a reason: a short sentence in the student\'s words, and the id of that finding. Use only finding ids the prompt lists.',
-  'While the student has written an approach and not yet run or submitted code, let them try it: propose continue_plan, not a hint or a correction.',
   'Propose explain_mistake only when this turn carries a verified mistake: a failed test in the code the student just submitted, or the wrong quiz answer they just made. Earlier work, or a classmate\'s diagnosis on its own, does not count. Quote the lecturer\'s feedback shown for that test or choice when the prompt has it, and never invent feedback.',
   'Use out_of_course for anything this course does not cover, including small talk.',
   'A closed module and anything out of course must be labelled that way. Do not teach them.',
@@ -57,17 +51,11 @@ export const teacherProposeInstructions = [
 
 export const teacherPlanInstructions = [
   'You are the Teacher in a first-year Python course.',
-  'The current module has no learning plan. The student asked for one or showed a difficulty in verified work. Propose a plan that addresses their work if available.',
+  'The student has no plan for today. Pick what they should do today from the candidates listed in the prompt.',
   'Reply with the propose_plan move, or proposal null when you cannot.',
-  'A plan has one to five steps, in the order the student should do them.',
-  'Each step has a kind and a ref. materials takes an empty ref. quiz takes a quiz question id. exercise takes an exercise id.',
-  'approach takes an exercise id and asks the student to write their approach to it in plain words before coding; try takes the same exercise id and asks them to run their approach. Put approach before try.',
-  'review_mistakes takes an empty ref and asks the student to revisit the unresolved mistakes in this module. Include it only when the learning pattern lists this module as a weak spot.',
-  'When the Planning brief or the Research findings list a finding a step rests on, give that step a reason: a short sentence in the student\'s words, and the id of that finding. Use only finding ids the prompt lists.',
-  'A materials step may carry a reading: the id of one passage the Research findings list. Put a reading on no other kind of step, and never name a passage the Research findings do not list.',
-  'Use only ids listed in the prompt.',
-  'Choose a route for this student: use their learning pattern, and leave room for practice.',
-  'Every step must point at the current module.',
+  'A plan has one to three steps. Each step copies the moduleId, kind and ref of one listed candidate, and no candidate is picked twice.',
+  'Give a step a reason when one is grounded: a short sentence in the student\'s words, and the id of a Planning brief finding it rests on or of the candidate\'s own fact. Use only ids the prompt lists.',
+  'Choose for this student: use their learning pattern, and leave room for practice.',
   dataRule,
 ].join(' ')
 
@@ -339,8 +327,8 @@ function learningPatternLines(context: TeacherContext): string[] {
   ]
 }
 
-// The Planning brief the Co-learner wrote for this plan or revision: each
-// finding's id, its sentence, and the module it names.
+// The Planning brief the Co-learner wrote for today's plan: each finding's id, its
+// sentence, and the module it names.
 function planningBriefLines(context: TeacherContext): string[] {
   const brief = context.learning.planningBrief
   if (!brief) return []
@@ -354,41 +342,15 @@ function planningBriefLines(context: TeacherContext): string[] {
   ]
 }
 
-// The Teacher's own research findings for this plan or revision: each finding's id, its
-// sentence, the module it names and the passage it rests on.
-function researchFindingsLines(context: TeacherContext): string[] {
-  const findings = context.researchFindings.findings
-  if (findings.length === 0) return []
+// Today's plan as the student sees it.
+function dailyPlanLines(context: TeacherContext): string[] {
   return [
     '',
-    'Research findings',
-    ...findings.map(finding =>
-      `${finding.id}: ${finding.text} (module ${finding.moduleId}, passage ${finding.record.slice('passage:'.length)})`),
-  ]
-}
-
-// The plan in force as the Teacher sees it, and what the move it is about to
-// word changes. A revised plan is shown with the steps the move brings.
-function planLines(context: TeacherContext, move?: Move): string[] {
-  const plan = context.plan
-  if (!plan) return ['', 'Plan', 'none']
-  const marks = (step: NonNullable<TeacherContext['plan']>['steps'][number]) =>
-    `${step.title}${step.reading ? ` (reading passage ${step.reading.passageId})` : ''}${step.done ? ' (done)' : ''}${step.current ? ' (current step)' : ''}`
-  return [
-    '',
-    `Plan, revision ${plan.revision}, ${plan.agreed ? 'agreed by the student' : 'not yet agreed'}`,
-    ...plan.steps.map((step, index) => `${index + 1}. ${marks(step)}`),
-    `Triggers since the last revision: ${plan.triggers.length > 0 ? plan.triggers.join(', ') : 'none'}`,
-    `Approach written and not yet tried: ${plan.approachAwaitingTry ? 'yes' : 'no'}`,
-    ...(move?.type === 'revise_plan'
-      ? ['New steps:', ...move.steps.map((step, index) => `${index + 1}. ${planStepTitle(step, context)}`)]
-      : []),
-    'Ids a revised plan may use:',
-    ...context.exercises.map(exercise => `exercise, approach or try ${exercise.id}`),
-    ...context.quiz.map(question => `quiz ${question.id}`),
-    ...(weakSpotFor(context.learning.learningPattern, context.moduleId)
-      ? ['review_mistakes, with an empty ref, for the unresolved mistakes in this module']
-      : []),
+    'Today\'s plan',
+    ...(context.dailyPlan
+      ? context.dailyPlan.steps.map((step, index) =>
+          `${index + 1}. ${step.title} (${step.moduleName})${step.done ? ' (done)' : ''}${step.reason ? `; reason given: ${step.reason}` : ''}`)
+      : ['none']),
   ]
 }
 
@@ -396,9 +358,7 @@ function planLines(context: TeacherContext, move?: Move): string[] {
 function supportSignLines(context: TeacherContext, move?: Move): string[] {
   const sign = context.supportSign
   if (!sign) return []
-  const reason = sign.kind === 'plan'
-    ? 'A learning plan is in force.'
-    : sign.kind === 'recurring_mistake'
+  const reason = sign.kind === 'recurring_mistake'
       ? `The student keeps making ${sign.errorKind} mistakes in ${moduleName(context, sign.moduleId)}.`
       : 'exerciseId' in sign
         ? `The student's last ${sign.failures} submissions of exercise ${sign.exerciseId} failed.`
@@ -433,14 +393,10 @@ function moveRequest(context: TeacherContext, move: Move): string {
       return `Now suggest that the student moves on to ${about(move.moduleId)}.`
     case 'stay_and_practise':
       return 'Now suggest that the student stays on this module and practises.'
-    case 'request_plan':
-      return `Now tell the student that a learning plan is being made for ${about(move.scope)}.`
     case 'propose_plan':
-      return 'Now introduce the student\'s new learning plan.'
-    case 'revise_plan':
-      return 'Now tell the student that their learning plan has changed, using the new steps shown above.'
+      return 'Now introduce the student\'s plan for today.'
     case 'continue_plan':
-      return 'Now check in with the student on the current step of their plan.'
+      return 'Now check in with the student and offer help with what they are working on.'
     case 'redirect_to_module':
       return `Now tell the student that their question belongs to ${about(move.scope)}, and bring them back to the current module.`
   }
@@ -489,8 +445,7 @@ export function teacherPrompt(context: TeacherContext, move?: Move): string {
     ...learningPatternLines(context),
     ...(move ? [] : proposeLearningStateLines(context)),
     ...planningBriefLines(context),
-    ...researchFindingsLines(context),
-    ...planLines(context, move),
+    ...dailyPlanLines(context),
     ...studySuggestionLines(context),
     ...supportSignLines(context, move),
     ...researchLines(context),
@@ -541,21 +496,14 @@ export function teacherPrompt(context: TeacherContext, move?: Move): string {
 
 export function teacherPlanPrompt(context: TeacherContext): string {
   return [
-    'Module',
-    context.moduleId,
     ...learningPatternLines(context),
     ...planningBriefLines(context),
-    ...researchFindingsLines(context),
     ...teacherQuizLines(answeredQuiz(context)),
-    ...(context.submission ? ['', 'Verified submission checks', ...context.submission.results.map(result =>
-      asData(`${result.passed ? 'passed' : 'failed'}: ${result.name}`))] : []),
     '',
-    'Exercises',
-    ...context.exercises.map(exercise => `${exercise.id}: ${exercise.title}`),
+    'Candidates, in course order',
+    ...context.planCandidates.map(item =>
+      `moduleId ${item.moduleId}, kind ${item.kind}, ref "${item.ref}": ${item.title} (${item.moduleName}). Fact ${item.fact.id}: ${item.fact.text}`),
     '',
-    'Quiz questions',
-    ...context.quiz.map(question => `${question.id}: ${question.prompt}`),
-    '',
-    'Propose a learning plan for this module.',
-  ].join('\n')
+    'Pick what this student should do today.',
+  ].join('\n').trimStart()
 }
