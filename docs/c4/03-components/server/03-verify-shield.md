@@ -65,6 +65,7 @@ flowchart LR
 | `createMemoryVerifyShieldStore` | function | In-memory store for tests and local runs. |
 | `verifyShieldEnabled(envValue, saved)` | function | A saved row wins; otherwise the environment is on unless it says `off`, `false` or `0`. |
 | `verifyShieldForTurn(store, envValue)` | function | Reads the saved switch (a failed read counts as no saved value) and applies `verifyShieldEnabled`. |
+| `checkInterviewQuestion`, `checkInterviewAnalysis` | functions | The checks on the [Interviewer](23-interviewer.md)'s question and analysis (ADR 0027). They run whatever the switch says. |
 
 ## The turn snapshot (`TurnSnapshot`)
 
