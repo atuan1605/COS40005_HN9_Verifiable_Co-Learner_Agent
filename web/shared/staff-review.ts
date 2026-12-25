@@ -295,7 +295,7 @@ export interface StaffAccessEntry {
   actorRole: 'administrator' | 'lecturer'
   studentId: string
   studentNumber: string | null
-  opened: 'student_review' | 'student_conversation' | 'knowledge_tracing'
+  opened: 'student_review' | 'student_conversation' | 'knowledge_tracing' | 'interviews'
   courseId: string | null
   // The module whose conversation or Knowledge Tracing was opened; null for a review.
   moduleId: string | null

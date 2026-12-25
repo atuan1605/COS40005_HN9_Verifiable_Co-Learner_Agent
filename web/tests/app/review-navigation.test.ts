@@ -49,7 +49,7 @@ function source(path: string): string {
 
 const page = source('../../app/pages/review/[studentNumber].vue')
 const css = source('../../app/assets/css/main.css')
-const pageAndSections = [page, ...['ConversationList', 'CoLearnerRunsTable', 'CourseProgressSection', 'LatestActivityTable']
+const pageAndSections = [page, ...['ConversationList', 'CoLearnerRunsTable', 'CourseProgressSection', 'InterviewsSection', 'LatestActivityTable']
   .map(name => source(`../../app/components/review/${name}.vue`))].join('\n')
 
 describe('the Staff review section links', () => {
@@ -93,7 +93,7 @@ describe('the Staff review section links (list)', () => {
   it('list every section, in page order, with Course progress only when there is mastery', () => {
     expect(reviewSections({ mastery: true }).map(section => section.label)).toEqual([
       'Worth a look', 'Course progress', 'Learning plan', 'Learning pattern', 'Mistake records',
-      'Co-learner runs', 'Submissions', 'Conversations', 'Latest activity',
+      'Co-learner runs', 'Submissions', 'Conversations', 'Interviews', 'Latest activity',
     ])
     expect(reviewSections({ mastery: false }).map(section => section.id)).not.toContain('course-progress-heading')
   })

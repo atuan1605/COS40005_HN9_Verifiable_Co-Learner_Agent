@@ -5,6 +5,7 @@ import type { ReviewMistakeRecord, ReviewNamedTarget, StaffReview } from '#share
 import CoLearnerRunsTable from '~/components/review/CoLearnerRunsTable.vue'
 import ConversationList from '~/components/review/ConversationList.vue'
 import CourseProgressSection from '~/components/review/CourseProgressSection.vue'
+import InterviewsSection from '~/components/review/InterviewsSection.vue'
 import LatestActivityTable from '~/components/review/LatestActivityTable.vue'
 import LearningPlanCard from '~/components/review/LearningPlanCard.vue'
 import ReviewNavbar from '~/components/review/ReviewNavbar.vue'
@@ -486,6 +487,8 @@ function backToRecord() {
         </details>
 
         <ConversationList :student-number="studentNumber" :conversations="data.conversations" />
+
+        <InterviewsSection :student-number="studentNumber" />
 
         <LatestActivityTable ref="activityTable" :activity="data.activity" />
       </template>

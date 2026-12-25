@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import PageLoading from '~/components/PageLoading.vue'
 import UnavailableNotice from '~/components/UnavailableNotice.vue'
+import type { LecturerInterviewView } from '#shared/interview'
 import type { LecturerCourse, LecturerResponse } from '#shared/lecturer'
 import ClassOverview from '~/components/lecturer/ClassOverview.vue'
 import CourseEditor from '~/components/lecturer/CourseEditor.vue'
@@ -8,6 +9,7 @@ import CourseInsightsPanel from '~/components/lecturer/CourseInsightsPanel.vue'
 import LecturerHeader from '~/components/lecturer/LecturerHeader.vue'
 import StudentFilters from '~/components/lecturer/StudentFilters.vue'
 import StudentRoster from '~/components/lecturer/StudentRoster.vue'
+import { createLecturerInterviews } from '~/lecturer/interviews'
 import { lecturerPlaceQuery, readLecturerPlace, reviewFrom, type LecturerPlace } from '~/lecturer/place'
 import { filterStudents } from '~/lecturer/student-filters'
 import { lecturerTabs } from '~/lecturer/tabs'
@@ -76,6 +78,23 @@ onBeforeRouteLeave(() => {
   const href = router.resolve({ query: lecturerPlaceQuery(shownPlace()) })
   window.history.replaceState({ ...window.history.state, current: href.fullPath }, '', href.href)
 })
+// The Interview locks, read when the Students tab is opened. The timer only moves the minutes left
+// on screen; it never asks the server.
+const interviews = createLecturerInterviews({
+  read: () => $fetch<LecturerInterviewView>('/api/lecturer/interviews'),
+  change: body => $fetch<LecturerInterviewView>('/api/lecturer/interviews', { method: 'POST', body }),
+})
+// The routes name no course, so the controls show only while there is one course to mean.
+const interviewsFor = computed(() => courses.value.length === 1 ? interviews : undefined)
+const now = ref(0)
+let clockTimer: ReturnType<typeof setInterval> | undefined
+watch(interviews.view, () => { now.value = interviews.serverNow() })
+onMounted(() => {
+  watch(pane, (tab) => { if (tab === 'students') interviews.load() }, { immediate: true })
+  clockTimer = setInterval(() => { now.value = interviews.serverNow() }, 10_000)
+})
+onBeforeUnmount(() => clearInterval(clockTimer))
+
 // While the header's phone menu is open, the page under it is inert, so only the menu takes focus.
 const menuOpen = ref(false)
 
@@ -156,7 +175,14 @@ const timeZone = useViewerTimeZone()
             <h2 class="text-xl font-semibold tracking-tight text-highlighted">{{ course.title }}</h2>
             <ClassOverview :course="course" :students="students" />
             <StudentFilters v-if="studentViews.length === 1" v-model="filters" :courses="courses" />
-            <StudentRoster v-model:page="page" :course="course" :students="students" :from="from" />
+            <StudentRoster
+              v-model:page="page"
+              :course="course"
+              :students="students"
+              :from="from"
+              :interviews="interviewsFor"
+              :now="now"
+            />
           </section>
         </template>
 
