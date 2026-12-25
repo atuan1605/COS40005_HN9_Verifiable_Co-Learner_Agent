@@ -94,4 +94,4 @@ A lecturer cannot tell from passed exercises how deeply a student understands th
 
 ### Consequences
 
-The system has a third agent, with its own model name in the administrator's settings and its own cost. Students' interview answers and submitted code go to the language model provider, so the recording notice names the Interviewer. An Interview shows how a student answered in one sitting; it does not prove that they answered alone.
+The system has a third agent, with its own model name in the administrator's settings and its own cost. Students' interview answers and submitted code go to the language model provider, so the recording notice named the Interviewer. That general notice was removed from Home, the profile and the campus step in December 2026; the Interview's own start notice stays. An Interview shows how a student answered in one sitting; it does not prove that they answered alone.

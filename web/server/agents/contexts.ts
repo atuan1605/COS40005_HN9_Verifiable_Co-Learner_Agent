@@ -1,4 +1,4 @@
-import type { ExerciseCheck, ModuleMaterials, ModuleState, PracticeTestResult, ReadingSuggestion, ResearchFindings, RunOutput } from '../../shared/turn'
+import type { ExerciseCheck, ModuleMaterials, ModuleState, PracticeTestResult, ReadingSuggestion, ResearchFindings, RunOutput, SubmissionStanding } from '../../shared/turn'
 import type { PlanStepKind, PlanTrigger } from '../learning-plan'
 import type { LearningContext, SupportSign } from '../co-learner'
 
@@ -57,6 +57,8 @@ export interface TeacherContext {
   draft: string | null
   runOutput: RunOutput | null
   submission: SubmissionCheck | null
+  // What the latest checked submission of this exercise showed, from this turn or an earlier one.
+  submissionStanding: SubmissionStanding
   conversation: readonly {
     author: 'student' | 'teacher' | 'event'
     text: string

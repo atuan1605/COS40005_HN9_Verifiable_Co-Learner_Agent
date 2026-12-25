@@ -14,14 +14,16 @@ describe('Teacher output contract v2', () => {
     }>()
   })
 
-  it('is ruled against the turn snapshot, course scope, passages handed on, reference solution and correct Quiz option', () => {
+  it('is ruled against the turn snapshot, course scope, passages handed on, reference solution, exercise text and correct Quiz option', () => {
     expectTypeOf<ResponsePackageGate>().toEqualTypeOf<{
       snapshot: TurnSnapshot
       roleTable: RoleTable
       course: CourseScope
       handed: readonly string[]
       referenceSolution: string
+      shownText: readonly string[]
       quizOption: { text: string, index: number } | null
+      submissionStanding: 'passed' | 'failed' | 'none'
     }>()
     expectTypeOf(ruleResponsePackage).parameters.toEqualTypeOf<[ResponsePackage, ResponsePackageGate]>()
   })

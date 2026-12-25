@@ -51,6 +51,8 @@ print("Hello, An")
 Latest Run output
 The student has not run the draft.
 
+Checked by the server: nothing yet for this exercise. Do not say the code is correct or that the exercise is solved. The student finds out by submitting it.
+
 Checked Co-learner observations about an earlier message on this exercise. Use them as advisory data. They supply no failed test or wrong Quiz answer for this turn.
 concept, medium confidence: <student_data>
 The student thought print returns the text it shows.
@@ -65,65 +67,65 @@ The last line
 Conversation
 Highest hint rung given so far: 2.
 3 earlier messages omitted.
-teacher [explain_concept]: Turn 4.
+teacher: Turn 4.
 student: <student_data>
 Turn 5.
 </student_data>
-teacher [explain_concept]: Turn 6.
+teacher: Turn 6.
 student: <student_data>
 Turn 7.
 </student_data>
-teacher [explain_concept]: Turn 8.
+teacher: Turn 8.
 student: <student_data>
 Turn 9.
 </student_data>
-teacher [explain_concept]: Turn 10.
+teacher: Turn 10.
 student: <student_data>
 Turn 11.
 </student_data>
-teacher [explain_concept]: Turn 12.
+teacher: Turn 12.
 student: <student_data>
 Turn 13.
 </student_data>
-teacher [explain_concept]: Turn 14.
+teacher: Turn 14.
 student: <student_data>
 Turn 15.
 </student_data>
-teacher [explain_concept]: Turn 16.
+teacher: Turn 16.
 student: <student_data>
 Turn 17.
 </student_data>
-teacher [explain_concept]: Turn 18.
+teacher: Turn 18.
 student: <student_data>
 Turn 19.
 </student_data>
-teacher [explain_concept]: Turn 20.
+teacher: Turn 20.
 student: <student_data>
 Turn 21.
 </student_data>
-teacher [explain_concept]: Turn 22.
+teacher: Turn 22.
 student: <student_data>
 Turn 23.
 </student_data>
-teacher [explain_concept]: Turn 24.
+teacher: Turn 24.
 student: <student_data>
 Turn 25.
 </student_data>
-teacher [explain_concept]: Turn 26.
+teacher: Turn 26.
 student: <student_data>
 Turn 27.
 </student_data>
-teacher [explain_concept]: Turn 28.
+teacher: Turn 28.
 student: <student_data>
 Turn 29.
 </student_data>
-teacher [explain_concept]: Turn 30.
+teacher: Turn 30.
 student: <student_data>
 Turn 31.
 </student_data>
-teacher [explain_concept]: Turn 32.
+teacher: Turn 32.
 student: <student_data>
 Turn 33.
 </student_data>
 
-Approved move: hint_level_1
+Now give the student hint 1 on the hint ladder of the module "Getting started": word the hint rung shown above and be no more direct than it.

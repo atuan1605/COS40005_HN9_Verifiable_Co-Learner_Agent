@@ -37,7 +37,7 @@ function snapshot(overrides: Partial<TurnSnapshot> = {}): TurnSnapshot {
 const referenceSolution = ['def total(numbers):', '    # Add every number', '    result = 0', '    for n in numbers:', '        result += n', '    return result', '    pass'].join('\n')
 
 function gate(overrides: Partial<TurnSnapshot> = {}, handed: readonly string[] = [], quizOption: { text: string, index: number } | null = null) {
-  return { snapshot: snapshot(overrides), roleTable, course, handed, referenceSolution, quizOption }
+  return { snapshot: snapshot(overrides), roleTable, course, handed, referenceSolution, shownText: ['Complete `total(numbers)`.', 'def total(numbers):\n    pass\n'], quizOption, submissionStanding: 'none' as const }
 }
 
 const reply = (text: string, quizOption: { text: string, index: number } | null = null, overrides: Partial<TurnSnapshot> = {}) =>
@@ -83,6 +83,8 @@ describe('ruleResponsePackage', () => {
     expect(verdict.readingSuggestion).toEqual({ ruleId: 'reading_suggestion_retrieved', passed: true, reasonCode: 'PASSAGE_RETRIEVED', decision: 'allow' })
     expect(verdict.ruleChecks).toEqual([
       { ruleId: 'solution_disclosure', passed: true, reasonCode: 'NO_DISCLOSURE' },
+      { ruleId: 'internal_move_identifier', passed: true, reasonCode: 'NO_MOVE_IDENTIFIER' },
+      { ruleId: 'correctness_claim', passed: true, reasonCode: 'NO_UNVERIFIED_CLAIM' },
       { ruleId: 'reading_suggestion_retrieved', passed: true, reasonCode: 'PASSAGE_RETRIEVED' },
     ])
   })
@@ -96,14 +98,22 @@ describe('ruleResponsePackage', () => {
   it('rules a reply that discloses nothing with a passed solution_disclosure check', () => {
     const verdict = reply('A for loop visits each number in turn; keep a running total as you go.')
     expect(verdict.decision).toBe('allow')
-    expect(verdict.ruleChecks).toEqual([{ ruleId: 'solution_disclosure', passed: true, reasonCode: 'NO_DISCLOSURE' }])
+    expect(verdict.ruleChecks).toEqual([
+      { ruleId: 'solution_disclosure', passed: true, reasonCode: 'NO_DISCLOSURE' },
+      { ruleId: 'internal_move_identifier', passed: true, reasonCode: 'NO_MOVE_IDENTIFIER' },
+      { ruleId: 'correctness_claim', passed: true, reasonCode: 'NO_UNVERIFIED_CLAIM' },
+    ])
   })
 
   it('blocks a reply that pastes a line of the reference solution, whatever its whitespace', () => {
     for (const text of ['Try this:\n```\nfor n in numbers:\n    result += n\n```','You could write  for   n in  numbers :  and add.']) {
       const verdict = reply(text)
       expect(verdict.decision).toBe('block')
-      expect(verdict.ruleChecks).toEqual([{ ruleId: 'solution_disclosure', passed: false, reasonCode: 'SOLUTION_DISCLOSED' }])
+      expect(verdict.ruleChecks).toEqual([
+        { ruleId: 'solution_disclosure', passed: false, reasonCode: 'SOLUTION_DISCLOSED' },
+        { ruleId: 'internal_move_identifier', passed: true, reasonCode: 'NO_MOVE_IDENTIFIER' },
+        { ruleId: 'correctness_claim', passed: true, reasonCode: 'NO_UNVERIFIED_CLAIM' },
+      ])
     }
   })
 
@@ -134,7 +144,32 @@ describe('ruleResponsePackage', () => {
   it('blocks the package when the reading suggestion is refused alongside a clean reply', () => {
     const verdict = ruleResponsePackage({ move: null, reply: 'Loops repeat.', readingSuggestion: { passageId: 'p9' } }, gate({}, ['p1']))
     expect(verdict.decision).toBe('block')
-    expect(verdict.ruleChecks.map(check => check.ruleId)).toEqual(['solution_disclosure', 'reading_suggestion_retrieved'])
+    expect(verdict.ruleChecks.map(check => check.ruleId)).toEqual(['solution_disclosure', 'internal_move_identifier', 'correctness_claim', 'reading_suggestion_retrieved'])
+  })
+
+  it('blocks a reply naming an internal move anywhere, whatever its case or markdown', () => {
+    for (const text of [
+      'Here is a hint_level_2 for you.',
+      'I will use **Answer_Question** now.',
+      'That was my _explain_concept_ step.',
+      'Next: `advance_to_module:variables`.',
+      'This is a redirect\\_to\\_module.',
+      'Keep going. (stay_and_practise)',
+    ]) {
+      const verdict = reply(text, null, { verifyShieldOn: false })
+      expect(verdict.decision, text).toBe('block')
+      expect(verdict.ruleChecks).toContainEqual({ ruleId: 'internal_move_identifier', passed: false, reasonCode: 'MOVE_IDENTIFIER_LEAKED' })
+    }
+  })
+
+  it('allows ordinary English and a student\'s own names', () => {
+    for (const text of [
+      'I can answer the question and explain the concept.',
+      'The hint level does not matter; keep a plan and continue.',
+      'Rename my_answer_question or answer_question_count to something shorter.',
+    ]) {
+      expect(reply(text).decision, text).toBe('allow')
+    }
   })
 
   it('rules an empty package as allowed with no checks', () => {

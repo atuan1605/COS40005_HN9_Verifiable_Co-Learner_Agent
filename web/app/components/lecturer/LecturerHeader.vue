@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import ColorModeToggle from '~/components/ColorModeToggle.vue'
 import SignOutButton from '~/components/SignOutButton.vue'
 import { lecturerHome, lecturerPlaceQuery } from '~/lecturer/place'
 import type { StudentFilterValues } from '~/lecturer/student-filters'
@@ -61,6 +62,7 @@ const signOut = useSignOut()
         >
           Administrator page
         </NuxtLink>
+        <ColorModeToggle tone="feature" />
         <SignOutButton />
       </div>
 
@@ -110,6 +112,7 @@ const signOut = useSignOut()
           >
             Administrator page
           </NuxtLink>
+          <ColorModeToggle tone="feature" labelled />
           <button
             type="button"
             class="inline-flex min-h-12 items-center justify-center rounded-md bg-paper text-sm font-medium text-ink-900 transition-colors hover:bg-ink-100"

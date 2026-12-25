@@ -45,6 +45,7 @@ flowchart LR
     passage["<b>passage-search</b><br/>Indexes the Extra Materials<br/>and searches their passages"]:::comp
     interview["<b>interview</b><br/>InterOn: locks, log,<br/>analysis claims"]:::comp
     interviewer["<b>interviewer</b><br/>Asks the questions,<br/>writes the analysis"]:::comp
+    help["<b>help</b><br/>Contacts"]:::comp
     shared["<b>shared</b><br/>Session helpers, types"]:::comp
   end
 
@@ -82,6 +83,8 @@ flowchart LR
   interviewer -->|"checkInterviewQuestion,<br/>checkInterviewAnalysis"| shield
   interviewer -->|"createRealLanguageModel,<br/>resolveModelChoice"| lm
   routes -->|"handleStudent"| student
+  routes -->|"GET /api/help · handleHelp"| help
+  help -.->|"CourseContactStore"| storage
   student -->|"isNoteColour"| shared
   storage -->|"activityPayload"| activity
   lecturer -.->|"LecturerStore"| storage
@@ -159,6 +162,7 @@ flowchart LR
 | passage-search | `web/server/passage-search/` | [server/20-passage-search.md](20-passage-search.md) |
 | interview | `web/server/interview/` | [server/22-interview.md](22-interview.md) |
 | interviewer | `web/server/interviewer/` | [server/23-interviewer.md](23-interviewer.md) |
+| help | `web/server/help/` | [server/24-help.md](24-help.md) |
 | shared | `web/shared/` | [shared.md](../shared.md) |
 
 `server/request-error.ts`, `server/api-route.ts` and `server/injection-suite-asset.ts` are the route shell shared by every endpoint ([routes](01-routes.md)).

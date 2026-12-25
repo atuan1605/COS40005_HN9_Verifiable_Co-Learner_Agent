@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { TeacherContext } from '../../server/agents/contexts'
-import { queryRewriteInstructions, queryRewritePrompt, teacherFindInstructions, teacherFindPrompt, teacherPlanPrompt, teacherPrompt, teacherReadingPrompt } from '../../server/agents/prompts'
+import { queryRewriteInstructions, queryRewritePrompt, teacherFindInstructions, teacherFindPrompt, teacherPlanPrompt, teacherPrompt, teacherReadingPrompt, teacherRenderInstructions } from '../../server/agents/prompts'
+import { containsMoveIdentifier, type Move } from '../../server/agents'
 
 const moduleId = 'getting_started'
 
@@ -224,6 +225,7 @@ const submissionContext: TeacherContext = {
   draft: null,
   runOutput: { stdout: 'hello An\n', stderr: '', error: null },
   submission,
+  submissionStanding: 'failed',
   conversation: [
     { author: 'student', text: 'I do not know why the greeting is not right.', approvedMove: null },
     { author: 'teacher', text: 'Read the error message and find the line it names.', approvedMove: 'hint_level_1' },
@@ -276,6 +278,7 @@ const quizContext: TeacherContext = {
   draft: 'print("Hello, An")\n',
   runOutput: null,
   submission: null,
+  submissionStanding: 'none',
   conversation: longConversation(),
   roadmap,
   plan: null,
@@ -337,6 +340,34 @@ describe('teacher prompts', () => {
     await expect([
       queryRewriteInstructions, queryRewritePrompt('How does that work?', 'Lists', conversation),
     ].join('\n\n')).toMatchFileSnapshot('./teacher-prompts/rewrite.txt')
+  })
+
+  it('names no move in a prompt that asks for words, not even a label stored in an earlier message', async () => {
+    const conversation: TeacherContext['conversation'] = [
+      { author: 'teacher', text: 'teacher [hint_level_1]: Read the error message.', approvedMove: 'hint_level_1' },
+      { author: 'teacher', text: 'Try it.', approvedMove: 'advance_to_module:variables' },
+    ]
+    const context: TeacherContext = { ...submissionContext, conversation, supportSign: { kind: 'recurring_mistake', moduleId, errorKind: 'logic' } }
+    const moves: Move[] = [
+      { type: 'explain_concept', scope: moduleId },
+      { type: 'answer_question', scope: 'out_of_course' },
+      { type: 'hint_level_N', level: 2, scope: moduleId },
+      { type: 'explain_mistake', scope: moduleId },
+      { type: 'advance_to_module', moduleId: 'variables' },
+      { type: 'stay_and_practise' },
+      { type: 'revise_plan', steps: [] },
+      { type: 'continue_plan' },
+    ]
+    for (const prompt of [
+      ...moves.map(move => teacherPrompt(context, move)),
+      teacherFindPrompt(context),
+      teacherReadingPrompt(context, 'Read on.'),
+      queryRewritePrompt('Why?', 'Lists', conversation),
+      teacherRenderInstructions,
+    ]) {
+      expect(containsMoveIdentifier(prompt), prompt).toBe(false)
+    }
+    expect(teacherPrompt(context)).toContain('teacher [hint_level_1]: Read the error message.')
   })
 
   it('pins the propose prompt when Recurring mistakes are unavailable', async () => {

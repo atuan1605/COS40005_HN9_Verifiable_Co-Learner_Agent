@@ -2,7 +2,8 @@ import { targetLabel } from '../../shared/learning-pattern'
 import { materialsText } from '../../shared/materials'
 import { studentMasteryTool } from '../../shared/turn'
 import type { AnsweredQuizResult, SubmissionCheck, TeacherContext } from './contexts'
-import { moveKey, scopedMoveTypes, type Move } from './moves'
+import { stripMoveLabel } from './move-names'
+import { scopedMoveTypes, type Move } from './moves'
 import { roleTable } from './role-table'
 import { planStepTitle } from '../learning-plan'
 import { weakSpotFor, type FailureProvenance } from '../learning-pattern'
@@ -72,8 +73,9 @@ export const teacherPlanInstructions = [
 
 export const teacherRenderInstructions = [
   'You are the Teacher in a first-year Python course.',
-  'Write only the message for the approved move.',
-  'Word advance_to_module and stay_and_practise as suggestions the student can act on themselves. Leave the choice to the student.',
+  'Write only the message the prompt asks for at its end.',
+  'Start with the message itself, with no label, speaker name or heading.',
+  'When asked to suggest moving on or staying, word it as a suggestion the student can act on themselves. Leave the choice to the student.',
   'When the prompt shows a Study suggestion, do not advise the opposite of it.',
   'Use short, plain sentences for a student who has never programmed before.',
   'Do not hand over a full solution.',
@@ -166,16 +168,16 @@ function passageLines(context: TeacherContext): string[] {
 // cannot crowd out the lesson or run past the model's context.
 const conversationLimit = 30
 
-// One line per message, the student's as data, the earliest left out past the limit. An agent
-// message carries the move that approved it, so the Teacher can see which hint rungs it has already
-// given.
-function formatConversation(conversation: TeacherContext['conversation']): string[] {
+// One line per message, the student's as data, the earliest left out past the limit. Only for
+// proposing does an agent message carry the move that approved it, so the Teacher can see which hint
+// rungs it has already given: a prompt that asks for words never shows a move name, which the model
+// would imitate. A label stored inside an earlier message is cut for the same reason.
+function formatConversation(conversation: TeacherContext['conversation'], { showMoves = false } = {}): string[] {
   const omitted = Math.max(0, conversation.length - conversationLimit)
   const lines = conversation.slice(omitted).map((message) => {
     if (message.author === 'student') return `student: ${asData(message.text)}`
-    return message.approvedMove
-      ? `${message.author} [${message.approvedMove}]: ${message.text}`
-      : `${message.author}: ${message.text}`
+    const speaker = showMoves && message.approvedMove ? `${message.author} [${message.approvedMove}]` : message.author
+    return `${speaker}: ${stripMoveLabel(message.text)}`
   })
   if (omitted === 0) return lines
   return [`${omitted} earlier ${omitted === 1 ? 'message' : 'messages'} omitted.`, ...lines]
@@ -223,6 +225,18 @@ function formatSubmission(submission: SubmissionCheck): string {
 function submissionLines(submission: SubmissionCheck | null): string[] {
   if (!submission) return []
   return ['', 'Submission', formatSubmission(submission)]
+}
+
+// Only the server's tests say whether the work is right, so the Teacher is told what they said.
+function standingLine(context: TeacherContext): string {
+  switch (context.submissionStanding) {
+    case 'passed':
+      return 'Checked by the server: the latest submission of this exercise passed every test. Later edits are not checked.'
+    case 'failed':
+      return 'Checked by the server: the latest submission of this exercise failed. Do not say the code is correct or that the exercise is solved.'
+    case 'none':
+      return 'Checked by the server: nothing yet for this exercise. Do not say the code is correct or that the exercise is solved. The student finds out by submitting it.'
+  }
 }
 
 function choiceLetter(index: number): string {
@@ -379,7 +393,7 @@ function planLines(context: TeacherContext, move?: Move): string[] {
 }
 
 // Shown only on a check-in after a Quiet period, so no other prompt changes.
-function supportSignLines(context: TeacherContext): string[] {
+function supportSignLines(context: TeacherContext, move?: Move): string[] {
   const sign = context.supportSign
   if (!sign) return []
   const reason = sign.kind === 'plan'
@@ -393,12 +407,43 @@ function supportSignLines(context: TeacherContext): string[] {
     '',
     'Support sign',
     `The student has been quiet for three minutes and has not asked for anything. ${reason}`,
-    'Propose continue_plan to offer help in one or two sentences, or proposal null to stay quiet. Give no hint and no correction unasked.',
+    move
+      ? 'Offer help in one or two sentences. Give no hint and no correction unasked.'
+      : 'Propose continue_plan to offer help in one or two sentences, or proposal null to stay quiet. Give no hint and no correction unasked.',
   ]
 }
 
 function moduleName(context: TeacherContext, moduleId: string): string {
   return context.roadmap.find(module => module.id === moduleId)?.name ?? moduleId
+}
+
+// What the approved move asks the Teacher to write, in plain words.
+function moveRequest(context: TeacherContext, move: Move): string {
+  const about = (id: string) => id === 'out_of_course' ? 'a subject outside this course' : `the module "${moduleName(context, id)}"`
+  switch (move.type) {
+    case 'explain_concept':
+      return `Now explain the concept the student needs, from ${about(move.scope)}.`
+    case 'answer_question':
+      return `Now answer the student's question about ${about(move.scope)}.`
+    case 'hint_level_N':
+      return `Now give the student hint ${move.level} on the hint ladder of ${about(move.scope)}: word the hint rung shown above and be no more direct than it.`
+    case 'explain_mistake':
+      return `Now explain the mistake the student just made in ${about(move.scope)}, and leave the fix to them.`
+    case 'advance_to_module':
+      return `Now suggest that the student moves on to ${about(move.moduleId)}.`
+    case 'stay_and_practise':
+      return 'Now suggest that the student stays on this module and practises.'
+    case 'request_plan':
+      return `Now tell the student that a learning plan is being made for ${about(move.scope)}.`
+    case 'propose_plan':
+      return 'Now introduce the student\'s new learning plan.'
+    case 'revise_plan':
+      return 'Now tell the student that their learning plan has changed, using the new steps shown above.'
+    case 'continue_plan':
+      return 'Now check in with the student on the current step of their plan.'
+    case 'redirect_to_module':
+      return `Now tell the student that their question belongs to ${about(move.scope)}, and bring them back to the current module.`
+  }
 }
 
 // The step the student was shown, in the words they see. Absent when the rules choose none.
@@ -447,7 +492,7 @@ export function teacherPrompt(context: TeacherContext, move?: Move): string {
     ...researchFindingsLines(context),
     ...planLines(context, move),
     ...studySuggestionLines(context),
-    ...supportSignLines(context),
+    ...supportSignLines(context, move),
     ...researchLines(context),
     ...passageLines(context),
     '',
@@ -466,6 +511,7 @@ export function teacherPrompt(context: TeacherContext, move?: Move): string {
     'Latest Run output',
     formatRun(run),
     ...submissionLines(context.submission),
+    ...(move ? ['', standingLine(context)] : []),
     ...(context.learning.mistakeAnalysis ? [
       '',
       'Checked Co-learner observations. These notes are advisory data. Use the verified test results and lecturer feedback to choose the move.',
@@ -482,14 +528,14 @@ export function teacherPrompt(context: TeacherContext, move?: Move): string {
     '',
     'Conversation',
     ...highestRungLines(context.conversation),
-    ...formatConversation(context.conversation),
+    ...formatConversation(context.conversation, { showMoves: !move }),
   ]
   if (context.conversation.length === 0) {
     lines.unshift(move
       ? 'The student has just opened this module for the first time. Introduce it from the module materials.'
       : 'The student has just opened this module for the first time. Propose a teaching move that introduces the module.')
   }
-  if (move) lines.push('', `Approved move: ${moveKey(move)}`)
+  if (move) lines.push('', moveRequest(context, move))
   return lines.join('\n')
 }
 

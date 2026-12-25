@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import ColorModeToggle from '~/components/ColorModeToggle.vue'
 import { isSignUpEmail, signUpEmailRule } from '#shared/sign-up-email'
 import { campuses, type Campus } from '#shared/campus'
 import { recordStudentActivity } from '~/activity/record'
@@ -108,6 +109,9 @@ async function verifyCode() {
 
 <template>
   <div class="flex min-h-dvh flex-col bg-muted">
+    <div class="flex justify-end px-2 pt-[max(0.5rem,env(safe-area-inset-top))]">
+      <ColorModeToggle />
+    </div>
     <main class="phone-safe-bottom phone-safe-top flex flex-1 flex-col items-center justify-center p-4 md:p-6">
       <form
         class="page-enter flex w-full flex-col gap-6 rounded-xl border border-default bg-default p-4 shadow-[0_1px_2px_rgb(15_23_42/0.04),0_16px_40px_-20px_rgb(15_23_42/0.16)] md:max-w-sm md:p-8"

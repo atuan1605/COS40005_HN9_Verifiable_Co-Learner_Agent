@@ -110,6 +110,9 @@ export type DecisionAgent = TurnAgent | 'co_learner' | 'interviewer'
 // Mistake analysis is allowed, trimmed or blocked.
 export type DecisionVerdict = 'allow' | 'block' | 'downgrade' | 'trim'
 
+// What the student's latest checked submission of the current exercise showed; `none` when there is none.
+export type SubmissionStanding = 'passed' | 'failed' | 'none'
+
 // One rule the VerifyShield applied to a proposal, in the order it applied them.
 export interface RuleCheck {
   ruleId: string

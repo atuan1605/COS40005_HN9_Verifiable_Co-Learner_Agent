@@ -808,7 +808,8 @@ describe('turn endpoint', () => {
 
       expect(proposePrompts[1]).toContain('teacher [hint_level_1]: Rung 1 given.')
       expect(proposePrompts[1]).toContain('student: <student_data>\nStill stuck.\n</student_data>')
-      expect(renderPrompts[1]).toContain('teacher [hint_level_1]: Rung 1 given.')
+      expect(renderPrompts[1]).toContain('teacher: Rung 1 given.')
+      expect(renderPrompts[1]).not.toContain('hint_level_')
     })
 
     // Rung 1 is given first, because the VerifyShield's hint ladder rule (#133) downgrades a rung
@@ -828,7 +829,7 @@ describe('turn endpoint', () => {
       expect(renderPrompts[1]).toContain(rungs[1])
       expect(renderPrompts[1]).not.toContain(rungs[0])
       expect(renderPrompts[1]).not.toContain(rungs[2])
-      expect(renderPrompts[1]).toContain('Approved move: hint_level_2')
+      expect(renderPrompts[1]).toContain('Now give the student hint 2 on the hint ladder')
     })
 
     it('lets the Teacher choose a rung from the whole ladder when proposing', async () => {
@@ -1774,9 +1775,9 @@ describe('turn endpoint', () => {
   })
 
   it.each([
-    { move: { type: 'advance_to_module', moduleId: 'variables' }, key: 'advance_to_module:variables' },
-    { move: { type: 'stay_and_practise' }, key: 'stay_and_practise' },
-  ] satisfies { move: Move, key: string }[])('renders $key as a suggestion without changing placement or mode', async ({ move, key }) => {
+    { move: { type: 'advance_to_module', moduleId: 'variables' }, key: 'advance_to_module:variables', asked: 'Now suggest that the student moves on to the module' },
+    { move: { type: 'stay_and_practise' }, key: 'stay_and_practise', asked: 'Now suggest that the student stays on this module' },
+  ] satisfies { move: Move, key: string, asked: string }[])('renders $key as a suggestion without changing placement or mode', async ({ move, key, asked }) => {
     const store = memoryStore()
     const evidence = createMemoryEvidenceStore()
     const before = await handleTurn({
@@ -1809,8 +1810,8 @@ describe('turn endpoint', () => {
     expect(after.conversation.at(-1)).toMatchObject({ author: 'teacher', approvedMove: key, openInLearn: false })
     expect(await store.resumePoint(signedInStudent)).toEqual({ moduleId: 'getting_started', exerciseId: 'join_words' })
     expect(streamReply).toHaveBeenCalledWith(
-      expect.stringMatching(/advance_to_module and stay_and_practise as suggestions the student can act on/i),
-      expect.stringContaining(`Approved move: ${key}`),
+      expect.stringContaining('word it as a suggestion the student can act on'),
+      expect.stringContaining(asked),
     )
   })
 

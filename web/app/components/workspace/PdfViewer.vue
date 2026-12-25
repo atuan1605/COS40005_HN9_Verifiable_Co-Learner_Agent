@@ -64,7 +64,7 @@ async function draw() {
       const sharpness = window.devicePixelRatio || 1
 
       const sheet = document.createElement('div')
-      sheet.className = 'relative mx-auto bg-paper shadow-[0_2px_8px_rgba(15,23,42,0.12)]'
+      sheet.className = 'relative mx-auto bg-white shadow-[0_2px_8px_rgba(15,23,42,0.12)]'
       sheet.style.width = `${viewport.width}px`
       sheet.style.height = `${viewport.height}px`
       sheet.style.setProperty('--total-scale-factor', String(scale))

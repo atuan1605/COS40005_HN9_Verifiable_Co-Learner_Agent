@@ -15,6 +15,7 @@ describe('Teacher context contract', () => {
     expectTypeOf<TeacherContext>().toEqualTypeOf<{
       learning: LearningContext
       researchFindings: ResearchFindings
+      submissionStanding: 'passed' | 'failed' | 'none'
       extraMaterials?: readonly string[]
       supportSign?: SupportSign
       research?: import('../../shared/research').ResearchSupport

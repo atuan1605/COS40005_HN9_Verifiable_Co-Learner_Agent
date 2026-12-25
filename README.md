@@ -45,6 +45,7 @@ Then fill in `web/.env`:
 | `NUXT_MODEL_BASE_URL`, `NUXT_MODEL_NAME` | The provider's base URL and model name. Default to DeepSeek. |
 | `NUXT_ADMIN_EMAILS` | Comma-separated emails that may open `/admin`. |
 | `LECTURER_EMAILS` | Comma-separated emails that may open `/lecturer`. |
+| `NUXT_OWNER_EMAIL` | Optional, for example `support@example.com`: the person who runs this deployment, shown on `/help` for technical problems. Unset shows no contact. |
 | `NUXT_VERIFYSHELD` | `on` by default. `off`, `false` or `0` switches the VerifyShield off for every student. |
 
 The app needs a model key and the Supabase keys to run.

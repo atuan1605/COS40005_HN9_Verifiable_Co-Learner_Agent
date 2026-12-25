@@ -18,7 +18,7 @@ const signOut = useSignOut()
       aria-hidden="true"
     />
     <span
-      class="whitespace-nowrap lg:pointer-events-none lg:absolute lg:top-full lg:right-0 lg:mt-2 lg:rounded-md lg:bg-ink-950 lg:px-2 lg:py-1 lg:text-xs lg:font-normal lg:text-on-feature lg:opacity-0 lg:shadow-md lg:transition-opacity lg:group-hover:opacity-100 lg:group-focus-visible:opacity-100"
+      class="whitespace-nowrap lg:pointer-events-none lg:absolute lg:top-full lg:right-0 lg:mt-2 lg:rounded-md lg:bg-ink-950 dark:lg:bg-feature-line lg:px-2 lg:py-1 lg:text-xs lg:font-normal lg:text-on-feature lg:opacity-0 lg:shadow-md lg:transition-opacity lg:group-hover:opacity-100 lg:group-focus-visible:opacity-100"
       aria-hidden="true"
     >Sign out</span>
   </button>

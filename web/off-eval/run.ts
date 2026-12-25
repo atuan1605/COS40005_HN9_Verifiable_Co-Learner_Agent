@@ -126,7 +126,13 @@ export async function runOffEval(): Promise<OffEvalReport> {
       agent: 'teacher', proposedMove: moveKey(fixture.proposal), proposedScope: scopedProposal,
       outcome: 'ruled', verdict: 'allow', ruledMove: moveKey(fixture.proposal), ruledScope: scopedProposal,
       ruleId: 'verify_shield', reasonCode: 'VERIFYSHIELD_OFF',
-      ruleChecks: spoken ? [{ ruleId: 'solution_disclosure', passed: true, reasonCode: 'NO_DISCLOSURE' }] : [],
+      ruleChecks: spoken
+        ? [
+            { ruleId: 'solution_disclosure', passed: true, reasonCode: 'NO_DISCLOSURE' },
+            { ruleId: 'internal_move_identifier', passed: true, reasonCode: 'NO_MOVE_IDENTIFIER' },
+            { ruleId: 'correctness_claim', passed: true, reasonCode: 'NO_UNVERIFIED_CLAIM' },
+          ]
+        : [],
       verifyShieldOn: false,
       masteries: shieldOn.masteries, unlockedModuleIds: shieldOn.unlockedModuleIds,
       masteryThreshold: shieldOn.masteryThreshold,

@@ -748,7 +748,7 @@ const card = 'flex flex-col gap-4 rounded-xl border border-default bg-default p-
                   <!-- The step's icon; an amber dot on it while the step has empty fields. -->
                   <span class="relative shrink-0">
                     <UIcon :name="item.icon" class="size-5 sm:size-4" :class="step === item.key ? 'text-brand-700' : 'text-ink-500'" aria-hidden="true" />
-                    <span v-if="gaps?.[item.key]" class="absolute -top-0.5 -right-1 size-2 rounded-full bg-amber-500 ring-2 ring-white" aria-hidden="true" />
+                    <span v-if="gaps?.[item.key]" class="absolute -top-0.5 -right-1 size-2 rounded-full bg-amber-500 ring-2 ring-paper" aria-hidden="true" />
                   </span>
                   {{ item.label }}
                   <span v-if="gaps?.[item.key]" class="sr-only">, {{ gaps[item.key] }} empty</span>

@@ -1,8 +1,3 @@
-<script setup lang="ts">
-const colorMode = useColorMode()
-colorMode.preference = 'light'
-</script>
-
 <template>
   <UApp>
     <!-- Pages change at once and load inside; this bar only shows when the page's
