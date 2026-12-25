@@ -14,7 +14,7 @@ const pages = [
   { to: '/admin/students', label: 'Students' },
   { to: '/admin/access-log', label: 'Staff access log' },
   { to: '/admin/agents', label: 'Agents' },
-  { to: '/admin/rules', label: 'Rules' },
+  { to: '/admin/verify-shield', label: 'VerifyShield' },
   { to: '/admin/security', label: 'Security' },
   { to: '/admin/settings', label: 'Settings' },
 ] as const
@@ -71,7 +71,7 @@ const signOut = useSignOut()
           v-for="item in pages"
           :key="item.to"
           :to="item.to"
-          class="relative inline-flex shrink-0 items-center px-3 text-sm font-medium whitespace-nowrap transition-colors after:absolute after:inset-x-3 after:bottom-0 after:h-0.5 after:rounded-t-full after:transition-colors focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-feature-accent"
+          class="relative inline-flex shrink-0 items-center px-2 text-sm font-medium whitespace-nowrap transition-colors after:absolute after:inset-x-2 2xl:px-3 2xl:after:inset-x-3 after:bottom-0 after:h-0.5 after:rounded-t-full after:transition-colors focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-feature-accent"
           :class="route.path === item.to ? 'text-on-feature after:bg-feature-accent' : 'text-feature-muted after:bg-transparent hover:text-on-feature hover:after:bg-feature-line'"
           :aria-current="route.path === item.to ? 'page' : undefined"
         >

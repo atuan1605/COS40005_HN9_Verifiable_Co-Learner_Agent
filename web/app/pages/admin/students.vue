@@ -403,7 +403,7 @@ async function confirmDelete() {
       @closed="pendingDelete = null"
     >
       <p class="text-sm text-default">
-        Their account, submissions, learning plans, activity, conversations and the record of who opened their
+        Their account, submissions, plans, activity, conversations and the record of who opened their
         work will be removed. No other student is touched. This cannot be undone.
       </p>
       <form
