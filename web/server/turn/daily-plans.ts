@@ -1,6 +1,6 @@
 import type { TeacherContext } from '../agents'
 import { buildPlanningBrief, type PlanningBrief } from '../co-learner'
-import { dailyPlanCandidates, dailyPlanStepId, dailyPlanStepLimit, dailyPlanStepTitle, dailyPlanStepViews, type DailyPlanRecords, type DailyPlanStep, type PlanModule } from '../daily-plan'
+import { dailyPlanCandidates, dailyPlanStepId, dailyPlanStepLimit, dailyPlanStepTitle, dailyPlanStepViews, type DailyPlan, type DailyPlanRecords, type DailyPlanStep, type PlanModule } from '../daily-plan'
 import { interviewInProgress } from '../interview'
 import { learningPattern, type LearningPattern } from '../learning-pattern'
 import type { StudentRecords } from '../learning-pattern/gather'
@@ -40,7 +40,15 @@ export async function dailyPlanFor(turn: StudentTurn, records: DailyPlanRecords)
   const store = environment.dailyPlans
   if (!store) return { status: 'unavailable' }
   const day = hanoiCalendarDay(turnClock(environment))
-  const plan = await store.forDay(studentId, day)
+  let plan: DailyPlan | null
+  try {
+    plan = await store.forDay(studentId, day)
+  }
+  catch (cause) {
+    // The plan is advice: a failed read hides the card and never stops the workspace or a turn.
+    console.error('Could not read the Daily plan.', cause)
+    return { status: 'unavailable' }
+  }
   if (plan) {
     const steps = dailyPlanStepViews(plan.steps, namedModules(turn), records)
     // Nothing left to show, and today's plan cannot be made again.

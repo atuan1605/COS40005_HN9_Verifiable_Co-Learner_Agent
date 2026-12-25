@@ -424,3 +424,12 @@ describe('the Teacher and today\'s plan', () => {
     })
   })
 })
+
+describe('when the plans cannot be read', () => {
+  it('still opens the workspace and marks an answer, without a plan', async () => {
+    const down = async () => { throw new Error('daily_plans is unreachable') }
+    const { open, answer } = world(quiet, { dailyPlans: { forDay: down, add: down } })
+    expect((await open()).dailyPlan).toEqual({ status: 'unavailable' })
+    expect((await answer('getting_started', 'print-text')).dailyPlan).toEqual({ status: 'unavailable' })
+  })
+})
