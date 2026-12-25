@@ -22,6 +22,7 @@ const modelName = ref('')
 const mode = ref<ModelMode>('shared')
 const teacherModelName = ref('')
 const coLearnerModelName = ref('')
+const interviewerModelName = ref('')
 const saving = ref(false)
 const saveError = ref('')
 const savedNotice = ref('')
@@ -45,6 +46,7 @@ watch(data, (payload) => {
   mode.value = payload.model.mode ?? 'shared'
   teacherModelName.value = payload.model.teacherModelName ?? payload.model.modelName
   coLearnerModelName.value = payload.model.coLearnerModelName ?? payload.model.modelName
+  interviewerModelName.value = payload.model.interviewerModelName ?? payload.model.modelName
 }, { immediate: true })
 
 const refused = computed(() => refusedRead(error.value))
@@ -62,6 +64,7 @@ const modelFields = computed<ModelSettingsForm>(() => ({
   ...(separateModels.value ? {
     teacherModelName: teacherModelName.value,
     coLearnerModelName: coLearnerModelName.value,
+    interviewerModelName: interviewerModelName.value,
   } : {}),
 }))
 
@@ -233,7 +236,7 @@ function checkText(label: string, check: ConnectionCheck): string {
                 value="shared"
                 class="size-4"
               >
-              One model for both agents
+              One model for every agent
             </label>
             <label class="flex min-h-11 items-center gap-2 text-sm text-default md:min-h-0">
               <input
@@ -268,7 +271,7 @@ function checkText(label: string, check: ConnectionCheck): string {
           </label>
           <div
             v-else
-            class="grid gap-4 md:grid-cols-2"
+            class="grid gap-4 md:grid-cols-3"
           >
             <label :class="labelClass">
               <span>Teacher model name</span>
@@ -302,6 +305,22 @@ function checkText(label: string, check: ConnectionCheck): string {
                 :ui="{ base: inputClass }"
               />
             </label>
+            <label :class="labelClass">
+              <span>Interviewer model name</span>
+              <UInput
+                v-model="interviewerModelName"
+                name="interviewerModelName"
+                required
+                autocomplete="off"
+                autocapitalize="none"
+                autocorrect="off"
+                spellcheck="false"
+                color="neutral"
+                fixed
+                class="w-full"
+                :ui="{ base: inputClass }"
+              />
+            </label>
           </div>
         </div>
 
@@ -309,7 +328,7 @@ function checkText(label: string, check: ConnectionCheck): string {
           <div class="flex flex-wrap items-center justify-between gap-3">
             <p class="text-sm text-muted">
               {{ separateModels
-                ? 'Both models must pass their checks before these settings can be saved.'
+                ? 'Every model must pass its checks before these settings can be saved.'
                 : 'Checks a plain reply and a tool call before you save.' }}
             </p>
             <UButton
@@ -349,6 +368,12 @@ function checkText(label: string, check: ConnectionCheck): string {
               :class="report.coLearner.ok ? 'text-emerald-700' : 'text-rose-700'"
             >
               {{ checkText('Co-learner structured response', report.coLearner) }}
+            </li>
+            <li
+              v-if="report.interviewer"
+              :class="report.interviewer.ok ? 'text-emerald-700' : 'text-rose-700'"
+            >
+              {{ checkText('Interviewer structured response', report.interviewer) }}
             </li>
           </ul>
         </div>

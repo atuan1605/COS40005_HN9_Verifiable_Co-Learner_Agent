@@ -103,8 +103,8 @@ export interface WorkingAreaView {
 export type TurnAgent = 'teacher'
 
 // The agent a stored decision names: the Teacher for a ruled move, the Co-learner for a checked
-// Mistake analysis.
-export type DecisionAgent = TurnAgent | 'co_learner'
+// Mistake analysis, the Interviewer for a checked Interview question or analysis.
+export type DecisionAgent = TurnAgent | 'co_learner' | 'interviewer'
 
 // A verdict a stored decision may carry: a ruled move is allowed, blocked or downgraded; a
 // Mistake analysis is allowed, trimmed or blocked.

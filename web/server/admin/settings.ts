@@ -80,6 +80,7 @@ function modelForm(body: unknown): ModelSettingsForm {
     mode,
     teacherModelName: optionalText(fields, 'teacherModelName'),
     coLearnerModelName: optionalText(fields, 'coLearnerModelName'),
+    interviewerModelName: optionalText(fields, 'interviewerModelName'),
   }
 }
 
@@ -107,6 +108,7 @@ async function settingsFromForm(form: ModelSettingsForm, request: ModelSettingsS
     ...(mode === 'perAgent' ? {
       teacherModelName: form.teacherModelName ?? current.teacherModelName,
       coLearnerModelName: form.coLearnerModelName ?? current.coLearnerModelName,
+      interviewerModelName: form.interviewerModelName ?? current.interviewerModelName,
     } : {}),
   }
 }
@@ -118,10 +120,12 @@ async function settingsToStore(save: ModelSettingsForm, request: ModelSettingsSo
 
   if (next.mode === 'perAgent') {
     const coLearner = resolveModelChoiceOrThrow(next, { ...options, role: 'coLearner' })
+    const interviewer = resolveModelChoiceOrThrow(next, { ...options, role: 'interviewer' })
     const report = await testConnection(next, options)
     const failed = [
       ...(!report.reply.ok || !report.toolCall.ok ? ['Teacher'] : []),
       ...(!report.coLearner?.ok ? ['Co-learner'] : []),
+      ...(!report.interviewer?.ok ? ['Interviewer'] : []),
     ]
     if (failed.length > 0) {
       throw new ModelSettingsError(`Connection check failed for ${failed.join(' and ')}. Test the connection for details.`)
@@ -129,6 +133,7 @@ async function settingsToStore(save: ModelSettingsForm, request: ModelSettingsSo
     return {
       provider: 'real', apiKey: choice.apiKey, baseUrl: choice.baseUrl, modelName: next.modelName.trim() || choice.model,
       mode: 'perAgent', teacherModelName: choice.model, coLearnerModelName: coLearner.model,
+      interviewerModelName: interviewer.model,
     }
   }
 
@@ -165,7 +170,14 @@ async function present(store: ModelSettingsStore, env: ModelSettings): Promise<M
     saved: saved !== null,
   } as const
   return settings.mode === 'perAgent'
-    ? { ...view, mode: 'perAgent', teacherModelName: settings.teacherModelName?.trim() ?? '', coLearnerModelName: settings.coLearnerModelName?.trim() ?? '' }
+    ? {
+        ...view,
+        mode: 'perAgent',
+        teacherModelName: settings.teacherModelName?.trim() ?? '',
+        coLearnerModelName: settings.coLearnerModelName?.trim() ?? '',
+        // The name the Interviewer runs on, which is the Teacher's when it has none of its own.
+        interviewerModelName: settings.interviewerModelName?.trim() || settings.teacherModelName?.trim() || '',
+      }
     : { ...view, mode: 'shared' }
 }
 

@@ -8,9 +8,11 @@ export interface ModelSettings {
   mode?: ModelMode
   teacherModelName?: string
   coLearnerModelName?: string
+  // Absent or blank on settings saved before there was an Interviewer: the Teacher's is used.
+  interviewerModelName?: string
 }
 
-type ModelRole = 'teacher' | 'coLearner'
+type ModelRole = 'teacher' | 'coLearner' | 'interviewer'
 
 export type ModelChoice = { kind: 'real', apiKey: string, baseUrl: string, model: string }
 
@@ -51,9 +53,9 @@ export function resolveModelChoice(settings: ModelSettings, options?: { producti
 
 function modelNameFor(settings: ModelSettings, role: ModelRole): string {
   if (settings.mode !== 'perAgent') return required(settings.modelName, 'model name')
-  return role === 'teacher'
-    ? required(settings.teacherModelName ?? '', 'Teacher model name')
-    : required(settings.coLearnerModelName ?? '', 'Co-learner model name')
+  if (role === 'coLearner') return required(settings.coLearnerModelName ?? '', 'Co-learner model name')
+  const ownName = role === 'interviewer' ? settings.interviewerModelName?.trim() : ''
+  return ownName || required(settings.teacherModelName ?? '', 'Teacher model name')
 }
 
 // A real model cannot be called without these, and a value carrying stray

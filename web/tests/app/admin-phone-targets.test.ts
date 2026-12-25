@@ -73,7 +73,7 @@ describe('The rule-check drawer on a phone', () => {
 
 describe('Settings fields on a phone keyboard', () => {
   // UInput passes these attributes on to its native input.
-  it.each(['baseUrl', 'modelName', 'teacherModelName', 'coLearnerModelName'])('leaves %s as typed', (name) => {
+  it.each(['baseUrl', 'modelName', 'teacherModelName', 'coLearnerModelName', 'interviewerModelName'])('leaves %s as typed', (name) => {
     const settings = source('pages/admin/settings.vue')
     const field = settings.match(new RegExp(`<UInput\\b(?:(?!/>)[\\s\\S])*?name="${name}"(?:(?!/>)[\\s\\S])*/>`))?.[0]
     expect(field).toBeDefined()

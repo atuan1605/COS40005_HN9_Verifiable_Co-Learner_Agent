@@ -7,8 +7,8 @@ export type ModelSettingsView = {
   modelName: string
   saved: boolean
 } & (
-  | { mode: 'shared', teacherModelName?: never, coLearnerModelName?: never }
-  | { mode: 'perAgent', teacherModelName: string, coLearnerModelName: string }
+  | { mode: 'shared', teacherModelName?: never, coLearnerModelName?: never, interviewerModelName?: never }
+  | { mode: 'perAgent', teacherModelName: string, coLearnerModelName: string, interviewerModelName: string }
 )
 
 export interface ConnectionCheck {
@@ -21,4 +21,5 @@ export interface ConnectionReport {
   reply: ConnectionCheck
   toolCall: ConnectionCheck
   coLearner?: ConnectionCheck
+  interviewer?: ConnectionCheck
 }
