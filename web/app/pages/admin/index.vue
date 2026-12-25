@@ -6,7 +6,7 @@ import AdminLoadFailed from '~/components/admin/AdminLoadFailed.vue'
 import AdminPageTitle from '~/components/admin/AdminPageTitle.vue'
 import TablePager from '~/components/admin/TablePager.vue'
 import VerdictDrawer from '~/components/admin/VerdictDrawer.vue'
-import { agentText, averageMasteryText, copyIdLabel, masterySentence, chainBreakDetail, chainBreakTitle, filterDecisions, studentNumberText, type DecisionFilters } from '~/admin/decisions'
+import { agentText, averageMasteryText, copyIdLabel, masterySentence, chainBreakDetail, chainBreakTitle, filterDecisions, studentNumberText, unlockedText, type DecisionFilters } from '~/admin/decisions'
 import type { AdminDecision, AdminDecisions, AdminDecisionsRequest } from '#shared/admin'
 import { clockText, dayText } from '~/admin/time'
 import { usePager } from '~/admin/pager'
@@ -462,8 +462,8 @@ const tileBars = { allow: 'bg-emerald-500', downgrade: 'bg-amber-500', block: 'b
           aria-label="Newest 100 decisions"
         >
           <li
-            v-for="decision in pageDecisions"
-            :key="`${decision.turnId}-${decision.agent}`"
+            v-for="(decision, index) in pageDecisions"
+            :key="`${decision.turnId}-${decision.agent}-${index}`"
           >
             <button
               type="button"
@@ -537,7 +537,7 @@ const tileBars = { allow: 'bg-emerald-500', downgrade: 'bg-amber-500', block: 'b
                     ><i :style="{ height: `${Math.max(item.mastery, 0.04) * 100}%` }" /></span>
                   </span>
                   <span class="text-xs text-muted">
-                    <span class="font-medium text-highlighted tabular-nums">{{ decision.unlockedModuleIds.length }}/{{ decision.masteries.length }}</span> unlocked
+                    <span class="font-medium text-highlighted tabular-nums">{{ unlockedText(decision) }}</span> unlocked
                     · avg <span class="tabular-nums">{{ averageMasteryText(decision) }}</span>
                   </span>
                 </span>
@@ -624,8 +624,8 @@ const tileBars = { allow: 'bg-emerald-500', downgrade: 'bg-amber-500', block: 'b
                 </td>
               </tr>
               <tr
-                v-for="decision in pageDecisions"
-                :key="`${decision.turnId}-${decision.agent}`"
+                v-for="(decision, index) in pageDecisions"
+                :key="`${decision.turnId}-${decision.agent}-${index}`"
                 class="cursor-pointer"
                 @click="onRowClick(decision, $event)"
               >
@@ -731,7 +731,7 @@ const tileBars = { allow: 'bg-emerald-500', downgrade: 'bg-amber-500', block: 'b
                       ><i :style="{ height: `${Math.max(item.mastery, 0.04) * 100}%` }" /></span>
                     </div>
                     <span class="text-xs whitespace-nowrap text-muted">
-                      <span class="font-medium text-highlighted tabular-nums">{{ decision.unlockedModuleIds.length }}/{{ decision.masteries.length }}</span> unlocked
+                      <span class="font-medium text-highlighted tabular-nums">{{ unlockedText(decision) }}</span> unlocked
                       · avg <span class="tabular-nums">{{ averageMasteryText(decision) }}</span>
                     </span>
                     <ul class="sr-only">

@@ -310,7 +310,10 @@ function moveText(move: string | null, scope: string | null): string {
           <dt class="text-muted">
             Masteries
           </dt>
-          <dd>
+          <dd v-if="!decision.masteries.length">
+            none read
+          </dd>
+          <dd v-else>
             <ul class="flex flex-col gap-0.5">
               <li
                 v-for="item in decision.masteries"

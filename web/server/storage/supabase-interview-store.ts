@@ -58,6 +58,9 @@ export function createInterviewStoreOnRpc(rpc: InterviewRpc, courseId: string): 
       const interview = await call<StoredInterview | null>('read_interview', { p_interview: interviewId })
       return interview && present(interview)
     },
+    async openSince(studentId) {
+      return isoOrNull(await call<string | null>('interview_open_since', { p_student: studentId }))
+    },
     addQuestion: (interviewId, question) => changed('add_interview_question', {
       p_interview: interviewId,
       p_number: question.number,

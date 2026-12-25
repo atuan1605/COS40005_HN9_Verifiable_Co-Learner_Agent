@@ -9,6 +9,8 @@ export const interviewStartMinutes = { min: 1, max: 1440, default: 15 } as const
 // An Interview with no answer for this long ends when it is next read.
 export const interviewAbandonedHours = 24
 export const interviewAnswerLimit = 4000
+// What the server and the pages say when the Teacher is asked for something during an Interview.
+export const teacherPausedReason = 'The Teacher is paused until your interview ends.'
 
 // Worked out when read, never stored. `missed`: the Start window passed with no Interview started.
 export type InterviewState = 'locked' | 'unlocked' | 'in_progress' | 'missed'

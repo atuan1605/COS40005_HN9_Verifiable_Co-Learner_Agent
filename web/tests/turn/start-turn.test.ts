@@ -50,7 +50,7 @@ describe('startTurn', () => {
 
   it('asks for nothing for an event it does not know, inherited names included', () => {
     for (const body of [null, 'open', {}, { event: 'toString' }, { event: 'unknown' }]) {
-      expect(needsOfEvent(body)).toEqual({ model: false, streams: 'never' })
+      expect(needsOfEvent(body)).toEqual({ model: false, streams: 'never', interviewing: 'allowed' })
     }
   })
 })

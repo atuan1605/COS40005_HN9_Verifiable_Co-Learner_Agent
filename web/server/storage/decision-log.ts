@@ -61,6 +61,9 @@ export interface DecisionRecord {
 export interface DecisionQuery {
   verdict?: NonNullable<DecisionRecord['verdict']>
   studentId?: string
+  // Leaves out the Interviewer's decisions, for what the Teacher and the Co-learner read about a
+  // student: an Interview must neither reach them nor crowd out theirs (ADR 0027).
+  teachingOnly?: boolean
   // Every matching decision rather than the newest hundred. Only a read for one student should ask.
   all?: boolean
 }
@@ -109,6 +112,7 @@ export function createMemoryDecisionLogStore(): DecisionLogStore {
         .filter((item) => {
           if (query.verdict && item.record.verdict !== query.verdict) return false
           if (query.studentId && item.record.studentId !== query.studentId) return false
+          if (query.teachingOnly && item.record.agent === 'interviewer') return false
           return true
         })
         .sort((left, right) => {

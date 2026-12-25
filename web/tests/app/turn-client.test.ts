@@ -2,6 +2,7 @@ import { existsSync } from 'node:fs'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createTurnClient, emptyTurnView, moduleChangeBlocked, turnUrl, type TurnHooks } from '../../app/turn/turn-client'
 import type { RedrawState, TurnEvent, TurnRequestEvent } from '../../shared/turn'
+import { teacherPausedReason } from '../../shared/interview'
 
 const moduleIds = ['getting_started', 'variables', 'loops']
 
@@ -222,4 +223,46 @@ describe('the turn client', () => {
       expect(view.workspace?.workingArea.exercise.id).toBe('second')
     })
   })
+
+  const refused = () => Response.json({ statusCode: 409, statusMessage: teacherPausedReason }, { status: 409 })
+
+  it('says why the Teacher refused a message or a plan, and reports the pause', async () => {
+    const paused = vi.fn()
+    const { turns, sent, view } = client(undefined, { onTeacherPaused: paused })
+    const message = turns.sendMessage('Why?', null, work)
+    sent[0]!.answer(refused())
+    await expect(message).resolves.toBe(false)
+    expect(view.sendError).toBe(teacherPausedReason)
+
+    const plan = turns.changePlan('plan_request')
+    sent.at(-1)!.answer(refused())
+    await plan
+    expect(view.selectError).toBe(teacherPausedReason)
+    expect(paused).toHaveBeenCalledTimes(2)
+  })
+
+  it('says why beside the work when a submission or a quiz answer got no reply, until the next one', async () => {
+    const paused = vi.fn()
+    const { turns, sent, view } = client(undefined, { onTeacherPaused: paused })
+    const quiet = () => streamed({ type: 'state', state: state('getting_started', undefined, { notice: teacherPausedReason }) })
+
+    const submission = turns.submitCode({ code: 'print(1)', results: [] })
+    sent[0]!.answer(quiet())
+    await submission
+    expect(view).toMatchObject({ selectError: teacherPausedReason, sendError: '' })
+
+    const next = turns.submitCode({ code: 'print(2)', results: [] })
+    sent.at(-1)!.answer(streamed({ type: 'state', state: state('getting_started') }))
+    await next
+    expect(view.selectError).toBe('')
+
+    const quiz = state('getting_started')
+    turns.show(quiz)
+    const answer = turns.answerQuiz({ questionId: 'q1', choice: 1 })
+    sent.at(-1)!.answer(quiet())
+    await answer
+    expect(view.selectError).toBe(teacherPausedReason)
+    expect(paused).toHaveBeenCalledTimes(2)
+  })
 })
+

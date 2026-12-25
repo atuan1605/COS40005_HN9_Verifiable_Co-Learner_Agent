@@ -8,6 +8,8 @@ import type { ConversationStore, ResumePoint } from '../storage/conversation-sto
 import { dailyProposingTurnLimit } from '../storage/daily-turn-allowance'
 import { furthestUnlockedModuleId, legacyUnlocksFor, readStoredMastery, saveMasteryFromEvidence, standingFor, storedCourseEstimate, type CourseEstimate, type Observation } from '../student-model'
 import { studySuggestionKey } from '../study-suggestion'
+import { teacherPausedReason } from '../../shared/interview'
+import { interviewInProgress } from '../interview'
 import { isRunErrorType, type QuizAnswerRequest, type RedrawState, type SubmissionRequest, type TurnEvent } from '../../shared/turn'
 import { checkInIsStale, quietPeriodOpen, supportSignFor, teacherCheckInsFor } from './check-in'
 import { analyseForReply, awaitPendingSubmission, scheduleAnalysisAfterNotice, scheduleChatAnalysis, scheduleSnapshotAnalysis } from './co-learner-analysis'
@@ -138,7 +140,7 @@ async function* turnBody(
 
   if (isOpenEvent(body)) {
     const firstVisit = (await conversations.messages(studentId, placement.module.id)).length === 0
-    if (firstVisit && canTeach(turn)) yield* introduceModule(turn, flags)
+    if (firstVisit && canTeach(turn) && !(await interviewing(turn))) yield* introduceModule(turn, flags)
     else yield await redrawn(turn, { mode: firstVisit ? 'learn' : null })
     return
   }
@@ -229,14 +231,14 @@ async function* turnBody(
       if (body.outcome === 'error' || body.outcome === 'failed') {
         if (saved === null) flags.notice = runReviewFallback
         if (saved === 'stored' && canTeach(turn)) {
-          yield* answer(turn, {
+          yield* replyToWork(turn, {
             ...noSeenWork(),
             runOutput: { stdout: '', stderr: '', error: { message, line: 0 } },
             activityAnalysis: {
               proof: { source: 'run', id: body.eventId, studentId, courseId: course.id, moduleId: module.id, exerciseId: exercise.id, outcome: body.outcome },
               error: { type, message },
             },
-          }, '', flags)
+          }, flags)
           return
         }
       }
@@ -254,11 +256,11 @@ async function* turnBody(
       if (practice?.activityUnavailable) flags.notice = quizReviewFallback
       if (practice?.resolved) flags.mistakePattern = 'resolved'
       if (practice?.analysis && canTeach(turn)) {
-        yield* answer(turn, {
+        yield* replyToWork(turn, {
           ...noSeenWork(),
           quizAnswer: { correct: false, questionId: body.questionId, choice: body.choice },
           activityAnalysis: practice.analysis,
-        }, '', flags)
+        }, flags)
         return
       }
       yield await redrawn(turn)
@@ -295,11 +297,11 @@ async function* turnBody(
     const stepAfter = marked.stored ? (await planStateFor(turn))?.progress.currentStep : undefined
     const finishedStep = stepBefore !== undefined && stepAfter !== undefined && stepAfter > stepBefore
     if (marked.stored && (!marked.correct || finishedStep) && canTeach(turn)) {
-      yield* answer(turn, {
+      yield* replyToWork(turn, {
         ...noSeenWork(),
         quizAnswer: { correct: marked.correct, questionId: body.questionId, choice: body.choice },
         activityAnalysis: diagnosis,
-      }, '', flags)
+      }, flags)
       return
     }
     yield await redrawn(turn)
@@ -339,11 +341,11 @@ async function* turnBody(
       return
     }
     await storeEvent(turn, submissionSummary(submitted.results))
-    yield* answer(turn, {
+    yield* replyToWork(turn, {
       ...noSeenWork(),
       submission: { code: submitted.code, results: submitted.results },
       submissionEvidenceRef: submitted.failedSubmissionId,
-    }, '', flags)
+    }, flags)
     return
   }
 
@@ -427,6 +429,22 @@ async function* turnBody(
   }
 
   throw new Error('The turn endpoint does not accept that event.')
+}
+
+// The Teacher's answer to recorded work: a submission, a Run or a quiz answer. While an
+// Interview is open the work is kept and analysed as usual, and the Teacher says nothing.
+async function* replyToWork(turn: TeachingTurn, seen: SeenWork, flags: TurnFlags): AsyncGenerator<InnerEvent> {
+  if (!(await interviewing(turn))) {
+    yield* answer(turn, seen, '', flags)
+    return
+  }
+  flags.notice = teacherPausedReason
+  scheduleAnalysisAfterNotice(turn, seen)
+  yield await redrawn(turn)
+}
+
+function interviewing({ studentId, environment }: StudentTurn): Promise<boolean> {
+  return interviewInProgress(environment.interviews, studentId, turnClock(environment))
 }
 
 // A proposing turn is allowed when no allowance is in use, or when this student still has one of

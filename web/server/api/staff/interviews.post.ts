@@ -1,11 +1,12 @@
 import { apiRoute } from '../../api-route'
 import { staffSessionEmail } from '../../auth/staff-session-email'
-import { handleStaffInterviews } from '../../interview'
-import { createSupabaseInterviewStore } from '../../storage/supabase-interview-store'
+import { handleStaffInterviews, productionInterview } from '../../interview'
 import { createSupabaseStaffAccessLog } from '../../storage/supabase-staff-access-log'
 import { createSupabaseStaffReviewStore } from '../../storage/supabase-staff-review-store'
 
-export default apiRoute(async (event, { config, connection }) => {
+export default apiRoute(async (event, context) => {
+  const { config, connection } = context
+  const { interviews, analysis } = productionInterview(event, context)
   const body = await readBody(event)
   return handleStaffInterviews({
     email: await staffSessionEmail(event),
@@ -15,6 +16,8 @@ export default apiRoute(async (event, { config, connection }) => {
     retry: { interviewId: String(body?.interviewId ?? '') },
     store: createSupabaseStaffReviewStore(connection),
     accessLog: createSupabaseStaffAccessLog(connection),
-    interviews: courseId => createSupabaseInterviewStore({ ...connection, courseId }),
+    // There is one course, the one these stores are for.
+    interviews: () => interviews,
+    analysis,
   })
 })

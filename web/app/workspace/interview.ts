@@ -1,13 +1,13 @@
 // The student's Interview page: what it says, and its conversation with `POST /api/interview`.
 // The page holds the state, so typed text survives the panel being closed.
 
-import { interviewAnswerLimit, type InterviewEndReason, type InterviewRequest, type InterviewState, type InterviewTurn, type StudentInterviewView } from '#shared/interview'
+import { interviewAnswerLimit, teacherPausedReason, type InterviewEndReason, type InterviewRequest, type InterviewState, type InterviewTurn, type StudentInterviewView } from '#shared/interview'
 
 export const interviewUrl = '/api/interview'
 
 export const startNotice = 'An AI asks the questions. Your lecturer reads the whole log and an analysis written by AI. The time you take and whether you paste text are recorded. Nothing is graded.'
 
-export const pausedReason = 'The Teacher is paused until your interview ends.'
+export const pausedReason = teacherPausedReason
 
 export const endReasonTexts: Record<InterviewEndReason, string> = {
   completed: 'You answered every question.',

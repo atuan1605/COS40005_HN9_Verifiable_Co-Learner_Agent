@@ -4,6 +4,7 @@ import { couldNotCheck } from '../sandbox'
 import { createMemoryConversationStore } from '../storage/conversation-store'
 import { createMemoryCourseStore } from '../storage/course-store'
 import { createMemoryDecisionLogStore } from '../storage/decision-log'
+import { createMemoryInterviewStore } from '../storage/memory-interview-store'
 import type { ProfileStore } from '../storage/profile-store'
 import { createMemoryQuizAnswerStore } from '../storage/quiz-answer-store'
 import { createMemoryStudySuggestionStore } from '../storage/study-suggestion-store'
@@ -32,6 +33,7 @@ export function createMemoryTurnEnvironment(given: Partial<TurnEnvironment> = {}
     plans: null,
     studySuggestions: createMemoryStudySuggestionStore(),
     decisions: createMemoryDecisionLogStore(),
+    interviews: createMemoryInterviewStore(),
     profile: defaultProfiles,
     analysisRuns: { async record() {} },
     stateVersions: null,
