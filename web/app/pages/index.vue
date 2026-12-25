@@ -16,7 +16,7 @@ import WorkspaceLoading from '~/components/workspace/WorkspaceLoading.vue'
 import BusySpinner from '~/components/BusySpinner.vue'
 import type { Campus } from '#shared/campus'
 import type { StudentInterviewView } from '#shared/interview'
-import type { FinishedRun, StudySuggestionView, Quote, RedrawState, RunOutput, TurnRequestEvent } from '#shared/turn'
+import type { DailyPlanStepView, DailyPlanView, FinishedRun, StudySuggestionView, Quote, RedrawState, RunOutput, TurnRequestEvent } from '#shared/turn'
 import { sessionStudentId, studentIdFromAuth } from '#shared/student-id'
 import { createDraftStore } from '~/drafts/store'
 import type { EditorSnapshot } from '~/drafts/editor-snapshot'
@@ -86,7 +86,7 @@ function reportActivity(body: Record<string, unknown>): Promise<void> {
 const view = reactive(emptyTurnView())
 const {
   workspace, latestTrace, workingMode, selecting, sending, openingModule, pendingModuleId, pendingModuleName,
-  selectingModuleId, selectingExerciseId, answering, planPending, suggestionBusy, submissionStage, streamingTeacher,
+  selectingModuleId, selectingExerciseId, answering, dailyPlanFailed, suggestionBusy, submissionStage, streamingTeacher,
   selectError, sendError, suggestionError,
 } = toRefs(view)
 const moduleChangeBlocked = computed(() => moduleChangeBlockedIn(view))
@@ -122,13 +122,6 @@ function chooseMode(mode: 'learn' | 'practice') {
   workingMode.value = mode
   void reportActivity({ event: 'mode_switched', mode })
 }
-
-// The plan's current step asks for the student's approach: the message box invites it.
-const askingApproach = computed(() => {
-  const plan = workspace.value?.learningPlan
-  if (!plan?.agreed) return false
-  return plan.steps.find(step => step.current)?.id.startsWith('approach:') ?? false
-})
 
 const practiceQuietMs = 3 * 60 * 1000
 let quietTimer: ReturnType<typeof setTimeout> | undefined
@@ -870,20 +863,46 @@ async function closeSuggestion(follow: boolean) {
   if (await turns.dismissSuggestion() && follow && suggestion) await followSuggestion(suggestion)
 }
 
+// Opens the module unless it is already on screen. False when it could not be opened.
+async function openModule(moduleId: string): Promise<boolean> {
+  if (workspace.value?.workingArea.moduleId !== moduleId) await selectModule(moduleId)
+  return workspace.value?.workingArea.moduleId === moduleId
+}
+
+async function openExercise(exerciseId: string) {
+  await turns.selectExercise(exerciseId)
+  chooseMode('practice')
+}
+
 async function followSuggestion(suggestion: StudySuggestionView) {
   const action = suggestion.action
   if (action.kind === 'study') {
     await navigateTo(layoutTarget('study'))
     phonePanel.value = 'working'
   }
-  if (workspace.value?.workingArea.moduleId !== action.moduleId) await selectModule(action.moduleId)
-  if (workspace.value?.workingArea.moduleId !== action.moduleId) return
+  if (!await openModule(action.moduleId)) return
   if (action.kind === 'learn') {
     chooseMode('learn')
     return
   }
-  await turns.selectExercise(action.exerciseId)
-  chooseMode('practice')
+  await openExercise(action.exerciseId)
+}
+
+const dailyPlan = computed<DailyPlanView>(() => workspace.value?.dailyPlan ?? { status: 'unavailable' })
+const workingArea = ref<InstanceType<typeof WorkingArea> | null>(null)
+const quizTarget = ref('')
+
+async function openPlanStep(step: DailyPlanStepView) {
+  quizTarget.value = ''
+  if (step.kind === 'review_mistakes') {
+    await navigateTo(layoutTarget('weak-spots'))
+    return
+  }
+  if (!await openModule(step.moduleId)) return
+  if (step.kind === 'exercise') return openExercise(step.ref)
+  chooseMode('learn')
+  if (step.kind === 'quiz') quizTarget.value = step.ref
+  else workingArea.value?.scrollToTop()
 }
 
 function onRun(result: RunOutput | null) {
@@ -1470,9 +1489,11 @@ function initialsOf(name: string): string {
         />
         <WorkingArea
           v-show="!coursePage"
+          ref="workingArea"
           :area="workspace.workingArea"
-          :plan="workspace.learningPlan"
-          :plan-pending="planPending"
+          :daily-plan="dailyPlan"
+          :daily-plan-failed="dailyPlanFailed"
+          :quiz-target="quizTarget"
           :mode="workingMode"
           :shown="!isPhone || phonePanel === 'working'"
           :student-id="studentId"
@@ -1498,8 +1519,9 @@ function initialsOf(name: string): string {
           @running="onPracticeRunning"
           @submit="turns.submitCode"
           @quiz-answer="turns.answerQuiz"
-          @start-plan="turns.changePlan('plan_start')"
-          @request-plan="turns.changePlan('plan_request')"
+          @open-step="openPlanStep"
+          @retry-plan="turns.askDailyPlan"
+          @quiz-target-shown="quizTarget = ''"
         />
       </div>
       <div
@@ -1569,7 +1591,6 @@ function initialsOf(name: string): string {
           :display-name="workspace.displayName"
           :portrait-url="portraitUrl"
           :incoming-quote="incomingQuote"
-          :asking-approach="askingApproach"
           :files="workspace.courseExtraMaterials"
           :trace="latestTrace"
           :notice="workspace.notice"
