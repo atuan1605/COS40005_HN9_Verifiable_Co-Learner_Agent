@@ -67,3 +67,31 @@ The lecturer sees the same stored mastery (ADR 0008) the student and the agents 
 ### Consequences
 
 The lecturer store reads `module_masteries` for the enrolled students of owned courses with the server key. The **Lecturer** entry in `CONTEXT.md` and the recording notice changed. The administrator's handlers and pages carry no mastery, and a test pins that.
+
+## 0027. The Interviewer asks and describes, and never judges
+
+*status: accepted*
+
+A lecturer cannot tell from passed exercises how deeply a student understands the course, and has no time to talk to each one. InterOn lets the lecturer unlock an Interview, in which a third agent asks questions that go deeper with each answer and then describes to the lecturer what it saw.
+
+### Decision
+
+- The Interviewer is an agent of its own, not a mode of the Teacher. The Teacher helps; the Interviewer must not. It never says whether an answer is right, teaches or hints.
+- An Interview is not Evidence. It changes no mastery, unlock or learning plan, and neither the Teacher nor the Co-learner reads it.
+- The Interviewer reads the course and the student's submissions, but not mastery or Mistake records, so its analysis is an independent view and not a repeat of the Co-learner's.
+- The analysis may name a misunderstanding, with the student's own words quoted, but carries no score, level, pass or recommendation. The lecturer judges.
+- Fixed VerifyShield checks rule every question before the student sees it, and every analysis before it is stored. As with the Co-learner's analysis, they always run, whatever the administrator's switch says.
+- The lecturer controls who may start with a lock and a start window, not with an access code. The student is already signed in, so a code would prove nothing more about who is typing.
+- While an Interview is open the server refuses the student's turns with the Teacher. Outside help cannot be prevented, so the log records time taken and pasted text as facts.
+- The owning lecturer reads the log and the analysis, and each opening is written to the staff access log. The administrator may read the log (ADR 0009) but not the analysis, for the reason ADR 0013 gives for mastery.
+
+### Considered Options
+
+- **Let the Teacher run the interview**: rejected. Its instructions, moves and hint ladder exist to help the student past a difficulty, which hides the depth the lecturer wants to see.
+- **Score the interview or feed it into mastery**: rejected. Mastery rests on submissions and quiz answers that a test can check; a language model's impression cannot be checked that way.
+- **Keep misunderstandings out of the analysis, since there is no right or wrong**: rejected. An analysis of depth that stays silent about a wrong idea is of no use to the lecturer.
+- **An access code typed by the student**: rejected, as above.
+
+### Consequences
+
+The system has a third agent, with its own model name in the administrator's settings and its own cost. Students' interview answers and submitted code go to the language model provider, so the recording notice names the Interviewer. An Interview shows how a student answered in one sitting; it does not prove that they answered alone.
