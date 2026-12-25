@@ -1,5 +1,4 @@
-import type { ExerciseCheck, ModuleMaterials, ModuleState, PracticeTestResult, ReadingSuggestion, ResearchFindings, RunOutput, SubmissionStanding } from '../../shared/turn'
-import type { PlanStepKind, PlanTrigger } from '../learning-plan'
+import type { DailyPlanStepKind, ExerciseCheck, ModuleMaterials, ModuleState, PracticeTestResult, RunOutput, SubmissionStanding } from '../../shared/turn'
 import type { LearningContext, SupportSign } from '../co-learner'
 
 export interface SubmissionCheck {
@@ -29,9 +28,6 @@ export interface TeacherContext {
   // analyses and Quiz answers, this turn's analysis and the Planning brief. One nested input, so the
   // Teacher's own fields stay current-turn evidence and course content.
   learning: LearningContext
-  // The Teacher's own research findings for this plan or revision, kept apart from the
-  // Co-learner's Planning brief so a materials step can suggest reading one.
-  researchFindings: ResearchFindings
   research?: import('../../shared/research').ResearchSupport
   // The Quiz answer given this turn, when this is the answer turn; merged with the earlier answers for
   // the prompt by the one adapter in prompts.ts. The student's chosen text is set here only.
@@ -40,10 +36,8 @@ export interface TeacherContext {
   // Titles of the course's Extra Materials, absent when it has none.
   extraMaterials?: readonly string[]
   hintLadder: readonly string[]
-  // The module the student is on, and what a learning plan may point at: every
-  // exercise and quiz question of the module, not only the one in hand.
+  // The module the student is on, and every quiz question of it, not only the one in hand.
   moduleId: string
-  exercises: readonly { id: string, title: string }[]
   quiz: readonly { id: string, prompt: string }[]
   exercise: {
     id: string
@@ -72,27 +66,22 @@ export interface TeacherContext {
     state: ModuleState
     current: boolean
   }[]
-  // The plan in force for the module, how far the student's records say it has
-  // got, and what happened since its last revision; null when there is none.
-  //
-  plan: {
-    revision: number
-    agreed: boolean
-    steps: readonly {
-      kind: PlanStepKind
-      ref: string
-      title: string
-      done: boolean
-      current: boolean
-      // The passage a materials step suggests reading, kept through a revision.
-      reading?: ReadingSuggestion
-    }[]
-    // What may make the Teacher revise the plan: a trigger the plan's records raised,
-    // including the module becoming a weak spot whose mistakes the plan does not review yet.
-    triggers: readonly PlanTrigger[]
-    // The student wrote their approach and has run or submitted nothing since.
-    approachAwaitingTry: boolean
+  // Today's plan with what the student's records show done; null when there is none. The Teacher
+  // answers questions about it and cannot change it.
+  dailyPlan: {
+    day: string
+    steps: readonly { title: string, moduleName: string, done: boolean, reason: string | null }[]
   } | null
+  // What a Daily plan may be picked from, in course order, each with the fact the server wrote about
+  // it. Empty unless a plan is being made.
+  planCandidates: readonly {
+    moduleId: string
+    moduleName: string
+    kind: DailyPlanStepKind
+    ref: string
+    title: string
+    fact: { id: string, text: string }
+  }[]
   // The one next step the fixed rules chose from the student's activity log, in the words the
   // student sees, and the module it names; null when no situation is true. The Teacher must not
   // advise the opposite.

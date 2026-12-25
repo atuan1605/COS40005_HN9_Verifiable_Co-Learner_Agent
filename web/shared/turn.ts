@@ -161,24 +161,8 @@ export interface ReadingSuggestion {
   page: number | null
 }
 
-// The record a research finding names. A plan decision's research words a
-// passage this way, and the VerifyShield reads the same record.
-export function passageRecord(passageId: string): string {
-  return `passage:${passageId}`
-}
-
-// The id a research finding carries, naming its module.
-export function passageFindingId(moduleId: string, record: string): string {
-  return `passage:${moduleId}:${record}`
-}
-
-// The one sentence a research finding states.
-export function passageFindingText(moduleName: string, passage: ReadingSuggestion): string {
-  return `A concept question in ${moduleName} was answered from §${passage.section} of ${passage.documentTitle}${passage.page === null ? '' : `, p. ${passage.page}`}.`
-}
-
-// One research finding a plan decision keeps: the passage the Teacher retrieved
-// or a reading the plan in force carries, plus where the passage is.
+// One research finding a module plan decision kept: a passage and where it is. Nothing writes these
+// now; old decisions still show them.
 export interface ResearchFinding {
   id: string
   record: string
@@ -189,8 +173,7 @@ export interface ResearchFinding {
   page: number | null
 }
 
-// The research a plan or revision decision was built beside. Absent when the
-// plan had no passage behind it.
+// The research a module plan or revision decision was built beside.
 export interface ResearchFindings {
   findings: readonly ResearchFinding[]
 }
@@ -239,8 +222,9 @@ export interface PracticeTestResult {
 // these types keep the page and the turn handler agreed on the names.
 export type TurnRequestEvent =
   | { event: 'open' }
-  | { event: 'select_module' | 'preview_module' | 'plan_request', moduleId: string }
-  | { event: 'plan_start', moduleId?: string }
+  | { event: 'select_module' | 'preview_module', moduleId: string }
+  // Today has no Daily plan yet: the Teacher is asked for one. Does nothing once there is one.
+  | { event: 'daily_plan' }
   | { event: 'select_exercise', exerciseId: string }
   | { event: 'dismiss_study_suggestion', key: string }
   // The student has been quiet in Practice mode, so the Teacher may check in.
@@ -324,32 +308,34 @@ export interface TurnTrace {
   agents: readonly AgentTrace[]
 }
 
-// One step of the Teacher's plan for a module, as the student sees it.
-export interface LearningPlanStepView {
+export type DailyPlanStepKind = 'materials' | 'quiz' | 'exercise' | 'review_mistakes'
+
+export interface DailyPlanStepView {
+  // Unique in the plan.
   id: string
+  kind: DailyPlanStepKind
+  // The quiz question or exercise id; empty for the materials and review steps.
+  ref: string
+  moduleId: string
+  moduleName: string
   title: string
-  // The step the student is on.
-  current: boolean
   // Verified by the student's records, never by an agent.
   done: boolean
-  // Why the step is there, in the student's words, or null when the plan or the
-  // step carries no grounded reason.
+  // Null when the server chose the step or its reason was not grounded.
   reason: string | null
-  // On a materials step: the passage of the Extra Materials to read,
-  // as the VerifyShield checked it against the research findings, or null.
-  reading: ReadingSuggestion | null
 }
 
-// The Teacher's plan for the module the student opened: proposed until the
-// student presses Start, then agreed. Null for a module with no plan.
-export interface LearningPlanView {
-  moduleId: string
-  revision: number
-  agreed: boolean
-  steps: readonly LearningPlanStepView[]
-  // The index of the step the student is on, from 0.
-  currentStep: number
-}
+// Today's plan, the same whichever module is open (ADR 0028).
+export type DailyPlanView =
+  // Not made yet: the page asks for it with `daily_plan`.
+  | { status: 'missing' }
+  // Not made and not to be asked for now, as during an Interview.
+  | { status: 'unavailable' }
+  // Every step is in course order. `day` is the Vietnam date, YYYY-MM-DD.
+  | { status: 'ready', day: string, steps: readonly DailyPlanStepView[] }
+  // Every item of the open modules is done, but this module is not mastered yet.
+  | { status: 'practise', moduleId: string, moduleName: string }
+  | { status: 'complete' }
 
 // What the student has finished in the course, for the progress panel: each passed
 // exercise and the verified attempts it took. Mastery per module is the roadmap's.
@@ -406,8 +392,7 @@ export interface RedrawState {
   // The same weak spots as cards for the Weak spots layout: one per module.
   weakSpotCards: readonly WeakSpotCard[]
   progress: ProgressView
-  // The plan the Teacher proposed for the current module, or null when there is none.
-  learningPlan: LearningPlanView | null
+  dailyPlan: DailyPlanView
   // The study suggestion to show, or null when there is none or it was dismissed.
   studySuggestion: StudySuggestionView | null
   trace?: TurnTrace

@@ -11,7 +11,6 @@ function state(moduleId: string, exerciseId = `${moduleId}_first`, extra: object
     courseRoadmap: moduleIds.map(id => ({ id, name: `Module ${id}`, state: 'open', current: id === moduleId })),
     workingArea: { moduleId, exercise: { id: exerciseId }, quiz: [{ id: 'q1', result: null, canPractise: false }] },
     weakSpotCards: [],
-    learningPlan: null,
     studySuggestion: null,
     ...extra,
   } as unknown as RedrawState
@@ -183,17 +182,6 @@ describe('the turn client', () => {
     expect(view.sendError).toBe('The Teacher could not review that Run.')
   })
 
-  it('drops a plan answer that arrives after the workspace has moved on', async () => {
-    const { turns, sent, view } = client()
-    const done = turns.changePlan('plan_request')
-    expect(view.planPending).toBe(true)
-    turns.show(state('variables'))
-    sent[0]!.answer(Response.json(state('getting_started')))
-    await done
-    expect(view.workspace?.workingArea.moduleId).toBe('variables')
-    expect(view).toMatchObject({ planPending: false, selecting: false })
-  })
-
   it('keeps a study suggestion up when its dismissal is not saved', async () => {
     const { turns, sent, view } = client(state('getting_started', undefined, { studySuggestion: { key: 'k1' } }))
     const refused = turns.dismissSuggestion()
@@ -205,6 +193,69 @@ describe('the turn client', () => {
     sent[1]!.answer(Response.json(state('getting_started')))
     await expect(saved).resolves.toBe(true)
     expect(view.workspace?.studySuggestion).toBeNull()
+  })
+
+  describe('the Daily plan', () => {
+    const missing = { dailyPlan: { status: 'missing' } }
+    const ready = (done = false) => ({ dailyPlan: { status: 'ready', day: '2026-12-26', steps: [{ id: 's1', done }] } })
+    const planned = (moduleId = 'getting_started', extra: object = ready()) => Response.json(state(moduleId, undefined, extra))
+
+    it('asks for a plan once, without holding the student up, only when today has none', async () => {
+      expect(client(state('getting_started', undefined, ready())).sent).toHaveLength(0)
+      expect(client(state('getting_started', undefined, { dailyPlan: { status: 'unavailable' } })).sent).toHaveLength(0)
+
+      const { turns, sent, view } = client(state('getting_started', undefined, missing))
+      turns.show(state('getting_started', undefined, missing))
+      expect(sent.map(request => request.body)).toEqual([{ event: 'daily_plan' }])
+      expect(view).toMatchObject({ selecting: false, sending: false, dailyPlanFailed: false })
+      sent[0]!.answer(planned())
+      await vi.waitFor(() => expect(view.workspace?.dailyPlan?.status).toBe('ready'))
+    })
+
+    it('takes only the plan from the reply, leaving what the student did meanwhile', async () => {
+      const { turns, sent, view } = client(state('getting_started', undefined, missing))
+      turns.show(state('variables', undefined, missing))
+      sent[0]!.answer(planned())
+      await vi.waitFor(() => expect(view.workspace?.dailyPlan?.status).toBe('ready'))
+      expect(view.workspace?.workingArea.moduleId).toBe('variables')
+    })
+
+    it('keeps the plan when an older state says there is none', async () => {
+      const { turns, sent, view } = client(state('getting_started', undefined, missing))
+      sent[0]!.answer(planned('getting_started', ready(true)))
+      await vi.waitFor(() => expect(view.workspace?.dailyPlan?.status).toBe('ready'))
+      turns.show(state('getting_started', undefined, missing))
+      expect(view.workspace?.dailyPlan).toEqual(ready(true).dailyPlan)
+      expect(sent).toHaveLength(1)
+    })
+
+    it('does not let a remembered module view bring an old plan back', async () => {
+      const { turns, sent, view, next } = client(state('variables', undefined, ready(false)))
+      turns.show(state('getting_started', undefined, ready(true)))
+      const chosen = turns.selectModule('variables')
+      expect(view.workspace?.dailyPlan).toEqual(ready(true).dailyPlan)
+      ;(await next(1)).answer(failed())
+      await chosen
+      expect(view.workspace?.dailyPlan).toEqual(ready(true).dailyPlan)
+      expect(sent).toHaveLength(1)
+    })
+
+    it.each([
+      ['fails', () => failed()],
+      ['is still missing', () => planned('getting_started', missing)],
+    ])('offers a retry, and does not ask again by itself, when the answer %s', async (_case, answer) => {
+      const { turns, sent, view } = client(state('getting_started', undefined, missing))
+      sent[0]!.answer(answer())
+      await vi.waitFor(() => expect(view.dailyPlanFailed).toBe(true))
+      turns.show(state('getting_started', undefined, missing))
+      expect(sent).toHaveLength(1)
+
+      const retried = turns.askDailyPlan()
+      expect(view.dailyPlanFailed).toBe(false)
+      sent[1]!.answer(planned())
+      await retried
+      expect(view.workspace?.dailyPlan?.status).toBe('ready')
+    })
   })
 
   describe('refreshing after a report', () => {
@@ -226,7 +277,7 @@ describe('the turn client', () => {
 
   const refused = () => Response.json({ statusCode: 409, statusMessage: teacherPausedReason }, { status: 409 })
 
-  it('says why the Teacher refused a message or a plan, and reports the pause', async () => {
+  it('says why the Teacher refused a message, and reports the pause', async () => {
     const paused = vi.fn()
     const { turns, sent, view } = client(undefined, { onTeacherPaused: paused })
     const message = turns.sendMessage('Why?', null, work)
@@ -234,11 +285,7 @@ describe('the turn client', () => {
     await expect(message).resolves.toBe(false)
     expect(view.sendError).toBe(teacherPausedReason)
 
-    const plan = turns.changePlan('plan_request')
-    sent.at(-1)!.answer(refused())
-    await plan
-    expect(view.selectError).toBe(teacherPausedReason)
-    expect(paused).toHaveBeenCalledTimes(2)
+    expect(paused).toHaveBeenCalledTimes(1)
   })
 
   it('says why beside the work when a submission or a quiz answer got no reply, until the next one', async () => {

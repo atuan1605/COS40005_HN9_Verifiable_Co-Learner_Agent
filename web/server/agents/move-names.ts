@@ -3,8 +3,11 @@ import { moveTypes } from './moves'
 // The internal names of moves as they would show up in words written for a student. Both patterns
 // are built from the move list, so a new move is covered without a change here.
 
+// Moves no agent makes any more, which stored messages may still name.
+const retiredMoves = ['request_plan', 'revise_plan']
+
 // hint_level_N is written with its rung; advance_to_module may carry its module id.
-const identifier = `(?:${moveTypes.map((type) => {
+const identifier = `(?:${[...moveTypes, ...retiredMoves].map((type) => {
   if (type === 'hint_level_N') return String.raw`hint_level_(?:\d+|n)`
   return type === 'advance_to_module' ? String.raw`advance_to_module(?::[\w-]+)?` : type
 }).join('|')})`

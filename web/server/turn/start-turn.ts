@@ -15,6 +15,8 @@ interface EventNeeds {
   // is stored. `no_reply`: it is recorded as usual and the Teacher says nothing (see handle-turn).
   // `allowed`: the Teacher writes nothing for it anyway.
   interviewing: 'refused' | 'no_reply' | 'allowed'
+  // Whether the event still runs when the model cannot be built, as with missing model settings.
+  withoutModel?: true
 }
 
 // Every event a turn accepts is named here, so a new one cannot be added without deciding both.
@@ -25,8 +27,7 @@ const eventNeeds: Record<TurnRequestEvent['event'], EventNeeds> = {
   run_finished: { model: true, streams: 'when_accepted', interviewing: 'no_reply' },
   quiz_answer: { model: true, streams: 'when_accepted', interviewing: 'no_reply' },
   idle: { model: true, streams: 'never', interviewing: 'refused' },
-  plan_request: { model: true, streams: 'never', interviewing: 'refused' },
-  plan_start: { model: false, streams: 'never', interviewing: 'allowed' },
+  daily_plan: { model: true, streams: 'never', interviewing: 'refused', withoutModel: true },
   select_module: { model: false, streams: 'never', interviewing: 'allowed' },
   preview_module: { model: false, streams: 'never', interviewing: 'allowed' },
   select_exercise: { model: false, streams: 'never', interviewing: 'allowed' },
@@ -58,7 +59,13 @@ export async function startTurn(request: TurnRequest & { acceptsStream: boolean 
     const { interviews, now } = source.environment
     if (await interviewInProgress(interviews, studentId, now?.() ?? new Date())) throw new InterviewInProgressError()
   }
-  const model = needs.model ? await source.modelFor(studentId) : undefined
+  const model = needs.model
+    ? await source.modelFor(studentId).catch((error: unknown) => {
+        if (!needs.withoutModel) throw error
+        console.error('The language model could not be built, so the event runs without it.', error)
+        return undefined
+      })
+    : undefined
   if (needs.streams === 'always' || (needs.streams === 'when_accepted' && request.acceptsStream)) {
     return { events: streamTurn(request, source.environment, model) }
   }

@@ -7,7 +7,7 @@ import { createFakeSandbox } from '../server/sandbox'
 import { createMemoryCourseStore } from '../server/storage/course-store'
 import { createMemoryConversationStore } from '../server/storage/conversation-store'
 import { createMemoryDecisionLogStore } from '../server/storage/decision-log'
-import { createMemoryLearningPlanStore } from '../server/storage/learning-plan-store'
+import { createMemoryDailyPlanStore } from '../server/storage/daily-plan-store'
 import { createMemoryProfileStore } from '../server/storage/profile-store'
 import { createMemoryQuizAnswerStore } from '../server/storage/quiz-answer-store'
 import { createMemorySubmissionStore } from '../server/storage/submission-store'
@@ -52,7 +52,7 @@ function world(scenario: ProactiveScenario) {
     async mistakeRecords() { return mistakeRows.map(row => ({ ...row })) },
   }
   const submissions = createMemorySubmissionStore()
-  const plans = createMemoryLearningPlanStore(tick)
+  const dailyPlans = createMemoryDailyPlanStore(tick)
   const activity = createMemoryActivityLog(tick)
   const decisions = createMemoryDecisionLogStore()
   const quizAnswers = createMemoryQuizAnswerStore()
@@ -94,7 +94,7 @@ function world(scenario: ProactiveScenario) {
   })
   const conversation = createMemoryConversationStore({ [studentId]: 'An' })
   const options: TurnOptions = {
-    plans,
+    dailyPlans,
     activity,
     decisions,
     quizAnswers,
@@ -112,7 +112,7 @@ function world(scenario: ProactiveScenario) {
   }
   // Arm the "since" injection only for the idle turn under test, so history turns are untouched.
   const arm = () => { armed = true }
-  return { tick, mistakeTime, mistakeRows, turn, submit, arm, activity, plans, profile, conversation, options }
+  return { tick, mistakeTime, mistakeRows, turn, submit, arm, activity, profile, conversation, options }
 }
 
 async function applyHistory(worldUnderTest: ReturnType<typeof world>, history: readonly ProactiveStep[]) {
@@ -135,16 +135,8 @@ async function applyHistory(worldUnderTest: ReturnType<typeof world>, history: r
         mistakeRow(new Date(Date.parse(worldUnderTest.mistakeTime) + 1_000).toISOString(), 'm2'),
       )
     }
-    else if (step.kind === 'plan-in-force') {
-      await worldUnderTest.plans.append(studentId, {
-        moduleId,
-        revision: 1,
-        steps: [{ kind: 'materials', ref: '' }],
-        currentStep: 0,
-        agreedAt: worldUnderTest.tick().toISOString(),
-        trigger: null,
-        decisionTurnId: null,
-      })
+    else if (step.kind === 'daily-plan') {
+      await worldUnderTest.turn({ event: 'daily_plan' })
     }
     else if (step.kind === 'check-ins-off') {
       await worldUnderTest.profile.save(studentId, { teacherCheckIns: false })

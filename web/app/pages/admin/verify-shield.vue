@@ -12,7 +12,7 @@ import type { AdminVerifyShieldRules, AdminVerifyShieldRulesRequest } from '#sha
 import { hintSteps, type SwitchableRuleId } from '#shared/verify-shield-rules'
 
 definePageMeta({ layout: 'admin', middleware: 'signed-in' })
-useHead({ title: 'Rules' })
+useHead({ title: 'VerifyShield' })
 
 const requestFetch = useRequestFetch()
 const { data, error, refresh } = useAsyncData(
@@ -76,7 +76,7 @@ async function confirmOff() {
     v-else-if="data"
     class="page-enter flex min-w-0 flex-col gap-6"
   >
-    <AdminPageTitle title="Rules">
+    <AdminPageTitle title="VerifyShield">
       <VerifyShieldSwitch
         :on="settings?.verifyShieldOn ?? true"
         :unavailable="!settings || Boolean(settingsError)"
@@ -248,6 +248,6 @@ async function confirmOff() {
   </section>
   <PageLoading
     v-else
-    label="Opening the rules"
+    label="Opening VerifyShield"
   />
 </template>

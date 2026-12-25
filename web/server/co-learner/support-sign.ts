@@ -3,7 +3,6 @@
 import type { ErrorKind } from '../../shared/error-kind'
 
 export type SupportSign =
-  | { kind: 'plan' }
   // `failures` verified failures in a row on one exercise or quiz question.
   | { kind: 'failure_run', exerciseId: string, failures: number }
   | { kind: 'failure_run', questionId: string, failures: number }
@@ -12,7 +11,6 @@ export type SupportSign =
 
 // What is kept of a sign on the check-in's activity event, so it is used only once.
 export type RecordedSign =
-  | { kind: 'plan' }
   | { kind: 'failure_run', exerciseId: string }
   | { kind: 'failure_run', questionId: string }
   | { kind: 'recurring_mistake', moduleId: string, errorKind: ErrorKind }
@@ -26,7 +24,6 @@ export interface RecurringSignal {
 }
 
 export interface SupportSignInput {
-  planInForce: boolean
   // The module's verified records: checked submissions and marked quiz answers.
   submissions: readonly { exerciseId: string, outcome: 'passed' | 'failed' | 'refused', time: string }[]
   quizAnswers: readonly { questionId: string, correct: boolean, time: string }[]
@@ -39,10 +36,8 @@ export interface SupportSignInput {
   used: readonly { sign: RecordedSign, time: string }[]
 }
 
-// A failure run outranks a Recurring mistake, which outranks the plan: each is the more
-// specific reason. A failure run and a Recurring mistake are used once; the plan sign is not,
-// so a plan in force keeps its one check-in per Quiet period, as before Spec 06. Runs,
-// messages and Editor snapshots are not among the inputs, so they never raise a sign.
+// A failure run outranks a Recurring mistake, being the more specific reason. Each is used once.
+// Runs, messages and Editor snapshots are not among the inputs, so they never raise a sign.
 export function supportSign(input: SupportSignInput): SupportSign | null {
   const exerciseRuns = runs(
     input.submissions.filter(item => item.outcome !== 'refused')
@@ -59,7 +54,7 @@ export function supportSign(input: SupportSignInput): SupportSign | null {
   if (question) return { kind: 'failure_run', questionId: question.target, failures: question.failures }
   const recurring = unusedRecurringMistake(input)
   if (recurring) return recurring
-  return input.planInForce ? { kind: 'plan' } : null
+  return null
 }
 
 // The first candidate Recurring mistake the sign has not already offered.
@@ -73,7 +68,6 @@ function unusedRecurringMistake(input: SupportSignInput): SupportSign | null {
 }
 
 export function recordedSign(sign: SupportSign): RecordedSign {
-  if (sign.kind === 'plan') return { kind: 'plan' }
   if (sign.kind === 'recurring_mistake') return { kind: 'recurring_mistake', moduleId: sign.moduleId, errorKind: sign.errorKind }
   return 'exerciseId' in sign ? { kind: 'failure_run', exerciseId: sign.exerciseId } : { kind: 'failure_run', questionId: sign.questionId }
 }

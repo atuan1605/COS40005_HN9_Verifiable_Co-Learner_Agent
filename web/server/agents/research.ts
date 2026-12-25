@@ -1,7 +1,5 @@
 import type { CoursePassageSearch, Passage, PassageSearch } from '../passage-search'
 import { adaptiveResearch, type AdaptiveResearchOptions, type AdaptiveResearchTrace, type ResearchModuleContent } from './adaptive-research'
-import type { ReadingSuggestion, ResearchFindings } from '../../shared/turn'
-import { passageFindingId, passageFindingText, passageRecord } from '../../shared/turn'
 import type { TeacherContext } from './contexts'
 
 // How the Teacher researches: how many passages each round reads (k), the
@@ -136,34 +134,4 @@ export async function researchOperation(
     }
   }
   return { classification: 'needs_reading', rounds, passages: [] }
-}
-
-// One passage the server chose for a plan or a revision, with the module it
-// belongs to, so the finding can name that module in its sentence.
-export interface ResearchPassage {
-  moduleId: string
-  moduleName: string
-  passage: ReadingSuggestion
-}
-
-// The research a plan or revision decision keeps beside it: one finding per
-// passage, worded as the Teacher's research findings. The server chooses the
-// passages; this builder only states them.
-export function researchFindingsFor(passages: readonly ResearchPassage[]): ResearchFindings {
-  const seen = new Set<string>()
-  const findings = passages.flatMap(({ moduleId, moduleName, passage }) => {
-    if (seen.has(passage.passageId)) return []
-    seen.add(passage.passageId)
-    const record = passageRecord(passage.passageId)
-    return [{
-      id: passageFindingId(moduleId, record),
-      record,
-      moduleId,
-      text: passageFindingText(moduleName, passage),
-      documentTitle: passage.documentTitle,
-      section: passage.section,
-      page: passage.page,
-    }]
-  })
-  return { findings: findings.sort((left, right) => left.id.localeCompare(right.id)) }
 }

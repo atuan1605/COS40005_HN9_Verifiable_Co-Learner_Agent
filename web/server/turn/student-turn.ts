@@ -4,12 +4,11 @@ import { gatherLearningRecords, type StudentRecords } from '../learning-pattern/
 import type { Agents, AnsweredQuizResult, SubmissionCheck, TeacherContext } from '../agents'
 import { learningContextWithRecords, type ActivityAnalysis, type ChatAnalysis, type SupportSign } from '../co-learner'
 import { roadmapForStanding, type Course, type Exercise, type StudyModule } from '../course'
-import { weakSpotFor, type LearningPattern } from '../learning-pattern'
-import { planProgress, planStepTitle, type LearningPlan, type PlanProgress, type PlanRecords } from '../learning-plan'
 import type { StoredMessage } from '../storage/conversation-store'
 import type { CourseStanding } from '../student-model'
 import { chooseStudyStep, type StudyStep } from '../study-suggestion'
-import type { RunOutput, SubmissionStanding } from '../../shared/turn'
+import type { DailyPlanView, RunOutput, SubmissionStanding } from '../../shared/turn'
+import { dailyPlanFor, dailyPlanRecords } from './daily-plans'
 import type { TurnEnvironment, TurnModel } from './turn-environment'
 
 // What one turn knows about its student, and the reads every event shares.
@@ -89,6 +88,12 @@ export function hanoiCalendarDay(now: Date): string {
   return `${part('year')}-${part('month')}-${part('day')}`
 }
 
+// A proposing turn is allowed when no allowance is in use, or when this student still has one of
+// the 60 turns for the Hanoi calendar day. The reservation happens before any agent is called.
+export function proposingTurnAllowed({ studentId, environment }: StudentTurn): Promise<boolean> {
+  return environment.dailyTurns.take(studentId, hanoiCalendarDay(turnClock(environment)))
+}
+
 // The turn scope the Co-learner's operations take.
 export function learningScope({ studentId, placement }: Pick<StudentPlace, 'studentId' | 'placement'>) {
   return { studentId, courseId: placement.course.id, moduleId: placement.module.id, exercise: placement.exercise }
@@ -121,7 +126,6 @@ export async function teacherContextWithRecords(turn: StudentTurn, seen: SeenWor
     learning,
     quizAnswer: quizAnswerFor(placement.module, seen.quizAnswer),
     moduleId: placement.module.id,
-    exercises: placement.module.exercises.map(exercise => ({ id: exercise.id, title: exercise.title })),
     quiz: placement.module.quiz.map(question => ({ id: question.id, prompt: question.prompt })),
     materials: placement.module.materials.map(block => ({ ...block })),
     ...(placement.course.extraMaterials?.length ? { extraMaterials: placement.course.extraMaterials.map(item => item.title) } : {}),
@@ -144,37 +148,23 @@ export async function teacherContextWithRecords(turn: StudentTurn, seen: SeenWor
     })),
     // Mastery stays out: the Teacher looks it up with get_student_mastery.
     roadmap: roadmapForStanding(placement.course, standing).map(({ mastery: _mastery, ...module }) => module),
-    plan: planContext(placement.module, await planStateFor(turn, { pattern: learning.learningPattern, records })),
+    dailyPlan: dailyPlanContext(await dailyPlanFor(turn, dailyPlanRecords(records, learning.learningPattern))),
+    planCandidates: [],
     // Told even after the student has dismissed the dialog, for as long as the rules choose it.
     studySuggestion: await studyStepFor(turn, records.allActivity)
       .then(step => step ? { sentence: step.sentence, moduleId: step.moduleId } : null),
     passages: [],
-    researchFindings: { findings: [] },
     ...(seen.supportSign ? { supportSign: { ...seen.supportSign } } : {}),
   }
   return { context, records }
 }
 
-// What the Teacher is told of the plan in force: its steps in the student's
-// words with what is done and where they are, and what happened since the last
-// revision.
-function planContext(module: StudyModule, state: PlanState | null): TeacherContext['plan'] {
-  if (!state) return null
+// What the Teacher is told of today's plan: its items in the student's words with what is done.
+function dailyPlanContext(view: DailyPlanView): TeacherContext['dailyPlan'] {
+  if (view.status !== 'ready') return null
   return {
-    revision: state.plan.revision,
-    agreed: state.plan.agreedAt !== null,
-    steps: state.plan.steps.map((step, index) => ({
-      kind: step.kind,
-      ref: step.ref,
-      title: planStepTitle(step, module),
-      done: state.progress.done[index] ?? false,
-      current: index === state.progress.currentStep,
-      ...(step.reading?.documentTitle && step.reading.section !== undefined
-        ? { reading: { passageId: step.reading.passageId, documentTitle: step.reading.documentTitle, section: step.reading.section, page: step.reading.page ?? null } }
-        : {}),
-    })),
-    triggers: [...state.progress.triggers],
-    approachAwaitingTry: state.progress.approachAwaitingTry,
+    day: view.day,
+    steps: view.steps.map(({ title, moduleName, done, reason }) => ({ title, moduleName, done, reason })),
   }
 }
 
@@ -218,63 +208,6 @@ function copySubmission(submission: SubmissionCheck | null): SubmissionCheck | n
     code: submission.code,
     results: submission.results.map(result => ({ ...result })),
   }
-}
-
-interface PlanState {
-  plan: LearningPlan
-  progress: PlanProgress
-}
-
-// What a step has already read of the student's records. Whatever is missing is read.
-export interface ReadRecords {
-  records?: StudentRecords
-  pattern?: LearningPattern
-  activity?: readonly ActivityRow[]
-}
-
-// The student's records of the module, as the plan reads them to tell what is done.
-export async function planRecordsFor(turn: StudentPlace, read: ReadRecords = {}): Promise<PlanRecords> {
-  const { studentId, placement, environment } = turn
-  const moduleId = placement.module.id
-  const exerciseIds = new Set(placement.module.exercises.map(exercise => exercise.id))
-  // With neither the records nor the pattern, one read serves the pattern and the rest.
-  const records = read.records ?? (read.pattern ? undefined : await studentRecords(turn))
-  const pattern = read.pattern ?? learningPattern(records!)
-  const [quizRows, submissions, activity] = await Promise.all([
-    records
-      ? records.quizAnswers.filter(answer => answer.moduleId === moduleId)
-      : environment.quizAnswers.forStudentModule(studentId, moduleId),
-    records
-      ? records.submissions
-      : environment.submissions.forStudent(studentId).then(rows => rows.map(row => ({ ...row, time: row.createdAt }))),
-    records?.allActivity ?? read.activity ?? environment.activity.forStudent(studentId),
-  ])
-  return {
-    // A right retry answers the question for the plan, as a right first answer does.
-    quizAnswers: quizRows.flatMap(row => [
-      { questionId: row.questionId, correct: row.correct, time: row.time },
-      ...(row.retry?.correct ? [{ questionId: row.questionId, correct: true, time: row.retry.time }] : []),
-    ]),
-    submissions: submissions
-      .filter(row => row.moduleId === moduleId)
-      .map(row => ({ exerciseId: row.exerciseId, outcome: row.outcome, time: row.time })),
-    activity: activity
-      .filter(event => event.moduleId === moduleId || (typeof event.payload.exerciseId === 'string' && exerciseIds.has(event.payload.exerciseId)))
-      .map(event => ({ type: event.type, time: event.time, payload: event.payload })),
-    materialsSeconds: pattern.materialsSeconds.find(item => item.moduleId === moduleId)?.seconds ?? 0,
-    weakSpot: weakSpotFor(pattern, moduleId),
-  }
-}
-
-// The plan in force for the module and how far the student's records say it has got. `known` is
-// the plan row when the caller has read it.
-export async function planStateFor(turn: StudentPlace, read: ReadRecords & { known?: LearningPlan | null } = {}): Promise<PlanState | null> {
-  const { studentId, placement, environment } = turn
-  const plan = read.known === undefined ? await environment.plans?.latest(studentId, placement.module.id) : read.known
-  // A plan whose steps were all retired (ADR 0015) is not in force.
-  if (!plan || plan.allStepsRetired) return null
-  const records = await planRecordsFor(turn, read)
-  return { plan, progress: planProgress(plan, records, placement.course.failuresBeforeRevision) }
 }
 
 // One read of the student's records in the turn's course, nothing written. Never kept past the

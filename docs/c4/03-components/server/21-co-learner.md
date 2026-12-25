@@ -118,9 +118,9 @@ flowchart LR
 | `buildPlanningBrief(input)` | function | The brief for the unlocked modules, built from the student's verified records. Pure. |
 | `PlanningBrief`, `BriefModule`, `PlanningBriefInput` | types | The brief and what it is built from. |
 | `planningBriefMove` | constant | The move name the decision log records for a brief. |
-| `supportSign(input)` | function | The Support sign for an idle check-in: a failure run, else an unused verified Recurring mistake, else a plan in force. Pure. |
+| `supportSign(input)` | function | The Support sign for an idle check-in: a failure run, else an unused verified Recurring mistake, else none. Pure. |
 | `recordedSign(sign)` | function | The stored form of a sign for the `idle_check_in` activity payload. Pure. |
-| `SupportSign` | type | The sign kinds: a failure run, a verified Recurring mistake or a plan in force. |
+| `SupportSign` | type | The sign kinds: a failure run or a verified Recurring mistake. |
 | `LearningEvent`, `learningEventSchemaVersion`, `parseLearningEvent(body)` | type, constant, function | The Learning event envelope (ADR 0025): `id`, `kind` (`evidence` or `message`), student, course, module and exercise ids, `evidenceRef`, `turnId`, `stateVersion`, `schemaVersion` 1, `createdAt`. References only, never message, code or editor content. `parseLearningEvent` returns null for a body it cannot read, an unknown schema version included. |
 | `EventQueue`, `LearningEventQueueStats` | types | The port: `send(event)`, `stats()` (depth, oldest age, dead letters) and `redrive()`. |
 | `createMemoryEventQueue()`, `createSqsEventQueue(config)` | functions | The in-memory adapter for tests, and the SQS adapter for the deployed server. |
@@ -216,19 +216,18 @@ any other. Its target is the student message, so the next Teacher turn on the ex
 analysis.
 
 **Planning brief** is a pure function of the student's verified records across every unlocked module: weak spots,
-wrong Quiz answers, mastery below the course threshold, approaches written but not tried, and this turn's retrieved
-passages, or the readings of the plan in force. It makes one finding per record, a mistake winning over another
-finding on the same record, and lists every record it read. It calls no model and writes nothing. The turn builds and
-records it before the Teacher plans and before a turn that may revise the plan; its findings are what a plan step's
-reason may quote, and what a materials step's reading may name.
+wrong Quiz answers and mastery below the course threshold. It carries no passages.
+It makes one finding per record, a mistake winning over another finding on the same record, and lists every record
+it read. It calls no model and writes nothing. The turn builds and records it before the Teacher picks a Daily plan;
+its findings are what a plan step's reason may quote.
 
 **Support sign** is a pure choice of what an idle check-in is about, made by fixed rules with no model call. A run
 of three verified failures on one exercise, or on one Quiz question, wins first (the course's
 `failuresBeforeRevision`, not yet spent by an earlier check-in); then an unused verified Recurring mistake in the
-current module; then a plan in force. A Recurring mistake feeds the choice only when its standing is `verified` and
+current module; otherwise there is none. A Recurring mistake feeds the choice only when its standing is `verified` and
 it belongs to the module being worked in: the caller passes those and the component never re-derives standing. Each
 sign is used once. A sign is either a failure run (exercise or question id, and the count), a Recurring mistake
-(module and Mistake-record kind), or the plan; `recordedSign` gives the stored form the `idle_check_in` event keeps.
+(module and Mistake-record kind); `recordedSign` gives the stored form the `idle_check_in` event keeps.
 The sign names the module and mistake kind in the Teacher's prompt and forbids hints. The turn decides whether a
 check-in is stale just before release, never this component: it asks for a fresh sign and the fresh State version,
 and a changed version, a different or missing sign, or activity after the quiet period drops the check-in. The
@@ -262,8 +261,7 @@ Research is the Teacher's in model, voice and attribution: `agents/research.ts` 
 on the Teacher's language model, for a Find only, and every new retrieval is a `teacher` decision with the move
 `retrieve_passages`, the rule `reading_suggestion_retrieved` and its `retrieval` record. Rows written before
 this change keep `co_learner` and still verify on the decision hash chain. The Planning brief holds the
-student's verified records only: it receives no passages, and the turn builds the research findings the
-Teacher and VerifyShield use for a plan apart from it. The Co-learner does not search and may not import
+student's verified records only: it receives no passages. The Co-learner does not search and may not import
 passage search. The research
 operation stays in `agents` under [ADR 0020](../../../adr/co-learner.md#0020-the-co-learner-owns-student-intelligence-and-the-teacher-owns-research)
 until the Standard RAG migration moves it.

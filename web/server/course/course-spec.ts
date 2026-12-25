@@ -48,7 +48,7 @@ export interface CourseSpec {
   title: string
   masteryThreshold: number
   // How many failed submissions of one exercise let the Teacher revise the
-  // learning plan; three when the spec leaves it out.
+  // Support sign; three when the spec leaves it out.
   failuresBeforeRevision?: number
   // What the Syllabus shows under the title; a spec may leave it out.
   description?: CourseDescription

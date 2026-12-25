@@ -23,15 +23,11 @@ function snapshot(overrides: Partial<TurnSnapshot> = {}): TurnSnapshot {
     failedTest: false,
     wrongQuizAnswer: false,
     highestHintRung: 0,
-    planTargets: { materials: 1, exerciseIds: ['sum_of_a_list'], questionIds: [] },
-    planInForce: false,
-    planTriggers: [],
-    moduleWeakSpot: false,
-    approachAwaitingTry: false,
+    planCandidates: [],
+    supportSign: false,
     studyStepModuleId: null,
     briefFindings: [],
     briefRecords: [],
-    researchFindings: [],
     ...overrides,
   }
 }

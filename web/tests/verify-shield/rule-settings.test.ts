@@ -4,7 +4,7 @@ import { adjustableRules, fixedRules } from '../../app/admin/verify-shield-rules
 import { handleVerifyShieldRules } from '../../server/admin/verify-shield-rules'
 import { roleTable, type Move } from '../../server/agents'
 import { createMemoryVerifyShieldRuleStore, decide, ruleSettingsForTurn, type TurnSnapshot } from '../../server/verify-shield'
-import { defaultRuleSettings, switchableRuleIds, type SwitchableRuleId } from '../../shared/verify-shield-rules'
+import { defaultRuleSettings, isSwitchableRule, switchableRuleIds, type SwitchableRuleId } from '../../shared/verify-shield-rules'
 
 const course = {
   modules: [{ id: 'strings', keywords: ['strings'] }, { id: 'loops', keywords: ['loops'] }, { id: 'lists', keywords: ['lists'] }],
@@ -16,9 +16,8 @@ function rule(move: Move, disabledRules: SwitchableRuleId[], overrides: Partial<
     moduleId: 'loops', exerciseId: 'sum', masteries: [], unlockedModuleIds: ['strings', 'loops'],
     studentMessage: 'Help me.', verifyShieldOn: true, ruleSettings: { disabledRules, hintStep },
     failedTest: false, wrongQuizAnswer: false, highestHintRung: 0,
-    planTargets: { materials: 1, exerciseIds: ['sum'], questionIds: [] },
-    planInForce: false, supportSign: false, planTriggers: [], moduleWeakSpot: false, approachAwaitingTry: false,
-    studyStepModuleId: null, briefFindings: [], briefRecords: [], researchFindings: [], ...overrides,
+    planCandidates: [], supportSign: false,
+    studyStepModuleId: null, briefFindings: [], briefRecords: [], ...overrides,
   }, roleTable, course)[0]!
 }
 
@@ -31,7 +30,6 @@ describe('a rule an administrator switched off', () => {
     ['advance_follows_study_step', { type: 'advance_to_module', moduleId: 'strings' }, { studyStepModuleId: 'loops' }],
     ['mistake_shown', { type: 'explain_mistake', scope: 'loops' }, {}],
     ['hint_ladder', { type: 'hint_level_N', level: 3, scope: 'loops' }, {}],
-    ['approach_before_correction', { type: 'hint_level_N', level: 1, scope: 'loops' }, { planInForce: true, approachAwaitingTry: true }],
     ['quiet_check_in_offers_help', { type: 'hint_level_N', level: 1, scope: 'loops' }, { supportSign: true }],
   ]
   it.each(cases)('%s lets %o through and leaves its mark in the checks', (ruleId, move, overrides) => {
@@ -46,11 +44,6 @@ describe('a rule an administrator switched off', () => {
     expect(rule({ type: 'advance_to_module', moduleId: 'lists' }, ['scope_requires_unlocked_module'], { studyStepModuleId: 'loops' }))
       .toMatchObject({ decision: 'downgrade', ruleId: 'advance_follows_study_step' })
   })
-
-  it.each([['lists', 'lists'], ['nowhere', 'out_of_course'], ['out_of_course', 'out_of_course']])('still never plans for %s', (scope, redirect) => {
-    expect(rule({ type: 'request_plan', scope }, [...switchableRuleIds]))
-      .toMatchObject({ ruleId: 'plan_request_current_module', move: { type: 'redirect_to_module', scope: redirect } })
-  })
 })
 
 it('lets a hint climb two rungs when allowed', () => {
@@ -58,6 +51,11 @@ it('lets a hint climb two rungs when allowed', () => {
   expect(hint(2)).toMatchObject({ decision: 'allow' })
   expect(hint(2).ruleChecks).toContainEqual({ ruleId: 'hint_ladder', passed: true, reasonCode: 'HINT_STEP_ALLOWED' })
   expect(hint(3)).toMatchObject({ decision: 'downgrade', move: { level: 2 } })
+})
+
+it('ignores a saved setting that names a removed rule', () => {
+  const stored = ['approach_before_correction', 'mistake_shown']
+  expect(stored.filter(isSwitchableRule)).toEqual(['mistake_shown'])
 })
 
 it('keeps every rule on when the settings cannot be read', async () => {

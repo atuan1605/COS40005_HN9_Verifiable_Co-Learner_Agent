@@ -14,7 +14,7 @@ export interface TurnView {
   workspace: RedrawState | null
   latestTrace: TurnTrace | null
   workingMode: 'learn' | 'practice'
-  // A module, exercise, quiz or plan turn is unconfirmed; other turns wait for it.
+  // A module, exercise or quiz turn is unconfirmed; other turns wait for it.
   selecting: boolean
   // The Teacher is answering; other turns wait for it.
   sending: boolean
@@ -28,8 +28,8 @@ export interface TurnView {
   selectingModuleId: string
   selectingExerciseId: string
   answering: QuizSelection | null
-  // The plan panel waits for a proposal or agreement to be saved.
-  planPending: boolean
+  // Today's plan was asked for and did not come, so the card offers a retry.
+  dailyPlanFailed: boolean
   suggestionBusy: boolean
   submissionStage: SubmissionStage | null
   streamingTeacher: string
@@ -52,7 +52,7 @@ export function emptyTurnView(): TurnView {
     selectingModuleId: '',
     selectingExerciseId: '',
     answering: null,
-    planPending: false,
+    dailyPlanFailed: false,
     suggestionBusy: false,
     submissionStage: null,
     streamingTeacher: '',
@@ -104,6 +104,8 @@ export function createTurnClient(view: TurnView, hooks: TurnHooks = {}, send: ty
   // The id of a request whose answer never came, repeated when the student sends the same again.
   const retries = { quiz: retryId(), message: retryId(), submission: retryId() }
   const runReviews: { run: FinishedRun, eventId: string }[] = []
+  // Today's plan is asked for once; after a failure only the student's retry asks again.
+  let dailyPlanAsked = false
   let refreshTimer: ReturnType<typeof setTimeout> | undefined
 
   const busy = () => view.selecting || view.sending
@@ -200,7 +202,9 @@ export function createTurnClient(view: TurnView, hooks: TurnHooks = {}, send: ty
   // Every state the page shows comes through here, so this is the one place that
   // fills in weak-spot cards a server from before the Weak spots layout did not send.
   function show(incoming: RedrawState) {
-    const state = Array.isArray(incoming.weakSpotCards) ? incoming : { ...incoming, weakSpotCards: [] }
+    let state = Array.isArray(incoming.weakSpotCards) ? incoming : { ...incoming, weakSpotCards: [] }
+    // An answer worked out before the plan was stored does not take the plan away.
+    if (state.dailyPlan?.status === 'missing' && view.workspace?.dailyPlan?.status === 'ready') state = withShownPlan(state)
     const shown = view.workspace?.workingArea
     const sameModule = shown?.moduleId === state.workingArea.moduleId
     if (!sameModule) retries.quiz.settle()
@@ -210,6 +214,32 @@ export function createTurnClient(view: TurnView, hooks: TurnHooks = {}, send: ty
     if (state.trace) view.latestTrace = state.trace
     view.workspace = state
     rememberModule(state)
+    // The server's page render leaves the asking to the browser.
+    if (state.dailyPlan?.status === 'missing' && !dailyPlanAsked && !import.meta.server) void askDailyPlan()
+  }
+
+  // The plan is the same in every module, so a remembered view takes the one on screen.
+  function withShownPlan(state: RedrawState): RedrawState {
+    return { ...state, dailyPlan: view.workspace?.dailyPlan ?? state.dailyPlan }
+  }
+
+  // Runs beside the student's own turns: it holds no lock, and only the plan is taken from the
+  // answer, so it never overwrites what the student did meanwhile.
+  async function askDailyPlan() {
+    dailyPlanAsked = true
+    view.dailyPlanFailed = false
+    try {
+      const { dailyPlan } = await ask({ event: 'daily_plan' })
+      if (!dailyPlan || dailyPlan.status === 'missing') view.dailyPlanFailed = true
+      else {
+        dailyPlanAsked = false
+        // A turn answered meanwhile may already hold the plan, with more of it done.
+        if (view.workspace && view.workspace.dailyPlan?.status !== 'ready') view.workspace = { ...view.workspace, dailyPlan }
+      }
+    }
+    catch {
+      view.dailyPlanFailed = true
+    }
   }
 
   function prefetchModule(moduleId: string): Promise<RedrawState> | null {
@@ -258,7 +288,7 @@ export function createTurnClient(view: TurnView, hooks: TurnHooks = {}, send: ty
     const cached = moduleViews.get(moduleId)
     if (cached) {
       finishOpening()
-      show(withCurrentModule(cached, moduleId))
+      show(withShownPlan(withCurrentModule(cached, moduleId)))
     }
     else {
       view.openingModule = true
@@ -270,7 +300,7 @@ export function createTurnClient(view: TurnView, hooks: TurnHooks = {}, send: ty
         if (generation !== selectGeneration || view.pendingModuleId !== moduleId) return
         if (state.workingArea.moduleId !== moduleId) return
         finishOpening()
-        show(withCurrentModule(state, moduleId))
+        show(withShownPlan(withCurrentModule(state, moduleId)))
       }).catch(() => {})
     }
 
@@ -290,7 +320,7 @@ export function createTurnClient(view: TurnView, hooks: TurnHooks = {}, send: ty
         if (generation !== selectGeneration) return
         finishOpening()
         view.workingMode = modeBeforeSelect
-        show(confirmedState ?? current)
+        show(withShownPlan(confirmedState ?? current))
         view.selectError = 'That module could not be opened.'
       }
     })
@@ -320,7 +350,6 @@ export function createTurnClient(view: TurnView, hooks: TurnHooks = {}, send: ty
       view.selecting = false
       view.selectingExerciseId = ''
       view.answering = null
-      view.planPending = false
       reviewRuns()
     }
   }
@@ -360,24 +389,6 @@ export function createTurnClient(view: TurnView, hooks: TurnHooks = {}, send: ty
       }
     }, () => {
       view.selectError = answer.practice ? 'That answer could not be marked. Choose it again to retry.' : 'That answer could not be marked.'
-    })
-  }
-
-  async function changePlan(event: 'plan_start' | 'plan_request') {
-    const current = view.workspace
-    if (!current || busy()) return
-    if (event === 'plan_start' && (!current.learningPlan || current.learningPlan.agreed)) return
-    if (event === 'plan_request' && current.learningPlan) return
-
-    const asked = version
-    view.planPending = true
-    await selectTurn(async () => {
-      const state = await ask({ event, moduleId: current.workingArea.moduleId })
-      if (asked !== version) return
-      show(state)
-      if (event === 'plan_request' && !state.learningPlan && state.notice) view.selectError = state.notice
-    }, (refusal) => {
-      if (asked === version) view.selectError = refusal ?? (event === 'plan_start' ? 'That plan could not be started.' : 'Could not request a learning plan.')
     })
   }
 
@@ -546,7 +557,7 @@ export function createTurnClient(view: TurnView, hooks: TurnHooks = {}, send: ty
   }
 
   return {
-    show, prefetchModule, warmModules, selectModule, selectExercise, answerQuiz, changePlan,
+    show, prefetchModule, warmModules, selectModule, selectExercise, answerQuiz, askDailyPlan,
     refreshSoon, dismissSuggestion, checkIn, sendMessage, submitCode, runFinished, sendSnapshot,
   }
 }

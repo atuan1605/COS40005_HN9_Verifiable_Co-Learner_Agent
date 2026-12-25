@@ -38,7 +38,7 @@ Components are ordered the way a request travels through them (server) or the wa
 | [12-activity-recorder.md](03-components/server/12-activity-recorder.md) | activity recorder | Append-only activity log shared by the student handler and the turn |
 | [14-sandbox.md](03-components/server/14-sandbox.md) | sandbox | Re-runs a submission; only its report is evidence |
 | [16-learning-pattern.md](03-components/server/16-learning-pattern.md) | learning pattern | Where the student's work says they struggle and how they study, one pure function of their records |
-| [17-learning-plan.md](03-components/server/17-learning-plan.md) | learning plan | The Teacher's one-to-five-step plan for a module, agreed by the student, kept as append-only revisions |
+| [17-daily-plan.md](03-components/server/17-daily-plan.md) | daily plan | Today's one-to-three items across the unlocked modules, picked by the Teacher once a day and ticked from records |
 | [18-study-suggestion.md](03-components/server/18-study-suggestion.md) | study suggestion | The one next step chosen by fixed rules from the student's activity log, and the memory of what they dismissed |
 | [19-cyber-security.md](03-components/server/19-cyber-security.md) | cyber-security | The injection suite, its validation, the streamed run that tests the agents with it, and the record each run leaves |
 | [20-passage-search.md](03-components/server/20-passage-search.md) | passage search | Indexing the published Extra Materials and searching them by course |

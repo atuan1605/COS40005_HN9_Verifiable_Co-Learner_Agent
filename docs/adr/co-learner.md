@@ -32,7 +32,7 @@ The same review lists that student's Co-learner run log: for each run, the sourc
 
 ## 0017. The Co-learner gathers and analyses for the Teacher, and a plan starts on a sign
 
-*status: accepted; amends: 0014; when the documents are searched is superseded by 0026*
+*status: accepted; amends: 0014; when the documents are searched is superseded by 0026; the plan per module is superseded by 0028*
 
 ADR 0014 gave the Co-learner one job: diagnosing a verified failure. It now also stands between the student's records and the Teacher. When the student asks about a concept in an unlocked module, it decides whether the course's supplementary documents may help, searches them, judges the passages and hands the best ones to the Teacher, who answers and may add a reading suggestion that names one of them. Before the Teacher proposes or revises a learning plan, it writes a Planning brief: findings from the student's verified records in any unlocked module and from passages, each naming its source. Every plan step carries a reason that points to one of those findings. The VerifyShield refuses a reason or a reading suggestion with no such source. The Teacher is still the only voice the student hears.
 
@@ -215,3 +215,21 @@ Terraform gains the queue, the dead-letter queue, the worker function, its role 
 worker is bundled from the server's Co-learner code and needs the Supabase and model provider secrets as
 Lambda environment variables. Queue depth, oldest age and dead events are read from SQS for the admin page.
 The server still uses a long-lived access key for AWS; replacing it with Vercel OIDC is separate work.
+
+## 0028. The Teacher plans a day, not a module
+
+*status: accepted; amends: 0017, 0020*
+
+The Learning plan covered one module, appeared only on a sign or a request, and had to be started. A module holds about seven items and modules unlock in order, so the work is nearly a line and a plan inside one module says little. A student who passed cleanly never had one. The plan is now for a day: up to three unfinished items, in course order, across the unlocked modules, made the first time the student opens the workspace that day.
+
+The Teacher still chooses and the VerifyShield still rules, but the choice is narrow. The server lists the items the Teacher may pick from and puts the picks in course order. When the Teacher fails, is out of turns or is blocked, the server takes the next items itself, so a student always has a plan. The plan is stored, one row per student, course and day, because a model made it: working it out again on each load would call the model again and give a different plan. It is never revised.
+
+### Considered Options
+
+- **Fixed rules only, worked out from the records and never stored**: rejected. It is cheaper and simpler, but it cannot weigh a student's mistakes or say why an item was picked, and the plan would no longer be the Teacher's.
+- **Keep the module plan beside the daily one**: rejected. Two plans on one page compete.
+- **Revise the plan during the day**: rejected. Three items are too few to need it, and a plan that moves is hard to finish.
+
+### Consequences
+
+Start, revisions, triggers, approach and try steps, and plan readings are gone, and with them the rule that held a hint until the student had tried their approach. A plan in force is no longer a Support sign. With the check-in rollback flag set there are now no check-ins, since that flag used to leave only plan check-ins. Plans, decisions and activity stored before this stay as they are and stay readable by staff.

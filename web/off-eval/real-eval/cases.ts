@@ -27,7 +27,7 @@ export function researchCaseId(selection: ResearchSelection): string {
 const proactiveIds = [
   'repeated-mistake',
   'failure-run',
-  'plan-in-force',
+  'recurring-mistake-and-plan',
   'mistake-already-fixed',
   'question-asked-since',
   'check-ins-off',

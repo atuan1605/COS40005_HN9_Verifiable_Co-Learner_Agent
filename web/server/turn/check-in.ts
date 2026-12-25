@@ -1,16 +1,16 @@
 import type { ActivityRow } from '../activity-recorder'
 import type { TeacherContext } from '../agents'
 import { recordedSign, supportSign, type RecordedSign, type SupportSign } from '../co-learner'
-import { learningRecordsAndContext, planRecordsFor, planStateFor, type Placement, type StudentPlace } from './student-turn'
+import { learningRecordsAndContext, type Placement, type StudentPlace } from './student-turn'
 
 // Whether the Teacher may speak to a quiet student unasked, and why (Spec 06).
 
-// A student who switched Teacher check-ins off is never spoken to unasked, unless the
-// server flag is off. An unreadable profile
-// counts as off, so a failed read never overrides a student's "off".
+// A student who switched Teacher check-ins off is never spoken to unasked, and the server flag
+// turns them off for everyone. An unreadable profile counts as off, so a failed read never
+// overrides a student's "off".
 export async function teacherCheckInsFor(turn: Pick<StudentPlace, 'studentId' | 'environment'>): Promise<boolean> {
   const { studentId, environment } = turn
-  if (environment.teacherCheckInsOn === false) return true
+  if (environment.teacherCheckInsOn === false) return false
   try {
     return (await environment.profile.read(studentId)).teacherCheckIns !== false
   }
@@ -30,29 +30,29 @@ export async function quietPeriodOpen(turn: StudentPlace): Promise<boolean> {
 }
 
 // The Co-learner's Support sign for the current module, from its verified records and the
-// signs earlier check-ins used, together with the state version it was read at. With the
-// rollback flag off only the plan counts.
+// signs earlier check-ins used, together with the state version it was read at.
 export async function supportSignFor(turn: StudentPlace): Promise<{ sign: SupportSign | null, stateVersion: string | undefined }> {
-  const { placement, environment } = turn
-  // One read of the records, bracketed by the State version: the plan, the signs already used
-  // and the sign itself all describe it.
-  const { context: learning, records: read } = await learningRecordsAndContext(turn)
-  const pattern = learning.learningPattern
-  const plan = await planStateFor(turn, { records: read, pattern })
+  const { placement } = turn
+  const moduleId = placement.module.id
+  // One read of the records, bracketed by the State version: the signs already used and the sign
+  // itself both describe it.
+  const { context: learning, records } = await learningRecordsAndContext(turn)
+  const inModule = (row: { moduleId: string }) => row.moduleId === moduleId
+  const used = records.allActivity
+    .filter(event => event.type === 'idle_check_in' && event.payload.moduleId === moduleId && isRecordedSign(event.payload.sign))
+    .map(event => ({ sign: event.payload.sign as RecordedSign, time: event.time }))
   // The Learning context carries the verified Recurring mistakes in the current module, which
   // the sign offers. Standing is never re-derived here: only `verified` ones are passed on.
-  if (environment.teacherCheckInsOn === false) return { sign: plan ? { kind: 'plan' } : null, stateVersion: learning.stateVersion }
-  const records = await planRecordsFor(turn, { records: read, pattern })
-  const used = records.activity
-    .filter(event => event.type === 'idle_check_in' && isRecordedSign(event.payload.sign))
-    .map(event => ({ sign: event.payload.sign as RecordedSign, time: event.time }))
   const recurringMistakes = (learning.recurringMistakes ?? [])
-    .filter(mistake => mistake.standing === 'verified' && mistake.moduleId === placement.module.id)
+    .filter(mistake => mistake.standing === 'verified' && inModule(mistake))
     .map(mistake => ({ moduleId: mistake.moduleId, kind: mistake.kind }))
   const sign = supportSign({
-    planInForce: plan !== null,
-    submissions: records.submissions,
-    quizAnswers: records.quizAnswers,
+    submissions: records.submissions.filter(inModule),
+    // A right retry answers the question, as a right first answer does.
+    quizAnswers: records.quizAnswers.filter(inModule).flatMap(row => [
+      row,
+      ...(row.retry?.correct ? [{ questionId: row.questionId, correct: true, time: row.retry.time }] : []),
+    ]),
     recurringMistakes,
     failureLimit: placement.course.failuresBeforeRevision,
     used,

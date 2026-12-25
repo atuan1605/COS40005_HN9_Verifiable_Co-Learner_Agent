@@ -7,7 +7,7 @@ import type { LanguageModel } from '../../server/language-model'
 import { createMemoryConversationStore } from '../../server/storage/conversation-store'
 import { createMemoryQuizAnswerStore } from '../../server/storage/quiz-answer-store'
 import { createMemoryDecisionLogStore, type DecisionRecord } from '../../server/storage/decision-log'
-import { createMemoryLearningPlanStore } from '../../server/storage/learning-plan-store'
+import { createMemoryDailyPlanStore } from '../../server/storage/daily-plan-store'
 import { createMemoryEvidenceStore, createMemoryUnlockStore } from '../../server/student-model'
 import { createMemoryActivityLog } from '../../server/activity-recorder'
 import { createFakeSandbox } from '../../server/sandbox'
@@ -2199,21 +2199,21 @@ describe('turn endpoint', () => {
       plan: {
         type: 'propose_plan',
         steps: [
-          { kind: 'materials', ref: '' },
-          { kind: 'exercise', ref: 'say_hello', reason },
+          { moduleId: 'getting_started', kind: 'materials', ref: '' },
+          { moduleId: 'getting_started', kind: 'exercise', ref: 'say_hello', reason },
         ],
       },
     })
 
     const state = await handleTurn({
       sessionStudentId: signedInStudent,
-      body: { event: 'plan_request', moduleId: 'getting_started' },
-    }, memoryStore(), teacher, { plans: createMemoryLearningPlanStore(), activity, decisions })
+      body: { event: 'daily_plan' },
+    }, memoryStore(), teacher, { dailyPlans: createMemoryDailyPlanStore(), activity, decisions })
 
-    expect(state.learningPlan).toMatchObject({
+    expect(state.dailyPlan).toMatchObject({
       steps: [
-        { id: 'materials', reason: null },
-        { id: 'exercise:say_hello', reason: 'Say hello was missed twice.' },
+        { id: 'getting_started:materials:', reason: null },
+        { id: 'getting_started:exercise:say_hello', reason: 'Say hello was missed twice.' },
       ],
     })
     expect(JSON.stringify(state)).not.toContain('"planning_brief"')

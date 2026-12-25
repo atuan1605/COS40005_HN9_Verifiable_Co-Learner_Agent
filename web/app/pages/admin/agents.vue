@@ -95,7 +95,7 @@ const agents = computed(() => {
   return [
     {
       id: 'teacher' as const,
-      note: 'One run per proposing turn, and one per plan when a module opens.',
+      note: 'One run per proposing turn, and one per Daily plan.',
       tiles: [
         { label: 'Runs', value: teacher.lastThirtyDays.runs.toLocaleString('en'), allTime: teacher.allTime.runs.toLocaleString('en') },
         countTile('Failed', teacher.lastThirtyDays.failed, teacher.lastThirtyDays.runs, teacher.allTime.failed),

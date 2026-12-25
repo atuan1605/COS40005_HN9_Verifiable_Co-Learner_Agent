@@ -7,7 +7,7 @@ import { createFakeSandbox } from '../../server/sandbox'
 import { createMemoryCoLearnerRunLog } from '../../server/storage/co-learner-run-log'
 import { createMemoryConversationStore } from '../../server/storage/conversation-store'
 import { createMemoryDecisionLogStore } from '../../server/storage/decision-log'
-import { createMemoryLearningPlanStore } from '../../server/storage/learning-plan-store'
+import { createMemoryDailyPlanStore } from '../../server/storage/daily-plan-store'
 import type { MistakeAnalysisRun } from '../../server/storage/mistake-analysis-store'
 import { createMemoryCourseStore } from '../../server/storage/course-store'
 import { createMemoryInterviewUsageLog } from '../../server/storage/interview-usage-log'
@@ -116,11 +116,11 @@ describe('the Co-learner as an agent', () => {
     const teacher = createFakeAgents({
       proposal: { type: 'answer_question', scope: 'getting_started' },
       text: 'Start with the materials.',
-      plan: { type: 'propose_plan', steps: [{ kind: 'materials', ref: '' }] },
+      plan: { type: 'propose_plan', steps: [{ moduleId: 'getting_started', kind: 'materials', ref: '' }] },
     })
-    await Array.fromAsync(streamTurn({ sessionStudentId: studentId, body: { event: 'plan_request', moduleId: 'getting_started' } },
+    await Array.fromAsync(streamTurn({ sessionStudentId: studentId, body: { event: 'daily_plan' } },
       createMemoryConversationStore({ [studentId]: 'An' }), teacher, {
-        plans: createMemoryLearningPlanStore(), activity, decisions,
+        dailyPlans: createMemoryDailyPlanStore(), activity, decisions,
       }))
 
     const recorded = await decisions.list()

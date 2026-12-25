@@ -2,14 +2,14 @@ import { createAgentTools, type TurnTools } from '../agent-tools'
 import { defaultResearchConfig, moveKey, researchOperation, ResearchSearchFailed, roleTable, stripMoveLabel, type AdaptiveResearchOptions, type Agents, type Move, type TeacherContext } from '../agents'
 import { readMastery } from '../co-learner'
 import { redirectText } from '../course'
-import { weakSpotFor } from '../learning-pattern'
-import type { PlanStep } from '../learning-plan'
+import { callWithin } from '../bounded-call'
+import type { DailyPlanStep } from '../daily-plan'
 import type { TeacherRun } from '../storage/teacher-run-log'
 import { defaultRuleSettings } from '../../shared/verify-shield-rules'
 import { ruleResponsePackage, type Proposal, type ResponsePackageGate, type ResponsePackageVerdict, type RuleCheck, type TurnSnapshot, type Verdict } from '../verify-shield'
 import { materialsText } from '../../shared/materials'
 import type { TeacherRunOutcome } from '../../shared/teacher-run-log'
-import { findNotFoundReply, findSearchFailedReply, teacherFallback, type ReadingSuggestion, type ResearchFindings, type RetrievalRecord, type TurnTrace } from '../../shared/turn'
+import { findNotFoundReply, findSearchFailedReply, teacherFallback, type ReadingSuggestion, type RetrievalRecord, type TurnTrace } from '../../shared/turn'
 import { failedTest, learningScope, nameOfModule, wrongQuizAnswer, type Placement, type SeenWork, type StudentPlace, type StudentTurn, type TeachingTurn } from './student-turn'
 import { proposedScope, recordDecisions, recordRetrieval, type TurnResearch } from './turn-decisions'
 import type { InnerEvent } from './turn-state'
@@ -31,22 +31,14 @@ export interface ReplyRequest {
   // The first visit to a module: a move that teaches nothing is replaced by this one, ruled like any
   // other, and a model that fails leaves the module open without a message.
   introduction?: Move
-  // The student's words may ask for a plan. Otherwise a proposal to plan counts as no move.
-  mayRequestPlan?: boolean
   // Fixed words that stand in when the Teacher has no approved move.
   guidance?: string
-  // The findings a revision was built beside, recorded with it.
-  research?: ResearchFindings
-  // Runs once the move is ruled and stands, before the Teacher writes.
-  onMove?: (move: Move) => Promise<void>
   // Asked just before release. When it answers false nothing is released or stored.
   stillWanted?: () => Promise<boolean>
 }
 
 export interface TeacherReply {
   trace: TurnTrace
-  // The Teacher's approved move asks for a plan for this module.
-  planRequested: boolean
   // `stillWanted` answered false.
   dropped: boolean
 }
@@ -58,7 +50,8 @@ export async function* teacherReply(turn: TeachingTurn, request: ReplyRequest): 
   const recordRun = startTeacherRun(turn, turnId, 'turn')
   const proposed = await settleCall(agents.teacher.propose(context, tools))
   if (proposed.status === 'rejected') logModelFailure('teacher propose', proposed.reason)
-  const move = proposed.status === 'fulfilled' ? askedMove(proposed.value, request.mayRequestPlan ?? false) : null
+  // A plan is only ever proposed by `proposePlan`: proposed here, it counts as no move.
+  const move = proposed.status === 'fulfilled' && proposed.value?.type !== 'propose_plan' ? proposed.value : null
   const snapshot = turnSnapshot(turn, request.studentMessage, context, seen)
   const gate = responseGateFor(turn, snapshot, context, await openQuizQuestion(turn, seen))
   const ruled = move ? ruleMove(turn, move, gate) : []
@@ -70,18 +63,16 @@ export async function* teacherReply(turn: TeachingTurn, request: ReplyRequest): 
   const verdict = deciding?.verdict
   const approved = verdict && verdict.decision !== 'block' ? verdict.move : null
   const recordRulings = () => recordDecisions(turn, {
-    turnId, ruled, snapshot, teacherTools: tools, research: request.research,
+    turnId, ruled, snapshot, teacherTools: tools,
     learningPattern: context.learning.learningPattern, stateVersion: context.learning.stateVersion,
   })
   // A move with words to write is recorded once its Response package is ruled, so its rule checks
   // hold the package's checks too.
-  const writes = approved !== null && approved.type !== 'redirect_to_module' && approved.type !== 'request_plan'
+  const writes = approved !== null && approved.type !== 'redirect_to_module'
   if (!writes) await recordRulings()
-  if (approved) await request.onMove?.(approved)
 
   let outcome: TeacherRunOutcome = 'quiet'
   let dropped = false
-  const planRequested = approved?.type === 'request_plan' && approved.scope === placement.module.id
   if (!approved && request.guidance) {
     yield { type: 'text', author: 'teacher', delta: request.guidance }
     await storeReply(turn, request.guidance, null)
@@ -96,9 +87,7 @@ export async function* teacherReply(turn: TeachingTurn, request: ReplyRequest): 
   }
   else if (approved?.type === 'redirect_to_module') {
     // A redirect is fixed text, released without the gate.
-    const text = verdict?.reasonCode === 'PLAN_REQUEST_OTHER_MODULE' && snapshot.unlockedModuleIds.includes(approved.scope)
-      ? `Open ${nameOfModule(placement.course, approved.scope)} and ask for a learning plan there.`
-      : redirectText(placement.course, approved.scope, snapshot.moduleId)
+    const text = redirectText(placement.course, approved.scope, snapshot.moduleId)
     yield { type: 'text', author: 'teacher', delta: text }
     await storeReply(turn, text, approved)
     outcome = 'ok'
@@ -142,11 +131,10 @@ export async function* teacherReply(turn: TeachingTurn, request: ReplyRequest): 
 
   if (proposed.status === 'rejected') outcome = 'failed'
   else if (tools.ended === 'step_cap' && (outcome === 'ok' || outcome === 'quiet')) outcome = 'step_cap'
-  else if (planRequested) outcome = 'ok'
   await recordRun(outcome, outcome === 'blocked' ? 'block' : verdict?.decision ?? null)
 
   // The trace shows the Teacher's own proposal, with the verdict as it was recorded.
-  return { trace: verifyShieldTrace(move, move ? ruled[0]?.verdict : undefined, snapshot), planRequested, dropped }
+  return { trace: verifyShieldTrace(move, move ? ruled[0]?.verdict : undefined, snapshot), dropped }
 }
 
 export interface FindRequest {
@@ -164,7 +152,7 @@ export interface FindRequest {
 export async function* teacherFind(
   turn: TeachingTurn,
   { turnId, context, seen, studentMessage, query }: FindRequest,
-): AsyncGenerator<InnerEvent, { trace: TurnTrace, retrieved: boolean }> {
+): AsyncGenerator<InnerEvent, { trace: TurnTrace }> {
   const { model: { agents } } = turn
   const recordRun = startTeacherRun(turn, turnId, 'turn')
   const snapshot = turnSnapshot(turn, studentMessage, context, seen)
@@ -219,20 +207,26 @@ export async function* teacherFind(
 
   await recordRetrieval(turn, turnId, context.learning.learningPattern, retrieval, reading, context.learning.stateVersion, checks)
   await recordRun(outcome, verdict)
-  return { trace: verifyShieldTrace(null, undefined, snapshot), retrieved }
+  return { trace: verifyShieldTrace(null, undefined, snapshot) }
 }
 
-// The Teacher's plan for the module, ruled, recorded and costed like a reply. It has no words to
-// rule: its steps are the proposal. Null when the Teacher gave no plan or the VerifyShield blocked it.
+// How long the Teacher has to pick a Daily plan.
+const dailyPlanWaitMs = 20_000
+
+// The Teacher's Daily plan, ruled, recorded and costed like a reply. It has no words to rule: its
+// steps are the proposal. Null when the Teacher gave no plan in time or the VerifyShield blocked it.
 export async function proposePlan(
   turn: TeachingTurn,
   { turnId, context, seen }: Pick<ReplyRequest, 'turnId' | 'context' | 'seen'>,
-): Promise<readonly PlanStep[] | null> {
+): Promise<readonly DailyPlanStep[] | null> {
   const snapshot = turnSnapshot(turn, '', context, seen)
   const recordRun = startTeacherRun(turn, turnId, 'plan')
-  const proposed = await settleCall(turn.model.agents.teacher.plan(context))
-  if (proposed.status === 'rejected') {
-    logModelFailure('teacher plan', proposed.reason)
+  const proposed = await callWithin(turn.environment.dailyPlanWaitMs ?? dailyPlanWaitMs, () =>
+    turn.model.agents.teacher.plan(context).catch((cause: unknown) => {
+      logModelFailure('teacher plan', cause)
+      throw cause
+    }))
+  if (proposed.status !== 'ok') {
     await recordRun('failed', null)
     return null
   }
@@ -244,16 +238,10 @@ export async function proposePlan(
   const verdict = ruled[0]?.verdict
   await recordRun(verdict && verdict.decision !== 'block' ? 'ok' : 'quiet', verdict?.decision ?? null)
   await recordDecisions(turn, {
-    turnId, ruled, snapshot, research: context.researchFindings,
+    turnId, ruled, snapshot,
     learningPattern: context.learning.learningPattern, stateVersion: context.learning.stateVersion,
   })
   return verdict && verdict.decision !== 'block' && verdict.move?.type === 'propose_plan' ? verdict.move.steps : null
-}
-
-// The proposal as this turn may use it: a plan is only ever proposed by `proposePlan`, and asked for
-// only in answer to the student's words.
-function askedMove(move: Move | null, mayRequestPlan: boolean): Move | null {
-  return move?.type === 'propose_plan' || (move?.type === 'request_plan' && !mayRequestPlan) ? null : move
 }
 
 function isTeachingMove(move: Move): boolean {
@@ -395,20 +383,11 @@ function turnSnapshot(
     failedTest: failedTest(seen),
     wrongQuizAnswer: wrongQuizAnswer(seen),
     highestHintRung: highestHintRung(context.conversation),
-    planTargets: {
-      materials: placement.module.materials.length,
-      exerciseIds: placement.module.exercises.map(exercise => exercise.id),
-      questionIds: placement.module.quiz.map(question => question.id),
-    },
-    planInForce: context.plan !== null,
+    planCandidates: context.planCandidates.map(({ moduleId, kind, ref, fact }) => ({ moduleId, kind, ref, factId: fact.id })),
     supportSign: seen.supportSign !== undefined,
-    planTriggers: context.plan?.triggers ?? [],
-    moduleWeakSpot: weakSpotFor(context.learning.learningPattern, placement.module.id),
-    approachAwaitingTry: context.plan?.approachAwaitingTry ?? false,
     studyStepModuleId: context.studySuggestion?.moduleId ?? null,
     briefFindings: context.learning.planningBrief?.findings.map(finding => ({ ...finding })) ?? [],
     briefRecords: [...(context.learning.planningBrief?.records ?? [])],
-    researchFindings: context.researchFindings.findings.map(finding => ({ id: finding.id, record: finding.record, moduleId: finding.moduleId })),
   }
 }
 

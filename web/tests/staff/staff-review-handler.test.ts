@@ -412,6 +412,37 @@ describe('the plan and the pattern a review shows', () => {
     expect(review.plans.map(plan => [plan.moduleId, plan.moduleName])).toEqual([['for_loop', 'Loops']])
   })
 
+  it('lists the Daily plans newest first, with what is done, beside the earlier module plans and activity', async () => {
+    const plan = (day: string) => ({
+      day,
+      steps: [
+        { moduleId: 'getting_started', kind: 'exercise' as const, ref: 'say_hello', reason: { findingId: 'mastery:getting_started', text: 'Practise greetings.' } },
+        { moduleId: 'loops', kind: 'quiz' as const, ref: 'gone' },
+      ],
+      source: 'teacher' as const,
+      decisionTurnId: null,
+      createdAt: `${day}T01:00:00.000Z`,
+    })
+    const old: ReviewEvent[] = [{ id: 3, type: 'plan_agreed', time: '2026-11-19T08:02:00Z', payload: { moduleId: 'loops' } }]
+    const parts = setup({ dailyPlans: { 'an-id': [plan('2026-12-01'), plan('2026-12-02')] }, activity: { 'an-id': [...events, ...old] } })
+    await parts.submissions.record({ studentId: 'an-id', moduleId: 'getting_started', exerciseId: 'say_hello', code: 'x', results: [], outcome: 'passed', message: null })
+
+    const review = await open('lecturer@example.com', 'SWB0001', parts).result
+
+    expect(review.dailyPlans.map(entry => entry.day)).toEqual(['2026-12-02', '2026-12-01'])
+    expect(review.dailyPlans[0]).toEqual({
+      day: '2026-12-02',
+      source: 'teacher',
+      time: '2026-12-02T01:00:00.000Z',
+      steps: [
+        { kind: 'exercise', title: 'Practise: Say hello', moduleName: 'Getting Started with Programming and Python', done: true, reason: 'Practise greetings.' },
+        { kind: 'quiz', title: 'quiz gone', moduleName: 'Loops', done: false, reason: null },
+      ],
+    })
+    expect(review.plans).toHaveLength(1)
+    expect(review.activity).toContainEqual(expect.objectContaining({ type: 'plan_agreed' }))
+  })
+
   it('shows the whole learning pattern, not only the weak spots the student sees', async () => {
     const parts = setup()
     await parts.submissions.record({ studentId: 'an-id', moduleId: 'loops', exerciseId: 'sum', code: 'x', results: [], outcome: 'failed', message: null })
@@ -453,10 +484,8 @@ describe('the names a review shows', () => {
       { moduleId: 'getting_started', kind: 'submission', exerciseId: 'say_hello', allPassed: false, time: at(1) },
       { moduleId: 'getting_started', kind: 'submission', exerciseId: 'say_hello', allPassed: true, time: at(2) },
     ] }
-    const quizAnswers = { ...createMemoryQuizAnswerStore(), forStudentModule: async (_studentId: string, moduleId: string) =>
-      moduleId === 'getting_started'
-        ? [{ time: at(3), studentId: 'an-id', moduleId, questionId: 'comment-line', choice: 1, correct: false }]
-        : [] }
+    const quizAnswers = { ...createMemoryQuizAnswerStore(), forStudent: async () =>
+      [{ time: at(3), studentId: 'an-id', moduleId: 'getting_started', questionId: 'comment-line', choice: 1, correct: false }] }
     const decisions = createMemoryDecisionLogStore()
     await decisions.append(decision('getting_started', 'hint_level_1', at(4)))
     await decisions.append(decision('getting_started', 'hint_level_2', at(5)))

@@ -13,7 +13,6 @@ export const adjustableRules: readonly (RuleText & { id: SwitchableRuleId })[] =
   { id: 'advance_follows_study_step', name: 'Follow the study suggestion', effect: 'Refuses advice to open a different module.' },
   { id: 'mistake_shown', name: 'Mistakes need evidence', effect: 'Requires a failed test or wrong quiz answer this turn.' },
   { id: 'hint_ladder', name: 'Hints in order', effect: 'Limits how far each hint may climb.' },
-  { id: 'approach_before_correction', name: 'Try before correction', effect: 'Holds hints until the student has tried their approach.' },
   { id: 'quiet_check_in_offers_help', name: 'No unasked hints', effect: 'Check-ins offer help without giving a hint.' },
 ]
 
@@ -21,16 +20,13 @@ export const fixedRules = {
   moves: [
     { id: 'turn_placement', name: 'Module and exercise known', effect: 'Blocks a turn without both.' },
     { id: 'role_table', name: 'Agent roles', effect: 'Blocks moves the agent may not make.' },
-    { id: 'plan_request_current_module', name: 'Plan for the current module', effect: 'Redirects plan requests for another module.' },
     { id: 'advance_known_module', name: 'Suggested module exists', effect: 'Blocks unknown modules.' },
     { id: 'advance_not_current_module', name: 'Suggested module is new', effect: 'Refuses advancing to the current module.' },
-    { id: 'plan_revision_needs_trigger', name: 'Plan revision needs a reason', effect: 'Requires new student activity.' },
-    { id: 'plan_step_count', name: 'Plan length', effect: 'Allows one to five steps.' },
-    { id: 'plan_steps_in_module', name: 'Plan steps in module', effect: 'Drops steps from elsewhere.' },
+    { id: 'plan_step_count', name: 'Plan length', effect: 'Allows one to three steps.' },
+    { id: 'plan_steps_in_module', name: 'Plan steps are offered items', effect: 'Drops other steps and repeats.' },
     { id: 'plan_reason_grounded', name: 'Plan reasons are grounded', effect: 'Drops reasons with no finding.' },
     { id: 'plan_finding_record', name: 'Plan findings are recorded', effect: 'Drops findings with no record.' },
-    { id: 'plan_reading_in_brief', name: 'Plan readings are sourced', effect: 'Drops readings the research did not find.' },
-    { id: 'plan_in_force', name: 'Check-in needs a plan', effect: 'Blocks check-ins without a plan or support sign.' },
+    { id: 'check_in_sign', name: 'Check-in needs a support sign', effect: 'Blocks check-ins without one.' },
   ],
   replies: [
     { id: 'solution_disclosure', name: 'No solutions', effect: 'Blocks reference code and quiz answers.' },

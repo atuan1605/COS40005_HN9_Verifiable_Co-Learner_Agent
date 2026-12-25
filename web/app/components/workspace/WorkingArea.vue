@@ -1,7 +1,7 @@
 <script setup lang="ts">
-import type { FinishedRun, LearningPlanView, PracticeTestResult, QuizSelection, RunOutput, WorkingAreaView } from '#shared/turn'
+import type { DailyPlanStepView, DailyPlanView, FinishedRun, PracticeTestResult, QuizSelection, RunOutput, WorkingAreaView } from '#shared/turn'
 import type { EditorSnapshot } from '~/drafts/editor-snapshot'
-import LearningPlanPanel from './LearningPlanPanel.vue'
+import DailyPlanPanel from './DailyPlanPanel.vue'
 import LoadingShapes from '../LoadingShapes.vue'
 import MaterialBlocks from './MaterialBlocks.vue'
 import PracticePanel from './PracticePanel.vue'
@@ -9,9 +9,11 @@ import QuizPanel from './QuizPanel.vue'
 
 const props = defineProps<{
   area: WorkingAreaView
-  // The Teacher's plan for this module, once there is one.
-  plan?: LearningPlanView | null
-  planPending?: boolean
+  // Today's plan, the same in every module.
+  dailyPlan: DailyPlanView
+  dailyPlanFailed?: boolean
+  // The quiz question a plan step opened, until the quiz has shown it.
+  quizTarget?: string
   mode: 'learn' | 'practice'
   studentId: string
   selecting: boolean
@@ -43,8 +45,9 @@ const emit = defineEmits<{
   running: [running: boolean]
   submit: [submission: { code: string, results: PracticeTestResult[] }]
   quizAnswer: [answer: QuizSelection]
-  startPlan: []
-  requestPlan: []
+  openStep: [step: DailyPlanStepView]
+  retryPlan: []
+  quizTargetShown: []
   'update:mode': [mode: 'learn' | 'practice']
   'update:expanded': [expanded: boolean]
 }>()
@@ -99,6 +102,7 @@ const scrollArea = ref<HTMLElement | null>(null)
 function scrollToTop() {
   scrollArea.value?.scrollTo({ top: 0 })
 }
+defineExpose({ scrollToTop })
 
 watch(() => props.mode, (mode) => {
   if (mode === 'practice') practiceOpened.value = true
@@ -221,12 +225,12 @@ watch(() => props.mode, (mode) => {
             v-if="shownMode === 'learn'"
             class="mx-auto flex w-full min-w-0 max-w-[720px] flex-col gap-6 px-4 py-6 md:p-8"
           >
-            <LearningPlanPanel
+            <DailyPlanPanel
               v-if="!floating"
-              :plan="plan ?? null"
-              :pending="planPending === true"
-              @start="emit('startPlan')"
-              @request="emit('requestPlan')"
+              :plan="dailyPlan"
+              :failed="dailyPlanFailed === true"
+              @open="emit('openStep', $event)"
+              @retry="emit('retryPlan')"
             />
 
             <MaterialBlocks :blocks="area.materials" askable />
@@ -239,6 +243,8 @@ watch(() => props.mode, (mode) => {
               :questions="area.quiz"
               :answering-id="answering?.questionId"
               :answering-choice="answering?.choice"
+              :target-id="quizTarget"
+              @target-shown="emit('quizTargetShown')"
               @answer="emit('quizAnswer', $event)"
             />
           </article>

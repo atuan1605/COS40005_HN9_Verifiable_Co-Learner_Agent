@@ -22,7 +22,6 @@ function input(overrides: Partial<PlanningBriefInput> = {}): PlanningBriefInput 
     quizAnswers: [],
     masteries: [],
     masteryThreshold: 0.95,
-    approaches: [],
     ...overrides,
   }
 }
@@ -68,23 +67,10 @@ describe('buildPlanningBrief', () => {
     expect(brief.records).toEqual(['module:hello'])
   })
 
-  it('reports an approach written but not yet tried', () => {
-    const brief = buildPlanningBrief(input({
-      approaches: [{ moduleId: 'loops', exerciseId: 'sum_of_a_list' }],
-    }))
-    expect(brief.findings).toEqual([{
-      id: 'approach:loops:exercise:sum_of_a_list',
-      record: 'exercise:sum_of_a_list',
-      moduleId: 'loops',
-      text: 'An approach for Sum of a list is written in Loops but not yet tried.',
-    }])
-  })
-
   it('keeps one finding per record, preferring the mistake', () => {
     const brief = buildPlanningBrief(input({
       weakSpots: [{ moduleId: 'loops', targets: [{ kind: 'exercise', id: 'sum_of_a_list' }] }],
       quizAnswers: [{ moduleId: 'loops', questionId: 'running-total', correct: false }],
-      approaches: [{ moduleId: 'loops', exerciseId: 'sum_of_a_list' }],
     }))
     expect(brief.findings.map(finding => finding.id)).toEqual([
       'mistake:loops:exercise:sum_of_a_list',

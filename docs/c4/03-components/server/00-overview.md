@@ -40,7 +40,7 @@ flowchart LR
     staffReview["<b>staff-review</b><br/>Review of one student, signals"]:::comp
     sandbox["<b>sandbox</b><br/>Re-runs a submission"]:::comp
     pattern["<b>learning-pattern</b><br/>Weak spots, errors,<br/>attempts, rungs, study time"]:::comp
-    plan["<b>learning-plan</b><br/>Plan steps, titles,<br/>the plan in force"]:::comp
+    plan["<b>daily-plan</b><br/>Today's items and<br/>what is done"]:::comp
     suggestion["<b>study-suggestion</b><br/>The one next step<br/>from the activity log"]:::comp
     passage["<b>passage-search</b><br/>Indexes the Extra Materials<br/>and searches their passages"]:::comp
     interview["<b>interview</b><br/>InterOn: locks, log,<br/>analysis claims"]:::comp
@@ -111,10 +111,10 @@ flowchart LR
   turn -->|"estimateCourse, standingFor,<br/>createMemoryEvidenceStore"| studentModel
   turn -->|"couldNotCheck"| sandbox
   turn -->|"learningPattern"| pattern
-  turn -->|"planView"| plan
+  turn -->|"dailyPlanCandidates,<br/>dailyPlanStepViews"| plan
   turn -->|"chooseStudyStep,<br/>visibleStudySuggestion"| suggestion
   suggestion -->|"canonicalModuleId"| course
-  shield -->|"planStepLimit"| plan
+  shield -->|"dailyPlanStepLimit"| plan
   routes -->|"createSubmissionSandbox"| sandbox
   sandbox ==>|"InvokeFunction in Sydney,<br/>or docker run locally"| image
   turn -->|"createMemoryQuizAnswerStore"| storage
@@ -157,7 +157,8 @@ flowchart LR
 | sandbox | `web/server/sandbox/` | [server/14-sandbox.md](14-sandbox.md) |
 | staff-review | `web/server/staff-review/` | [server/15-staff-review.md](15-staff-review.md) |
 | learning-pattern | `web/server/learning-pattern/` | [server/16-learning-pattern.md](16-learning-pattern.md) |
-| learning-plan | `web/server/learning-plan/` | [server/17-learning-plan.md](17-learning-plan.md) |
+| daily-plan | `web/server/daily-plan/` | [server/17-daily-plan.md](17-daily-plan.md) |
+| learning-plan | `web/server/learning-plan/` (old module plans, read only) | [server/17-daily-plan.md](17-daily-plan.md) |
 | study-suggestion | `web/server/study-suggestion/` | [server/18-study-suggestion.md](18-study-suggestion.md) |
 | passage-search | `web/server/passage-search/` | [server/20-passage-search.md](20-passage-search.md) |
 | interview | `web/server/interview/` | [server/22-interview.md](22-interview.md) |
@@ -171,14 +172,14 @@ flowchart LR
 
 | From | To | What |
 |---|---|---|
-| turn | shared, agents, verify-shield, co-learner, student-model, storage, activity recorder, sandbox, learning-pattern, learning-plan, study-suggestion | `RedrawState` and friends; `Agents`, `Move`, contexts; `Proposal`, `TurnSnapshot`, `Verdict`; `CoLearner`, `ActivityAnalysis`, `ChatAnalysis`, `PlanningBrief`, `BriefModule`; `CourseEstimate`, `CourseStanding`, `EvidenceStore`; `ConversationStore`, `DecisionLogStore`, `DailyTurnAllowance`, `SubmissionStore`, `LearningPlanStore`; `ActivityRecorder`; `Sandbox`, `SandboxReport`; `LearningPattern`; `LearningPlan`; `StudyStep` |
+| turn | shared, agents, verify-shield, co-learner, student-model, storage, activity recorder, sandbox, learning-pattern, daily-plan, study-suggestion | `RedrawState` and friends; `Agents`, `Move`, contexts; `Proposal`, `TurnSnapshot`, `Verdict`; `CoLearner`, `ActivityAnalysis`, `ChatAnalysis`, `PlanningBrief`, `BriefModule`; `CourseEstimate`, `CourseStanding`, `EvidenceStore`; `ConversationStore`, `DecisionLogStore`, `DailyTurnAllowance`, `SubmissionStore`, `DailyPlanStore`; `ActivityRecorder`; `Sandbox`, `SandboxReport`; `LearningPattern`; `DailyPlanStep`; `StudyStep` |
 | student | activity recorder, storage, shared | `ActivityRecorder`, `ActivityEventType`; `MindmapStore`, `MindmapRecord`, `ProfileStore`, `StudentFileStore`; `NoteColour` |
-| verify-shield | agents, learning-plan | `Move`, `RoleTable`; `PlanStep` |
+| verify-shield | agents, daily-plan | `Move`, `RoleTable` |
 | course | shared, verify-shield, student-model | `RoadmapModule`; `CourseScope`; `CourseStanding` |
-| agents | shared, language-model, storage, learning-pattern, learning-plan, co-learner | `ExerciseCheck`, `PracticeTestResult`, `ReadingSuggestion`, `RunOutput`, `ModuleMaterials`, `ModuleState` (in `contexts.ts`); `LanguageModel`, `ModelSettings`; `ModelSettingsStore`; `weakSpotFor`; `PlanStepKind`, `PlanTrigger`; `LearningContext` (in `contexts.ts`) |
+| agents | shared, language-model, storage, learning-pattern, co-learner | `ExerciseCheck`, `PracticeTestResult`, `ReadingSuggestion`, `RunOutput`, `ModuleMaterials`, `ModuleState` (in `contexts.ts`); `LanguageModel`, `ModelSettings`; `ModelSettingsStore`; `DailyPlanStepKind`; `LearningContext` (in `contexts.ts`) |
 | co-learner | agents, course, language-model, learning-pattern, storage, verify-shield, shared | `submissionCheckForResult`, `asData`, `dataRule`, `AnsweredQuizResult` (through `index.ts`); `Course`, `QuizQuestion`, `StudyModule`; `ModelTokenUsage`, `StructuredModelResult`; `LearningPattern`; `QuizAnswerRow`, `SubmissionStore`, `MistakeAnalysisStore`, `MistakeAnalysisRun`; `DiagnosticActivity`, `DiagnosticMessage`, `MistakeAnalysisVerdict`; `MistakeAnalysis`, the analysis schemas, `ReadingSuggestion` |
-| storage | verify-shield, student-model, language-model, activity recorder, learning-pattern, learning-plan, co-learner | `VerifyShieldStore`; `EvidenceStore`, `EvidenceRow`, `TimedObservation`; `ModelSettings`, `ModelSettingsStore`; `ActivityRecorder`; `LearningPattern`; `LearningPlan`, `PlanStep`, `PlanStepKind`; `PlanningBrief` (in the decision log) |
-| learning-plan | shared | `LearningPlanView`, `LearningPlanStepView` |
+| storage | verify-shield, student-model, language-model, activity recorder, learning-pattern, daily-plan, learning-plan, co-learner | `VerifyShieldStore`; `EvidenceStore`, `EvidenceRow`, `TimedObservation`; `ModelSettings`, `ModelSettingsStore`; `ActivityRecorder`; `LearningPattern`; `DailyPlan`; `LearningPlan`, `PlanStep`, `PlanStepKind`; `PlanningBrief` (in the decision log) |
+| daily-plan | shared | `DailyPlanStepView` |
 | study-suggestion | activity recorder, course, shared | `ActivityRow`; `Course`; `StudySuggestionAction`, `StudySuggestionView` |
 | admin | storage, language-model, verify-shield | `DecisionLogStore`, `ModelSettingsStore`, `StaffAccessLog`, `CourseStore`; `ModelSettings`; `VerifyShieldStore` |
 | cyber-security | agents, sandbox, shared | `Agents`; `Sandbox`; `InjectionSuiteView`, `InjectionAgent`, `InjectionCategoryId`, `InjectionRunEvent`, `InjectionCaseEvent`, `InjectionRunProvider` |
