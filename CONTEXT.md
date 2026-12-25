@@ -179,7 +179,7 @@ The administrator's page of what each agent cost and how often it failed: totals
 _Avoid_: trace, transcript
 
 **Hint ladder**:
-The three hints of a module, from gentlest (1) to most direct (3). The teacher agent gives one rung at a time, may repeat a rung already given, never skips ahead to a rung beyond the next one, and never goes past rung 3; no rung is the finished solution.
+The three hints of a module, from gentlest (1) to most direct (3). The teacher agent gives one rung at a time, may repeat a rung already given, never skips ahead to a rung beyond the next one, and never goes past rung 3; no rung is the finished solution. The Teacher words each rung for the student; when its words are blocked or missing, the student gets the rung as the course wrote it.
 _Avoid_: hint list, hint level
 
 **Course roadmap**:
@@ -390,7 +390,7 @@ The deterministic checks around the Teacher and Co-learner. The move check allow
 _Avoid_: shield, guard, filter, harness
 
 **Response package**:
-The Teacher's complete proposed output for one turn: the move, the reply and any reading suggestion. It is released only when the VerifyShield approves it whole; a blocked package is replaced by a fixed message and never rewritten.
+The Teacher's complete proposed output for one turn: the move, the reply and any reading suggestion. It is released only when the VerifyShield approves it whole; a blocked package is replaced by a fixed message, or by the course's own words when the move is a hint, and never rewritten.
 _Avoid_: draft reply, candidate response
 
 **Redirect**:

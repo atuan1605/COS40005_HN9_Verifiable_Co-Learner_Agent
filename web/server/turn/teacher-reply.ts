@@ -109,7 +109,13 @@ export async function* teacherReply(turn: TeachingTurn, request: ReplyRequest): 
     const text = await renderText(agents.teacher.render(context, approved), 'teacher render')
     if (!text) {
       outcome = 'failed'
-      if (!request.introduction) await storeReply(turn, teacherFallback, null)
+      const hint = courseHint(turn, approved, gate)
+      if (hint && request.stillWanted && !(await request.stillWanted())) dropped = true
+      else if (hint) {
+        await storeReply(turn, hint, approved)
+        yield { type: 'text', author: 'teacher', delta: hint }
+      }
+      else if (!request.introduction) await storeReply(turn, teacherFallback, null)
     }
     else {
       const ruling = ruleReply(turn, text, null, gate)
@@ -121,9 +127,12 @@ export async function* teacherReply(turn: TeachingTurn, request: ReplyRequest): 
         outcome = 'ok'
       }
       else {
-        // The refused words are discarded: never stored, recorded or written again.
-        await storeReply(turn, teacherFallback, null)
-        yield { type: 'text', author: 'teacher', delta: teacherFallback }
+        // The refused words are discarded: never stored, recorded or written again. A hint is still
+        // given, in the course's words, and the decision then stands as a downgrade to that hint.
+        const hint = courseHint(turn, approved, gate)
+        if (hint) deciding.verdict = { ...deciding.verdict, decision: 'downgrade', move: approved }
+        await storeReply(turn, hint ?? teacherFallback, hint ? approved : null)
+        yield { type: 'text', author: 'teacher', delta: hint ?? teacherFallback }
         outcome = 'blocked'
       }
     }
@@ -314,6 +323,16 @@ function ruleReply(turn: StudentTurn, reply: string, readingSuggestion: { passag
     logGateFailure(cause)
     return null
   }
+}
+
+// The course's own words for an approved hint of the current module, when the Teacher's could not be
+// used (ADR 0023). They are ruled like any reply, so a rung that holds the solution to the current
+// exercise is withheld. Null for any other move.
+function courseHint(turn: StudentTurn, move: Move, gate: ResponsePackageGate): string | null {
+  const { module } = turn.placement
+  if (move.type !== 'hint_level_N' || move.scope !== module.id) return null
+  const rung = module.hintLadder[move.level - 1]?.trim()
+  return rung && ruleReply(turn, rung, null, gate)?.decision === 'allow' ? rung : null
 }
 
 function gateFailed(verdict: Verdict | undefined): boolean {
