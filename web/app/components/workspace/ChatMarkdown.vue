@@ -45,7 +45,7 @@ const lastIndex = computed(() => blocks.value.length - 1)
       </component>
       <pre
         v-else-if="block.type === 'codeblock'"
-        class="max-w-full min-w-0 overflow-x-auto rounded-[6px] border border-ink-950/10 bg-paper/70 px-3 py-2 font-mono text-[12px] leading-5 whitespace-pre"
+        class="max-w-full min-w-0 overflow-x-auto rounded-[6px] border border-l-4 border-code-line border-l-brand-500 bg-code-block px-3 py-2 font-mono text-[12px] leading-5 text-on-code whitespace-pre"
       ><code>{{ block.value }}</code></pre>
       <!-- A table wider than the screen scrolls inside its own box. -->
       <div v-else-if="block.type === 'table'" class="max-w-full min-w-0 overflow-x-auto rounded-[6px] border border-ink-200 bg-paper">

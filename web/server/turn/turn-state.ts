@@ -1,4 +1,5 @@
 import type { ActivityRow } from '../activity-recorder'
+import { stripMoveLabel } from '../agents'
 import { presentedRoadmap, type Course, type Exercise, type StudyModule } from '../course'
 import { learningPattern, type LearningPattern, type MistakeTarget } from '../learning-pattern'
 import { planView, type LearningPlan } from '../learning-plan'
@@ -190,7 +191,8 @@ function presentMessage(message: StoredMessage, displayName: string): Conversati
     author: message.author,
     name: speaker.name,
     role: message.author === 'teacher' ? teacherMoveLabel(message.approvedMove) : speaker.role,
-    text: message.text,
+    // A Teacher message stored before labels were cut may still start with a move name.
+    text: message.author === 'teacher' ? stripMoveLabel(message.text) : message.text,
     exerciseId: message.exerciseId,
     approvedMove: message.approvedMove,
     openInLearn: message.author === 'teacher'

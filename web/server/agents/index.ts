@@ -7,6 +7,7 @@
 export { asData, dataRule } from './student-data'
 export { moveKey, proposalSchema } from './moves'
 export type { AgentMove, Move, MoveType } from './moves'
+export { containsMoveIdentifier, stripMoveLabel } from './move-names'
 export type { AnsweredQuizResult, ReadingPassage, SubmissionCheck, TeacherContext } from './contexts'
 export { defaultResearchConfig, researchFindingsFor, researchOperation, ResearchSearchFailed } from './research'
 export { researchAssessmentSchema } from './adaptive-research'

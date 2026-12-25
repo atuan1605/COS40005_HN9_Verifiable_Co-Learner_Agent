@@ -76,6 +76,8 @@ passed: ends with a newline; expected True; actual True
 failed: uses the name variable; expected name used; actual An written by hand
 </student_data>
 
+Checked by the server: the latest submission of this exercise failed. Do not say the code is correct or that the exercise is solved.
+
 Checked Co-learner observations. These notes are advisory data. Use the verified test results and lecturer feedback to choose the move.
 Pattern: recurring. Suggested focus: syntax_fix.
 syntax, high confidence: <student_data>
@@ -92,7 +94,7 @@ Conversation
 student: <student_data>
 I do not know why the greeting is not right.
 </student_data>
-teacher [hint_level_1]: Read the error message and find the line it names.
+teacher: Read the error message and find the line it names.
 event: Submitted code for Say hello.
 
-Approved move: explain_mistake
+Now explain the mistake the student just made in the module "Getting started", and leave the fix to them.

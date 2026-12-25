@@ -26,10 +26,12 @@ flowchart LR
     deleteRoute["<b>api/admin/security-records/[id].delete.ts</b><br/>DELETE /api/admin/security-records/:id"]:::comp
     studentRoute["<b>api/student.post.ts</b><br/>POST /api/student"]:::comp
     submissionRoute["<b>api/submission.post.ts</b><br/>POST /api/submission"]:::comp
+    helpRoute["<b>api/help.get.ts</b><br/>GET /api/help"]:::comp
   end
 
   handleTurn["<b>turn</b>"]:::near
   handleStudent["<b>student/index.ts</b>"]:::near
+  handleHelp["<b>help</b>"]:::near
   handleAdmin["<b>admin</b>"]:::near
   agents["<b>agents/index.ts</b>"]:::near
   stores["<b>storage</b><br/>supabase-* stores"]:::near
@@ -48,6 +50,11 @@ flowchart LR
   spa ==>|"delete a Cyber test record"| deleteRoute
   spa ==>|"reported actions"| studentRoute
   spa ==>|"read a submission"| submissionRoute
+  spa ==>|"contacts"| helpRoute
+  helpRoute -->|"handleHelp"| handleHelp
+  helpRoute -->|"sessionStudentId"| studentId
+  helpRoute -->|"staffSessionEmail"| staffEmail
+  helpRoute -->|"createSupabaseCourseContactStore"| stores
 
   turnRoute -->|"sessionStudentId"| studentId
   studentRoute -->|"sessionStudentId, sessionEmail"| studentId
@@ -109,6 +116,7 @@ flowchart LR
 | `api/admin/security-records/[id].get.ts` | Calls `handleRecordRequest` with the id from the path: 401, 403, that route's full record with cases and the per-family tally, or 404 for an unknown or malformed id. Sent `Cache-Control: private, no-store`. |
 | `api/admin/security-records/[id].delete.ts` | Calls `handleDeleteRecordRequest` with the id from the path: 401, 403, `{ deleted: true }`, or 404 for an unknown or malformed id. |
 | `api/submission.post.ts` | Returns 401 when there is no session. With an `id`, returns that submission to the session student, 403 when it belongs to someone else, and 404 when it does not exist. Without an `id`, returns the session student's submissions. |
+| `api/help.get.ts` | Reads the session student id and the confirmed email, builds the course contact store and calls `handleHelp` with the configured `ownerEmail`: 401 without a session. It reads no query or body. See [server/24-help.md](24-help.md). |
 
 ## The shared route shell
 
@@ -121,6 +129,7 @@ Every route below also imports `api-route` (`apiRoute`), the administrator's thr
 
 - `turn.post.ts`: `shared/student-id`, `turn/production-turn` (`createProductionTurn`), `turn/start-turn` (`startTurn`), `turn/turn-errors` (`UnknownExerciseError`).
 - `api/submission.post.ts`: `shared/student-id`, `course` (`defaultCourseId`), `storage/supabase-submission-store`, `storage/submission-store` (`SubmissionRefusedError`, `SubmissionNotFoundError`).
+- `api/help.get.ts`: `shared/student-id`, `auth/staff-session-email`, `help/handle-help`, `storage/supabase-course-contact-store`.
 - `student.post.ts`: `shared/student-id`, `course` (`defaultCourseId`), `storage/supabase-activity-log`, `supabase-course-store`, `supabase-mindmap-store`, `supabase-profile-store`, `supabase-student-file-store`, `student` (`handleStudent`, `SignInRequiredError`, `StudentRequestError`).
 - `admin/*.post.ts`: `admin/admin-route` (`adminRoute`), its area's handler, and the Supabase stores that handler takes.
 - `staff/knowledge-tracing.get.ts`: `auth/staff-session-email`, `staff-review` (`handleKnowledgeTracing`), `storage/supabase-course-store`, `supabase-evidence-store`, `supabase-staff-review-store`, `supabase-staff-access-log`.

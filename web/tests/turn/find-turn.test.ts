@@ -137,6 +137,8 @@ describe('a Find that finds passages', () => {
     expect(record.stateVersion).toMatch(/^[0-9a-f]{64}$/)
     expect(record.ruleChecks).toEqual([
       { ruleId: 'solution_disclosure', passed: true, reasonCode: 'NO_DISCLOSURE' },
+      { ruleId: 'internal_move_identifier', passed: true, reasonCode: 'NO_MOVE_IDENTIFIER' },
+      { ruleId: 'correctness_claim', passed: true, reasonCode: 'NO_UNVERIFIED_CLAIM' },
       { ruleId: 'reading_suggestion_retrieved', passed: true, reasonCode: 'PASSAGE_RETRIEVED' },
     ])
     expect(record.retrieval!.rounds[0]!.passages[0]).toEqual({ id: record.retrieval!.handed[0], score: expect.any(Number) })

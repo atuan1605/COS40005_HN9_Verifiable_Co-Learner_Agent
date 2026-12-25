@@ -57,7 +57,7 @@ export function checkInterviewQuestion(output: unknown, scope: InterviewQuestion
   pass(interviewQuestionRuleIds.judgement, 'no_judgement')
 
   const shown = [...scope.studentCode, ...scope.shownText]
-  if (scope.referenceSolutions.some(solution => solutionScreen(solution, shown)(text))) {
+  if (scope.referenceSolutions.some(solution => solutionScreen(solution, { shown, allowSimpleCalls: true })(text))) {
     return block(interviewQuestionRuleIds.solution, 'SOLUTION_DISCLOSED')
   }
   pass(interviewQuestionRuleIds.solution, 'NO_DISCLOSURE')

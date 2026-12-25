@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import ColorModeToggle from '~/components/ColorModeToggle.vue'
 import { sessionStudentId, studentIdFromAuth } from '#shared/student-id'
 
 // Public: no signed-in middleware. A signed-in student is sent to their workspace instead of sign-in.
@@ -118,6 +119,7 @@ const secondaryButton = 'inline-flex min-h-11 items-center justify-center rounde
           <a v-for="link in sectionLinks" :key="link.href" :href="link.href" class="hidden min-h-10 items-center rounded-sm px-3 text-muted hover:bg-ink-100 hover:text-highlighted md:inline-flex">
             {{ link.label }}
           </a>
+          <ColorModeToggle />
             <NuxtLink :to="start.to" class="ml-2 inline-flex min-h-11 items-center rounded-sm bg-accent px-3.5 text-sm font-medium text-on-accent shadow-xs hover:bg-accent-hover md:min-h-9">
             {{ signedIn ? 'Workspace' : 'Sign in' }}
           </NuxtLink>
@@ -142,12 +144,9 @@ const secondaryButton = 'inline-flex min-h-11 items-center justify-center rounde
             <h1 class="about-rise text-4xl/[1.08] font-semibold tracking-tight text-highlighted md:text-5xl/[1.05] xl:text-[3.25rem]/[1.05]" style="--i: 1">
               A co-learner for your course: a teacher beside you, and every mistake diagnosed.
             </h1>
-            <div class="about-rise flex max-w-xl flex-col gap-3 text-lg/7 text-muted" style="--i: 2">
-              <p>
-                Learn any course step by step with AI agents whose every reply is checked before you see it.
-              </p>
-              <RecordingNotice />
-            </div>
+            <p class="about-rise max-w-xl text-lg/7 text-muted" style="--i: 2">
+              Learn any course step by step with AI agents whose every reply is checked before you see it.
+            </p>
             <div class="about-rise flex flex-col gap-3 pt-2 sm:flex-row" style="--i: 3">
               <NuxtLink :to="start.to" :class="primaryButton">
                 {{ start.label }}

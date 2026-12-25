@@ -9,7 +9,7 @@ import { planProgress, planStepTitle, type LearningPlan, type PlanProgress, type
 import type { StoredMessage } from '../storage/conversation-store'
 import type { CourseStanding } from '../student-model'
 import { chooseStudyStep, type StudyStep } from '../study-suggestion'
-import type { RunOutput } from '../../shared/turn'
+import type { RunOutput, SubmissionStanding } from '../../shared/turn'
 import type { TurnEnvironment, TurnModel } from './turn-environment'
 
 // What one turn knows about its student, and the reads every event shares.
@@ -136,6 +136,7 @@ export async function teacherContextWithRecords(turn: StudentTurn, seen: SeenWor
     draft: seen.draft,
     runOutput: seen.runOutput,
     submission: copySubmission(seen.submission),
+    submissionStanding: submissionStanding(placement.exercise.id, seen, records),
     conversation: messages.map(message => ({
       author: message.author,
       text: textWithQuote(message),
@@ -200,6 +201,15 @@ function quizAnswerFor(
 
 function textWithQuote(message: StoredMessage): string {
   return message.quote ? `${message.quote.text}\n${message.text}` : message.text
+}
+
+// This turn's submission, else the latest one stored. A refused submission was never checked.
+function submissionStanding(exerciseId: string, seen: SeenWork, records: StudentRecords): SubmissionStanding {
+  if (seen.submission) return failedTest(seen) ? 'failed' : 'passed'
+  const checked = records.submissions.filter(row => row.exerciseId === exerciseId && row.outcome !== 'refused')
+  if (checked.length === 0) return 'none'
+  const latest = checked.reduce((last, row) => Date.parse(row.time) >= Date.parse(last.time) ? row : last)
+  return latest.outcome === 'passed' ? 'passed' : 'failed'
 }
 
 function copySubmission(submission: SubmissionCheck | null): SubmissionCheck | null {

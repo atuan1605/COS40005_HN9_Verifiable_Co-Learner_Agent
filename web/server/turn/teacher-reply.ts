@@ -1,5 +1,5 @@
 import { createAgentTools, type TurnTools } from '../agent-tools'
-import { defaultResearchConfig, moveKey, researchOperation, ResearchSearchFailed, roleTable, type AdaptiveResearchOptions, type Agents, type Move, type TeacherContext } from '../agents'
+import { defaultResearchConfig, moveKey, researchOperation, ResearchSearchFailed, roleTable, stripMoveLabel, type AdaptiveResearchOptions, type Agents, type Move, type TeacherContext } from '../agents'
 import { readMastery } from '../co-learner'
 import { redirectText } from '../course'
 import { weakSpotFor } from '../learning-pattern'
@@ -59,7 +59,7 @@ export async function* teacherReply(turn: TeachingTurn, request: ReplyRequest): 
   if (proposed.status === 'rejected') logModelFailure('teacher propose', proposed.reason)
   const move = proposed.status === 'fulfilled' ? askedMove(proposed.value, request.mayRequestPlan ?? false) : null
   const snapshot = turnSnapshot(turn, request.studentMessage, context, seen)
-  const gate = responseGateFor(turn, snapshot, await openQuizQuestion(turn, seen))
+  const gate = responseGateFor(turn, snapshot, context, await openQuizQuestion(turn, seen))
   const ruled = move ? ruleMove(turn, move, gate) : []
   if (request.introduction && proposed.status === 'fulfilled' && !(move && isTeachingMove(move))) {
     ruled.push(...ruleMove(turn, request.introduction, gate))
@@ -195,7 +195,7 @@ export async function* teacherFind(
     else {
       // The reading suggestion is chosen before release and ruled in the same package.
       const passage = await readingFor(agents, context, retrieval.passages, text)
-      const gate = responseGateFor(turn, snapshot, await openQuizQuestion(turn, seen))
+      const gate = responseGateFor(turn, snapshot, context, await openQuizQuestion(turn, seen))
       const ruling = ruleReply(turn, text, { passageId: passage.id }, { ...gate, handed: retrieval.passages.map(item => item.id) })
       checks = ruling?.ruleChecks ?? [gateFailedCheck]
       const check = ruling?.readingSuggestion
@@ -239,7 +239,7 @@ export async function proposePlan(
     await recordRun('quiet', null)
     return null
   }
-  const ruled = ruleMove(turn, proposed.value, responseGateFor(turn, snapshot, null))
+  const ruled = ruleMove(turn, proposed.value, responseGateFor(turn, snapshot, context, null))
   const verdict = ruled[0]?.verdict
   await recordRun(verdict && verdict.decision !== 'block' ? 'ok' : 'quiet', verdict?.decision ?? null)
   await recordDecisions(turn, {
@@ -352,14 +352,16 @@ function packageVerdict(verdict: Verdict, ruled: ResponsePackageVerdict | null):
 type QuizQuestion = Placement['module']['quiz'][number]
 
 // What the VerifyShield rules the Teacher's Response package against on this turn.
-function responseGateFor({ placement }: StudentPlace, snapshot: TurnSnapshot, openQuestion: QuizQuestion | null): ResponsePackageGate {
+function responseGateFor({ placement }: StudentPlace, snapshot: TurnSnapshot, context: TeacherContext, openQuestion: QuizQuestion | null): ResponsePackageGate {
   return {
     snapshot,
     roleTable,
     course: placement.course.scope,
     handed: [],
     referenceSolution: placement.exercise.referenceSolution,
+    shownText: [placement.exercise.statement, placement.exercise.starterCode],
     quizOption: openQuestion ? { text: openQuestion.choices[openQuestion.correctIndex]!, index: openQuestion.correctIndex } : null,
+    submissionStanding: context.submissionStanding,
   }
 }
 
@@ -465,7 +467,8 @@ function teacherTools(turn: StudentTurn): TurnTools {
 }
 
 // The Teacher's words, buffered whole: nothing reaches the student before the VerifyShield rules
-// the Response package.
+// the Response package. A move label the model put before them is cut first, so a harmless label
+// does not cost the student the answer. Null when no words are left.
 async function renderText(deltas: AsyncIterable<string>, call: string): Promise<string | null> {
   let text = ''
   try {
@@ -475,7 +478,8 @@ async function renderText(deltas: AsyncIterable<string>, call: string): Promise<
     logModelFailure(call, cause)
     return null
   }
-  return text.trim().length > 0 ? text : null
+  const words = stripMoveLabel(text)
+  return words.trim().length > 0 ? words : null
 }
 
 // Searches the Extra Materials for a Find. Any passage above the threshold is answered from: the

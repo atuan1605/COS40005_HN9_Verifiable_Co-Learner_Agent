@@ -15,6 +15,8 @@ export default defineNuxtConfig({
     modelName: 'deepseek-flash',
     adminEmails: 'owner@example.com',
     lecturerEmails: process.env.LECTURER_EMAILS ?? 'lecturer@example.com',
+    // Shown on /help for technical problems. Blank shows no contact.
+    ownerEmail: '',
     // on unless set to off, false, or 0. A saved verify_shield_settings row replaces this.
     verifyShield: 'on',
     // on unless set to off, false, or 0. Turns Editor snapshot ingestion off for a rollback (ADR 0022).
@@ -68,10 +70,11 @@ export default defineNuxtConfig({
     },
   },
   colorMode: {
-    preference: 'light',
+    // Follow the system until the reader chooses a theme; the choice is then remembered.
+    preference: 'system',
     fallback: 'light',
-    // Don't reuse a dark preference saved by another app on localhost.
-    storageKey: 'colearner-color-mode',
+    // A key of its own. The old `colearner-color-mode` holds a forced 'light' nobody chose.
+    storageKey: 'colearner-theme',
   },
   vite: {
     optimizeDeps: {

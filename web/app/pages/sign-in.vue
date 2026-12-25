@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import ColorModeToggle from '~/components/ColorModeToggle.vue'
 import { sessionStudentId } from '#shared/student-id'
 import { recordStudentActivity } from '~/activity/record'
 import { staffLanding } from '~/staff/landing'
@@ -161,6 +162,7 @@ async function signIn() {
           Verifiable Co-Learner
         </NuxtLink>
       </p>
+      <ColorModeToggle class="ml-auto" />
     </header>
 
     <aside
@@ -206,7 +208,10 @@ async function signIn() {
       </p>
     </aside>
 
-    <main class="phone-safe-bottom flex flex-1 flex-col items-center justify-center p-4 md:p-6">
+    <main class="phone-safe-bottom relative flex flex-1 flex-col items-center justify-center p-4 md:p-6">
+      <div class="absolute top-2 right-2 max-lg:hidden">
+        <ColorModeToggle />
+      </div>
       <form
         ref="card"
         class="page-enter flex w-full flex-col gap-6 rounded-xl border border-default bg-default p-4 shadow-[0_1px_2px_rgb(15_23_42/0.04),0_16px_40px_-20px_rgb(15_23_42/0.16)] md:max-w-sm md:p-8"

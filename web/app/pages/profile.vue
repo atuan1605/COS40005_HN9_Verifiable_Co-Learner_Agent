@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import ColorModeToggle from '~/components/ColorModeToggle.vue'
 import type { StudentResponse } from '../../server/student'
 import BusySpinner from '~/components/BusySpinner.vue'
 import PageLoading from '~/components/PageLoading.vue'
@@ -219,13 +220,16 @@ async function sendPicture(file: File) {
 <template>
   <div class="flex min-h-dvh flex-col bg-muted">
     <main class="phone-safe mx-auto flex w-full max-w-2xl flex-1 flex-col gap-8 md:px-8 md:py-10">
-      <NuxtLink
-        to="/"
-        class="-ml-2 inline-flex min-h-11 w-fit items-center gap-1 rounded-md px-2 text-sm font-medium text-ink-600 hover:bg-ink-100 hover:text-ink-900 md:min-h-8"
-      >
-        <UIcon name="i-lucide-arrow-left" class="size-4" aria-hidden="true" />
-        Back to Study
-      </NuxtLink>
+      <div class="flex items-center justify-between gap-2">
+        <NuxtLink
+          to="/"
+          class="-ml-2 inline-flex min-h-11 w-fit items-center gap-1 rounded-md px-2 text-sm font-medium text-ink-600 hover:bg-ink-100 hover:text-ink-900 md:min-h-8"
+        >
+          <UIcon name="i-lucide-arrow-left" class="size-4" aria-hidden="true" />
+          Back to Study
+        </NuxtLink>
+        <ColorModeToggle />
+      </div>
       <p v-if="loadError && !profile" role="alert" class="text-sm text-default">
         Your profile could not be opened right now.
       </p>
@@ -256,7 +260,7 @@ async function sendPicture(file: File) {
             </span>
             <span
               v-else
-              class="absolute inset-0 grid place-items-center rounded-full bg-ink-900/50 text-paper opacity-0 transition-opacity group-hover:opacity-100"
+              class="absolute inset-0 grid place-items-center rounded-full bg-ink-900/50 text-paper dark:bg-paper/70 dark:text-ink-900 opacity-0 transition-opacity group-hover:opacity-100"
               aria-hidden="true"
             >
               <UIcon name="i-lucide-camera" class="size-6" />
@@ -430,8 +434,6 @@ async function sendPicture(file: File) {
             </dl>
           </section>
         </div>
-
-        <RecordingNotice class="text-xs/5 text-ink-500" />
 
         <section aria-labelledby="profile-sign-out-heading" class="page-enter flex flex-col gap-4 rounded-xl border border-ink-200 bg-paper p-4 shadow-xs sm:flex-row sm:items-center sm:justify-between md:p-6">
           <div class="flex flex-col gap-1">

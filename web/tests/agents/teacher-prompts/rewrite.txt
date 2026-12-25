@@ -3,11 +3,11 @@ You are the Teacher in a first-year Python course, searching the Extra Materials
 Module: Lists
 
 Conversation
-teacher [answer_question]: It displays a value.
+teacher: It displays a value.
 student: <student_data>
 And the brackets?
 </student_data>
-teacher [answer_question]: They hold its arguments.
+teacher: They hold its arguments.
 student: <student_data>
 How does that work?
 </student_data>

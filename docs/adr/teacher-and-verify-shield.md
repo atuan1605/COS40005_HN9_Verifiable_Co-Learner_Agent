@@ -89,6 +89,28 @@ context does not change.
 - **The current Quiz question is the open one.** It is the question answered on this turn, otherwise the
   module's first question the student has not yet solved. Its correct option is screened on every gated
   path, the module introduction and plain messages included, not only on a Quiz answer turn.
+- **The exercise's own text is no disclosure** (added December 2026). The screen also matched the solution's
+  `def` line, so a reply that only named the function the exercise asks for, such as `total(ds)`, was blocked
+  on every exercise of the Python course. The gate now also carries the current exercise's statement and
+  starter code, and code found there does not count. The Teacher does not get the Interviewer's allowance for
+  simple calls (ADR 0027), because a call such as `int(text)` can be a whole solution.
+- **Internal move names never reach a student** (added December 2026). Teacher replies were showing move
+  names such as `[hint_level_1]` or `Approved move: ...`, copied from the render prompt. A prompt that asks
+  for words (rendering, Find, reading suggestion, query rewrite) now shows no move name: the approved move is
+  asked for in plain words, and only the propose prompt shows the move that approved each earlier line. A
+  label heading the Teacher's words is cut before they are ruled, stored or shown, so a harmless label does
+  not cost the student the answer. A second deterministic rule, `internal_move_identifier`, blocks a reply
+  (`MOVE_IDENTIFIER_LEAKED`, else `NO_MOVE_IDENTIFIER`) that still names a move anywhere. It is built from the
+  move list, matches whole identifiers only, runs with the move check switched off, and its block follows the
+  same path as a disclosure: the course's hint or the fixed message, never a new generation.
+- **Work is not called correct before the server has found it so** (added December 2026). A third
+  deterministic rule, `correctness_claim`, blocks a reply (`CLAIM_NOT_VERIFIED`, else `NO_UNVERIFIED_CLAIM`)
+  that says the student's whole code, solution or exercise is right, works, is solved or passes the tests,
+  unless the latest checked submission of the current exercise passed. On a turn that carries a failed test
+  or a wrong Quiz answer it also blocks praise for the answer itself. Praise for a part of the work,
+  conditions, questions and denials pass. It is an English phrase list, so an unusual wording can still get
+  by. The render prompt states what the server found, so that a block is rare, and a draft edited after a
+  passed submission is not noticed.
 
 ## 0024. Agentic research is bounded and hands on only assessed evidence
 

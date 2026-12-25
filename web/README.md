@@ -26,4 +26,6 @@ The administrator opens `/admin` to choose a real OpenAI-compatible model or fak
 
 Lecturers open `/lecturer` to see counts and history for their courses. `LECTURER_EMAILS` lists which emails can open the page, and `courses.owner_email` determines which courses each lecturer sees. The Python course is assigned to the demo lecturer.
 
+Signed-in students open `/help` to email the lecturer of each course they are enrolled in (`courses.owner_email`). For technical problems, everyone signed in sees `NUXT_OWNER_EMAIL`, the person who runs the deployment (for example `support@example.com`); leave it unset to show no contact.
+
 The VerifyShield is on for every student unless `NUXT_VERIFYSHELD` is `off`, or a row in `verify_shield_settings` says otherwise. That row wins on the next turn. The switch on the administrator page is a later slice.

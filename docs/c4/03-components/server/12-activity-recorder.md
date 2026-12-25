@@ -70,7 +70,7 @@ A turn that opens or selects a module appends nothing. The workspace reports `mo
 
 Row-level security is on with no policy. Insert and select are granted to the server role only. Update and delete are granted to nobody, including the server role. `anon` and `authenticated` cannot read, update or delete.
 
-Home and the profile tell the student that their activity, submitted code and conversations are recorded, that their lecturers and administrators can review them, and that DeepSeek processes their conversations. The profile's Editor observation switch adds that, while it is on, draft code is sent after a pause in typing and analysed by DeepSeek, never kept and never changing mastery. No page lists the events. The student model does not import this component.
+No page carries a general recording notice (it was removed in December 2026). The profile's Editor observation switch says that, while it is on, draft code is sent after a pause in typing and analysed by DeepSeek, never kept and never changing mastery. No page lists the events. The student model does not import this component.
 
 ## Verified imports
 

@@ -32,6 +32,7 @@ flowchart LR
     index["<b>index.ts</b><br/>the interface"]:::comp
     rulePackage["<b>rule-response-package.ts</b><br/>ruleResponsePackage(package, gate)"]:::comp
     readingCheck["<b>check-reading-suggestion.ts</b><br/>checkReadingSuggestion"]:::comp
+    identifierCheck["<b>check-move-identifiers.ts</b><br/>checkMoveIdentifiers"]:::comp
     decide["<b>decide.ts</b><br/>decide(proposals, snapshot,<br/>roleTable, course.scope)"]:::comp
     store["<b>verify-shield-store.ts</b><br/>VerifyShieldStore, verifyShieldEnabled,<br/>verifyShieldForTurn"]:::comp
   end
@@ -45,6 +46,8 @@ flowchart LR
   index --> rulePackage
   rulePackage --> decide
   rulePackage --> readingCheck
+  rulePackage --> identifierCheck
+  identifierCheck -->|"containsMoveIdentifier"| agents
   index --> store
   decide -.->|"types: Move, RoleTable"| agents
   decide -->|"planStepLimit"| plan
@@ -56,7 +59,7 @@ flowchart LR
 
 | Export | Kind | What it is for |
 |---|---|---|
-| `ruleResponsePackage(package, gate)` | function | The one entry point the turn handler calls for the Teacher's output (ADR 0023). It rules a `ResponsePackage` (move, reply, reading suggestion; a part the turn has not reached is null) against a `ResponsePackageGate` (turn snapshot, role table, course scope, passages handed on, the current exercise's reference solution, the correct option of the current Quiz question or null) and returns one `ResponsePackageVerdict`: `allow` or `block`, the move's `Verdict`, the reading-suggestion check, and every rule check run, the move's first. The move check (`decide`), the `solution_disclosure` rule and the reading-suggestion check are its steps; rule checks come move first, then disclosure, then reading suggestion. The move is still ruled before rendering, as a package holding only the move; the reply and reading suggestion are ruled together as one package before release. The disclosure rule runs even when the move check is switched off. Pure and deterministic. |
+| `ruleResponsePackage(package, gate)` | function | The one entry point the turn handler calls for the Teacher's output (ADR 0023). It rules a `ResponsePackage` (move, reply, reading suggestion; a part the turn has not reached is null) against a `ResponsePackageGate` (turn snapshot, role table, course scope, passages handed on, the current exercise's reference solution, the correct option of the current Quiz question or null, whether the latest submission of the exercise passed) and returns one `ResponsePackageVerdict`: `allow` or `block`, the move's `Verdict`, the reading-suggestion check, and every rule check run, the move's first. The move check (`decide`), the three reply rules (`solution_disclosure`, `internal_move_identifier` and `correctness_claim`) and the reading-suggestion check are its steps; rule checks come move first, then disclosure, then move identifiers, then reading suggestion. The move is still ruled before rendering, as a package holding only the move; the reply and reading suggestion are ruled together as one package before release. The reply rules run even when the move check is switched off. Pure and deterministic. |
 | `ResponsePackage`, `ResponsePackageGate`, `ResponsePackageVerdict` | types | The Teacher output contract version 2, pinned by `web/tests/verify-shield/response-package-contract.test-d.ts`. |
 | `decide(proposals, snapshot, roleTable, courseScope)` | function | The move check, a step of `ruleResponsePackage`; the turn handler no longer calls it directly. Pure: the same inputs always give the same verdicts. Every argument is required. |
 | `Proposal`, `Verdict`, `TurnSnapshot` | types | What goes into and comes out of `decide`. |
@@ -181,9 +184,15 @@ are erased and are permitted. Its own configuration interface remains internal t
 
 ## Solution disclosure
 
-`check-solution-disclosure.ts` exports `checkSolutionDisclosure(reply, referenceSolution, quizOption)`: rule `solution_disclosure` blocks a reply (`SOLUTION_DISCLOSED`, else `NO_DISCLOSURE`) that holds a reference-solution statement (comments skipped, whitespace and quote style ignored, statements under six characters skipped) or a three-token fragment of a solution line holding an operator, literal or bracket, or that names the current Quiz question's correct option by its text or letter. `solutionScreen` and `namesQuizOption` are the same screen `checkMistakeAnalysis` applies to observations. No model call.
+`check-solution-disclosure.ts` exports `checkSolutionDisclosure(reply, referenceSolution, quizOption, shownText)`: rule `solution_disclosure` blocks a reply (`SOLUTION_DISCLOSED`, else `NO_DISCLOSURE`) that holds a reference-solution statement (comments skipped, whitespace and quote style ignored, statements under six characters skipped) or a three-token fragment of a solution line holding an operator, literal or bracket, or that names the current Quiz question's correct option by its text or letter. Code in `shownText`, the exercise's statement and starter code, is no disclosure, so a reply may name `total(ds)` when the exercise does. `solutionScreen` and `namesQuizOption` are the same screen `checkMistakeAnalysis` applies to observations. No model call.
 - ADR 0001 says the scope label comes from the language model and is ruled on here, with the keyword list as a backstop. That matches the code (rules 4 to 6).
 - The role table lives in [`agents`](06-agents.md) and `decide` receives it as an argument. `course` imports the `CourseScope` type from here; `verify-shield` imports nothing from `course`.
+
+## Internal move identifiers
+
+`check-move-identifiers.ts` exports `checkMoveIdentifiers(reply)`: rule `internal_move_identifier` blocks a reply (`MOVE_IDENTIFIER_LEAKED`, else `NO_MOVE_IDENTIFIER`) that names a move of the move contract anywhere, `hint_level_<n>` and `redirect_to_module` included. The matching is `containsMoveIdentifier` of [`agents`](06-agents.md): whole identifiers with their underscores, whatever the case or markdown, so ordinary English and a longer snake_case name pass. No model call.
+
+`check-correctness-claim.ts` exports `checkCorrectnessClaim(reply, checked)`: rule `correctness_claim` blocks a reply (`CLAIM_NOT_VERIFIED`, else `NO_UNVERIFIED_CLAIM`) that calls the student's whole work right while the latest checked submission of the exercise has not passed, or praises the answer on a turn that carries a failed test or a wrong Quiz answer. `checked` comes from the server's records only. No model call.
 
 ## Reading suggestions
 

@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import { campuses, type Campus } from '#shared/campus'
 
-import RecordingNotice from '~/components/RecordingNotice.vue'
 
 const emit = defineEmits<{ chosen: [campus: Campus] }>()
 
@@ -67,7 +66,6 @@ async function choose() {
           {{ campus }}
         </label>
       </fieldset>
-      <RecordingNotice class="text-xs/5 text-muted" />
       <UButton
         type="submit"
         block

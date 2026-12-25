@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import ColorModeToggle from '~/components/ColorModeToggle.vue'
 import ConversationPanel from '~/components/workspace/ConversationPanel.vue'
 import CourseRoadmap from '~/components/workspace/CourseRoadmap.vue'
 import WeakSpotsBoard from '~/components/workspace/WeakSpotsBoard.vue'
@@ -1107,6 +1108,14 @@ function initialsOf(name: string): string {
               <UIcon name="i-lucide-messages-square" class="size-5 shrink-0 text-ink-500" aria-hidden="true" />
               Interview
             </button>
+            <NuxtLink
+              to="/help"
+              class="flex min-h-12 w-full items-center gap-3 px-4 text-sm text-ink-700 hover:bg-ink-100"
+              @click="menuOpen = false"
+            >
+              <UIcon name="i-lucide-circle-help" class="size-5 shrink-0 text-ink-500" aria-hidden="true" />
+              Help
+            </NuxtLink>
             <ul aria-label="Course modules">
               <template v-for="(module, index) in workspace.courseRoadmap" :key="module.id">
                 <li
@@ -1169,6 +1178,7 @@ function initialsOf(name: string): string {
               </span>
               <UIcon name="i-lucide-chevron-right" class="ml-auto size-4 shrink-0 text-ink-400" aria-hidden="true" />
             </NuxtLink>
+            <ColorModeToggle />
             <button
               type="button"
               class="inline-flex size-11 shrink-0 items-center justify-center rounded-lg text-ink-600 hover:bg-ink-100 hover:text-ink-900 disabled:opacity-60"
@@ -1245,6 +1255,15 @@ function initialsOf(name: string): string {
           >{{ initialsOf(workspace.displayName) }}</span>
           <span class="truncate">{{ workspace.displayName }}</span>
           <UIcon name="i-lucide-chevron-right" class="size-4 shrink-0 text-ink-400" aria-hidden="true" />
+        </NuxtLink>
+        <ColorModeToggle />
+        <NuxtLink
+          to="/help"
+          class="inline-flex size-9 shrink-0 items-center justify-center rounded-md text-ink-600 hover:bg-ink-100 hover:text-ink-900"
+          aria-label="Help"
+          title="Help"
+        >
+          <UIcon name="i-lucide-circle-help" class="size-[18px]" aria-hidden="true" />
         </NuxtLink>
         <button
           type="button"

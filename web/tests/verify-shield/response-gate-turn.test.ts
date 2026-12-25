@@ -7,6 +7,7 @@ import { createMemoryConversationStore, type ConversationStore } from '../../ser
 import { createMemoryCourseStore } from '../../server/storage/course-store'
 import { createMemoryDecisionLogStore } from '../../server/storage/decision-log'
 import { createMemoryQuizAnswerStore } from '../../server/storage/quiz-answer-store'
+import { createMemorySubmissionStore } from '../../server/storage/submission-store'
 import { createMemoryTeacherRunLog } from '../../server/storage/teacher-run-log'
 import { streamTurn, type TurnOptions } from '../support/memory-turn'
 import { createFakeSandbox } from '../../server/sandbox'
@@ -55,6 +56,23 @@ describe('the Teacher\'s answer to a student message is checked whole before rel
     const decision = (await turn.decisions.list()).find(record => record.agent === 'teacher' && record.proposedMove === 'answer_question')!
     expect(decision.ruleChecks).toContainEqual({ ruleId: 'solution_disclosure', passed: true, reasonCode: 'NO_DISCLOSURE' })
     expect(turn.teacherRuns.runs).toMatchObject([{ phase: 'turn', outcome: 'ok' }])
+  })
+
+  it('cuts a label off the reply before it is ruled, stored and shown', async () => {
+    const turn = setup('teacher [answer_question]: Print shows a value on the screen.')
+    const events = await turn.send({ event: 'message', text: 'How does print work?' })
+    expect(events.filter(event => event.type === 'text')).toEqual([{ type: 'text', author: 'teacher', delta: 'Print shows a value on the screen.' }])
+    expect((await turn.stored()).map(message => message.text)).toEqual(['Print shows a value on the screen.'])
+    expect(turn.teacherRuns.runs).toMatchObject([{ outcome: 'ok' }])
+  })
+
+  it('replaces a reply naming an internal move with the fallback, even with the move check off', async () => {
+    const turn = setup('I chose answer_question for you.', { extra: { verifyShieldOn: false } })
+    const events = await turn.send({ event: 'message', text: 'How does print work?' })
+    expect(events.filter(event => event.type === 'text')).toEqual([{ type: 'text', author: 'teacher', delta: fallback }])
+    expect((await turn.stored()).map(message => message.text)).toEqual([fallback])
+    const decision = (await turn.decisions.list()).find(record => record.agent === 'teacher')!
+    expect(decision).toMatchObject({ verdict: 'block', ruleId: 'internal_move_identifier', reasonCode: 'MOVE_IDENTIFIER_LEAKED' })
   })
 
   it('replaces a reply holding the reference solution with the fallback and keeps it nowhere', async () => {
@@ -201,6 +219,34 @@ describe('a hint the Teacher could not word is given in the course\'s own words'
     const turn = setup('Look at the quotes.', { proposal: hint, extra: { responseGate: gate } })
     const events = await turn.send(ask)
     expect(events.filter(event => event.type === 'text')).toEqual([{ type: 'text', author: 'teacher', delta: fallback }])
+  })
+})
+
+describe('praise the server\'s checks do not support', () => {
+  const praise = 'Your code is correct, well done!'
+  const passed = { name: 'greeting for An', passed: true, expected: 'Hello, An', actual: 'Hello, An' }
+  const ask = { event: 'message', text: 'Is my code right?' }
+  const texts = async (turn: ReturnType<typeof setup>, body: unknown) =>
+    (await turn.send(body)).flatMap(event => event.type === 'text' && event.author === 'teacher' ? [event.delta] : [])
+  const withSubmission = (outcome: 'passed' | 'failed') => {
+    const submissions = createMemorySubmissionStore()
+    const results = [{ ...passed, passed: outcome === 'passed' }]
+    return { submissions, record: () => submissions.record({ studentId: student, moduleId, exerciseId: 'say_hello', code: 'x', results, outcome, message: null }) }
+  }
+
+  it('is replaced before anything was submitted, and the log says why', async () => {
+    const turn = setup(praise)
+    expect(await texts(turn, ask)).toEqual([fallback])
+    const decision = (await turn.decisions.list()).find(record => record.agent === 'teacher')!
+    expect(decision).toMatchObject({ verdict: 'block', ruleId: 'correctness_claim', reasonCode: 'CLAIM_NOT_VERIFIED' })
+  })
+
+  it('is replaced after a stored failed submission and released after a stored passed one', async () => {
+    for (const [outcome, expected] of [['failed', fallback], ['passed', praise]] as const) {
+      const { submissions, record } = withSubmission(outcome)
+      await record()
+      expect(await texts(setup(praise, { extra: { submissions } }), ask), outcome).toEqual([expected])
+    }
   })
 })
 

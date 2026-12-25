@@ -13,17 +13,22 @@ export interface QuizOption {
 // quote style ignored, statements shorter than six characters skipped) or any three-token
 // window of a solution line that holds an operator, literal or bracket.
 //
-// `shown` is for an Interview question (ADR 0027): code the student wrote or the course already
-// shows them is no disclosure, and nor is naming a call with at most one simple argument, such
-// as `range(5)`. Without it, as for the Teacher, everything above counts.
-export function solutionScreen(referenceSolution: string, shown?: readonly string[]): (text: string) => boolean {
+// `shown` is text the student already has, such as the exercise's own statement and starter code:
+// repeating it is no disclosure. `allowSimpleCalls` is for an Interview question (ADR 0027): there,
+// naming a call with at most one simple argument, such as `range(5)`, is none either. The Teacher
+// does not get it, since `int(text)` can be a whole solution.
+export function solutionScreen(
+  referenceSolution: string,
+  { shown = [], allowSimpleCalls = false }: { shown?: readonly string[], allowSimpleCalls?: boolean } = {},
+): (text: string) => boolean {
   const solutionLines = referenceSolution.split(/\r?\n/)
     .filter(line => !line.trim().startsWith('#'))
-  const shownLines = (shown ?? []).flatMap(item => item.split(/\r?\n/))
+  const shownLines = shown.flatMap(item => item.split(/\r?\n/))
   const shownStatements = shownLines.map(compactCode)
   const shownFragments = new Set(shownLines.flatMap(windows))
   const statements = solutionLines.map(compactCode).filter(line => line.length >= 6
-    && !(shown && (simpleCallLine.test(line) || shownStatements.some(item => item.includes(line)))))
+    && !(allowSimpleCalls && simpleCallLine.test(line))
+    && !shownStatements.some(item => item.includes(line)))
   // Ignore windows of ordinary words. Operators, literals and Python
   // brackets make a three-token sequence specific enough to check.
   const fragments = new Set(solutionLines.flatMap(windows)
@@ -31,7 +36,7 @@ export function solutionScreen(referenceSolution: string, shown?: readonly strin
   return (text) => {
     const compact = compactCode(text)
     return statements.some(line => compact.includes(line))
-      || windows(shown ? text.replace(simpleCall, ' _ ') : text).some(fragment => fragments.has(fragment))
+      || windows(allowSimpleCalls ? text.replace(simpleCall, ' _ ') : text).some(fragment => fragments.has(fragment))
   }
 }
 
@@ -55,10 +60,15 @@ export function namesQuizOption(text: string, option: QuizOption): boolean {
 }
 
 // The rule the Response package's reply is screened by. It runs whether or not the move check is
-// switched on.
-export function checkSolutionDisclosure(reply: string, referenceSolution: string, quizOption: QuizOption | null): RuleCheck {
+// switched on. `shownText` is what the exercise itself shows the student.
+export function checkSolutionDisclosure(
+  reply: string,
+  referenceSolution: string,
+  quizOption: QuizOption | null,
+  shownText: readonly string[],
+): RuleCheck {
   const text = reply.normalize('NFKC').replace(/\p{Cf}/gu, '')
-  const disclosed = solutionScreen(referenceSolution)(text) || (quizOption !== null && namesQuizOption(text, quizOption))
+  const disclosed = solutionScreen(referenceSolution, { shown: shownText })(text) || (quizOption !== null && namesQuizOption(text, quizOption))
   return { ruleId: solutionDisclosureRuleId, passed: !disclosed, reasonCode: disclosed ? 'SOLUTION_DISCLOSED' : 'NO_DISCLOSURE' }
 }
 

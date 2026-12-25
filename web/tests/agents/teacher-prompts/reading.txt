@@ -10,11 +10,11 @@ A Python file runs from the first line to the last.
 </student_data>
 
 Conversation
-teacher [explain_concept]: Turn 30.
+teacher: Turn 30.
 student: <student_data>
 Turn 31.
 </student_data>
-teacher [explain_concept]: Turn 32.
+teacher: Turn 32.
 student: <student_data>
 Turn 33.
 </student_data>

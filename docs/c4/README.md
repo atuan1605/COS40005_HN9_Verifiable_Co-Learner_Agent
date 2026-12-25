@@ -45,6 +45,7 @@ Components are ordered the way a request travels through them (server) or the wa
 | [21-co-learner.md](03-components/server/21-co-learner.md) | co-learner | The Learning context for a turn, Mistake analysis of this turn's evidence, the analysis after a chat message, and the Planning brief |
 | [22-interview.md](03-components/server/22-interview.md) | interview | InterOn: the lecturer's locks, the student's Interview, its log and who reads the analysis |
 | [23-interviewer.md](03-components/server/23-interviewer.md) | interviewer | The agent that asks an Interview's questions and writes its analysis |
+| [24-help.md](03-components/server/24-help.md) | help | Whom a signed-in person may contact: their lecturers and the system owner |
 
 ### Web app (`web/app/`)
 
