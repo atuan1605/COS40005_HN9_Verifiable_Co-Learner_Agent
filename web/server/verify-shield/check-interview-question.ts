@@ -85,7 +85,10 @@ const askWord = 'what|why|how|when|where|which'
 const secondAsk = new RegExp(
   `\\b(?:and|also|plus)\\b,?\\s+(?:then\\s+|also\\s+)?(?:${askWord})\\b`
   + `|\\b(?:and|also)\\b,?\\s+(?:can|could|would|will) you\\b`
-  + `|\\band\\s+(?:then\\s+)?(?:explain|describe|tell|give|show|write)\\b`, 'i')
+  + `|\\band\\s+(?:then\\s+)?(?:explain|describe|tell|give|show|write)\\b`
+  + `|\\bor\\s+(?:${askWord})\\s+(?:is|are|do|does|did|can|could|would|should)\\b`
+  // "If x is 5, what ..." and "When ..., what ..." ask one thing, so the sentence must open by asking.
+  + `|^(?:what|why|how|which)\\b.*[,;]\\s*(?:what|why|how|which)\\b`, 'i')
 const opener = /^(?:(?:and|so|now|but|also|then|ok|okay|yes|no)\b[,\s]+)+/i
 // A sentence that asks by giving an order.
 const order = /^(?:(?:now|then|also|please|and)[,\s]+)*(?:explain|describe|tell me|give|show|write|list|name)\b/i
@@ -114,6 +117,8 @@ const judgements = [
   new RegExp(`^(?:(?:ok|okay|so|well|but|and|yes|no|hmm)[,\\s]+)*(?:that|this|your (?:answer|explanation|reasoning|understanding|idea|code))(?:'s|\\s+(?:is|was|sounds|looks|seems)(?:n't)?)\\s+${hedge}${verdictWord}\\b`, 'i'),
   new RegExp(`^(?:(?:ok|okay|so|well|but|and|yes|no|hmm)[,\\s]+)*(?:that|this)(?:'s|\\s+is)\\s+(?:a |an |the )?(?:${verdictWord}\\s+)(?:idea|answer|point|approach|explanation)\\b`, 'i'),
   new RegExp(`^(?:(?:ok|okay|so|well|but|and|yes|no)[,\\s]+)*you(?:'re|\\s+are)\\s+${hedge}(?:${verdictWord}|close|on the right track)\\b`, 'i'),
+  /^(?:that|this|it)(?:'s|\s+(?:is|was))\s+an?\s+(?:(?:very|really|pretty|quite|fairly)\s+)?(?:good|great|nice|excellent|solid|strong|perfect|brilliant|weak|poor|bad)\s+(?:start|answer|explanation|point|idea|approach|description|example|reason|observation|try|attempt|effort|way)\b/i,
+  /^you(?:'ve| have)?\s+(?:explained|described|answered|put|reasoned|handled|did)\b[^,;]*\b(?:well|nicely|clearly|perfectly|badly|poorly)\s*(?:[.!,;]|$)/i,
   /\byou(?:'ve| have)? (?:got|nailed) (?:it|that)\b/i,
   /\b(?:as )?you (?:correctly|rightly|wrongly|incorrectly)\b/i,
 ]

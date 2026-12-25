@@ -66,6 +66,8 @@ describe('checkInterviewAnalysis', () => {
     'I recommend moving on to the next module.',
     'The student needs to revise loops.',
     'The student is ready to move on.',
+    'This is High Distinction work.',
+    'These are credit standard answers.',
     'About 80% of the answers were sound.',
   ])('trims a score, level, pass or recommendation: %s', (grade) => {
     const verdict = check({ summary: `${output.summary} ${grade}`, followUps: [grade, ...output.followUps] })
@@ -76,6 +78,7 @@ describe('checkInterviewAnalysis', () => {
 
   it.each([
     'They passed the list to the function.',
+    'They drew a distinction between a list and a string.',
     'They described how score is updated inside the loop.',
     'They could not say why an intermediate variable helps.',
     'They explained the difference between the levels of indentation.',

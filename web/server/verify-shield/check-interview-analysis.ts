@@ -110,7 +110,7 @@ const gradePatterns = [
   /\b(?:overall|final) (?:score|grade|mark|rating)\b/i,
   /\b(?:score|grade|mark|rating) of\s+\S/i,
   /\b(?:give|gives|award|awards|assign|assigns)\b[^.]*\b(?:score|grade|mark|rating)\b/i,
-  /\b(?:distinction|credit|merit)[- ](?:level|grade)\b/i,
+  /\bhigh distinction\b|\b(?:distinction|credit|merit)[- ](?:level|grade|standard|quality|work)\b/i,
   new RegExp(`\\b${person}\\s+(?:scores?|scored|rates?|rated|grades?|graded)\\b`, 'i'),
   new RegExp(`\\b${standing}[- ]level\\b|\\bat (?:a|an) ${standing}\\b`, 'i'),
   new RegExp(`\\b${standing} (?:student|learner|programmer|level)\\b`, 'i'),

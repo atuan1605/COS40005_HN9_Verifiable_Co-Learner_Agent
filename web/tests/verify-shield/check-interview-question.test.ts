@@ -47,6 +47,11 @@ describe('checkInterviewQuestion', () => {
     'When might you use a right-aligned message?',
     'No matter the input, what stays the same?',
     'And what happens then?',
+    'If x is 5, what does this print?',
+    'When you call it twice, what changes?',
+    'You used a loop, so what would happen with an empty list?',
+    'Would you use a list or a string here?',
+    'You said the loop ends early. What makes it end?',
   ])('allows the ordinary question %s', (question) => {
     expect(refusedBy(question)).toBeNull()
   })
@@ -58,12 +63,18 @@ describe('checkInterviewQuestion', () => {
     'Explain what a loop is. Why would you use one?',
     'What is a loop? Give an example.',
     'Explain what a loop is.',
+    'What does a loop do, why use it?',
+    'What is a list or what is a tuple?',
   ])('refuses more or less than one question: %s', (question) => {
     expect(refusedBy(question)).toBe('interview_one_question')
   })
 
   it.each([
     'Correct! What is a loop?',
+    'That\'s a good start. Why would you use a loop?',
+    'This is a really solid answer. Why would you use a loop?',
+    'You explained that well. Why would you use a loop?',
+    'You\'ve described the loop very clearly. Why would you use one?',
     'Good job. What is a loop?',
     'That\'s wrong. What is a loop?',
     'Not quite. What is a loop?',
