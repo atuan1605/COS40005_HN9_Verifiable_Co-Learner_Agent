@@ -39,7 +39,7 @@ flowchart LR
 | `interview-log.ts` | The log a reader sees, without the analysis. |
 | `handle-student-interview.ts` | `POST /api/interview`: the student reads, starts, answers and ends their own Interview. Another student's is refused like one that does not exist. A read asks a missing question again only 35 seconds after the last answer, so it starts no second model call beside one under way. |
 | `interviewer-work.ts` | Loads the course, Submissions and module states for the Interviewer without writing any, stores its question, and records the rulings as decisions and the tokens on the Interview. |
-| `production-interview.ts` | The Supabase stores and configured model behind the student, lecturer and staff routes. |
+| `production-interview.ts` | The Supabase stores and configured model behind the student, lecturer and staff routes. The analysis is deferred with `turn/after-response.ts`, a file with no import from `turn`. |
 | `handle-lecturer-interviews.ts` | The owning lecturer's locks: read, unlock (some students or all, 1 to 1440 minutes), lock (ends an open Interview), and the number of questions (3 to 15). |
 | `handle-staff-interviews.ts` | One student's Interviews on the Staff review. Each reading is written to the staff access log first. Only the owning lecturer is sent the analysis or its status, and only they may ask for a failed one again; an administrator gets the log alone. |
 

@@ -84,7 +84,7 @@ The language-model component gains no dependency on research or any agent schema
 
 
 - Runtime: as in the diagram. `language-model.ts` has only a type import (`zod`). Nothing here imports from `agents`.
-- Runtime importers, through `index.ts`: `agents/configured-agents.ts` (`resolveModelChoice`, `modelAddressLocked`, `createRealLanguageModel`), `admin/` (`resolveModelChoice`, `modelAddressLocked`, `testConnection`, `UnusableSettingsError`).
+- Runtime importers, through `index.ts`: `agents/configured-agents.ts` (`resolveModelChoice`, `modelAddressLocked`, `createRealLanguageModel`), `admin/` (`resolveModelChoice`, `modelAddressLocked`, `testConnection`, `UnusableSettingsError`), `interviewer/configured-interviewer.ts` (`createRealLanguageModel`, `resolveModelChoice`), `interview/production-interview.ts` (`modelAddressLocked`).
 - Type-only importers: `agents/create-agents.ts` (`LanguageModel`), `storage/model-settings-store.ts` and `storage/supabase-model-settings-store.ts` (`ModelSettings`), `admin/` (`ConnectionReport`).
 - Packages: `ai`, `zod`, `@ai-sdk/openai-compatible`.
 - Tests: `model-choice.test.ts`, `real-language-model.test.ts`, `fake-language-model.test.ts` and `connection-test.test.ts`, all through `server/language-model`. `real-language-model.test.ts` calls `proposeMove` and `proposeWithTools` directly with the agents' `proposalSchema`, with no agent in front of it, over a stubbed `fetch`, and also drives a turn through `handleTurn` to check what the student sees when the Teacher's tool call is valid or breaks the schema. `connection-test.test.ts` stubs the same `fetch` and reads only the report.

@@ -282,7 +282,7 @@ A prompt on the staff review page for a person to look at some work: a large pas
 _Avoid_: flag, alert, cheating detection, score
 
 **Staff access log**:
-The record of every time a lecturer opened a student's records: who, which student, what they opened (the staff review, one module's conversation, or one module's Knowledge Tracing) and when. An administrator's openings are not recorded. Written before any record is handed over, append-only, and readable only by an administrator.
+The record of every time a lecturer opened a student's records: who, which student, what they opened (the staff review, one module's conversation, one module's Knowledge Tracing, or their Interviews) and when. An administrator's openings are not recorded. Written before any record is handed over, append-only, and readable only by an administrator.
 _Avoid_: audit log, activity log
 
 ### Interviews
