@@ -28,11 +28,13 @@ flowchart LR
     studentRoute["<b>api/student.post.ts</b><br/>POST /api/student"]:::comp
     submissionRoute["<b>api/submission.post.ts</b><br/>POST /api/submission"]:::comp
     helpRoute["<b>api/help.get.ts</b><br/>GET /api/help"]:::comp
+    myCoursesRoute["<b>api/my-courses.get.ts</b><br/>GET /api/my-courses"]:::comp
   end
 
   handleTurn["<b>turn</b>"]:::near
   handleStudent["<b>student/index.ts</b>"]:::near
   handleHelp["<b>help</b>"]:::near
+  handleMyCourses["<b>my-courses</b>"]:::near
   handleAdmin["<b>admin</b>"]:::near
   agents["<b>agents/index.ts</b>"]:::near
   stores["<b>storage</b><br/>supabase-* stores"]:::near
@@ -60,6 +62,11 @@ flowchart LR
   helpRoute -->|"sessionStudentId"| studentId
   helpRoute -->|"staffSessionEmail"| staffEmail
   helpRoute -->|"createSupabaseCourseContactStore"| stores
+  spa ==>|"enrolled courses"| myCoursesRoute
+  myCoursesRoute -->|"handleMyCourses"| handleMyCourses
+  myCoursesRoute -->|"sessionStudentId"| studentId
+  myCoursesRoute -->|"staffSessionEmail"| staffEmail
+  myCoursesRoute -->|"contact, course, conversation,<br/>mastery, unlock, evidence stores"| stores
 
   turnRoute -->|"sessionStudentId"| studentId
   studentRoute -->|"sessionStudentId, sessionEmail"| studentId
@@ -108,6 +115,7 @@ flowchart LR
 |---|---|
 | `routes/turn.post.ts` | Returns 401 when there is no session, and 403 for a student not enrolled in the course (`supabase-enrollment-store`). Builds the production turn (`createProductionTurn`) and hands the event to `startTurn`, which decides whether it needs the model and whether it streams; the route writes the answer as JSON or NDJSON ([turn](02-turn.md)). It uses Vercel `waitUntil` to keep the invocation alive for analysis after the response finishes. The database stamps the course history entry on decisions. |
 | `api/student.post.ts` | Returns 401 when there is no session and 400 for a rejected report. Builds the activity log, course, profile, mindmap and student-file stores and passes them to `handleStudent`, with `lecturerEmails` and `staffSessionEmail`, which the handler calls only for a request that carries a department. A preview is not selected here. |
+| `api/my-courses.get.ts` | Builds the course contact and course stores and, per course, the conversation, mastery, unlock and evidence stores, and passes them to `handleMyCourses` with the session's student id and staff email. |
 | `api/admin/{settings,connection-test,decisions,students,staff-access,agent-runs,learning-event-queue,verify-shield-rules}.post.ts` | One endpoint per area of the administrator's pages, each building only the stores its handler reads. `adminRoute` reads the confirmed email from the user record (never a JWT claim, the body or user metadata) and maps the handlers' refusals to 401, 403, 400 and 404. See [server/09-admin.md](09-admin.md). |
 | `api/staff/knowledge-tracing.get.ts` | `GET ?studentNumber=&moduleId=`. Reads the confirmed email, builds the staff review, staff access log, course and course-scoped evidence stores and calls `handleKnowledgeTracing`; a refusal (`StaffReviewError`) answers with its status (401, 403, 404). See [server/15-staff-review.md](15-staff-review.md). |
 | `api/staff/conversation.get.ts` | `GET ?studentNumber=&moduleId=`. Reads the confirmed email, builds the staff review, staff access log and course stores and calls `handleStaffConversation`; a refusal (`StaffReviewError`) answers with its status (401, 403, 404). See [server/15-staff-review.md](15-staff-review.md). |
@@ -139,6 +147,7 @@ Every route below also imports `api-route` (`apiRoute`), the administrator's thr
 - `turn.post.ts`: `shared/student-id`, `turn/production-turn` (`createProductionTurn`), `turn/start-turn` (`startTurn`), `turn/turn-errors` (`UnknownExerciseError`).
 - `api/submission.post.ts`: `shared/student-id`, `course` (`defaultCourseId`), `storage/supabase-submission-store`, `storage/submission-store` (`SubmissionRefusedError`, `SubmissionNotFoundError`).
 - `api/help.get.ts`: `shared/student-id`, `auth/staff-session-email`, `help/handle-help`, `storage/supabase-course-contact-store`.
+- `api/my-courses.get.ts`: `shared/student-id`, `shared/supabase-server` (`createRequestClient`), `auth/staff-session-email`, `my-courses/handle-my-courses`, `storage/supabase-conversation-store`, `supabase-course-contact-store`, `supabase-course-store`, `supabase-evidence-store`, `supabase-mastery-store`, `supabase-unlock-store`.
 - `student.post.ts`: `shared/student-id`, `course` (`defaultCourseId`), `storage/supabase-activity-log`, `supabase-course-store`, `supabase-mindmap-store`, `supabase-profile-store`, `supabase-student-file-store`, `auth/staff-session-email`, `student` (`handleStudent`, `SignInRequiredError`, `StudentRequestError`).
 - `admin/*.post.ts`: `admin/admin-route` (`adminRoute`), its area's handler, and the Supabase stores that handler takes.
 - `staff/knowledge-tracing.get.ts`: `auth/staff-session-email`, `staff-review` (`handleKnowledgeTracing`), `storage/supabase-course-store`, `supabase-evidence-store`, `supabase-staff-review-store`, `supabase-staff-access-log`.
