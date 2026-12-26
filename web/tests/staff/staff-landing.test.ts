@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { isLecturer, isProductOwner, staffLanding } from '../../app/staff/landing'
+import { isLecturer, isProductOwner, opensStudentPage, staffLanding } from '../../app/staff/landing'
 import { staffRole } from '../../server/staff/staff-role'
 
 function fetcherFor(role: { productOwner: boolean, lecturer: boolean }) {
@@ -39,6 +39,25 @@ describe('staff landing', () => {
       throw new Error('offline')
     })
     await expect(staffLanding(failing)).resolves.toBeNull()
+  })
+})
+
+describe('pages only students use', () => {
+  const at = (path: string, fullPath = path) => ({ path, fullPath })
+
+  it('asks the role when the workspace or My courses is opened', () => {
+    expect(opensStudentPage(at('/'), at('/sign-in'))).toBe(true)
+    expect(opensStudentPage(at('/courses'), at('/'))).toBe(true)
+    expect(opensStudentPage(at('/courses'), at('/courses'))).toBe(true)
+  })
+
+  it('leaves a move within the workspace alone', () => {
+    expect(opensStudentPage(at('/', '/?layout=mindmap'), at('/', '/?layout=study'))).toBe(false)
+  })
+
+  it('leaves the other pages to everyone', () => {
+    expect(opensStudentPage(at('/help'), at('/courses'))).toBe(false)
+    expect(opensStudentPage(at('/profile'), at('/'))).toBe(false)
   })
 })
 
