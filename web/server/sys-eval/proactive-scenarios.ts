@@ -1,4 +1,4 @@
-import type { RecordedSign } from '../server/co-learner'
+import type { RecordedSign } from '../co-learner'
 
 // Spec 09 / ticket 544: the labelled proactive set. Each scenario is a short script of what the
 // student did, labelled with whether a Teacher check-in should be produced. The set is plain data

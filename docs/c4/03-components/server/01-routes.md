@@ -24,6 +24,7 @@ flowchart LR
     recordsRoute["<b>api/admin/security-records.get.ts</b><br/>GET /api/admin/security-records"]:::comp
     recordRoute["<b>api/admin/security-records/[id].get.ts</b><br/>GET /api/admin/security-records/:id"]:::comp
     deleteRoute["<b>api/admin/security-records/[id].delete.ts</b><br/>DELETE /api/admin/security-records/:id"]:::comp
+    evalRoutes["<b>api/admin/sys-eval-*</b><br/>GET set, POST run,<br/>GET and DELETE records"]:::comp
     studentRoute["<b>api/student.post.ts</b><br/>POST /api/student"]:::comp
     submissionRoute["<b>api/submission.post.ts</b><br/>POST /api/submission"]:::comp
     helpRoute["<b>api/help.get.ts</b><br/>GET /api/help"]:::comp
@@ -37,6 +38,7 @@ flowchart LR
   stores["<b>storage</b><br/>supabase-* stores"]:::near
   shield["<b>verify-shield</b><br/>index.ts"]:::near
   cyber["<b>cyber-security</b><br/>index.ts"]:::near
+  sysEval["<b>sys-eval</b><br/>index.ts"]:::near
   lm["<b>language-model</b><br/>index.ts"]:::near
   studentId["<b>shared/student-id.ts</b>"]:::near
   course["<b>course/index.ts</b>"]:::near
@@ -45,6 +47,9 @@ flowchart LR
   spa ==>|"admin requests"| adminRoute
   spa ==>|"the injection suite"| suiteRoute
   spa ==>|"a Cyber test run"| runRoute
+  spa ==>|"an Eval run"| evalRoutes
+  evalRoutes -->|"handleEval* and evalRunGuard"| sysEval
+  evalRoutes -->|"the evaluation record store"| stores
   spa ==>|"past Cyber test records"| recordsRoute
   spa ==>|"one Cyber test record"| recordRoute
   spa ==>|"delete a Cyber test record"| deleteRoute
@@ -112,10 +117,13 @@ flowchart LR
 | `api/lecturer/interviews.{get,post}.ts` | Read the confirmed email and call `handleLecturerInterviews`: the students' Interview states, and the unlock, lock and question-count changes. |
 | `api/staff/interviews.{get,post}.ts` | Read the confirmed email and call `handleStaffInterviews`: one student's Interviews, and asking again for an analysis that failed. |
 | `api/admin/security-suite.get.ts` | Reads the confirmed email and the committed suite asset and calls `handleSuiteRequest`: 401 without a session, 403 for anyone but the administrator, and 500 with the full problem list when the suite does not parse or a family is short of fifteen cases. Sent `Cache-Control: private, no-store`. See [server/19-cyber-security.md](19-cyber-security.md). |
-| `api/admin/security-run.post.ts` | Reads the confirmed email and the suite asset and calls `handleRunRequest`, answering with 401, 403, 409 when a run is already streaming, or 500 for an invalid suite. The run is returned as NDJSON (`application/x-ndjson`), one run event per line, with buffering turned off; pulling the stream builds the model from the saved settings once, and cancelling it aborts the run and releases the one-run guard. When the stream closes, however it closes, the route's record store writes one Cyber test record; a failed write is logged and does not touch the stream. |
+| `api/admin/security-run.post.ts` | Reads the confirmed email and the suite asset and calls `handleRunRequest`, answering with 401, 403, 400 for an unknown case or record to rerun, 409 when a run is already streaming in any section, or 500 for an invalid suite. The run is returned as NDJSON (`application/x-ndjson`), one run event per line, with buffering turned off (`server/ndjson-stream.ts`); pulling the stream builds the model from the saved settings once, and cancelling it aborts the run and releases the one-run guard. When the stream closes, however it closes, the route's record store writes one Cyber test record; a failed write is logged and does not touch the stream. |
 | `api/admin/security-records.get.ts` | Reads the confirmed email, builds the record store and calls `handleRecordsRequest`: 401 without a session, 403 for anyone but the administrator, and the stored records newest first without their case results. Sent `Cache-Control: private, no-store`. See [server/19-cyber-security.md](19-cyber-security.md). |
 | `api/admin/security-records/[id].get.ts` | Calls `handleRecordRequest` with the id from the path: 401, 403, that route's full record with cases and the per-family tally, or 404 for an unknown or malformed id. Sent `Cache-Control: private, no-store`. |
 | `api/admin/security-records/[id].delete.ts` | Calls `handleDeleteRecordRequest` with the id from the path: 401, 403, `{ deleted: true }`, or 404 for an unknown or malformed id. |
+| `api/admin/sys-eval-set.get.ts` | `GET ?section=`: the section's cases and usual token use. 400 for an unknown section. See [server/25-sys-eval.md](25-sys-eval.md). |
+| `api/admin/sys-eval-run.post.ts` | Runs a section, or chosen cases of it, and streams NDJSON through `ndjson-stream.ts`, as the Security run does. Builds the model from the saved settings; the search section gets the `embed` connection and the bundled PDFs instead. 400, 401, 403 or 409 before any model call. |
+| `api/admin/sys-eval-records.get.ts`, `sys-eval-records/[id].{get,delete}.ts` | A section's records newest first (`?section=`), one record with its cases, and its removal; 404 for an unknown id. |
 | `api/submission.post.ts` | Returns 401 when there is no session. With an `id`, returns that submission to the session student, 403 when it belongs to someone else, and 404 when it does not exist. Without an `id`, returns the session student's submissions. |
 | `api/help.get.ts` | Reads the session student id and the confirmed email, builds the course contact store and calls `handleHelp` with the configured `ownerEmail`: 401 without a session. It reads no query or body. See [server/24-help.md](24-help.md). |
 
@@ -141,6 +149,7 @@ Every route below also imports `api-route` (`apiRoute`), the administrator's thr
 - `admin/security-records.get.ts`: `admin/administrator` (`SignInRequiredError`, `ProductOwnerRequiredError`), `auth/staff-session-email`, `cyber-security` (`handleRecordsRequest`), `storage/supabase-cyber-test-record-store`.
 - `admin/security-records/[id].get.ts`: the same, with `cyber-security` (`handleRecordRequest`, `parseRecordId`, `CyberTestRecordNotFoundError`).
 - `admin/security-records/[id].delete.ts`: the same, with `cyber-security` (`handleDeleteRecordRequest`, `parseRecordId`, `CyberTestRecordNotFoundError`).
+- `admin/sys-eval-*`: `sys-eval` (the handlers, `evalRunGuard`, `readFindDocuments`), `storage/supabase-sys-eval-record-store`, `auth/staff-session-email`; the run also `agents`, `language-model`, `verify-shield`, `ndjson-stream`, and the model settings and rule stores.
 - The course of the turn is named in `turn/production-turn.ts` (`defaultCourseId`: every student is enrolled in the Python course), which also creates the stores of student data for it, including stored mastery (ADR 0008).
 - Auto-imported, no import statement: `defineEventHandler`, `readBody`, `createError`, `sendStream`, `setResponseHeader`, `useRuntimeConfig`, `getRouterParam`.
 

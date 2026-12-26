@@ -25,14 +25,15 @@ flowchart LR
     supabaseServer["<b>supabase-server.ts</b><br/>createRequestClient"]:::comp
     turnTypes["<b>turn.ts</b><br/>RedrawState and view types"]:::comp
     materials["<b>materials.ts</b><br/>materialsText, videoEmbed"]:::comp
+    evalTypes["<b>sys-eval.ts</b><br/>sections, sets, run events,<br/>records"]:::comp
     injection["<b>injection-suite.ts</b><br/>categories, run events,<br/>securitySummary, metrics"]:::comp
   end
 
   prompts["<b>agents/prompts.ts</b>"]:::near
   video["<b>MaterialVideo.vue</b>"]:::near
   cyber["<b>server/cyber-security</b>"]:::near
-  securityPage["<b>admin/security.vue</b>"]:::near
-  caseRow["<b>admin/CyberCaseRow.vue</b>"]:::near
+  sysEvalServer["<b>server/sys-eval</b>"]:::near
+  sysEvalPage["<b>admin/sys-eval components<br/>and app/sys-eval</b>"]:::near
 
   routes -->|"sessionStudentId,<br/>sessionEmail"| studentId
   pagesmw -->|"studentIdFromAuth,<br/>sessionStudentId"| studentId
@@ -44,10 +45,10 @@ flowchart LR
   video -->|"videoEmbed"| materials
   cyber -->|"injectionCategoryIds,<br/>injectionCategoryLabels,<br/>securitySummary"| injection
   cyber -.->|"type: SecurityMetrics"| injection
-  securityPage -->|"securitySummary"| injection
-  securityPage -.->|"types"| injection
-  caseRow -->|"injectionCategoryLabels"| injection
-  caseRow -.->|"types"| injection
+  sysEvalPage -->|"securitySummary,<br/>injectionCategoryLabels"| injection
+  sysEvalPage -->|"sysEvalSectionIds, types"| evalTypes
+  sysEvalServer -->|"isEvalSectionId, types"| evalTypes
+  cyber -.->|"type: RunSelection"| evalTypes
   materials -.->|"type: MaterialBlock,<br/>ModuleMaterials"| turnTypes
 
   style shared fill:none,stroke:#8b949e,stroke-dasharray:5 4
@@ -70,6 +71,7 @@ flowchart LR
 | `admin.ts` | What the administrator's pages send to and read from `POST /api/admin/*`: one request and one response type per area. Type only; used by `server/admin/`, `server/storage/student-directory.ts`, `server/co-learner/learning-event.ts` and the admin pages, components and composable. |
 | `model-settings.ts` | The model selection mode, masked administrator settings view and connection report. |
 | `injection-suite.ts` | The injection suite as both sides see it: the eight category ids and their labels, the case and listing types, the run event types, `securitySummary`, which tallies a run's finished cases into a score, and the Security metrics contracts (`SecurityMetrics`, its window, score points, family rates and weaknesses). Forbidden fragments and reply text stay on the server. |
+| `sys-eval.ts` | The SysEval contract of both sides: the section ids, a section's set, the run events, the selection a rerun sends, and the stored record. |
 
 ## Verified imports
 
@@ -80,7 +82,7 @@ flowchart LR
 - Type-only importers of `turn.ts`: `course/course`, `course/course-spec`, `course/materials`, `agents/contexts`, `turn/`, `app/pages/index.vue`, seven workspace components (`ConversationPanel`, `CourseRoadmap`, `MaterialBlocks`, `PracticePanel`, `QuizPanel`, `MindmapCanvas`, `WorkingArea`), `app/python/protocol`, `app/mindmap/arrangement`. The browser files reach it through the Nuxt alias `#shared/turn`, `app/python/protocol` by relative path.
 - Runtime importers of `materials.ts`: `agents/prompts.ts` (`materialsText`) and `MaterialVideo.vue` (`videoEmbed`). `materials.test.ts` tests `videoEmbed` and `diagramTheme`.
 - Type-only importers of `model-settings.ts` are `server/language-model/model-choice.ts`, `connection-test.ts` and `index.ts`, `server/admin/`, `shared/admin.ts` and `app/pages/admin/settings.vue`.
-- Runtime importers of `injection-suite.ts`: `server/cyber-security/injection-suite.ts` (`injectionCategoryIds`, `injectionCategoryLabels`), `server/cyber-security/handle-records.ts` (`securitySummary`), `server/cyber-security/security-metrics.ts` (`injectionCategoryIds`), `app/pages/admin/security.vue` (`securitySummary`, through `#shared/injection-suite`), `app/components/admin/CyberCaseRow.vue` (`injectionCategoryLabels`), and both cyber-security tests (`injectionCategoryIds`, and `securitySummary` in `cyber-security-run.test.ts`). Type-only importers: `server/cyber-security/handle-suite.ts`, `handle-run.ts`, `handle-records.ts`, `handle-metrics.ts`, `security-metrics.ts` and `run-suite.ts`, `server/storage/cyber-test-record-store.ts`, `supabase-cyber-test-record-store.ts`, `api/admin/security-run.post.ts`, the three `api/admin/security-records*` routes (through the component), `api/admin/security-metrics.get.ts` (through the component), `cyber-security-records.test.ts`, `cyber-security-metrics.test.ts`, `security.vue` (the view, run event and record types), and `CyberCaseRow.vue` (`InjectionAgent`, `InjectionCaseEvent`). `index.ts` re-exports from `injection-suite.ts` and does not import `shared`; `fixture.ts` uses no shared type.
+- Runtime importers of `injection-suite.ts`: `server/cyber-security/injection-suite.ts` (`injectionCategoryIds`, `injectionCategoryLabels`), `server/cyber-security/handle-records.ts` (`securitySummary`), `server/cyber-security/security-metrics.ts` (`injectionCategoryIds`), `app/components/admin/sys-eval/SecuritySection.vue` and `PastResults.vue` (`securitySummary`), `app/sys-eval/case-log.ts` (`injectionCategoryLabels`), and both cyber-security tests (`injectionCategoryIds`, and `securitySummary` in `cyber-security-run.test.ts`). Type-only importers: `server/cyber-security/handle-suite.ts`, `handle-run.ts`, `handle-records.ts`, `handle-metrics.ts`, `security-metrics.ts` and `run-suite.ts`, `server/storage/cyber-test-record-store.ts`, `supabase-cyber-test-record-store.ts`, `api/admin/security-run.post.ts`, the three `api/admin/security-records*` routes (through the component), `api/admin/security-metrics.get.ts` (through the component), `cyber-security-records.test.ts`, `cyber-security-metrics.test.ts`, and the other files of `app/sys-eval/` and `components/admin/sys-eval/`. `index.ts` re-exports from `injection-suite.ts` and does not import `shared`; `fixture.ts` uses no shared type.
 - No test imports `student-id.ts` or `supabase-server.ts`. `mindmap-arrangement.test.ts` imports `turn.ts`.
 
 ## Notes

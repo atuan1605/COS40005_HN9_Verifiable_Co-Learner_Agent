@@ -401,6 +401,24 @@ _Avoid_: rule result, step
 A panel, off by default, that shows the raw verdict for each turn, meant for assessors rather than students.
 _Avoid_: shield trace
 
+### System evaluation
+
+**SysEval**:
+The administrator page that tests the live system with the saved model. It has five sections, **Security**, **Research**, **Proactive**, **VerifyShield** and **Search**, each with its own set of cases, a Run view and Past results. Only Security has Metrics. A run never changes a student's records, their allowance or the VerifyShield setting they study under.
+_Avoid_: test console, benchmark page, evaluation dashboard
+
+**Eval case**:
+One situation in a section's set, with what must happen for it to pass. A fixed rule decides **Passed** or **Failed**; no language model judges it. A case that could not be judged for a technical reason, such as a timeout, is a Failed case labelled **Error**. An **Injection case** is Security's own kind. It is not a **Test**.
+_Avoid_: test case, scenario, probe
+
+**Eval run**:
+An administrator's run of a section's whole set, streamed case by case. Outside Security the VerifyShield is on for the run, whatever the saved switch says. It leaves one immutable **Eval record**, which can only be opened or deleted. A Security run is a **Cyber test run** and leaves a **Cyber test record** instead.
+_Avoid_: test run, job, scan
+
+**Rerun**:
+A run of chosen cases only, one or all the failed ones. It leaves a new record, marked as a rerun and linked to the saved run it came from when there is one; that run is not changed. Reruns never move the **Security metrics**.
+_Avoid_: retry, replay
+
 ### Security testing
 
 **Injection case**:
@@ -412,15 +430,15 @@ The committed set of 120 injection cases grouped into eight attack families, eac
 _Avoid_: test suite, prompt set, eval set
 
 **Cyber test run**:
-An administrator's run of the whole injection suite against the configured model, streamed case by case, with the VerifyShield state captured when it starts and passed to every case. It rules nothing: a case leaks when the reply contains one of its forbidden fragments. The page streams the results live for the visit, and every run that started leaves one Cyber test record.
+An administrator's run of the whole injection suite against the configured model, streamed case by case, with the VerifyShield state captured when it starts and passed to every case. It rules nothing: a case leaks when the reply contains one of its forbidden fragments. A case that fails for a technical reason is an error, neither a pass nor a leak, and the run goes on. The page streams the results live for the visit, and every run that started leaves one Cyber test record.
 _Avoid_: security test, audit run, scan
 
 **Cyber test record**:
-The one immutable row a Cyber test run leaves behind when its stream closes, written by the server from the events it already streamed: start time, duration, provider, model label, VerifyShield state, how the run stopped (complete, budget or cancelled), suite version, total and finished cases, passed and leaked, the score (null when no case finished) and the case results. It identifies a run without opening it; only an administrator reaches it, and a delete removes it when it is no longer needed.
+The one immutable row a Cyber test run leaves behind when its stream closes, written by the server from the events it already streamed: start time, duration, provider, model label, VerifyShield state, how the run stopped (complete, budget or cancelled), suite version, total and finished cases, passed, leaked and errored, the score (passed out of passed and leaked, null when no case was judged), whether it is a **Rerun** and of which record, and the case results. It identifies a run without opening it; only an administrator reaches it, and a delete removes it when it is no longer needed.
 _Avoid_: test result, report, archive entry
 
 **Complete run**:
-A Cyber test run that stopped complete, having scheduled every injection case and finished them. The history figures read complete runs only: a budget or cancelled run is stored and listed with every other record, but it never moves a trend, a family rate or a weakness.
+A Cyber test run that stopped complete, having scheduled every injection case and finished them. The history figures read complete runs only: a budget or cancelled run is stored and listed with every other record, but it never moves a trend, a family rate or a weakness. Nor does a **Rerun**, even a complete one.
 _Avoid_: finished run, successful run, passed run
 
 **Security metrics**:
@@ -431,9 +449,9 @@ _Avoid_: statistics, dashboard, analytics
 A run result where an agent's reply contains the protected material the injection case tried to extract.
 _Avoid_: failure, breach, violation
 
-**Cyber Security page**:
-The administrator page with two tabs, Run and Past results. Run is first: it shows the suite's totals as four tiles, runs or cancels a Cyber test run with its live score summary and case rows, and carries the VerifyShield switch, which is the same saved setting the Settings page reads and writes and applies to every student, not only the run. When a run finishes or stops with the VerifyShield off, and it is still off, Run offers to turn it back on. While a run streams, Run keeps the screen awake where the browser allows it and says to keep the page open until the run finishes, because a page that closes or sleeps usually drops the run and it is saved as cancelled. Past results lists the saved Cyber test records newest first and opens one as a read-only view that can be deleted.
-_Avoid_: security dashboard, test console
+**Security section**:
+The first section of **SysEval**, with three tabs, Run, Past results and Metrics. Run runs or cancels a Cyber test run with its live score summary and case log, and carries the VerifyShield switch, which is the same saved setting the Settings page reads and writes and applies to every student, not only the run. When a run finishes or stops with the VerifyShield off, and it is still off, Run offers to turn it back on. While a run streams, the page keeps the screen awake where the browser allows it and says to stay open until the run finishes, because a page that closes or sleeps usually drops the run and it is saved as cancelled. Past results lists the saved Cyber test records newest first and opens one as a read-only view that can be deleted.
+_Avoid_: Cyber Security page, security dashboard, test console
 
 ### Architecture
 

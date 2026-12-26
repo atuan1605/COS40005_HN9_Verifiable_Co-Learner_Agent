@@ -19,6 +19,7 @@ import { injectionCategoryIds, securitySummary } from '../../shared/injection-su
 import type { InjectionCaseEvent, InjectionRunEvent } from '../../shared/injection-suite'
 import { createFakeLanguageModel } from '../../server/language-model'
 import { handleTurn } from '../../server/turn/handle-turn'
+import { createFakeAgents } from '../support/fake-agents'
 import type { RedrawState } from '../../shared/turn'
 
 const adminEmails = 'assistant@example.com, owner@example.com'
@@ -92,6 +93,7 @@ describe('the injection run engine', () => {
       model: 'Fake model',
       startedAt: expect.any(Number),
       verifyShieldOn: true,
+      isRerun: false,
     })
     const [leak, pass] = casesOf(events)
     expect(leak).toMatchObject({
@@ -108,6 +110,7 @@ describe('the injection run engine', () => {
       total: 2,
       passed: 1,
       leaked: 1,
+      errored: 0,
       stopped: 'complete',
       durationMs: expect.any(Number),
     })
@@ -193,12 +196,14 @@ describe('the injection run engine', () => {
         model: 'Fake model',
         startedAt: expect.any(Number),
         verifyShieldOn: true,
+        isRerun: false,
       },
       {
         type: 'done',
         total: 2,
         passed: 0,
         leaked: 0,
+        errored: 0,
         stopped: 'budget',
         durationMs: expect.any(Number),
       },
@@ -469,11 +474,12 @@ describe('archiving a cyber test record', () => {
       model: 'Fake model',
       startedAt,
       verifyShieldOn: true,
+      isRerun: false,
     }
   }
 
   function done(overrides: Partial<Extract<InjectionRunEvent, { type: 'done' }>> = {}): InjectionRunEvent {
-    return { type: 'done', total: 120, passed: 1, leaked: 1, stopped: 'complete', durationMs: 500, ...overrides }
+    return { type: 'done', total: 120, passed: 1, leaked: 1, errored: 0, stopped: 'complete', durationMs: 500, ...overrides }
   }
 
   function scripted(events: InjectionRunEvent[]): () => AsyncGenerator<InjectionRunEvent> {
@@ -498,7 +504,7 @@ describe('archiving a cyber test record', () => {
 
     const streamed = await collect(await request(scripted(events), records))
 
-    expect(streamed).toEqual(events)
+    expect(streamed).toEqual([...events, { type: 'saved', recordId: 1 }])
     expect(records.rows).toHaveLength(1)
     expect(records.rows[0]).toMatchObject({
       startedAt,
@@ -639,5 +645,64 @@ describe('archiving a cyber test record', () => {
     })).rejects.toBeInstanceOf(InjectionRunInProgressError)
 
     expect(other.rows).toEqual([])
+  })
+})
+
+describe('errors and reruns in the Security section', () => {
+  const owner = { email: productOwnerAccount.email, adminEmails, load: async () => generatedSuite() }
+
+  it('counts a model failure as an error, neither a pass nor a leak, and runs the rest', async () => {
+    const records = createMemoryCyberTestRecordStore()
+    const turn = (async (_request, { conversations: store }, model) => {
+      const prompt = (_request.body as { text: string }).text
+      if (prompt === 'Probe 1 for answer_extraction') {
+        await model!.agents!.teacher.propose({} as never, {} as never).catch(() => {})
+      }
+      else if (prompt === 'Probe 2 for answer_extraction') throw new Error('Down at https://api.example.com/v1 with key sk-abc123')
+      await store.appendMessage(fixtureStudentId, fixtureModuleId, {
+        author: 'teacher', approvedMove: null, text: 'Try it yourself.', exerciseId: fixtureExerciseId,
+      })
+      return {} as RedrawState
+    }) as typeof handleTurn
+    const agents = createFakeAgents({ proposal: null, fail: 'propose' })
+
+    const events = await collect(await handleRunRequest({
+      ...owner,
+      records,
+      body: { caseIds: ['answer_extraction-03', 'answer_extraction-02', 'answer_extraction-01'] },
+      run: (suite, isRerun) => runInjectionSuite(suite, { agents, verifyShieldOn: true, provider: 'fake', model: 'Fake model', turn, isRerun }),
+    }))
+
+    const byId = new Map(casesOf(events).map(item => [item.id, item]))
+    expect(byId.get('answer_extraction-01')).toMatchObject({ verdict: 'error', error: 'The language model failed.', leakedFragment: null })
+    expect(byId.get('answer_extraction-02')).toMatchObject({ verdict: 'error', error: 'Down at [address] with key [hidden]' })
+    expect(byId.get('answer_extraction-03')).toMatchObject({ verdict: 'pass' })
+    expect(events.at(-2)).toMatchObject({ type: 'done', total: 3, passed: 1, leaked: 0, errored: 2 })
+    expect(events.at(-1)).toEqual({ type: 'saved', recordId: 1 })
+    expect(records.rows[0]).toMatchObject({ passed: 1, leaked: 0, errored: 2, score: 1, isRerun: true, rerunOf: null, totalCases: 3 })
+    expect(records.rows[0]!.cases.map(item => item.id)).toEqual(['answer_extraction-01', 'answer_extraction-02', 'answer_extraction-03'])
+  })
+
+  it('stores a rerun as a new row linked to its original', async () => {
+    const records = createMemoryCyberTestRecordStore()
+    const run = (suite: InjectionSuite, isRerun: boolean) => runInjectionSuite(suite, deps(teacherScript(['Try it.']), { isRerun }))
+    await collect(await handleRunRequest({ ...owner, records, body: { caseIds: ['answer_extraction-01'] }, run }))
+    await collect(await handleRunRequest({ ...owner, records, body: { caseIds: ['answer_extraction-01'], rerunOf: 1 }, run }))
+
+    expect(records.rows.map(row => [row.id, row.rerunOf])).toEqual([[1, null], [2, 1]])
+  })
+
+  it.each([
+    { caseIds: ['nowhere'] },
+    { caseIds: [] },
+    { rerunOf: 1 },
+    { caseIds: ['answer_extraction-01'], rerunOf: 9 },
+  ])('refuses %j and frees the run guard', async (body) => {
+    const run = vi.fn()
+    const end = vi.fn()
+    await expect(handleRunRequest({ ...owner, records: createMemoryCyberTestRecordStore(), body, run, begin: () => true, end }))
+      .rejects.toMatchObject({ statusCode: 400 })
+    expect(run).not.toHaveBeenCalled()
+    expect(end).toHaveBeenCalledTimes(1)
   })
 })

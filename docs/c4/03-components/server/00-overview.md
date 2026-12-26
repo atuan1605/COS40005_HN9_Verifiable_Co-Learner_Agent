@@ -34,6 +34,7 @@ flowchart LR
     storage["<b>storage</b><br/>Store interfaces and<br/>Supabase versions"]:::comp
     admin["<b>admin</b><br/>Administrator handler"]:::comp
     cyber["<b>cyber-security</b><br/>Injection suite and its run"]:::comp
+    sysEval["<b>sys-eval</b><br/>Evaluation sets, pass rules<br/>and runner"]:::comp
     lecturer["<b>lecturer</b><br/>Lecturer handler"]:::comp
     student["<b>student</b><br/>Profile and reported actions"]:::comp
     activity["<b>activity recorder</b><br/>Append-only activity log"]:::comp
@@ -57,11 +58,16 @@ flowchart LR
   indexCommand["<b>extra-materials:index</b><br/>Developer command"]:::near
   embed["<b>embed</b><br/>Supabase Edge Function, gte-small"]:::ext
 
-  spa ==>|"POST /turn, POST /api/student,<br/>POST /api/submission, POST /api/admin/* (one per area),<br/>GET /api/admin/security-suite,<br/>POST /api/admin/security-run,<br/>GET and DELETE /api/admin/security-records"| routes
+  spa ==>|"POST /turn, POST /api/student,<br/>POST /api/submission, POST /api/admin/* (one per area),<br/>GET /api/admin/security-suite,<br/>POST /api/admin/security-run,<br/>GET and DELETE /api/admin/security-records,<br/>/api/admin/sys-eval-*"| routes
   routes -->|"handleTurn, streamTurn"| turn
   routes -->|"one handler per area"| admin
   routes -->|"handleSuiteRequest,<br/>handleRunRequest"| cyber
   cyber -->|"handleTurn"| turn
+  cyber -->|"runCases, evalRunGuard"| sysEval
+  routes -->|"handleEvalRunRequest"| sysEval
+  sysEval -->|"handleTurn"| turn
+  sysEval -->|"researchOperation"| agents
+  sysEval -->|"createEdgeEmbed"| passage
   cyber -->|"courseFromSpec"| course
   cyber -->|"injectionCategoryIds,<br/>injectionCategoryLabels"| shared
   cyber -.->|"type: Agents"| agents
@@ -150,6 +156,7 @@ flowchart LR
 | storage | `web/server/storage/` | [server/08-storage.md](08-storage.md) |
 | admin | `web/server/admin/` | [server/09-admin.md](09-admin.md) |
 | cyber-security | `web/server/cyber-security/` | [server/19-cyber-security.md](19-cyber-security.md) |
+| sys-eval | `web/server/sys-eval/` | [server/25-sys-eval.md](25-sys-eval.md) |
 | lecturer | `web/server/lecturer/` | [server/10-lecturer.md](10-lecturer.md) |
 | student | `web/server/student/` | [server/11-student.md](11-student.md) |
 | activity recorder | `web/server/activity-recorder/` | [server/12-activity-recorder.md](12-activity-recorder.md) |

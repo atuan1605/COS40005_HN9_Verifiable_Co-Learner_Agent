@@ -13,19 +13,17 @@ import {
   type InjectionSuite,
 } from '../../cyber-security'
 import { apiRoute, modelSettingsFrom } from '../../api-route'
+import { evalRunGuard } from '../../sys-eval'
+import { ndjsonStream } from '../../ndjson-stream'
 import { loadInjectionSuite } from '../../injection-suite-asset'
 import type { InjectionRunEvent } from '../../../shared/injection-suite'
-
-// One run streams at a time on this server instance. The page also disables
-// Run while its stream is open; this refuses a second tab or client.
-let activeRun = false
 
 export default apiRoute(async (event, { config, connection }) => {
   const env = modelSettingsFrom(config)
   const controller = new AbortController()
 
   // The model is built on the first pull, after the caller and the suite are cleared.
-  async function* startRun(suite: InjectionSuite): AsyncGenerator<InjectionRunEvent> {
+  async function* startRun(suite: InjectionSuite, isRerun: boolean): AsyncGenerator<InjectionRunEvent> {
     const settings = (await createSupabaseModelSettingsStore(connection).read()) ?? env
     const production = modelAddressLocked()
     const choice = resolveModelChoice(settings, { production })
@@ -37,48 +35,20 @@ export default apiRoute(async (event, { config, connection }) => {
       model: choice.model,
       budgetMs: injectionRunBudgetMs,
       signal: controller.signal,
+      isRerun,
     })
   }
 
   const events: AsyncGenerator<InjectionRunEvent> = await handleRunRequest({
     email: await staffSessionEmail(event),
     adminEmails: config.adminEmails,
+    body: await readBody(event),
     load: loadInjectionSuite,
     run: startRun,
-    begin: () => {
-      if (activeRun) return false
-      activeRun = true
-      return true
-    },
-    end: () => {
-      activeRun = false
-    },
+    begin: evalRunGuard.begin,
+    end: evalRunGuard.end,
     records: createSupabaseCyberTestRecordStore(connection),
   })
 
-  setResponseHeader(event, 'content-type', 'application/x-ndjson; charset=utf-8')
-  setResponseHeader(event, 'cache-control', 'no-cache, no-transform')
-  setResponseHeader(event, 'x-accel-buffering', 'no')
-  const encoder = new TextEncoder()
-  const stream = new ReadableStream<Uint8Array>({
-    async pull(streamController) {
-      try {
-        const next = await events.next()
-        if (next.done) {
-          streamController.close()
-          return
-        }
-        streamController.enqueue(encoder.encode(`${JSON.stringify(next.value)}\n`))
-      }
-      catch (error) {
-        streamController.error(error)
-      }
-    },
-    // A cancelled run stops scheduling; the generator's finally releases the guard.
-    cancel() {
-      controller.abort()
-      void events.return(undefined)
-    },
-  })
-  return sendStream(event, stream)
+  return ndjsonStream(event, events, controller)
 })

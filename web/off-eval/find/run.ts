@@ -7,7 +7,7 @@ import { join } from 'node:path'
 import { defaultResearchConfig } from '../../server/agents'
 import { createEdgeEmbed, readSections, splitPassages } from '../../server/passage-search'
 import type { ExtraMaterial } from '../../shared/turn'
-import { findQuestions } from './questions'
+import { findQuestions } from '../../server/sys-eval'
 import { measureFindQuality, renderFindQuality, type FindDocument } from './score'
 
 async function main() {

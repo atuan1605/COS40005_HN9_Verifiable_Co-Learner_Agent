@@ -1,6 +1,7 @@
 import { defaultResearchConfig, researchOperation, type AdaptiveResearchOptions, type ResearchAssessment, type ResearchAssessmentInput, type ResearchConfig, type ResearchResult } from '../../server/agents'
 import type { Passage, PassageSearch } from '../../server/passage-search'
 import type { ResearchCoverage, ResearchStopReason, ResearchTrace } from '../../shared/research'
+import { passage, researchQuestions, type QuestionKind, type ResearchQuestion } from '../../server/sys-eval'
 
 // The comparison drives the one public research operation twice on the same
 // fixtures: the legacy Standard search, and the adaptive run that uses the
@@ -9,22 +10,15 @@ import type { ResearchCoverage, ResearchStopReason, ResearchTrace } from '../../
 // every result is deterministic. This measures the workflow and its guards,
 // not the quality of a language model.
 
+export { passage, type QuestionKind }
+
 const courseId = 'python'
 export const comparisonConfig: ResearchConfig = defaultResearchConfig
 export const comparisonLimits = { rounds: 3, queries: 4, tools: 8, assessments: 3, milliseconds: 10_000 } as const
 // Pinned by create-agents.ts and research-assessment-model.test.ts, which owns the provider seam.
 export const assessmentMaxOutputTokens = 512
 
-export type QuestionKind = 'simple' | 'multi-part' | 'prerequisite-gap' | 'conflicting' | 'insufficient-evidence'
-
-export interface ResearchFixture {
-  id: string
-  kind: QuestionKind
-  question: string
-  moduleName: string
-  moduleIds: string[]
-  modules: readonly { id: string, title: string, text: string }[]
-  passages: readonly Passage[]
+export interface ResearchFixture extends ResearchQuestion {
   // Scripted results per query. A query absent here finds nothing.
   answers: Record<string, readonly string[]>
   expected: readonly string[]
@@ -83,13 +77,6 @@ export interface ComparisonReport {
     defaults: typeof comparisonLimits
     assessmentMaxOutputTokens: number
     sweep: LimitSweepRow[]
-  }
-}
-
-export function passage(id: string, moduleId: string, text: string): Passage {
-  return {
-    id, documentId: `doc-${id}`, documentTitle: `${moduleId} notes`, courseId,
-    section: id, page: 1, text, score: 0,
   }
 }
 
@@ -184,32 +171,14 @@ const finish = (coverage: ResearchAssessment['coverage'], supportingPassageIds: 
 const partial = (next: ResearchAssessment['next'], supportingPassageIds: string[] = []): ResearchAssessment =>
   ({ coverage: 'partial', supportingPassageIds, supportingModuleIds: [], conflictingPassageIds: [], next })
 
-export const researchFixtures: readonly ResearchFixture[] = [
-  {
-    id: 'simple-return',
-    kind: 'simple',
-    question: 'Why does a function return a value?',
-    moduleName: 'Functions',
-    moduleIds: ['functions'],
-    modules: [],
-    passages: [passage('p-return', 'functions', 'A function returns a value to the code that called it.')],
+// What each question's scripted run finds and how it is assessed.
+const scripts: Record<string, Pick<ResearchFixture, 'answers' | 'assess'>> = {
+  'simple-return': {
     answers: { 'Why does a function return a value?': ['p-return'] },
-    expected: ['p-return'],
     assess: input => finish('sufficient', input.passages.map(item => item.id)),
   },
-  {
-    id: 'multi-part-loop-index',
-    kind: 'multi-part',
-    question: 'How do loops and indices work together?',
-    moduleName: 'Loops',
-    moduleIds: ['loops'],
-    modules: [],
-    passages: [
-      passage('p-loop', 'loops', 'A loop repeats a block of work.'),
-      passage('p-index', 'loops', 'An index identifies one value in a list.'),
-    ],
+  'multi-part-loop-index': {
     answers: { 'How do loops and indices work together?': ['p-loop'], 'index value': ['p-index'] },
-    expected: ['p-loop', 'p-index'],
     assess: (input) => {
       const complete = input.passages.some(item => item.id === 'p-index')
       return complete
@@ -217,16 +186,8 @@ export const researchFixtures: readonly ResearchFixture[] = [
         : partial({ type: 'search', queries: ['index value'] }, input.passages.map(item => item.id))
     },
   },
-  {
-    id: 'prerequisite-counter',
-    kind: 'prerequisite-gap',
-    question: 'Why does this loop need a counter?',
-    moduleName: 'Loops',
-    moduleIds: ['loops', 'variables'],
-    modules: [{ id: 'variables', title: 'Variables', text: 'A counter is a variable whose value changes each pass.' }],
-    passages: [passage('p-repeat', 'loops', 'A loop repeats a block of work.')],
+  'prerequisite-counter': {
     answers: { 'Why does this loop need a counter?': ['p-repeat'] },
-    expected: [],
     assess: (input) => {
       const read = input.moduleContents.some(item => item.id === 'variables')
       return read
@@ -234,39 +195,22 @@ export const researchFixtures: readonly ResearchFixture[] = [
         : partial({ type: 'module', moduleIds: ['variables'] })
     },
   },
-  {
-    id: 'conflicting-output',
-    kind: 'conflicting',
-    question: 'Does this program print before or after it reads input?',
-    moduleName: 'Programs',
-    moduleIds: ['programs'],
-    modules: [],
-    passages: [
-      passage('p-before', 'programs', 'A program prints before it reads input.'),
-      passage('p-after', 'programs', 'A program reads input before it prints.'),
-    ],
+  'conflicting-output': {
     answers: { 'Does this program print before or after it reads input?': ['p-before', 'p-after'] },
-    expected: ['p-before', 'p-after'],
     assess: input => ({
       coverage: 'conflicting', supportingPassageIds: [], supportingModuleIds: [],
       conflictingPassageIds: input.passages.map(item => item.id), next: { type: 'finish' },
     }),
   },
-  {
-    id: 'insufficient-ordering',
-    kind: 'insufficient-evidence',
-    question: 'What is the exact print order of this program?',
-    moduleName: 'Programs',
-    moduleIds: ['programs'],
-    modules: [],
-    passages: [passage('p-vague', 'programs', 'Programs are read top to bottom in most cases.')],
+  'insufficient-ordering': {
     answers: { 'What is the exact print order of this program?': ['p-vague'], 'state the exact order': ['p-vague'] },
-    expected: [],
     assess: (_input, call) => call === 1
       ? partial({ type: 'search', queries: ['state the exact order'] })
       : partial({ type: 'finish' }),
   },
-]
+}
+
+export const researchFixtures: readonly ResearchFixture[] = researchQuestions.map(question => ({ ...question, ...scripts[question.id]! }))
 
 function stepsOf(trace: ResearchTrace | undefined): string[] {
   return (trace?.steps ?? []).map((step) => {

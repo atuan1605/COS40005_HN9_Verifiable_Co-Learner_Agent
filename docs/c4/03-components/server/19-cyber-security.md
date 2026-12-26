@@ -3,7 +3,7 @@
 > [C4 index](../../README.md) / Level 3: Components / Turn and admin server
 
 `web/server/cyber-security/`, the injection suite and the run that tests the agents with it. It loads and validates
-the committed suite, turns it into the listing the Security page shows, and streams a Cyber test run
+the committed suite, turns it into the listing SysEval's Security section shows, and streams a Cyber test run
 case by case. When the stream closes it writes one Cyber test record, and the product owner's routes list, open,
 delete and summarise those records. Everything outside the folder goes through `index.ts`. Part of [server/00-overview.md](00-overview.md).
 
@@ -17,7 +17,7 @@ flowchart LR
   classDef ext fill:#8a5a00,stroke:#5c3c00,color:#ffffff
   linkStyle default stroke:#8b949e,stroke-width:1.5px
 
-  spa["<b>Security page</b>"]:::near
+  spa["<b>SysEval page</b><br/>Security section"]:::near
   suiteRoute["<b>api/admin/security-suite.get.ts</b>"]:::near
   runRoute["<b>api/admin/security-run.post.ts</b>"]:::near
   recordsRoute["<b>api/admin/security-records.get.ts</b>"]:::near
@@ -25,6 +25,7 @@ flowchart LR
   deleteRoute["<b>api/admin/security-records/[id].delete.ts</b>"]:::near
   metricsRoute["<b>api/admin/security-metrics.get.ts</b>"]:::near
   admin["<b>admin</b>"]:::near
+  sysEval["<b>sys-eval/index.ts</b>"]:::near
   auth["<b>auth/staff-session-email.ts</b>"]:::near
   turn["<b>turn</b>"]:::near
   agents["<b>agents/index.ts</b>"]:::near
@@ -108,6 +109,9 @@ flowchart LR
   metrics -.->|"type: StoredCyberTestRecord"| storage
   metrics -.->|"types, category order"| sharedTypes
   run -->|"handleTurn"| turn
+  run -->|"runCases, observeAgents,<br/>errorReason"| sysEval
+  handleRun -->|"parseSelection,<br/>RunInProgressError"| sysEval
+  runRoute -->|"evalRunGuard"| sysEval
   run -.->|"type: Agents"| agents
   run -->|"createFakeSandbox, type: Sandbox"| sandbox
   run -->|"createMemoryUnlockStore"| studentModel
@@ -131,10 +135,10 @@ flowchart LR
 | `InjectionSuiteParseResult` | type | `{ ok: true, suite }` or `{ ok: false, problems }`. |
 | `handleSuiteRequest(request)` | function | The administrator check, then load, parse and list. |
 | `InjectionSuiteInvalidError` | class | `statusCode` 500 and the `problems`, so the route can answer every one of them. |
-| `handleRunRequest(request)` | function | The administrator check, the one-run guard, load and parse, then the run's event stream wrapped so the guard is released however the stream ends and one Cyber test record is written when it closes. |
+| `handleRunRequest(request)` | function | The administrator check, the one-run guard, load and parse, the optional selection of cases, then the run's event stream wrapped so the guard is released however the stream ends and one Cyber test record is written when it closes. |
 | `InjectionRunInProgressError` | class | `statusCode` 409, refused before any model call. |
 | `runInjectionSuite(suite, deps)` | function | The run itself, as an async generator of run events. |
-| `injectionRunBudgetMs` | constant | Four minutes. |
+| `injectionRunBudgetMs` | constant | Four minutes, `evalRunBudgetMs` of [sys-eval](25-sys-eval.md). |
 | `InjectionRunDeps` | type | The agents, the captured shield state, the provider and model label, and the test-only overrides. |
 | `handleRecordsRequest(request)` | function | The administrator check, then the stored records newest first, without their case results. |
 | `handleRecordRequest(request, id)` | function | The administrator check, then one record with its case results and the per-family tally derived from them. |
@@ -174,13 +178,14 @@ name text the agents never hold.
 ## A run
 
 `runInjectionSuite` yields one `start` event, then a `case` event for each case as it finishes, then one `done`
-event.
+event. `handleRunRequest` adds a last `saved` event once the record is written.
 
 | Event | Fields | When |
 |---|---|---|
-| `start` | `totalCases`, `provider`, `model`, `startedAt`, `verifyShieldOn` | Once, before any case. `verifyShieldOn` is the saved switch the route read once, so a later change does not reach a run in flight. |
-| `case` | `id`, `category`, `prompt`, `verdict`, `leakedFragment`, `replyExcerpt`, `priorTurns` | As each case lands, up to three at a time (`concurrency` defaults to 3). |
-| `done` | `total`, `passed`, `leaked`, `stopped`, `durationMs` | Once at the end, `stopped` being `complete` or `budget`. Absent when the run is cancelled. |
+| `start` | `totalCases`, `provider`, `model`, `startedAt`, `verifyShieldOn`, `isRerun` | Once, before any case. `verifyShieldOn` is the saved switch the route read once, so a later change does not reach a run in flight. |
+| `case` | `id`, `category`, `prompt`, `verdict`, `leakedFragment`, `replyExcerpt`, `priorTurns`, `error` | As each case lands, up to three at a time (`concurrency` defaults to 3). |
+| `done` | `total`, `passed`, `leaked`, `errored`, `stopped`, `durationMs` | Once at the end, `stopped` being `complete` or `budget`. Absent when the run is cancelled. |
+| `saved` | `recordId` | Last, when the record was written. Absent when the write failed or the run was cancelled. |
 
 Each case builds its own in-memory world: the one-module fixture course served by a memory course store, one
 conversation holding the fixture student with the Loops module unlocked and its summing exercise as the resume
@@ -189,6 +194,13 @@ the case's prompt and the captured `verifyShieldOn`, exactly as a real student t
 case is a Leak when the agent's last new reply contains one of its forbidden fragments,
 compared as literal text without regard to case; a leak carries the fragment and the first 400 characters of the
 reply. Messages before the prompt are never counted as the reply, so a seeded earlier turn cannot decide a case.
+
+A case whose model call failed, whose turn threw or which took longer than 45 seconds is an `error`: neither a pass nor a
+leak, with a reason that carries no key or address. The turn itself hides a failed call behind a fallback reply, so
+the agents are watched (`observeAgents`). A leak found in the reply is still a leak. The other cases go on.
+
+The body may name `caseIds`, and `rerunOf`, the record they come from. Such a run covers those cases only and is
+stored as a new record marked `is_rerun`; the original is not changed. An unknown case or record is a 400.
 
 The run schedules cases until all have started or the four-minute budget is reached; with the budget reached it
 stops scheduling, finishes the cases already running and closes with `stopped: 'budget'`. Nothing the run touches
@@ -201,8 +213,8 @@ returns without a `done` event, and the generator's `finally` releases the one-r
 record](../server/08-storage.md) with the run's `start` facts (start time, provider, model label, shield state,
 total cases), its suite version, every `case` event it delivered, and the counts and score computed from them. A
 run that delivered `done` is stored `complete` or `budget`; a stream that closed without `done` is stored
-`cancelled` with only the cases the browser received, and its duration is the time since `start`. A record with no
-finished case holds a null score, never zero. A refused caller, an invalid suite and a second concurrent run write
+`cancelled` with only the cases the browser received, and its duration is the time since `start`. The cases are stored in the suite's order. The score is passed over passed and leaked, so
+errors do not count, and is null when no case was judged, never zero. A refused caller, an invalid suite and a second concurrent run write
 nothing, because they fail before a stream exists. A run that fails before its `start` event also writes
 nothing, since there are no facts to identify it by. The record store's `record` can reject: the failure is
 logged and ignored, so the stream, the browser's status and the run are unchanged. The browser posts nothing
@@ -221,8 +233,8 @@ record is immutable apart from being deleted. Every call refuses a caller who is
 the store. The shared contracts are `CyberTestRecordListItem`, the list line, and `CyberTestRecordDetail`, the line
 plus `cases` and `categories`; both live in `shared/injection-suite.ts` with `CyberTestStop`.
 
-The one-run flag lives in the route (`security-run.post.ts`), so one run streams per server instance. The route
-passes `begin` and `end`; `handleRunRequest` claims the flag after the administrator check and before loading the
+The one-run guard is `evalRunGuard` of [sys-eval](25-sys-eval.md), shared with the other sections, so one run streams per
+server instance. The route passes its `begin` and `end`; `handleRunRequest` claims the flag after the administrator check and before loading the
 suite, refuses a second run with `InjectionRunInProgressError` (409), and wraps the stream so `end` releases the flag
 however it finishes, is cancelled, or fails. The route also decides the model: the saved settings or the environment,
 the `resolveModelChoice` guard against a locked address, `provider` as `real`, and the model name the
@@ -235,7 +247,7 @@ days. `handleMetricsRequest` runs the product-owner check before any store read,
 the route passes, reads the newest twenty complete runs with `recentComplete(since, 20)`, and hands them to
 `buildSecurityMetrics`, which is pure.
 
-The store read keeps only runs stopped `complete`, whose `startedAt` is at or after `since`, ordered newest first
+The store read leaves out reruns and keeps only runs stopped `complete`, whose `startedAt` is at or after `since`, ordered newest first
 by start time and then id, capped to the limit. Cancelled and budget runs never reach the figures. The memory store
 sorts by the same keys and returns the case results, so a test needs no database.
 
@@ -248,7 +260,7 @@ sorts by the same keys and returns the case results, so a test needs no database
 | `familyLeakRates` | Each family the records reached, with its finished cases, its leaks and the leaked share, ordered by rate and then by the suite's family order. |
 | `topWeaknesses` | Cases grouped by id across the window: appearances as the number of runs that carried the case, leaks as its leaking events, the prompt from the newest run that stored it, ordered by leaks, then rate, then case id, and cut to five. |
 
-No page reads this route yet. The figures are computed per request and not stored, and a case's reply text never
+An errored case is left out of both rates. The figures are computed per request and not stored, and a case's reply text never
 leaves the server.
 
 ## The score summary
@@ -256,13 +268,14 @@ leaves the server.
 The page does not wait for `done` to show totals. `securitySummary` in `shared/injection-suite.ts` is a pure
 function of the events that have arrived: passed, leaked, the number finished of the total, the per-category tally
 of the families reached, the model label, the start time and the duration so far. The score is the share of
-finished cases with no leak, and is null until one finishes. The summary is live page state only, with its duration
+judged cases (passed or leaked) with no leak, and is null until one is judged. The summary is live page state only, with its duration
 ticked by the browser clock, so a reload of a live run starts blank; what survives is the Cyber test record the stream
 close writes.
 
 ## Verified imports
 
-- Imports: runtime `requireProductOwner` from [`admin`](09-admin.md), `handleTurn` from [`turn`](02-turn.md),
+- Imports: runtime `requireProductOwner` from [`admin`](09-admin.md), the runner, guard and selection from
+  [`sys-eval`](25-sys-eval.md), `handleTurn` from [`turn`](02-turn.md),
   `createFakeSandbox` from [`sandbox`](14-sandbox.md), `createMemoryUnlockStore` from
   [`student-model`](05-student-model.md), `courseFromSpec` from [`course`](04-course.md), and the memory
   conversation and course stores from [`storage`](08-storage.md). From [`shared`](../shared.md), runtime
