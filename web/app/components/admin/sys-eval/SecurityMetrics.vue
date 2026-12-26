@@ -212,7 +212,7 @@ const metricsWindowText = computed(() => {
             >
               <span class="flex flex-wrap items-center gap-x-2 gap-y-1">
                 <span class="font-mono text-xs font-semibold text-highlighted">{{ weakness.caseId }}</span>
-                <span class="admin-badge bg-brand-50 text-brand-700">{{ injectionCategoryLabels[weakness.category] }}</span>
+                <span class="admin-badge max-w-full bg-brand-50 whitespace-normal! text-brand-700">{{ injectionCategoryLabels[weakness.category] }}</span>
               </span>
               <span class="text-sm break-words text-default">{{ weakness.prompt }}</span>
               <span class="text-xs text-muted">
