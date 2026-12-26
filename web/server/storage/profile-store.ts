@@ -5,7 +5,8 @@ import type { Campus } from '../../shared/campus'
 
 export interface StoredProfile {
   displayName: string
-  studentNumber: string
+  // Null for staff, who have a profile but no number.
+  studentNumber: string | null
   campus: Campus | null
   picturePath: string | null
   // The student's consent for the Co-learner to receive draft code (ADR 0022).

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { filterStudents, noFilters, noModuleOpen, progressPieStudents, type StudentFilterValues } from '../../app/lecturer/student-filters'
+import { filterStudents, noFilters, noModuleOpen, progressPieStudents, studentsMatching, type StudentFilterValues } from '../../app/lecturer/student-filters'
 import type { LecturerStudent } from '../../shared/lecturer'
 import type { ModuleState } from '../../shared/turn'
 
@@ -48,6 +48,16 @@ describe('filterStudents', () => {
   it('applies every filter that is set together', () => {
     expect(names({ group: 'part-way', moduleId: noModuleOpen })).toEqual(['Chi'])
     expect(names({ group: 'not-started', campus: 'Can Tho' })).toEqual([])
+  })
+})
+
+describe('studentsMatching', () => {
+  it('searches names, emails and Student numbers, and keeps everyone for no text', () => {
+    const lan = { ...an, displayName: 'Lan', studentNumber: 'SWB0007', email: 'pham.lan@student.example.com' }
+    expect(studentsMatching([lan, binh], ' PHAM ')).toEqual([lan])
+    expect(studentsMatching([lan, binh], 'swb0007')).toEqual([lan])
+    expect(studentsMatching([lan, binh], 'bin')).toEqual([binh])
+    expect(studentsMatching([lan, binh], '  ')).toEqual([lan, binh])
   })
 })
 

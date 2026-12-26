@@ -47,7 +47,8 @@ export class StudentRequestError extends RequestError {
 export interface StudentProfileView {
   displayName: string
   email: string
-  studentNumber: string
+  // Null for staff, who have a profile but no number.
+  studentNumber: string | null
   // Empty until the student chooses it; only the administrator changes it after.
   campus: Campus | null
   // Only the events that can change the picture, and a fresh open, sign it.
