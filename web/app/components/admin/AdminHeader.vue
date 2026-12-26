@@ -52,7 +52,7 @@ const signOut = useSignOut()
             class="block h-full w-auto"
           >
         </span>
-        <span class="truncate">Verifiable Co-Learner</span>
+        <span class="truncate">Verifiable Co-Learner Agent</span>
         <span class="shrink-0 rounded-full bg-feature-line px-2 py-0.5 text-xs font-semibold tracking-normal text-feature-accent uppercase sm:tracking-wide">
           Administrator
         </span>

@@ -148,7 +148,7 @@ describe('a check-in on a run of verified failures', () => {
     await submit(3)
     const state = await turn({ event: 'idle' })
 
-    expect(state.conversation.at(-1)).toMatchObject({ text: 'The Teacher could not answer just now. Please try again.' })
+    expect(state.conversation.at(-1)).toMatchObject({ text: 'The Teacher agent could not answer just now. Please try again.' })
   })
 })
 

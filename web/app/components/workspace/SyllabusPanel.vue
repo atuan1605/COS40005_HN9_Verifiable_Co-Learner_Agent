@@ -9,8 +9,10 @@ import { groupByPart } from '~/workspace/course-parts'
 const props = defineProps<{
   course: string
   description?: CourseDescription
-  modules: RoadmapModule[]
+  modules: Pick<RoadmapModule, 'id' | 'name' | 'part' | 'summary' | 'available'>[]
   masteryThreshold: number
+  // Shown inside the lecturer's Course editor, which has its own heading and way back.
+  preview?: boolean
 }>()
 
 const emit = defineEmits<{
@@ -53,7 +55,7 @@ const facts = computed(() => [
     class="flex h-full min-h-0 min-w-0 flex-col border-r border-ink-200 bg-paper"
     aria-label="Syllabus"
   >
-    <header class="shrink-0 border-b border-ink-200 bg-paper px-4 [scrollbar-gutter:stable_both-edges] max-md:sr-only md:flex md:h-14 md:items-center md:px-8">
+    <header v-if="!preview" class="shrink-0 border-b border-ink-200 bg-paper px-4 [scrollbar-gutter:stable_both-edges] max-md:sr-only md:flex md:h-14 md:items-center md:px-8">
       <div class="mx-auto flex w-full max-w-[656px] items-center justify-between gap-4">
         <h1 class="text-lg font-semibold tracking-tight text-ink-900">
           Syllabus

@@ -53,7 +53,7 @@ const eventLabels: Record<string, string> = {
   editor_snapshot: 'Editor snapshot',
   approach_written: 'Wrote their approach',
   plan_agreed: 'Agreed to a plan',
-  idle_check_in: 'The Teacher checked in',
+  idle_check_in: 'The Teacher agent checked in',
 }
 function eventText(type: string): string {
   return eventLabels[type] ?? type

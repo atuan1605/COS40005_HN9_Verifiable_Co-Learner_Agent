@@ -179,7 +179,7 @@ describe('the turn client', () => {
     await vi.waitFor(() => expect(report).toHaveBeenCalledTimes(2))
     expect(report.mock.calls.map(([body]) => body.exerciseId)).toEqual(['getting_started_first', 'gone'])
     expect(report.mock.calls[0]![0]).not.toHaveProperty('errorMessage')
-    expect(view.sendError).toBe('The Teacher could not review that Run.')
+    expect(view.sendError).toBe('The Teacher agent could not review that Run.')
   })
 
   it('keeps a study suggestion up when its dismissal is not saved', async () => {

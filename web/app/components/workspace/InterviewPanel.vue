@@ -84,7 +84,10 @@ const plainButton = 'inline-flex min-h-11 items-center justify-center gap-2 roun
         </template>
 
         <template v-else-if="view.state === 'locked' || view.state === 'missed'">
-          <div class="flex flex-col items-start gap-3 rounded-lg border border-ink-200 bg-ink-50 p-4">
+          <div class="flex flex-col items-center gap-3 rounded-lg border border-ink-200 bg-ink-50 px-4 py-8 text-center">
+            <span class="grid size-16 place-items-center rounded-full bg-brand-100 text-brand-700" data-interview-lock>
+              <UIcon name="i-lucide-lock" class="size-8" aria-hidden="true" />
+            </span>
             <p v-for="text in lockedTexts(view.state)" :key="text" class="text-sm text-ink-800">{{ text }}</p>
             <button type="button" :class="plainButton" @click="emit('read')">Check again</button>
           </div>

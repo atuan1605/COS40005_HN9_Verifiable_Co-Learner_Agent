@@ -4,17 +4,25 @@ import ChatMarkdown from './ChatMarkdown.vue'
 import MaterialVideo from './MaterialVideo.vue'
 import PythonExample from './PythonExample.vue'
 
-defineProps<{
+const props = defineProps<{
   blocks: readonly MaterialBlock[]
   // The student can tap an image to ask about it, as with selected text.
   askable?: boolean
 }>()
+
+// A line all in italics right under an image is its caption or credit, such as "*Diagram adapted from …*".
+function isImageCaption(index: number): boolean {
+  const block = props.blocks[index]
+  return block?.type === 'text'
+    && props.blocks[index - 1]?.type === 'image'
+    && /^\*[^*\n]+\*$/.test(block.markdown.trim())
+}
 </script>
 
 <template>
   <div class="flex min-w-0 max-w-full flex-col gap-6">
     <template v-for="(block, index) in blocks" :key="index">
-      <div v-if="block.type === 'text'" class="material-text min-w-0 max-w-full text-sm leading-6 text-ink-700" data-quote-source="materials">
+      <div v-if="block.type === 'text'" class="material-text min-w-0 max-w-full text-sm leading-6 text-ink-700" :class="isImageCaption(index) ? '-mt-3 text-center' : ''" data-quote-source="materials">
         <ChatMarkdown :text="block.markdown" headings />
       </div>
       <div

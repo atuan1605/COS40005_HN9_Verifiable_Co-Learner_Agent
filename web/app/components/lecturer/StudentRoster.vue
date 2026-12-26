@@ -1,5 +1,7 @@
 <script setup lang="ts">
-import type { LecturerCourse, LecturerStudent } from '#shared/lecturer'
+import type { EnrollmentRequest, LecturerCourse, LecturerStudent } from '#shared/lecturer'
+import { messageFrom } from '~/admin/message'
+import AddStudent from '~/components/lecturer/AddStudent.vue'
 import InterviewControls from '~/components/lecturer/InterviewControls.vue'
 import InterviewStatus from '~/components/lecturer/InterviewStatus.vue'
 import ModuleRing from '~/components/lecturer/ModuleRing.vue'
@@ -29,6 +31,8 @@ const props = defineProps<{
   // The server's clock now, for the minutes left to start.
   now?: number
 }>()
+// The course's students changed, so the page reads them again.
+const emit = defineEmits<{ enrollment: [] }>()
 const minutes = ref<number | string>(interviewStartMinutes.default)
 const page = defineModel<number>('page', { required: true })
 // Enough rows to compare at a glance, few enough that the page picker stays near them.
@@ -89,6 +93,45 @@ function enrolledText(value: string): string {
   return enrolledDate.format(parsed)
 }
 
+// Adding by email opens under the heading; removing asks first, at the screen's foot.
+const adding = ref(false)
+const notice = ref('')
+function added(name: string) {
+  adding.value = false
+  notice.value = `${name} was added to the course.`
+  emit('enrollment')
+}
+
+const removing = ref<LecturerStudent | null>(null)
+const removeBusy = ref(false)
+const removeError = ref('')
+const keepButton = useTemplateRef<HTMLButtonElement>('keepButton')
+function askToRemove(student: LecturerStudent) {
+  removing.value = student
+  removeError.value = ''
+  notice.value = ''
+  nextTick(() => keepButton.value?.focus())
+}
+async function remove() {
+  const student = removing.value
+  if (!student || removeBusy.value) return
+  removeBusy.value = true
+  removeError.value = ''
+  try {
+    const body: EnrollmentRequest = { action: 'remove', courseId: props.course.id, studentNumber: student.studentNumber }
+    await $fetch('/api/lecturer/students', { method: 'POST', body })
+    removing.value = null
+    notice.value = `${student.displayName} was removed from the course.`
+    emit('enrollment')
+  }
+  catch (error) {
+    removeError.value = messageFrom(error, 'The student could not be removed. Try again.')
+  }
+  finally {
+    removeBusy.value = false
+  }
+}
+
 const columns = [
   { key: 'displayName', label: 'Student', class: 'pl-5' },
   { key: 'studentNumber', label: 'Number', class: '' },
@@ -121,6 +164,15 @@ const selectUi = {
           {{ students.length === course.students.length ? course.students.length : `${students.length} of ${course.students.length}` }}
         </span>
       </h3>
+      <button
+        type="button"
+        class="inline-flex min-h-11 items-center gap-2 rounded-md border border-default px-3 text-sm font-medium text-highlighted hover:border-brand-300 hover:bg-brand-50 max-md:order-last max-md:w-full max-md:justify-center md:min-h-9"
+        :aria-expanded="adding"
+        @click="adding = !adding; notice = ''"
+      >
+        <UIcon name="i-lucide-user-plus" class="size-4" aria-hidden="true" />
+        Add student
+      </button>
       <ul class="ml-auto flex gap-2 text-[0.6875rem] text-muted md:gap-3 md:text-xs" aria-label="Module ring colours">
         <li class="flex items-center gap-1 md:gap-1.5"><span class="size-2 rounded-xs bg-emerald-700 md:size-2.5" aria-hidden="true" />Mastered</li>
         <li class="flex items-center gap-1 md:gap-1.5"><span class="size-2 rounded-xs bg-brand-500 md:size-2.5" aria-hidden="true" />Open</li>
@@ -139,9 +191,12 @@ const selectUi = {
       />
     </div>
 
+    <p v-if="notice" role="status" class="px-4 pb-3 text-sm text-emerald-800 md:px-5">{{ notice }}</p>
+    <AddStudent v-if="adding" :course="course" @added="added" @close="adding = false" />
+
     <div v-if="!course.students.length" class="border-t border-default px-4 py-12 text-center md:px-5">
       <p class="text-sm font-medium text-highlighted">No students enrolled yet</p>
-      <p class="mt-1 text-sm text-muted">Students show here once they enroll in {{ course.title }}.</p>
+      <p class="mt-1 text-sm text-muted">Students show here once they enroll in {{ course.title }}, or once you add them by email.</p>
     </div>
     <div v-else-if="!students.length" class="border-t border-default px-4 py-12 text-center md:px-5">
       <p class="text-sm font-medium text-highlighted">No students match these filters</p>
@@ -193,8 +248,17 @@ const selectUi = {
             <UIcon name="i-lucide-chevron-right" class="-ml-1 size-5 shrink-0 text-ink-400" aria-hidden="true" />
           </NuxtLink>
           <!-- Outside the link, so the Interview button is a target of its own. -->
-          <div v-if="interviews" class="flex items-center justify-between gap-3 px-4 pb-3 empty:hidden">
-            <InterviewStatus :student="student" :interviews="interviews" :minutes="minutes" :now="now ?? 0" />
+          <div class="flex items-center gap-2 px-4 pb-3">
+            <InterviewStatus v-if="interviews" :student="student" :interviews="interviews" :minutes="minutes" :now="now ?? 0" />
+            <button
+            type="button"
+            class="ml-auto inline-flex size-11 shrink-0 items-center justify-center rounded-md border border-default text-ink-600 hover:border-rose-300 hover:bg-rose-50 hover:text-rose-700"
+            :aria-label="`Remove ${student.displayName} from the course`"
+            title="Remove from course"
+            @click="askToRemove(student)"
+          >
+            <UIcon name="i-lucide-user-minus" class="size-4" aria-hidden="true" />
+          </button>
           </div>
         </li>
       </ul>
@@ -255,8 +319,8 @@ const selectUi = {
           >
             <td class="py-3 pr-3 pl-5">
               <div class="flex items-center gap-3">
-                <StudentPortrait class="size-9" />
-                <div class="min-w-0">
+                <StudentPortrait class="size-9 max-lg:hidden" />
+                <div class="min-w-20">
                   <p class="font-medium text-highlighted [overflow-wrap:anywhere]">{{ student.displayName }}</p>
                   <p class="text-xs text-muted [overflow-wrap:anywhere]">{{ student.email }}</p>
                 </div>
@@ -296,10 +360,37 @@ const selectUi = {
                 Review
                 <UIcon name="i-lucide-chevron-right" class="size-4 text-ink-500" aria-hidden="true" />
               </NuxtLink>
+              <button
+                type="button"
+                class="ml-2 inline-flex size-8 items-center justify-center rounded-md border border-default align-middle text-ink-600 hover:border-rose-300 hover:bg-rose-50 hover:text-rose-700"
+                :aria-label="`Remove ${student.displayName} from the course`"
+                title="Remove from course"
+                @click="askToRemove(student)"
+              >
+                <UIcon name="i-lucide-user-minus" class="size-4" aria-hidden="true" />
+              </button>
             </td>
           </tr>
         </tbody>
       </table>
     </template>
+
+    <div
+      v-if="removing"
+      role="alertdialog"
+      aria-labelledby="remove-student-question"
+      class="fixed inset-x-3 bottom-[max(0.75rem,env(safe-area-inset-bottom))] z-40 mx-auto flex max-w-md flex-col gap-3 rounded-xl border border-rose-300 bg-paper p-4 shadow-lg"
+      @keydown.esc="removing = null"
+    >
+      <div id="remove-student-question" class="flex flex-col gap-1 [overflow-wrap:anywhere]">
+        <p class="text-sm font-medium text-highlighted">Remove {{ removing.displayName }} ({{ removing.studentNumber }}) from the course?</p>
+        <p class="text-sm text-ink-700">They can no longer open the course. Their work is kept, and is back if you add them again.</p>
+      </div>
+      <p v-if="removeError" role="alert" class="text-sm text-rose-700">{{ removeError }}</p>
+      <div class="grid grid-cols-2 gap-2">
+        <button ref="keepButton" type="button" class="min-h-11 rounded-md border border-default px-4 text-sm font-medium text-highlighted hover:bg-ink-50" @click="removing = null">Keep student</button>
+        <button type="button" class="min-h-11 rounded-md bg-rose-700 px-4 text-sm font-medium text-paper hover:bg-rose-800 disabled:opacity-50" :disabled="removeBusy" @click="remove">{{ removeBusy ? 'Removing…' : 'Remove' }}</button>
+      </div>
+    </div>
   </section>
 </template>

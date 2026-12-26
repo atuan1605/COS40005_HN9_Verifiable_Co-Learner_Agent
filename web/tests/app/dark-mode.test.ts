@@ -33,7 +33,7 @@ function contrast(a: string, b: string): number {
 
 const textPairs = [
   ['ink-900', 'paper'], ['ink-700', 'paper'], ['ink-500', 'paper'],
-  ['ink-900', 'ink-100'], ['brand-700', 'paper'], ['brand-700', 'brand-50'], ['brand-600', 'paper'],
+  ['ink-900', 'ink-100'], ['brand-700', 'paper'], ['brand-700', 'brand-50'], ['ink-700', 'brand-50'], ['brand-600', 'paper'],
   ['on-self', 'self'], ['on-accent', 'accent'], ['on-feature', 'feature'],
   ['on-code', 'code'], ['on-code', 'code-block'],
 ] as const

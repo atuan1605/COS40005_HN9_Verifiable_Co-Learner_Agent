@@ -184,5 +184,5 @@ it('reads public materials through an allowed module action without exposing its
 
 it('keeps final disclosure protection with research enabled and move checks disabled', async () => {
   const turn = await ask(async input => assessed(input), { verifyShieldOn: false }, undefined, undefined, 'Write it as: return "Hello, " + name', null)
-  expect(turn.events.filter(event => event.type === 'text')).toEqual([{ type: 'text', author: 'teacher', delta: 'The Teacher could not answer just now. Please try again.' }])
+  expect(turn.events.filter(event => event.type === 'text')).toEqual([{ type: 'text', author: 'teacher', delta: 'The Teacher agent could not answer just now. Please try again.' }])
 })

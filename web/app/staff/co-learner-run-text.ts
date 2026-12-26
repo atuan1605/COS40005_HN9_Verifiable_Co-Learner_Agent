@@ -6,11 +6,11 @@ type Run = Pick<ReviewCoLearnerRun, 'outcome' | 'verdict'>
 // answered from the failed tests and the lecturer's feedback alone. A block with no verdict is an
 // answer that failed the analysis's shape before the VerifyShield ruled on it.
 export function runStatusText(run: Run): string {
-  if (run.outcome === 'timeout') return 'Timed out: the Teacher answered without it'
+  if (run.outcome === 'timeout') return 'Timed out: the Teacher agent answered without it'
   if (run.outcome === 'blocked') {
     return run.verdict === 'block'
-      ? 'Blocked by the VerifyShield: the Teacher answered without it'
-      : 'Blocked as unusable: the Teacher answered without it'
+      ? 'Blocked by the VerifyShield: the Teacher agent answered without it'
+      : 'Blocked as unusable: the Teacher agent answered without it'
   }
   return run.verdict === 'trim' ? 'Checked, trimmed by the VerifyShield' : 'Checked'
 }

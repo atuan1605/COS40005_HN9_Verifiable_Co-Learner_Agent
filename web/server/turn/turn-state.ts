@@ -173,7 +173,7 @@ function presentMessage(message: StoredMessage, displayName: string): Conversati
       ? { name: 'Quiz', role: 'Result' }
       : {
           student: { name: displayName, role: 'Student' },
-          teacher: { name: 'Teacher', role: 'Teacher' },
+          teacher: { name: 'Teacher agent', role: 'Teacher agent' },
           event: { name: 'Exercise', role: 'Marker' },
         }[message.author]
 

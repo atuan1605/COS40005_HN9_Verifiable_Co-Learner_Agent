@@ -53,9 +53,9 @@ export function resolveModelChoice(settings: ModelSettings, options?: { producti
 
 function modelNameFor(settings: ModelSettings, role: ModelRole): string {
   if (settings.mode !== 'perAgent') return required(settings.modelName, 'model name')
-  if (role === 'coLearner') return required(settings.coLearnerModelName ?? '', 'Co-learner model name')
+  if (role === 'coLearner') return required(settings.coLearnerModelName ?? '', 'Co-learner agent model name')
   const ownName = role === 'interviewer' ? settings.interviewerModelName?.trim() : ''
-  return ownName || required(settings.teacherModelName ?? '', 'Teacher model name')
+  return ownName || required(settings.teacherModelName ?? '', 'Teacher agent model name')
 }
 
 // A real model cannot be called without these, and a value carrying stray

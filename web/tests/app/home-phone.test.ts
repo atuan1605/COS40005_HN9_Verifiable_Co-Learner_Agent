@@ -39,7 +39,7 @@ describe('Home on phones', () => {
     const row = home.match(/<nav aria-label="Sections"[^>]*>[\s\S]*?<\/nav>/)?.[0]
     expect(row).toBeDefined()
     expect(row).toMatch(/md:hidden/)
-    expect(row).toMatch(/grid-cols-4/)
+    expect(row).toMatch(/grid-cols-5/)
     expect(row).toMatch(/min-h-11/)
   })
 

@@ -438,7 +438,7 @@ describe('what the student sees', () => {
     const broken = '{"proposal": {"type": "write_the_solution"}}'
     const provider = teacherProvider([broken, broken, broken, validProposal])
 
-    expect(await askTheTeacher()).toEqual(['The Teacher could not answer just now. Please try again.'])
+    expect(await askTheTeacher()).toEqual(['The Teacher agent could not answer just now. Please try again.'])
     expect(provider.teacherCalls()).toBe(3)
   })
 })

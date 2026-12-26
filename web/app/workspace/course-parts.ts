@@ -6,15 +6,17 @@ export function partLabel(part: string, number: number): string {
   return /^part\s+\d+/i.test(part.trim()) ? part.trim() : `Part ${number}: ${part}`
 }
 
-export interface PartGroup {
+type PartModule = Pick<RoadmapModule, 'part'>
+
+export interface PartGroup<Module extends PartModule = RoadmapModule> {
   part: string
   label: string
-  modules: RoadmapModule[]
+  modules: Module[]
 }
 
 // The modules in roadmap order, grouped by the part each one names.
-export function groupByPart(modules: readonly RoadmapModule[]): PartGroup[] {
-  const grouped: PartGroup[] = []
+export function groupByPart<Module extends PartModule>(modules: readonly Module[]): PartGroup<Module>[] {
+  const grouped: PartGroup<Module>[] = []
   for (const module of modules) {
     const last = grouped.at(-1)
     if (!last || last.part !== module.part) {

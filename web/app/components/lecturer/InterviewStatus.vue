@@ -33,12 +33,12 @@ function press() {
     </span>
     <button
       type="button"
-      class="min-h-11 w-20 shrink-0 rounded-md border border-default px-3 text-sm font-medium text-highlighted hover:border-brand-300 hover:bg-brand-50 disabled:opacity-50 md:min-h-8"
+      class="min-h-11 w-32 shrink-0 whitespace-nowrap rounded-md border border-default px-1 text-sm font-medium text-highlighted hover:border-brand-300 hover:bg-brand-50 disabled:opacity-50 md:min-h-8"
       :disabled="interviews.busy.value || (action === 'unlock' && validMinutes === null)"
-      :aria-label="`${action === 'lock' ? 'Lock' : 'Unlock'} the Interview for ${student.displayName}`"
+      :aria-label="`${action === 'lock' ? 'Lock' : 'Unlock'} interview for ${student.displayName}`"
       @click="press"
     >
-      {{ action === 'lock' ? 'Lock' : 'Unlock' }}
+      {{ action === 'lock' ? 'Lock interview' : 'Unlock interview' }}
     </button>
   </template>
 </template>

@@ -23,7 +23,7 @@ async function toggle() {
   switching.value = true
   try {
     await $fetch('/api/admin/settings', { method: 'POST', body: { event: 'asyncCoLearner', enabled } satisfies AdminSettingsRequest })
-    toast.add({ title: `Co-learner analysis turned ${enabled ? 'on' : 'off'}`, color: 'success' })
+    toast.add({ title: `Co-learner agent analysis turned ${enabled ? 'on' : 'off'}`, color: 'success' })
   }
   catch (caught) {
     shown.value = props.on
@@ -49,7 +49,7 @@ async function toggle() {
         :aria-checked="shown"
         :aria-busy="switching"
         :disabled="switching"
-        aria-label="Asynchronous Co-learner"
+        aria-label="Asynchronous Co-learner agent"
         class="group inline-flex h-11 w-11 shrink-0 items-center outline-none disabled:cursor-not-allowed disabled:opacity-60"
         @click="toggle"
       >
@@ -64,7 +64,7 @@ async function toggle() {
         </span>
       </button>
       <span class="flex items-center gap-2 text-sm">
-        <span class="font-medium text-highlighted">Asynchronous Co-learner</span>
+        <span class="font-medium text-highlighted">Asynchronous Co-learner agent</span>
         <span
           class="admin-badge"
           :class="shown ? 'bg-emerald-50 text-emerald-700' : 'bg-ink-100 text-ink-600'"

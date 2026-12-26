@@ -533,7 +533,7 @@ export function createTurnClient(view: TurnView, hooks: TurnHooks = {}, send: ty
       const activity = runActivity(run, eventId)
       const area = view.workspace?.workingArea
       if (area?.moduleId === run.moduleId && area.exercise.id === run.exerciseId) {
-        void askTeacher({ ...activity, errorType: run.errorType, errorMessage: run.errorMessage }, 'The Teacher could not review that Run.')
+        void askTeacher({ ...activity, errorType: run.errorType, errorMessage: run.errorMessage }, 'The Teacher agent could not review that Run.')
           .then((shown) => {
             if (!shown) hooks.report?.(activity)
             reviewRuns()

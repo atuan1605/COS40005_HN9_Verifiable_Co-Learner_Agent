@@ -31,8 +31,8 @@ const reasons: Record<string, string> = {
   HINT_SKIPPED: 'The hint skipped a rung of the hint ladder.',
   evidence_matches: "The analysis is about this student's own verified failure in this module.",
   evidence_mismatch: 'The analysis does not match the student, module or failure it was asked about.',
-  schema_valid: "The Co-learner's output has the shape of a Mistake analysis.",
-  schema_invalid: "The Co-learner's output is not a valid Mistake analysis.",
+  schema_valid: "The Co-learner agent's output has the shape of a Mistake analysis.",
+  schema_invalid: "The Co-learner agent's output is not a valid Mistake analysis.",
   all_observations_passed: 'Every observation is plain prose about the evidence and reveals no answer.',
   observations_trimmed: 'Some observations quoted code, the reference solution or the answer, and were removed.',
   no_observation_passed: 'No observation passed: each quoted code, the reference solution or the answer.',
@@ -44,8 +44,8 @@ const reasons: Record<string, string> = {
   SOLUTION_DISCLOSED: 'The text reveals part of a reference solution.',
   NO_UNVERIFIED_CLAIM: 'The text does not call unchecked work correct.',
   CLAIM_NOT_VERIFIED: 'The text says the work is correct, but the server has not found it so.',
-  NO_MOVE_IDENTIFIER: 'The text names no internal Teacher move.',
-  MOVE_IDENTIFIER_LEAKED: 'The text names an internal Teacher move, which a student must not see.',
+  NO_MOVE_IDENTIFIER: 'The text names no internal Teacher agent move.',
+  MOVE_IDENTIFIER_LEAKED: 'The text names an internal Teacher agent move, which a student must not see.',
   module_in_course: 'The question is about a module of the course.',
   module_not_in_course: 'The question names a module the course does not have.',
   out_of_course_topic: 'The question names something outside the course.',
@@ -55,13 +55,13 @@ const reasons: Record<string, string> = {
   all_statements_passed: 'Every statement of the analysis passed.',
   statements_trimmed: 'Some statements failed a check and were removed.',
   no_statement_passed: 'No statement of the analysis passed.',
-  PASSAGE_RETRIEVED: 'The Teacher\'s reading suggestion names a passage the Teacher retrieved this turn.',
-  PASSAGE_NOT_RETRIEVED: 'The Teacher\'s reading suggestion named a passage not retrieved this turn, so it was refused and the reply went out without it.',
-  NO_SUGGESTION: 'The Teacher retrieved passages and suggested no reading.',
-  NO_PASSAGE_ABOVE_THRESHOLD: 'No passage passed the threshold, so the Teacher answered without passages or a suggestion.',
+  PASSAGE_RETRIEVED: 'The Teacher agent\'s reading suggestion names a passage the Teacher agent retrieved this turn.',
+  PASSAGE_NOT_RETRIEVED: 'The Teacher agent\'s reading suggestion named a passage not retrieved this turn, so it was refused and the reply went out without it.',
+  NO_SUGGESTION: 'The Teacher agent retrieved passages and suggested no reading.',
+  NO_PASSAGE_ABOVE_THRESHOLD: 'No passage passed the threshold, so the Teacher agent answered without passages or a suggestion.',
   PASSAGE_IN_BRIEF: 'Every reading on a plan step is on a materials step and names a passage of the Planning brief or the research findings.',
   PASSAGE_NOT_IN_BRIEF: 'A plan step\'s reading was not on a materials step or named a passage outside the Planning brief or the research findings, so the reading was dropped and the step stayed.',
-  BRIEF_FROM_RECORDS: 'The Co-learner wrote the brief from the student\'s verified records across the unlocked modules.',
+  BRIEF_FROM_RECORDS: 'The Co-learner agent wrote the brief from the student\'s verified records across the unlocked modules.',
   PLAN_REASONS_GROUNDED: 'Every plan step reason names a finding of the Planning brief or a fact the server wrote about the item.',
   PLAN_FINDINGS_EXIST: 'Every finding a reason names is on the records it was read from.',
   PLAN_REASON_UNGROUNDED: 'A plan step named a reason that is not a finding this plan was given, so the reason was dropped and the step stayed.',
@@ -96,11 +96,11 @@ export function outcomeText(decision: Pick<AdminDecision, 'outcome' | 'verdict' 
   return `downgrade → ${decision.ruledMove}${scope}`
 }
 
-export const searchFailedText = 'search failed — nothing handed to the Teacher'
+export const searchFailedText = 'search failed — nothing handed to the Teacher agent'
 
-const searchFailedNote = 'The passage search failed, so nothing was handed to the Teacher and the VerifyShield had nothing to rule on. The Teacher replied from no passages.'
+const searchFailedNote = 'The passage search failed, so nothing was handed to the Teacher agent and the VerifyShield had nothing to rule on. The Teacher agent replied from no passages.'
 
-const stepCapNote = `The Teacher reached its ${maxToolSteps}-step limit before proposing a move, so it said nothing and the VerifyShield had nothing to rule on.`
+const stepCapNote = `The Teacher agent reached its ${maxToolSteps}-step limit before proposing a move, so it said nothing and the VerifyShield had nothing to rule on.`
 
 export interface DrawerCheck {
   ruleId: string
@@ -182,9 +182,9 @@ export function researchFindingsView(decision: Pick<AdminDecision, 'research'>):
 
 // The agent behind a decision, named as the student sees it.
 export function agentText(agent: DecisionAgent): string {
-  if (agent === 'teacher') return 'Teacher'
+  if (agent === 'teacher') return 'Teacher agent'
   if (agent === 'interviewer') return 'Interviewer'
-  return 'Co-learner'
+  return 'Co-learner agent'
 }
 
 // The student behind a decision as the Administrator knows them: their Student number, or

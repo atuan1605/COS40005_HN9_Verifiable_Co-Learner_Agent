@@ -16,7 +16,7 @@ const hanoiMorning = new Date('2026-11-19T03:00:00.000Z')
 // 23:59:59 in Hanoi on 19 November, then 00:00:00 on 20 November.
 const hanoiDayEnd = new Date('2026-11-19T16:59:59.000Z')
 const hanoiNextDay = new Date('2026-11-19T17:00:00.000Z')
-const dailyTurnNotice = 'You have used your 60 turns for today. The Teacher will answer again tomorrow.'
+const dailyTurnNotice = 'You have used your 60 turns for today. The Teacher agent will answer again tomorrow.'
 
 function agents() {
   return createFakeAgents(

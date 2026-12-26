@@ -19,13 +19,13 @@ function target(run: ReviewCoLearnerRun): string {
 <template>
   <section aria-labelledby="co-learner-runs-heading" class="flex flex-col gap-3" data-testid="review-co-learner-runs">
     <h2 id="co-learner-runs-heading" class="text-base font-semibold text-highlighted">
-      Co-learner runs
+      Co-learner agent runs
     </h2>
     <p class="max-w-prose text-sm text-muted">
-      Each time the Co-learner analysed failed work: the time each stage took, the tokens it used, how it ended and the analysis as the VerifyShield checked it, and the raw output the model returned before that check, which may quote code or an answer the check removed. Prompts and messages are not kept here.
+      Each time the Co-learner agent analysed failed work: the time each stage took, the tokens it used, how it ended and the analysis as the VerifyShield checked it, and the raw output the model returned before that check, which may quote code or an answer the check removed. Prompts and messages are not kept here.
     </p>
     <p v-if="!runs.length" class="text-sm text-muted">
-      No Co-learner runs yet.
+      No Co-learner agent runs yet.
     </p>
     <div v-else class="overflow-x-auto rounded-lg border border-default bg-default shadow-xs">
       <table class="review-table w-full text-left text-sm">

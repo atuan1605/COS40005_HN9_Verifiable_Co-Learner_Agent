@@ -154,7 +154,7 @@ function checkText(label: string, check: ConnectionCheck): string {
         </p>
         <div class="flex flex-col gap-1 border-t border-default pt-4">
           <h2 class="text-lg font-semibold tracking-tight text-highlighted">
-            Co-learner analysis
+            Co-learner agent analysis
           </h2>
           <p class="text-sm text-muted">
             Applies to every student from their next turn.
@@ -167,7 +167,7 @@ function checkText(label: string, check: ConnectionCheck): string {
         <p class="text-sm text-default">
           {{ data.asyncCoLearnerOn
             ? 'Submissions and chat messages are queued and analysed by the worker. A queue that cannot be reached falls back to analysis in the turn.'
-            : 'The Co-learner analyses inside the Teacher turn.' }}
+            : 'The Co-learner agent analyses inside the Teacher agent turn.' }}
         </p>
         <LearningEventQueuePanel />
       </section>
@@ -274,7 +274,7 @@ function checkText(label: string, check: ConnectionCheck): string {
             class="grid gap-4 md:grid-cols-3"
           >
             <label :class="labelClass">
-              <span>Teacher model name</span>
+              <span>Teacher agent model name</span>
               <UInput
                 v-model="teacherModelName"
                 name="teacherModelName"
@@ -290,7 +290,7 @@ function checkText(label: string, check: ConnectionCheck): string {
               />
             </label>
             <label :class="labelClass">
-              <span>Co-learner model name</span>
+              <span>Co-learner agent model name</span>
               <UInput
                 v-model="coLearnerModelName"
                 name="coLearnerModelName"
@@ -358,16 +358,16 @@ function checkText(label: string, check: ConnectionCheck): string {
             class="flex flex-col gap-1 text-sm"
           >
             <li :class="report.reply.ok ? 'text-emerald-700' : 'text-rose-700'">
-              {{ checkText(report.coLearner ? 'Teacher reply' : 'Plain reply', report.reply) }}
+              {{ checkText(report.coLearner ? 'Teacher agent reply' : 'Plain reply', report.reply) }}
             </li>
             <li :class="report.toolCall.ok ? 'text-emerald-700' : 'text-rose-700'">
-              {{ checkText(report.coLearner ? 'Teacher tool call' : 'Tool call', report.toolCall) }}
+              {{ checkText(report.coLearner ? 'Teacher agent tool call' : 'Tool call', report.toolCall) }}
             </li>
             <li
               v-if="report.coLearner"
               :class="report.coLearner.ok ? 'text-emerald-700' : 'text-rose-700'"
             >
-              {{ checkText('Co-learner structured response', report.coLearner) }}
+              {{ checkText('Co-learner agent structured response', report.coLearner) }}
             </li>
             <li
               v-if="report.interviewer"

@@ -22,7 +22,7 @@ import { SignInRequiredError, UnknownExerciseError } from './turn-errors'
 import { findQuestion, isChoiceIndex, isDismissStudySuggestion, isEditorSnapshotRequest, isIdle, isDailyPlan, isMessage, isOpenEvent, isPreviewModule, isQuizAnswer, isRunFinished, isSelectExercise, isSelectModule, isSubmission, messageDraft, messageQuote, messageRun } from './turn-request'
 import { composeState, quizEventText, redrawn, studySuggestionFor, submissionSummary, type InnerEvent } from './turn-state'
 
-const dailyTurnLimitNotice = `You have used your ${dailyProposingTurnLimit} turns for today. The Teacher will answer again tomorrow.`
+const dailyTurnLimitNotice = `You have used your ${dailyProposingTurnLimit} turns for today. The Teacher agent will answer again tomorrow.`
 
 const runReviewFallback = 'Start with the error shown for this Run. Check what the message points to before trying again.'
 

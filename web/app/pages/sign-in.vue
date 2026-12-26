@@ -159,7 +159,7 @@ async function signIn() {
             height="288"
             class="block h-10 w-auto shrink-0"
           >
-          Verifiable Co-Learner
+          Verifiable Co-Learner Agent
         </NuxtLink>
       </p>
       <ColorModeToggle class="ml-auto" />
@@ -191,13 +191,13 @@ async function signIn() {
             class="block h-24 w-auto shrink-0"
           >
           <span aria-hidden="true" class="h-10 w-px bg-ink-200" />
-          Verifiable Co-Learner
+          Verifiable Co-Learner Agent
         </NuxtLink>
       </p>
 
       <div class="flex w-full max-w-lg flex-col gap-10">
         <p data-intro-rise class="text-center text-[2.25rem]/[1.12] font-semibold tracking-[-0.02em] text-balance text-highlighted">
-          Learn Python with guidance from the Teacher.
+          Learn Python with guidance from the Teacher agent.
         </p>
 
         <AboutSampleTurn data-intro-rise class="bg-paper! shadow-[0_1px_2px_rgb(15_23_42/0.04),0_24px_48px_-20px_rgb(15_23_42/0.18)]" />
@@ -291,7 +291,7 @@ async function signIn() {
         to="/home"
         class="mt-2 inline-flex min-h-11 items-center text-xs font-medium text-muted underline-offset-4 hover:text-highlighted hover:underline md:min-h-0"
       >
-        About the co-learner
+        About the co-learner agent
       </NuxtLink>
     </main>
   </div>

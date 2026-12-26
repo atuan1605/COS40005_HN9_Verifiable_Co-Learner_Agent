@@ -13,8 +13,9 @@ import { lecturerTabs, type LecturerTab } from '~/lecturer/tabs'
 // administrator's header. Its height is the page's --pinned-header-height, which whatever pins
 // below it clears, and the menu opens right under it.
 // within: the page is inside the open tab rather than the tab itself (a Staff review opened from
-// it), so the tab is marked as the section the reader is in, not as the current page.
-const props = defineProps<{ tab: LecturerTab, filters: StudentFilterValues, within?: boolean }>()
+// it), so the tab is marked as the section the reader is in, not as the current page. The profile
+// page is in no tab, so it passes null. The links name /lecturer, as other pages show this header.
+const props = defineProps<{ tab: LecturerTab | null, filters: StudentFilterValues, within?: boolean }>()
 const tabCurrent = (key: LecturerTab) => props.tab === key ? (props.within ? 'true' : 'page') : undefined
 const tabQuery = (tab: LecturerTab) => lecturerPlaceQuery({ ...lecturerHome, tab, filters: props.filters })
 
@@ -33,7 +34,7 @@ const signOut = useSignOut()
         <span class="grid size-8 shrink-0 place-items-center rounded-md bg-paper p-0.5">
           <img src="/swinburne-fpt-logo.webp" alt="" width="871" height="705" class="block h-full w-auto">
         </span>
-        <span class="truncate">Verifiable Co-Learner</span>
+        <span class="truncate">Verifiable Co-Learner Agent</span>
         <span class="shrink-0 rounded-full bg-feature-line px-2 py-0.5 text-[0.625rem] font-semibold tracking-wider text-feature-accent uppercase">
           Lecturer
         </span>
@@ -45,7 +46,7 @@ const signOut = useSignOut()
         <NuxtLink
           v-for="item in lecturerTabs"
           :key="item.key"
-          :to="{ query: tabQuery(item.key) }"
+          :to="{ path: '/lecturer', query: tabQuery(item.key) }"
           class="relative inline-flex shrink-0 items-center px-3 text-sm font-medium whitespace-nowrap transition-colors after:absolute after:inset-x-3 after:bottom-0 after:h-0.5 after:rounded-t-full after:transition-colors focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-feature-accent"
           :class="tab === item.key ? 'text-on-feature after:bg-feature-accent' : 'text-feature-muted after:bg-transparent hover:text-on-feature hover:after:bg-feature-line'"
           :aria-current="tabCurrent(item.key)"
@@ -61,6 +62,15 @@ const signOut = useSignOut()
           class="inline-flex min-h-9 items-center rounded-md px-3 text-sm text-feature-muted transition-colors hover:bg-feature-line hover:text-on-feature"
         >
           Administrator page
+        </NuxtLink>
+        <NuxtLink
+          to="/profile"
+          class="inline-flex size-9 items-center justify-center rounded-md text-feature-muted transition-colors hover:bg-feature-line hover:text-on-feature focus-visible:outline-2 focus-visible:outline-feature-accent"
+          active-class="bg-feature-line text-on-feature"
+          aria-label="Profile"
+          title="Profile"
+        >
+          <UIcon name="i-lucide-circle-user-round" class="size-[18px]" aria-hidden="true" />
         </NuxtLink>
         <ColorModeToggle tone="feature" />
         <SignOutButton />
@@ -94,7 +104,7 @@ const signOut = useSignOut()
           <NuxtLink
             v-for="(item, index) in lecturerTabs"
             :key="item.key"
-            :to="{ query: tabQuery(item.key) }"
+            :to="{ path: '/lecturer', query: tabQuery(item.key) }"
             class="admin-menu-item flex min-h-14 items-center justify-between border-b border-feature-line px-2 text-lg font-medium transition-colors"
             :class="tab === item.key ? 'text-on-feature' : 'text-feature-muted hover:text-on-feature'"
             :style="{ '--i': index }"
@@ -111,6 +121,13 @@ const signOut = useSignOut()
             class="inline-flex min-h-12 items-center justify-center rounded-md border border-feature-line text-sm font-medium text-on-feature transition-colors hover:bg-feature-line"
           >
             Administrator page
+          </NuxtLink>
+          <NuxtLink
+            to="/profile"
+            class="inline-flex min-h-12 items-center justify-center rounded-md border border-feature-line text-sm font-medium text-on-feature transition-colors hover:bg-feature-line"
+          >
+            <UIcon name="i-lucide-circle-user-round" class="mr-2 size-[18px]" aria-hidden="true" />
+            Profile
           </NuxtLink>
           <ColorModeToggle tone="feature" labelled />
           <button

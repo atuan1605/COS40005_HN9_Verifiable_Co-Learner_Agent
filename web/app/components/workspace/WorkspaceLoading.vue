@@ -20,7 +20,7 @@ import LoadingShapes from '../LoadingShapes.vue'
         height="705"
         class="block h-8 w-auto shrink-0"
       >
-      <span class="text-sm font-semibold tracking-tight text-highlighted">Verifiable Co-Learner</span>
+      <span class="text-sm font-semibold tracking-tight text-highlighted">Verifiable Co-Learner Agent</span>
     </header>
     <div class="page-loading grid min-h-0 flex-1 grid-cols-1 md:grid-cols-2 lg:grid-cols-[17rem_minmax(0,1fr)_22rem]">
       <div class="hidden flex-col gap-3 border-r border-default bg-default p-4 lg:flex" aria-hidden="true">

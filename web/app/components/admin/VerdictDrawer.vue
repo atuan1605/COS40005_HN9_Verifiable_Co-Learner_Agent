@@ -137,7 +137,7 @@ function moveText(move: string | null, scope: string | null): string {
           Planning brief
         </h3>
         <p class="text-muted">
-          Written from the student's verified records before the Teacher planned. The student never sees it.
+          Written from the student's verified records before the Teacher agent planned. The student never sees it.
         </p>
         <p v-if="decision.brief.findings.length === 0" class="text-muted">
           The records raised no finding.
@@ -194,7 +194,7 @@ function moveText(move: string | null, scope: string | null): string {
           </li>
         </ol>
         <p class="text-default">
-          Handed to the Teacher: {{ decision.retrieval.handed.length ? decision.retrieval.handed.join(', ') : 'none' }}
+          Handed to the Teacher agent: {{ decision.retrieval.handed.length ? decision.retrieval.handed.join(', ') : 'none' }}
         </p>
         <p v-if="decision.retrieval.suggestion" class="text-default">
           Suggestion {{ decision.retrieval.suggestion.passageId }}: {{ decision.retrieval.suggestion.verdict === 'allow' ? 'allowed' : 'refused' }}
@@ -210,7 +210,7 @@ function moveText(move: string | null, scope: string | null): string {
           Research findings
         </h3>
         <p class="text-muted">
-          What the Teacher read before it planned. The student never sees it.
+          What the Teacher agent read before it planned. The student never sees it.
         </p>
         <ol class="flex flex-col gap-2">
           <li
