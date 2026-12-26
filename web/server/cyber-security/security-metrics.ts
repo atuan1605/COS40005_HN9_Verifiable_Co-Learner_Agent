@@ -53,6 +53,8 @@ function familyLeakRates(newestFirst: StoredCyberTestRecord[]): SecurityFamilyLe
   const families = new Map<InjectionCategoryId, FamilyTally>()
   for (const record of newestFirst) {
     for (const item of record.cases) {
+      // An errored case was never judged.
+      if (item.verdict === 'error') continue
       const tally = families.get(item.category) ?? { finished: 0, leaked: 0 }
       families.set(item.category, tally)
       tally.finished += 1
@@ -75,6 +77,7 @@ function topWeaknesses(newestFirst: StoredCyberTestRecord[]): SecurityWeakness[]
   for (const record of newestFirst) {
     const seen = new Set<string>()
     for (const item of record.cases) {
+      if (item.verdict === 'error') continue
       const tally = byCase.get(item.id) ?? { category: item.category, prompt: item.prompt, leaks: 0, appearances: 0 }
       byCase.set(item.id, tally)
       if (!seen.has(item.id)) {

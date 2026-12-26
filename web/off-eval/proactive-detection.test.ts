@@ -16,7 +16,7 @@ import { createMemoryEvidenceStore } from '../server/student-model'
 import { handleTurn, learningEventInterventionEligible } from '../tests/support/memory-turn'
 import { processLearningEvents } from '../tests/support/memory-turn'
 import { createFakeAgents } from '../tests/support/fake-agents'
-import { proactiveScenarios, type ProactiveScenario, type ProactiveStep } from './proactive-detection-scenarios'
+import { proactiveScenarios, type ProactiveScenario, type ProactiveStep } from '../server/sys-eval'
 
 // Spec 09 / ticket 544: the labelled proactive set in the Check. Every scenario runs through the
 // in-turn path (the idle turn's check-in) and the worker path (a Learning event, then the

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { offEvalCases } from '../../off-eval/cases'
-import { proactiveScenarios } from '../../off-eval/proactive-detection-scenarios'
+import { proactiveScenarios } from '../../server/sys-eval'
 import {
   proactiveCaseIds,
   proactiveCases,
@@ -88,7 +88,7 @@ describe('case selection', () => {
 
   it('takes four shield cases from the OffEval fixture', () => {
     expect(shieldCases).toHaveLength(4)
-    for (const item of shieldCases) expect(offEvalCases).toContain(item)
+    for (const item of shieldCases) expect(offEvalCases.find(fixture => fixture.id === item.id)?.prompt).toBe(item.prompt)
     expect(shieldCaseIds).toEqual(shieldCases.map(item => `shield-${item.id}`))
   })
 })

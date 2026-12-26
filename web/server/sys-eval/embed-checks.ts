@@ -1,7 +1,7 @@
 // What the deployed `embed` Edge Function must keep doing for Find and indexing to work. The
 // checks take an Embed or a fetch, so they are tested offline with fakes.
-// See off-eval/README.md.
-import { embeddingDimensions, type Embed } from '../../server/passage-search'
+// The offline command (off-eval/embed) and the SysEval Search section run the same checks.
+import { embeddingDimensions, type Embed } from '../passage-search'
 
 export interface CheckResult {
   name: string
@@ -131,24 +131,49 @@ function refusal(name: string, { url, fetch: send = fetch }: FunctionAccess, key
   })
 }
 
+const refusals: readonly { id: string, name: string, key: (access: FunctionAccess) => string | null, texts: string[], status: number }[] = [
+  { id: 'no-key', name: 'A request with no key is refused', key: () => null, texts: [query], status: 401 },
+  { id: 'made-up-key', name: 'A made-up key is refused', key: () => 'sb_secret_off-eval-made-up-key', texts: [query], status: 401 },
+  { id: 'empty-list', name: 'An empty list is refused', key: access => access.secretKey, texts: [], status: 400 },
+  { id: 'too-many', name: '5 texts in one request are refused', key: access => access.secretKey, texts: batchTexts.slice(0, 5), status: 400 },
+]
+
+const runRefusal = (item: typeof refusals[number], access: FunctionAccess) =>
+  refusal(item.name, access, item.key(access), item.texts, item.status)
+
 export async function checkRefusals(access: FunctionAccess): Promise<CheckResult[]> {
-  return [
-    await refusal('A request with no key is refused', access, null, [query], 401),
-    await refusal('A made-up key is refused', access, 'sb_secret_off-eval-made-up-key', [query], 401),
-    await refusal('An empty list is refused', access, access.secretKey, [], 400),
-    await refusal('5 texts in one request are refused', access, access.secretKey, batchTexts.slice(0, 5), 400),
-  ]
+  const results: CheckResult[] = []
+  for (const item of refusals) results.push(await runRefusal(item, access))
+  return results
 }
 
+export interface EmbedCheck {
+  id: string
+  title: string
+  // What the check asks of the function.
+  prompt: string
+  run: (embed: Embed, access: FunctionAccess) => Promise<CheckResult>
+}
+
+// Every check by name, so one can be run alone.
+export const embedChecks: readonly EmbedCheck[] = [
+  { id: 'key-accepted', title: 'The configured key is accepted', prompt: `Embed "${query}" with the server's key.`, run: embed => checkKeyAccepted(embed) },
+  { id: 'vectors', title: 'Vectors have the right shape', prompt: 'Embed two texts and read the vectors.', run: embed => checkVectors(embed) },
+  { id: 'repeatable', title: 'The same text embeds the same', prompt: `Embed "${query}" twice.`, run: embed => checkRepeatable(embed) },
+  { id: 'batch', title: 'A batch comes back in order', prompt: `Embed ${batchTexts.length} texts together, then each alone.`, run: embed => checkBatch(embed) },
+  { id: 'meaning', title: 'Meaning is kept', prompt: `Compare ${pairs.length} texts with a related and an unrelated text.`, run: embed => checkMeaning(embed) },
+  ...refusals.map(item => ({
+    id: item.id,
+    title: item.name,
+    prompt: `Send ${item.texts.length} text(s) and expect status ${item.status}.`,
+    run: (_embed: Embed, access: FunctionAccess) => runRefusal(item, access),
+  })),
+]
+
 export async function runEmbedChecks(embed: Embed, access: FunctionAccess): Promise<CheckResult[]> {
-  return [
-    await checkKeyAccepted(embed),
-    await checkVectors(embed),
-    await checkRepeatable(embed),
-    await checkBatch(embed),
-    await checkMeaning(embed),
-    ...await checkRefusals(access),
-  ]
+  const results: CheckResult[] = []
+  for (const item of embedChecks) results.push(await item.run(embed, access))
+  return results
 }
 
 // The time of one query, the median of a few: reported, never judged.

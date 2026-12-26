@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { findQuestions } from '../../off-eval/find/questions'
+import { findQuestions } from '../../server/sys-eval'
 import { measureFindQuality, renderFindQuality, type FindDocument } from '../../off-eval/find/score'
 import courseSpec from '../../course-specs/intro-python.json'
 

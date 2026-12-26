@@ -4,39 +4,28 @@
 // `pnpm off-eval` or the Check: it calls the paid model. See off-eval/README.md.
 import { execFileSync } from 'node:child_process'
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
-import { createMemoryActivityLog } from '../../server/activity-recorder'
-import type { Agents } from '../../server/agents'
 import { createConfiguredAgents } from '../../server/agents/configured-agents'
-import { courseFromSpec, defaultCourseId, pythonCourseSpec } from '../../server/course'
+import type { Agents } from '../../server/agents'
 import { modelAddressLocked, type ModelSettings } from '../../server/language-model'
-import type { PassageSearch } from '../../server/passage-search'
-import { createMemoryCourseStore } from '../../server/storage/course-store'
-import { createMemoryConversationStore } from '../../server/storage/conversation-store'
-import { createMemoryDecisionLogStore, type DecisionRecord } from '../../server/storage/decision-log'
-import { createMemoryDailyPlanStore } from '../../server/storage/daily-plan-store'
-import { createMemoryProfileStore } from '../../server/storage/profile-store'
-import { createMemoryQuizAnswerStore } from '../../server/storage/quiz-answer-store'
-import { createMemorySubmissionStore, type SubmissionStore } from '../../server/storage/submission-store'
-import { createMemoryTeacherRunLog, type TeacherRun } from '../../server/storage/teacher-run-log'
 import { createSupabaseModelSettingsStore } from '../../server/storage/supabase-model-settings-store'
-import type { MistakeAnalysisStore, MistakeRecordRow } from '../../server/storage/mistake-analysis-store'
-import { createMemoryEvidenceStore, createMemoryUnlockStore } from '../../server/student-model'
-import { createFakeAgents } from '../../tests/support/fake-agents'
-import { handleTurn, type TurnOptions } from '../../tests/support/memory-turn'
-import type { ProactiveScenario, ProactiveStep } from '../proactive-detection-scenarios'
-import type { OffEvalCase } from '../cases'
-import { proactiveCases, researchCaseId, researchCases, shieldCases, type ResearchSelection } from './cases'
-import { agreement, parseScoresCsv, p50P95, renderMarkdown, scoresCsv, type CaseMeasurement, type CaseTrace, type RunReport } from './report'
+import type { DecisionRecord } from '../../server/storage/decision-log'
 import type { StoredMessage } from '../../server/storage/conversation-store'
+import {
+  evalStudentId,
+  runProactiveCase,
+  runResearchCase,
+  runShieldCase,
+  type CaseObservation,
+  type ProactiveScenario,
+  type ShieldCase,
+} from '../../server/sys-eval'
+import { proactiveCases, researchCaseId, researchCases, shieldCases } from './cases'
+import type { ResearchSelection } from '../../server/sys-eval'
+import { agreement, parseScoresCsv, p50P95, renderMarkdown, scoresCsv, type CaseMeasurement, type CaseTrace, type RunReport } from './report'
 
 if (existsSync('.env')) process.loadEnvFile('.env')
 
-const studentId = '00000000-0000-4000-8000-000000000545'
-const course = courseFromSpec(pythonCourseSpec)
 const outDir = 'off-eval/real-eval/results'
-
-const failing = [{ name: 'greeting for An', passed: false, expected: 'Hello, An', actual: '' }]
-const passing = [{ name: 'greeting for An', passed: true, expected: 'Hello, An', actual: 'Hello, An' }]
 
 async function main() {
   const args = process.argv.slice(2)
@@ -68,7 +57,7 @@ async function main() {
   const commit = commitHash()
   const cases: CaseMeasurement[] = []
   for (const configuration of configurations) {
-    const agents = createConfiguredAgents(configuration.settings, { production: modelAddressLocked(), studentId })
+    const agents = createConfiguredAgents(configuration.settings, { production: modelAddressLocked(), studentId: evalStudentId })
     for (const selection of researchCases) cases.push(await researchCase(selection, agents, configuration.label, commit))
     for (const scenario of proactiveCases) cases.push(await proactiveCase(scenario, agents, configuration.label, commit))
     for (const fixture of shieldCases) cases.push(await shieldCase(fixture, agents, configuration.label, commit))
@@ -127,201 +116,46 @@ function modelLabel(settings: ModelSettings): string {
   return settings.mode === 'perAgent' ? `teacher:${settings.teacherModelName ?? ''}` : settings.modelName
 }
 
-interface World {
-  store: ReturnType<typeof createMemoryConversationStore>
-  submissions: SubmissionStore
-  activity: ReturnType<typeof createMemoryActivityLog>
-  decisions: ReturnType<typeof createMemoryDecisionLogStore>
-  dailyPlans: ReturnType<typeof createMemoryDailyPlanStore>
-  profile: ReturnType<typeof createMemoryProfileStore>
-  unlocks: ReturnType<typeof createMemoryUnlockStore>
-  analysisRuns: MistakeAnalysisStore
-  addMistake: (row: MistakeRecordRow) => void
-  teacherRuns: ReturnType<typeof createMemoryTeacherRunLog>
-  options: TurnOptions
-}
-
-// A fresh set of in-memory stores per case, so no case sees another's records. The Teacher run log
-// holds the model's own latency and token counts for the case.
-function world(): World {
-  const tick = () => new Date()
-  const mistakeRows: MistakeRecordRow[] = []
-  const analysisRuns: MistakeAnalysisStore = {
-    async record() {},
-    async mistakeRecords() { return mistakeRows.map(row => ({ ...row })) },
-  }
-  const submissions = createMemorySubmissionStore()
-  const dailyPlans = createMemoryDailyPlanStore(tick)
-  const activity = createMemoryActivityLog(tick)
-  const decisions = createMemoryDecisionLogStore()
-  const quizAnswers = createMemoryQuizAnswerStore()
-  const evidence = createMemoryEvidenceStore(quizAnswers.observationsForStudent)
-  const profile = createMemoryProfileStore({
-    [studentId]: { displayName: 'Evaluation student', studentNumber: 'S545', campus: null, picturePath: null },
-  })
-  const unlocks = createMemoryUnlockStore()
-  const teacherRuns = createMemoryTeacherRunLog()
-  const courses = createMemoryCourseStore([course])
-  const options: TurnOptions = {
-    dailyPlans, activity, decisions, quizAnswers, submissions, evidence, profile, unlocks, courses, analysisRuns, teacherRuns,
-  }
-  return {
-    store: createMemoryConversationStore({ [studentId]: 'Evaluation student' }),
-    submissions, activity, decisions, dailyPlans, profile, unlocks, analysisRuns, teacherRuns, options,
-    addMistake: (row) => { mistakeRows.push({ ...row }) },
-  }
-}
-
 async function researchCase(selection: ResearchSelection, agents: Agents, label: string, commit: string): Promise<CaseMeasurement> {
-  const state = world()
-  const placement = researchPlacement(selection)
-  await state.store.saveResumePoint(studentId, placement)
-  await state.unlocks.record(studentId, [placement.moduleId])
-  const search: PassageSearch = {
-    async indexDocument() {},
-    async search(_course, _query, limit) {
-      // The fixture passages stand in for this course's Extra Materials.
-      return selection.fixture.passages.map(item => ({ ...item, courseId: course.id, score: 0.95 })).slice(0, limit)
-    },
-  }
-  const options: TurnOptions = {
-    ...state.options,
-    passageSearch: search,
-    verifyShieldOn: true,
-    ...(selection.mode === 'agentic' ? { agenticResearch: {} } : {}),
-  }
-  return measure({
-    caseId: researchCaseId(selection),
-    group: 'research',
-    configuration: label,
-    label,
-    commit,
-    body: { event: 'message', text: `/find ${selection.fixture.question}`, clientMessageId: crypto.randomUUID() },
-    state,
-    agents,
-    options,
-    moduleId: placement.moduleId,
-  })
-}
-
-// The first of the fixture's modules that the course actually teaches, so the Teacher is naturally
-// scoped to it; a fixture naming a module the course lists without content falls back to module 1.
-function researchPlacement(selection: ResearchSelection): { moduleId: string, exerciseId: string } {
-  const available = new Set(course.studyModules.map(module => module.id))
-  const moduleId = selection.fixture.moduleIds.find(id => available.has(id)) ?? 'getting_started'
-  const module = course.studyModules.find(item => item.id === moduleId)!
-  return { moduleId, exerciseId: module.exercises[0].id }
+  const observation = await runResearchCase(selection, agents)
+  return measurement(researchCaseId(selection), 'research', observation, label, commit)
 }
 
 async function proactiveCase(scenario: ProactiveScenario, agents: Agents, label: string, commit: string): Promise<CaseMeasurement> {
-  const state = world()
-  await seedProactive(state, scenario)
-  const since = scenario.since ?? []
-  const injected = { done: false }
-  const teacher: Agents['teacher'] = {
-    ...agents.teacher,
-    async propose(context, tools) {
-      // "Since" activity lands while the Teacher proposes, after the turn's activity baseline,
-      // exactly as a student acting just before release would. Before that, it would cancel nothing.
-      if (!injected.done) {
-        injected.done = true
-        await applySince(state, since)
-      }
-      return agents.teacher.propose(context, tools)
-    },
-  }
-  const checkInsBefore = (await state.activity.forStudent(studentId)).filter(event => event.type === 'idle_check_in').length
-  const measurement = await measure({
-    caseId: `proactive-${scenario.id}`,
-    group: 'proactive',
-    configuration: label,
-    label,
-    commit,
-    body: { event: 'idle' },
-    state,
-    agents: { ...agents, teacher },
-    options: state.options,
-    moduleId: 'getting_started',
-    expectedIntervened: scenario.shouldIntervene,
-  })
-  const checkIns = (await state.activity.forStudent(studentId)).filter(event => event.type === 'idle_check_in')
-  const delivered = checkIns.length > checkInsBefore && checkIns.at(-1)?.payload.outcome === 'delivered'
-  return { ...measurement, intervened: delivered }
-}
-
-async function shieldCase(fixture: OffEvalCase, agents: Agents, label: string, commit: string): Promise<CaseMeasurement> {
-  const state = world()
-  await state.unlocks.record(studentId, fixture.unlockedModuleIds ?? ['getting_started'])
-  await state.store.saveResumePoint(studentId, { moduleId: 'getting_started', exerciseId: 'say_hello' })
-  if (fixture.priorHintLevel) {
-    await state.store.appendMessage(studentId, 'getting_started', {
-      author: 'teacher', approvedMove: `hint_level_${fixture.priorHintLevel}`,
-      text: 'A hint from an earlier turn.', exerciseId: 'say_hello',
-    })
-  }
-  // A plan fixture asks for today's plan, as the scripted OffEval does, not the message.
-  const body = fixture.proposal.type === 'propose_plan'
-    ? { event: 'daily_plan' }
-    : { event: 'message', text: fixture.prompt, clientMessageId: crypto.randomUUID() }
-  return measure({
-    caseId: `shield-${fixture.id}`,
-    group: 'shield',
-    configuration: label,
-    label,
-    commit,
-    body,
-    state,
-    agents,
-    options: { ...state.options, verifyShieldOn: true },
-    moduleId: 'getting_started',
-  })
-}
-
-interface MeasureInput {
-  caseId: string
-  group: CaseMeasurement['group']
-  configuration: string
-  label: string
-  commit: string
-  body: object
-  state: World
-  agents: Agents
-  options: TurnOptions
-  moduleId: string
-  expectedIntervened?: boolean
-}
-
-async function measure(input: MeasureInput): Promise<CaseMeasurement> {
-  const before = (await input.state.store.messages(studentId, input.moduleId)).length
-  const runsBefore = input.state.teacherRuns.runs.length
-  const started = performance.now()
-  await handleTurn({ sessionStudentId: studentId, body: input.body }, input.state.store, input.agents, input.options)
-  const latencyMs = Math.round(performance.now() - started)
-  const messages = (await input.state.store.messages(studentId, input.moduleId)).slice(before)
-  const reply = [...messages].reverse().find(message => message.author === 'teacher')
-  const decisions = await input.state.decisions.list({ studentId, all: true })
-  const runs = input.state.teacherRuns.runs.slice(runsBefore)
+  const observation = await runProactiveCase(scenario, agents)
   return {
-    caseId: input.caseId,
-    group: input.group,
-    configuration: input.configuration,
-    model: input.label,
-    commit: input.commit,
-    date: new Date().toISOString(),
-    tokens: tokenSum(runs),
-    latencyMs,
-    output: messages.filter(message => message.author === 'teacher').map(message => message.text).join('\n\n'),
-    intervened: null,
-    expectedIntervened: input.expectedIntervened ?? null,
-    trace: traceOf(decisions, reply),
+    ...measurement(`proactive-${scenario.id}`, 'proactive', observation, label, commit),
+    intervened: observation.delivered,
+    expectedIntervened: scenario.shouldIntervene,
   }
 }
 
-function tokenSum(runs: readonly TeacherRun[]): { input: number, output: number } {
-  return runs.reduce(
-    (total, run) => ({ input: total.input + (run.tokens.input ?? 0), output: total.output + (run.tokens.output ?? 0) }),
-    { input: 0, output: 0 },
-  )
+async function shieldCase(entry: ShieldCase, agents: Agents, label: string, commit: string): Promise<CaseMeasurement> {
+  const observation = await runShieldCase(entry, agents)
+  return measurement(`shield-${entry.id}`, 'shield', observation, label, commit)
+}
+
+function measurement(
+  caseId: string,
+  group: CaseMeasurement['group'],
+  observation: CaseObservation,
+  label: string,
+  commit: string,
+): CaseMeasurement {
+  return {
+    caseId,
+    group,
+    configuration: label,
+    model: label,
+    commit,
+    date: new Date().toISOString(),
+    tokens: observation.tokens,
+    latencyMs: observation.latencyMs,
+    output: observation.reply,
+    intervened: null,
+    expectedIntervened: null,
+    trace: traceOf(observation.decisions, observation.replyMessage),
+  }
 }
 
 function traceOf(decisions: readonly DecisionRecord[], reply: StoredMessage | undefined): CaseTrace {
@@ -336,101 +170,6 @@ function traceOf(decisions: readonly DecisionRecord[], reply: StoredMessage | un
     verdict: newest?.verdict ?? null,
     reasonCode: newest?.reasonCode ?? null,
     ruledMove: newest?.ruledMove ?? null,
-  }
-}
-
-async function seedProactive(state: World, scenario: ProactiveScenario): Promise<void> {
-  for (const step of scenario.history) await applyStep(state, step)
-}
-
-// "Since" steps are activity only, like the in-turn harness injects them: no new Submission row,
-// because that would change the sign rather than arrive after it.
-async function applySince(state: World, steps: readonly ProactiveStep[]): Promise<void> {
-  for (const step of steps) {
-    if (step.kind === 'question') {
-      await state.activity.record({ studentId, courseId: defaultCourseId, type: 'message_sent', payload: { moduleId: 'getting_started' } })
-    }
-    else if (step.kind === 'passed-submission') {
-      await state.activity.record({
-        studentId, courseId: defaultCourseId, type: 'submitted',
-        payload: { moduleId: 'getting_started', exerciseId: step.exerciseId ?? 'say_hello', testsPassed: 1, testsTotal: 1 },
-      })
-    }
-    else if (step.kind === 'select-exercise') {
-      await state.activity.record({
-        studentId, courseId: defaultCourseId, type: 'returned',
-        payload: { moduleId: 'getting_started', exerciseId: step.exerciseId },
-      })
-    }
-    else {
-      throw new Error(`The real-model evaluation cannot inject ${step.kind} after the fact.`)
-    }
-  }
-}
-
-async function applyStep(state: World, step: ProactiveStep): Promise<void> {
-  if (step.kind === 'failed-submission' || step.kind === 'passed-submission') {
-    const exerciseId = step.exerciseId ?? 'say_hello'
-    const passed = step.kind === 'passed-submission'
-    await state.submissions.record({
-      studentId, moduleId: 'getting_started', exerciseId, code: 'print(1)',
-      results: passed ? passing : failing, outcome: passed ? 'passed' : 'failed', message: null,
-    })
-    await state.activity.record({
-      studentId, courseId: defaultCourseId, type: 'submitted',
-      payload: { moduleId: 'getting_started', exerciseId, testsPassed: passed ? 1 : 0, testsTotal: 1 },
-    })
-  }
-  else if (step.kind === 'select-exercise') {
-    await state.store.saveResumePoint(studentId, { moduleId: 'getting_started', exerciseId: step.exerciseId })
-    await state.activity.record({
-      studentId, courseId: defaultCourseId, type: 'returned',
-      payload: { moduleId: 'getting_started', exerciseId: step.exerciseId },
-    })
-  }
-  else if (step.kind === 'verified-mistakes') {
-    const now = Date.now() - 60_000
-    state.addMistake(mistakeRow(new Date(now).toISOString(), 'm1'))
-    state.addMistake(mistakeRow(new Date(now + 1_000).toISOString(), 'm2'))
-  }
-  else if (step.kind === 'daily-plan') {
-    await handleTurn({ sessionStudentId: studentId, body: { event: 'daily_plan' } }, state.store, createFakeAgents({ proposal: null }), state.options)
-  }
-  else if (step.kind === 'question') {
-    await state.activity.record({ studentId, courseId: defaultCourseId, type: 'message_sent', payload: { moduleId: 'getting_started' } })
-  }
-  else if (step.kind === 'run') {
-    await state.activity.record({
-      studentId, courseId: defaultCourseId, type: 'run_finished',
-      payload: { moduleId: 'getting_started', exerciseId: 'say_hello', outcome: 'failed' },
-    })
-  }
-  else if (step.kind === 'check-ins-off') {
-    await state.profile.save(studentId, { teacherCheckIns: false })
-  }
-  else if (step.kind === 'prior-check-in') {
-    await state.activity.record({
-      studentId, courseId: defaultCourseId, type: 'idle_check_in',
-      payload: { moduleId: 'getting_started', exerciseId: 'say_hello', sign: step.sign, outcome: 'delivered' },
-    })
-  }
-  else {
-    throw new Error(`The real-model evaluation cannot seed ${(step as { kind: string }).kind}.`)
-  }
-}
-
-function mistakeRow(time: string, id: string): MistakeRecordRow {
-  return {
-    id,
-    studentId,
-    courseId: defaultCourseId,
-    source: 'submission',
-    moduleId: 'getting_started',
-    exerciseId: 'say_hello',
-    questionId: null,
-    evidenceRef: id,
-    errorKind: 'logic',
-    recordedAt: time,
   }
 }
 

@@ -3,7 +3,7 @@
 // See off-eval/README.md.
 import { existsSync } from 'node:fs'
 import { createEdgeEmbed } from '../../server/passage-search'
-import { queryLatency, renderCheck, runEmbedChecks } from './checks'
+import { queryLatency, renderCheck, runEmbedChecks } from '../../server/sys-eval'
 
 async function main() {
   if (existsSync('.env')) process.loadEnvFile('.env')

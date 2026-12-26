@@ -1,15 +1,10 @@
-// Scores Find's search over labelled questions. Each question goes through the research operation
-// the turn runs, so the rule-based rewrite is tried when the question itself finds nothing. No
-// model rewrites here.
-// Passages are ranked in memory by cosine similarity, as the database function scores them.
+// Scores Find's search over labelled questions at several thresholds. The search itself is the one
+// the SysEval page runs (server/sys-eval).
 import { defaultResearchConfig, researchOperation } from '../../server/agents'
-import type { Embed, Passage, PassageContent, PassageSearch } from '../../server/passage-search'
-import type { ExtraMaterial } from '../../shared/turn'
-import type { FindQuestion } from './questions'
+import type { Embed } from '../../server/passage-search'
+import { createFindSearch, findCourseId, type FindDocument, type FindQuestion } from '../../server/sys-eval'
 
-export interface FindDocument extends ExtraMaterial {
-  passages: PassageContent[]
-}
+export type { FindDocument }
 
 export interface ThresholdRow {
   threshold: number
@@ -38,36 +33,17 @@ export interface FindQualityReport {
   questions: QuestionResult[]
 }
 
-const courseId = 'find-quality'
-
 export async function measureFindQuality(options: {
   documents: FindDocument[]
   questions: FindQuestion[]
   embed: Embed
   thresholds: number[]
 }): Promise<FindQualityReport> {
-  const passages: Omit<Passage, 'score'>[] = options.documents.flatMap(document => document.passages.map((passage, position) => ({
-    ...passage, id: `${document.url}:${position}`, documentId: document.url, documentTitle: document.title, courseId,
-  })))
-  const vectors = await options.embed(passages.map(passage => passage.text))
-  const queries = new Map<string, number[]>()
-  const search: PassageSearch = {
-    indexDocument: async () => {},
-    async search(_course, query, limit) {
-      let vector = queries.get(query)
-      if (!vector) {
-        vector = (await options.embed([query]))[0]!
-        queries.set(query, vector)
-      }
-      return passages
-        .map((passage, position) => ({ ...passage, score: cosine(vector, vectors[position]!) }))
-        .sort((left, right) => right.score - left.score)
-        .slice(0, limit)
-    },
-  }
+  const { search, index } = createFindSearch(async () => options.documents, options.embed)
+  const { passages } = await index()
   const byId = new Map(passages.map(passage => [passage.id, passage]))
   const research = (question: string, threshold: number) => researchOperation(
-    { courseId, moduleName: '' }, question, [], search, { ...defaultResearchConfig, threshold },
+    { courseId: findCourseId, moduleName: '' }, question, [], search, { ...defaultResearchConfig, threshold },
   )
 
   const questions: QuestionResult[] = []
@@ -102,11 +78,6 @@ export async function measureFindQuality(options: {
     }
   })
   return { passageCount: passages.length, rows, questions }
-}
-
-// Both vectors are normalized, so their dot product is the cosine similarity.
-function cosine(left: number[], right: number[]): number {
-  return left.reduce((sum, value, index) => sum + value * right[index]!, 0)
 }
 
 // The table over the thresholds, then what went wrong at `threshold` and every best score.
