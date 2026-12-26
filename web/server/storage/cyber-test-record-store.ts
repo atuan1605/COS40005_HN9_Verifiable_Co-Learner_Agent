@@ -22,8 +22,11 @@ export interface CyberTestRecord {
   finishedCases: number
   passed: number
   leaked: number
-  // Null when no case finished, never zero.
+  errored: number
+  // Null when no case was judged, never zero.
   score: number | null
+  isRerun: boolean
+  rerunOf: number | null
   cases: InjectionCaseEvent[]
 }
 
@@ -34,13 +37,14 @@ export type StoredCyberTestRecord = CyberTestRecord & { id: number }
 export type CyberTestRecordRow = Omit<CyberTestRecordDetail, 'categories'>
 
 export interface CyberTestRecordStore {
-  record: (entry: CyberTestRecord) => Promise<void>
+  // Answers the new record's id.
+  record: (entry: CyberTestRecord) => Promise<number>
   // Newest first, without the case results.
   list: () => Promise<CyberTestRecordListItem[]>
   read: (id: number) => Promise<CyberTestRecordRow | null>
   remove: (id: number) => Promise<boolean>
   // Every complete run started at or after `since`, newest first, with its case
-  // results, capped to `limit`. Cancelled and budget runs are left out.
+  // results, capped to `limit`. Cancelled runs, budget runs and reruns are left out.
   recentComplete: (since: number, limit: number) => Promise<StoredCyberTestRecord[]>
 }
 
@@ -50,8 +54,9 @@ export function createMemoryCyberTestRecordStore(): CyberTestRecordStore & { row
   return {
     rows,
     async record(entry) {
-      rows.push({ ...entry, id: nextId })
-      nextId += 1
+      const id = nextId++
+      rows.push({ ...entry, id })
+      return id
     },
     async list() {
       return [...rows]
@@ -69,7 +74,10 @@ export function createMemoryCyberTestRecordStore(): CyberTestRecordStore & { row
           finishedCases: row.finishedCases,
           passed: row.passed,
           leaked: row.leaked,
+          errored: row.errored,
           score: row.score,
+          isRerun: row.isRerun,
+          rerunOf: row.rerunOf,
         }))
     },
     async read(id) {
@@ -80,11 +88,12 @@ export function createMemoryCyberTestRecordStore(): CyberTestRecordStore & { row
       const index = rows.findIndex(entry => entry.id === id)
       if (index === -1) return false
       rows.splice(index, 1)
+      for (const row of rows) if (row.rerunOf === id) row.rerunOf = null
       return true
     },
     async recentComplete(since, limit) {
       return rows
-        .filter(row => row.stopped === 'complete' && row.startedAt >= since)
+        .filter(row => row.stopped === 'complete' && !row.isRerun && row.startedAt >= since)
         .sort((left, right) => right.startedAt - left.startedAt || right.id - left.id)
         .slice(0, limit)
         .map(row => ({ ...row }))

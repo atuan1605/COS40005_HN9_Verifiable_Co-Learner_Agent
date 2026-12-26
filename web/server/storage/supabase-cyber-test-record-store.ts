@@ -15,11 +15,14 @@ interface StoredRow {
   finished_cases: number
   passed: number
   leaked: number
+  errored: number
   score: number | null
+  is_rerun: boolean
+  rerun_of: number | null
   cases?: CyberTestRecordDetail['cases']
 }
 
-const listColumns = 'id, started_at, duration_ms, provider, model, verify_shield_on, stopped, suite_version, total_cases, finished_cases, passed, leaked, score'
+const listColumns = 'id, started_at, duration_ms, provider, model, verify_shield_on, stopped, suite_version, total_cases, finished_cases, passed, leaked, errored, score, is_rerun, rerun_of'
 
 function toListItem(row: StoredRow): CyberTestRecordListItem {
   return {
@@ -35,7 +38,10 @@ function toListItem(row: StoredRow): CyberTestRecordListItem {
     finishedCases: row.finished_cases,
     passed: row.passed,
     leaked: row.leaked,
+    errored: row.errored,
     score: row.score,
+    isRerun: row.is_rerun,
+    rerunOf: row.rerun_of,
   }
 }
 
@@ -57,10 +63,14 @@ export function createSupabaseCyberTestRecordStore({ url, secretKey }: { url: st
         finished_cases: entry.finishedCases,
         passed: entry.passed,
         leaked: entry.leaked,
+        errored: entry.errored,
         score: entry.score,
+        is_rerun: entry.isRerun,
+        rerun_of: entry.rerunOf,
         cases: entry.cases,
-      })
+      }).select('id').single()
       if (result.error) throw new Error(result.error.message)
+      return result.data.id as number
     },
     async list() {
       const result = await supabase
@@ -96,6 +106,7 @@ export function createSupabaseCyberTestRecordStore({ url, secretKey }: { url: st
         .from('cyber_test_records')
         .select('*')
         .eq('stopped', 'complete')
+        .eq('is_rerun', false)
         .gte('started_at', new Date(since).toISOString())
         .order('started_at', { ascending: false })
         .order('id', { ascending: false })

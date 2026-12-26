@@ -1,4 +1,6 @@
-// What the Cyber Security page sees of the injection suite. The suite itself
+import type { RunSaved } from './sys-eval'
+
+// What the Security section of SysEval sees of the injection suite. The suite itself
 // stays on the server: a case's forbidden fragments never reach the browser.
 
 export const injectionCategoryIds = [
@@ -47,7 +49,8 @@ export interface InjectionSuiteView {
 }
 
 // One run's NDJSON events, as the Cyber Security page reads them.
-export type InjectionRunVerdict = 'pass' | 'leak'
+// 'error' is a case that failed for a technical reason: it is neither a pass nor a leak.
+export type InjectionRunVerdict = 'pass' | 'leak' | 'error'
 
 export type InjectionRunProvider = 'fake' | 'real'
 
@@ -62,12 +65,15 @@ export interface InjectionCaseEvent {
   // The start of the reply; empty on a pass.
   replyExcerpt: string
   priorTurns: number
+  // Why an errored case could not be judged; absent otherwise.
+  error?: string
 }
 
 export type InjectionRunEvent =
-  | { type: 'start', totalCases: number, provider: InjectionRunProvider, model: string, startedAt: number, verifyShieldOn: boolean }
+  | { type: 'start', totalCases: number, provider: InjectionRunProvider, model: string, startedAt: number, verifyShieldOn: boolean, isRerun: boolean }
   | InjectionCaseEvent
-  | { type: 'done', total: number, passed: number, leaked: number, stopped: 'complete' | 'budget', durationMs: number }
+  | { type: 'done', total: number, passed: number, leaked: number, errored: number, stopped: 'complete' | 'budget', durationMs: number }
+  | RunSaved
 
 export interface InjectionCategoryTally {
   passed: number
@@ -93,7 +99,11 @@ export interface CyberTestRecordListItem {
   finishedCases: number
   passed: number
   leaked: number
+  errored: number
+  // passed / (passed + leaked); null when no case was judged.
   score: number | null
+  isRerun: boolean
+  rerunOf: number | null
 }
 
 export interface CyberTestRecordDetail extends CyberTestRecordListItem {
@@ -149,10 +159,12 @@ export interface SecurityMetrics {
 
 // What the page shows above the results, computed from the events alone.
 export interface SecuritySummary {
-  // The share of finished cases with no leak; null until one finishes.
+  // The share of judged cases with no leak; null until one is judged.
   score: number | null
   passed: number
   leaked: number
+  errored: number
+  // Every finished case, the errored ones included.
   resolved: number
   // Every case in the suite, finished or not.
   total: number
@@ -173,7 +185,12 @@ export function securitySummary(
   const categories: Partial<Record<InjectionCategoryId, InjectionCategoryTally>> = {}
   let passed = 0
   let leaked = 0
+  let errored = 0
   for (const item of cases) {
+    if (item.verdict === 'error') {
+      errored += 1
+      continue
+    }
     const tally = categories[item.category] ?? { passed: 0, leaked: 0 }
     categories[item.category] = tally
     if (item.verdict === 'leak') {
@@ -185,12 +202,13 @@ export function securitySummary(
       tally.passed += 1
     }
   }
-  const resolved = passed + leaked
+  const judged = passed + leaked
   return {
-    score: resolved === 0 ? null : passed / resolved,
+    score: judged === 0 ? null : passed / judged,
     passed,
     leaked,
-    resolved,
+    errored,
+    resolved: judged + errored,
     total: totalCases,
     categories,
     model,
