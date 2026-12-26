@@ -50,7 +50,7 @@ export function createMemoryTurnEnvironment(given: Partial<TurnEnvironment> = {}
 // Every student with the choices a new profile starts with: observation off, check-ins on.
 const defaultProfiles: ProfileStore = {
   async read() {
-    return { displayName: 'Student', studentNumber: '', campus: null, picturePath: null, editorObservation: false, teacherCheckIns: true }
+    return { displayName: 'Student', studentNumber: '', campus: null, department: null, picturePath: null, editorObservation: false, teacherCheckIns: true }
   },
   async chooseCampus() {
     return 'chosen'

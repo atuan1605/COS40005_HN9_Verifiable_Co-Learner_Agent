@@ -180,7 +180,7 @@ flowchart LR
 | From | To | What |
 |---|---|---|
 | turn | shared, agents, verify-shield, co-learner, student-model, storage, activity recorder, sandbox, learning-pattern, daily-plan, study-suggestion | `RedrawState` and friends; `Agents`, `Move`, contexts; `Proposal`, `TurnSnapshot`, `Verdict`; `CoLearner`, `ActivityAnalysis`, `ChatAnalysis`, `PlanningBrief`, `BriefModule`; `CourseEstimate`, `CourseStanding`, `EvidenceStore`; `ConversationStore`, `DecisionLogStore`, `DailyTurnAllowance`, `SubmissionStore`, `DailyPlanStore`; `ActivityRecorder`; `Sandbox`, `SandboxReport`; `LearningPattern`; `DailyPlanStep`; `StudyStep` |
-| student | activity recorder, storage, shared | `ActivityRecorder`, `ActivityEventType`; `MindmapStore`, `MindmapRecord`, `ProfileStore`, `StudentFileStore`; `NoteColour` |
+| student | activity recorder, storage, shared, staff | `ActivityRecorder`, `ActivityEventType`; `MindmapStore`, `MindmapRecord`, `ProfileStore`, `StudentFileStore`; `NoteColour`, `Department`; `staffRole` |
 | verify-shield | agents, daily-plan | `Move`, `RoleTable` |
 | course | shared, verify-shield, student-model | `RoadmapModule`; `CourseScope`; `CourseStanding` |
 | agents | shared, language-model, storage, learning-pattern, co-learner | `ExerciseCheck`, `PracticeTestResult`, `ReadingSuggestion`, `RunOutput`, `ModuleMaterials`, `ModuleState` (in `contexts.ts`); `LanguageModel`, `ModelSettings`; `ModelSettingsStore`; `DailyPlanStepKind`; `LearningContext` (in `contexts.ts`) |

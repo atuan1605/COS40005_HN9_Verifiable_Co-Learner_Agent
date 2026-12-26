@@ -31,6 +31,8 @@ function setup() {
     profile,
     mindmap,
     files,
+    lecturerEmails: 'lecturer@example.com',
+    staffEmail: async (): Promise<string | null> => 'an@example.com',
   }
   const call = (body: unknown, extra: Partial<typeof request> & { preview?: boolean } = {}) =>
     handleStudent({ ...request, ...extra, body })
@@ -636,6 +638,46 @@ describe('student handler', () => {
       // Opening, signing in and the profile stay reachable so the step can show.
       await call({ event: 'open' }, asBinh)
       await call({ event: 'signed_in' }, asBinh)
+    })
+  })
+
+  describe('department', () => {
+    const lecturer = { staffEmail: async () => 'Lecturer@example.com' }
+
+    it('lets a lecturer choose a department and change it later', async () => {
+      const { activity, call } = setup()
+      expect((await call({ event: 'open' }, lecturer)).profile.department).toBeNull()
+
+      expect((await call({ event: 'profile_changed', department: 'Business' }, lecturer)).profile.department).toBe('Business')
+      expect((await call({ event: 'profile_changed', department: 'Media' }, lecturer)).profile.department).toBe('Media')
+      expect((await call({ event: 'open' }, lecturer)).profile).toMatchObject({ department: 'Media', displayName: 'An', editorObservation: false, teacherCheckIns: true })
+      expect(activity.events.map(event => event.payload)).toEqual([
+        { displayName: false, picture: false, department: true },
+        { displayName: false, picture: false, department: true },
+      ])
+    })
+
+    it.each([
+      { name: 'a student', email: 'an@example.com', department: 'Business' },
+      { name: 'an account with no confirmed email', email: null, department: 'Business' },
+      { name: 'an unknown value', email: 'lecturer@example.com', department: 'Physics' },
+      { name: 'an empty value', email: 'lecturer@example.com', department: '' },
+      { name: 'a null value', email: 'lecturer@example.com', department: null },
+    ])('refuses $name and saves nothing', async ({ email, department }) => {
+      const { activity, profile, call } = setup()
+      const before = await profile.read(studentId)
+      await expect(call({ event: 'profile_changed', department, displayName: 'Changed' }, { staffEmail: async () => email }))
+        .rejects.toMatchObject({ name: 'StudentRequestError', statusCode: 400 })
+      expect(await profile.read(studentId)).toEqual(before)
+      expect(activity.events).toEqual([])
+    })
+
+    it('looks the role up only for a request that carries a department', async () => {
+      const { call } = setup()
+      const failing = { staffEmail: async (): Promise<string | null> => { throw new Error('The role was looked up.') } }
+      await call({ event: 'open' }, failing)
+      await call({ event: 'profile_changed', displayName: 'Anne' }, failing)
+      await expect(call({ event: 'profile_changed', department: 'Media' }, failing)).rejects.toThrow('The role was looked up.')
     })
   })
 })

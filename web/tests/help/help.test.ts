@@ -4,7 +4,7 @@ import { SignInRequiredError } from '../../server/request-error'
 import { createMemoryCourseContactStore } from '../../server/storage/course-contact-store'
 
 const store = createMemoryCourseContactStore([
-  { id: 'intro_python', title: 'Python', ownerEmail: 'python.lecturer@example.com', ownerName: 'Dr. Anthony', studentIds: ['an'] },
+  { id: 'intro_python', title: 'Python', ownerEmail: 'python.lecturer@example.com', ownerName: 'Dr. Anthony', ownerDepartment: 'Computer Science', studentIds: ['an'] },
   { id: 'databases', title: 'Databases', ownerEmail: 'db.lecturer@example.com', studentIds: ['binh'] },
   { id: 'unowned', title: 'Unowned', ownerEmail: null, studentIds: ['chi'] },
 ])
@@ -26,7 +26,7 @@ describe('Help contacts', () => {
     const answer = await ask()
     expect(answer).toEqual({
       staff: false,
-      courses: [{ courseId: 'intro_python', title: 'Python', lecturerName: 'Dr. Anthony', lecturerEmail: 'python.lecturer@example.com' }],
+      courses: [{ courseId: 'intro_python', title: 'Python', lecturerName: 'Dr. Anthony', lecturerDepartment: 'Computer Science', lecturerEmail: 'python.lecturer@example.com' }],
       ownerEmail: 'support@example.com',
     })
     expect(JSON.stringify(answer)).not.toContain('db.lecturer@example.com')
@@ -34,7 +34,7 @@ describe('Help contacts', () => {
 
   it('keeps a course with no owner, with no address', async () => {
     const answer = await ask({ sessionStudentId: 'chi', email: 'chi@example.com' })
-    expect(answer.courses).toEqual([{ courseId: 'unowned', title: 'Unowned', lecturerName: null, lecturerEmail: null }])
+    expect(answer.courses).toEqual([{ courseId: 'unowned', title: 'Unowned', lecturerName: null, lecturerDepartment: null, lecturerEmail: null }])
   })
 
   it('gives no courses to a student with no enrolment', async () => {
