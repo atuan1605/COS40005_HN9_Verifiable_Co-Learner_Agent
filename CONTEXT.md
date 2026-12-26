@@ -321,6 +321,10 @@ _Avoid_: result, grade, report, assessment
 What a student gets back on signing in again: the module and exercise they were on, and that module's conversation.
 _Avoid_: progress, session, save state
 
+**My courses**:
+The student's page listing the courses they are enrolled in, one illustrated card each: the lecturer and their **Department**, **Course progress**, the module last worked on, and a button back to the **Resume point**, or to the first module for a student who has not started. A course the workspace cannot open yet has no button. Signing in does not lead here. Lecturers and administrators have no such page.
+_Avoid_: dashboard, course catalogue, home page
+
 **Progress**:
 The student's record over time: exercises completed and attempts needed to pass them.
 _Avoid_: resume point, mastery

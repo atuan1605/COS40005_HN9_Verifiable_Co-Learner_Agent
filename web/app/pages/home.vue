@@ -65,7 +65,7 @@ const interviewSteps = [
 ] as const
 
 // The sources of the course content, with their original credits and their own licences
-// (web/course-specs/LICENSE.md).
+// (web/course-specs/LICENSE.md), and of the course's picture.
 const resources = [
   {
     name: 'Programming MOOC 2026, University of Helsinki',
@@ -90,6 +90,14 @@ const resources = [
     use: 'Lecture notes the agents may draw on in future work.',
     licence: 'MIT OpenCourseWare terms of use (CC BY-NC-SA 4.0)',
     licenceHref: 'https://ocw.mit.edu/pages/privacy-and-terms-of-use/',
+  },
+  {
+    name: 'The mediocre programmer (illustration)',
+    href: 'https://www.peppercarrot.com/en/viewer/misc__2020-05-01_the-mediocre-programmer_by-David-Revoy.html',
+    credit: 'By David Revoy, based on a book by Craig Maloney.',
+    use: 'The picture of the Python course on My courses, cropped and resized.',
+    licence: 'CC BY 4.0',
+    licenceHref: 'https://creativecommons.org/licenses/by/4.0/',
   },
 ] as const
 
@@ -280,10 +288,10 @@ const secondaryButton = 'inline-flex min-h-11 items-center justify-center rounde
               Resources and credits.
             </h2>
             <p class="text-base/7 text-muted">
-              The Python course is adapted from open course material. Each source keeps its own authors and licence, and the app's code is licensed separately from the course content.
+              The Python course is adapted from open course material, and its picture is an open illustration. Each source keeps its own authors and licence, and the app's code is licensed separately from the course content.
             </p>
           </div>
-          <ul class="grid gap-4 md:grid-cols-3">
+          <ul class="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
             <li v-for="source in resources" :key="source.name" class="flex flex-col gap-3 rounded-lg border border-default bg-default p-5 shadow-xs">
               <h3 class="text-base font-semibold text-highlighted">
                 <a :href="source.href" class="underline decoration-ink-300 underline-offset-4 hover:decoration-primary-700">{{ source.name }}</a>
