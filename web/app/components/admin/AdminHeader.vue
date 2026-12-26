@@ -15,7 +15,7 @@ const pages = [
   { to: '/admin/access-log', label: 'Staff access log' },
   { to: '/admin/agents', label: 'Agents' },
   { to: '/admin/verify-shield', label: 'VerifyShield' },
-  { to: '/admin/security', label: 'Security' },
+  { to: '/admin/sys-eval', label: 'SysEval' },
   { to: '/admin/settings', label: 'Settings' },
 ] as const
 
