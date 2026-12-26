@@ -11,8 +11,12 @@ The first-year learner, with no programming background, who studies a course in 
 _Avoid_: user, learner
 
 **Profile**:
-A student's own display name and profile picture, which they can change, shown with their student number and campus, which they cannot. Only students have a profile for now.
+A student's or a lecturer's own display name and profile picture, which they can change. A student's is shown with their student number and campus, which they cannot; a lecturer's holds their **Department**.
 _Avoid_: account, settings
+
+**Department**:
+The department a lecturer works in: Computer Science, Business or Media. The lecturer chooses it in their Profile and may change it, but not clear it. Students see it beside the lecturer's name. Students, courses and an administrator who is not a lecturer have none.
+_Avoid_: faculty, school
 
 **Campus**:
 The Swinburne campus a student studies at: Hanoi, Da Nang, Ho Chi Minh City or Can Tho. The student chooses it once, the first time they sign in, and must choose one before studying; afterwards only an administrator can change it. Lecturers and the administrator see it beside the student number, and a lecturer can filter enrolled students by it. It changes nothing about the course, the mastery threshold or the agents.

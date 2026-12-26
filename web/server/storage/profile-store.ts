@@ -2,12 +2,15 @@
 // nothing on this store can change it, and the campus can only be chosen once. Email comes from the session, not the row.
 
 import type { Campus } from '../../shared/campus'
+import type { Department } from '../../shared/department'
 
 export interface StoredProfile {
   displayName: string
   // Null for staff, who have a profile but no number.
   studentNumber: string | null
   campus: Campus | null
+  // A lecturer's; empty for students and until the lecturer chooses one.
+  department: Department | null
   picturePath: string | null
   // The student's consent for the Co-learner to receive draft code (ADR 0022).
   editorObservation: boolean
@@ -20,6 +23,7 @@ export interface ProfileChange {
   picturePath?: string | null
   editorObservation?: boolean
   teacherCheckIns?: boolean
+  department?: Department
 }
 
 export type CampusChoiceResult = 'chosen' | 'already-chosen'
@@ -31,11 +35,11 @@ export interface ProfileStore {
 }
 
 export function createMemoryProfileStore(
-  profiles: Readonly<Record<string, Omit<StoredProfile, 'editorObservation' | 'teacherCheckIns'> & Partial<Pick<StoredProfile, 'editorObservation' | 'teacherCheckIns'>>>>,
+  profiles: Readonly<Record<string, Omit<StoredProfile, 'editorObservation' | 'teacherCheckIns' | 'department'> & Partial<Pick<StoredProfile, 'editorObservation' | 'teacherCheckIns' | 'department'>>>>,
 ): ProfileStore {
   const stored = new Map(Object.entries(profiles).map(([id, profile]) => [
     id,
-    { ...profile, editorObservation: profile.editorObservation ?? false, teacherCheckIns: profile.teacherCheckIns ?? true },
+    { ...profile, department: profile.department ?? null, editorObservation: profile.editorObservation ?? false, teacherCheckIns: profile.teacherCheckIns ?? true },
   ]))
   return {
     async read(studentId) {
@@ -57,6 +61,7 @@ export function createMemoryProfileStore(
       if (change.picturePath !== undefined) profile.picturePath = change.picturePath
       if (change.editorObservation !== undefined) profile.editorObservation = change.editorObservation
       if (change.teacherCheckIns !== undefined) profile.teacherCheckIns = change.teacherCheckIns
+      if (change.department !== undefined) profile.department = change.department
       return { ...profile }
     },
   }

@@ -5,8 +5,10 @@ import type { ProfileChange, ProfileStore } from '../storage/profile-store'
 import type { StudentFileStore } from '../storage/student-file-store'
 import { isNoteColour, type NoteColour } from '../../shared/mindmap'
 import { campusRule, isCampus, type Campus } from '../../shared/campus'
+import { departmentRule, isDepartment, type Department } from '../../shared/department'
 import { isRunErrorType, isRunOutcome } from '../../shared/turn'
 import { RequestError, SignInRequiredError } from '../request-error'
+import { staffRole } from '../staff/staff-role'
 
 const imageTypes = new Set(['image/jpeg', 'image/png', 'image/webp'])
 const maxImageBytes = 2 * 1024 * 1024
@@ -51,6 +53,8 @@ export interface StudentProfileView {
   studentNumber: string | null
   // Empty until the student chooses it; only the administrator changes it after.
   campus: Campus | null
+  // A lecturer's only; null for everyone else and until the lecturer chooses one.
+  department: Department | null
   // Only the events that can change the picture, and a fresh open, sign it.
   pictureUrl?: string | null
   // The student's consent for the Co-learner to receive their draft code.
@@ -88,6 +92,9 @@ export interface StudentHandlerRequest {
   profile: ProfileStore
   mindmap: MindmapStore
   files: StudentFileStore
+  lecturerEmails: string
+  // The confirmed email a staff role is read from, asked only when a request needs the role.
+  staffEmail: () => Promise<string | null>
   // A course preview reads the same shapes and writes nothing.
   preview?: boolean
 }
@@ -246,6 +253,7 @@ async function present(request: StudentHandlerRequest, studentId: string, signPi
       email: request.email ?? '',
       studentNumber: profile.studentNumber,
       campus: profile.campus,
+      department: profile.department,
       editorObservation: profile.editorObservation,
       teacherCheckIns: profile.teacherCheckIns,
       ...(pictureUrl === undefined ? {} : { pictureUrl }),
@@ -269,8 +277,9 @@ async function changeProfile(request: StudentHandlerRequest, studentId: string, 
   const hasPicture = 'picture' in body && body.picture !== undefined
   const hasObservation = 'editorObservation' in body
   const hasCheckIns = 'teacherCheckIns' in body
+  const hasDepartment = 'department' in body && body.department !== undefined
   if ('campus' in body) throw new StudentRequestError('The campus cannot be changed here. Ask the administrator.')
-  if (!hasName && !hasPicture && !hasObservation && !hasCheckIns) {
+  if (!hasName && !hasPicture && !hasObservation && !hasCheckIns && !hasDepartment) {
     throw new StudentRequestError(
       'studentNumber' in body
         ? 'The student number cannot be changed.'
@@ -278,6 +287,7 @@ async function changeProfile(request: StudentHandlerRequest, studentId: string, 
     )
   }
   const change: ProfileChange = {}
+  if (hasDepartment) change.department = await lecturerDepartment(request, body.department)
   if (hasObservation) {
     if (typeof body.editorObservation !== 'boolean') {
       throw new StudentRequestError('Choose whether editor observation is on or off.')
@@ -307,7 +317,16 @@ async function changeProfile(request: StudentHandlerRequest, studentId: string, 
     picture: hasPicture,
     ...(hasObservation ? { editorObservation: change.editorObservation } : {}),
     ...(hasCheckIns ? { teacherCheckIns: change.teacherCheckIns } : {}),
+    ...(hasDepartment ? { department: true } : {}),
   }, request.courseId)
+}
+
+// Only a lecturer has a department, and once chosen it is changed but never cleared.
+async function lecturerDepartment(request: StudentHandlerRequest, value: unknown): Promise<Department> {
+  const role = staffRole({ email: await request.staffEmail(), adminEmails: '', lecturerEmails: request.lecturerEmails })
+  if (!role.lecturer) throw new StudentRequestError('Only a lecturer can choose a department.')
+  if (!isDepartment(value)) throw new StudentRequestError(departmentRule)
+  return value
 }
 
 async function moveMindmap(request: StudentHandlerRequest, studentId: string, body: Record<string, unknown>): Promise<void> {

@@ -47,6 +47,7 @@ flowchart LR
     interview["<b>interview</b><br/>InterOn: locks, log,<br/>analysis claims"]:::comp
     interviewer["<b>interviewer</b><br/>Asks the questions,<br/>writes the analysis"]:::comp
     help["<b>help</b><br/>Contacts"]:::comp
+    myCourses["<b>my-courses</b><br/>A student's enrolled courses"]:::comp
     shared["<b>shared</b><br/>Session helpers, types"]:::comp
   end
 
@@ -91,6 +92,11 @@ flowchart LR
   routes -->|"handleStudent"| student
   routes -->|"GET /api/help · handleHelp"| help
   help -.->|"CourseContactStore"| storage
+  routes -->|"GET /api/my-courses · handleMyCourses"| myCourses
+  myCourses -.->|"store interfaces"| storage
+  myCourses -->|"moduleStandings"| studentModel
+  myCourses -->|"defaultCourseId,<br/>canonicalModuleId"| course
+  myCourses -->|"courseProgress"| shared
   student -->|"isNoteColour"| shared
   storage -->|"activityPayload"| activity
   lecturer -.->|"LecturerStore"| storage
@@ -171,6 +177,7 @@ flowchart LR
 | interview | `web/server/interview/` | [server/22-interview.md](22-interview.md) |
 | interviewer | `web/server/interviewer/` | [server/23-interviewer.md](23-interviewer.md) |
 | help | `web/server/help/` | [server/24-help.md](24-help.md) |
+| my-courses | `web/server/my-courses/` | [server/26-my-courses.md](26-my-courses.md) |
 | shared | `web/shared/` | [shared.md](../shared.md) |
 
 `server/request-error.ts`, `server/api-route.ts` and `server/injection-suite-asset.ts` are the route shell shared by every endpoint ([routes](01-routes.md)).
@@ -180,7 +187,7 @@ flowchart LR
 | From | To | What |
 |---|---|---|
 | turn | shared, agents, verify-shield, co-learner, student-model, storage, activity recorder, sandbox, learning-pattern, daily-plan, study-suggestion | `RedrawState` and friends; `Agents`, `Move`, contexts; `Proposal`, `TurnSnapshot`, `Verdict`; `CoLearner`, `ActivityAnalysis`, `ChatAnalysis`, `PlanningBrief`, `BriefModule`; `CourseEstimate`, `CourseStanding`, `EvidenceStore`; `ConversationStore`, `DecisionLogStore`, `DailyTurnAllowance`, `SubmissionStore`, `DailyPlanStore`; `ActivityRecorder`; `Sandbox`, `SandboxReport`; `LearningPattern`; `DailyPlanStep`; `StudyStep` |
-| student | activity recorder, storage, shared | `ActivityRecorder`, `ActivityEventType`; `MindmapStore`, `MindmapRecord`, `ProfileStore`, `StudentFileStore`; `NoteColour` |
+| student | activity recorder, storage, shared, staff | `ActivityRecorder`, `ActivityEventType`; `MindmapStore`, `MindmapRecord`, `ProfileStore`, `StudentFileStore`; `NoteColour`, `Department`; `staffRole` |
 | verify-shield | agents, daily-plan | `Move`, `RoleTable` |
 | course | shared, verify-shield, student-model | `RoadmapModule`; `CourseScope`; `CourseStanding` |
 | agents | shared, language-model, storage, learning-pattern, co-learner | `ExerciseCheck`, `PracticeTestResult`, `ReadingSuggestion`, `RunOutput`, `ModuleMaterials`, `ModuleState` (in `contexts.ts`); `LanguageModel`, `ModelSettings`; `ModelSettingsStore`; `DailyPlanStepKind`; `LearningContext` (in `contexts.ts`) |

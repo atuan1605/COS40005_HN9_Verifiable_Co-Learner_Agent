@@ -47,6 +47,7 @@ Components are ordered the way a request travels through them (server) or the wa
 | [23-interviewer.md](03-components/server/23-interviewer.md) | interviewer | The agent that asks an Interview's questions and writes its analysis |
 | [24-help.md](03-components/server/24-help.md) | help | Whom a signed-in person may contact: their lecturers and the system owner |
 | [25-sys-eval.md](03-components/server/25-sys-eval.md) | sys-eval | The administrator's evaluations: case sets, fixed pass rules, the streamed run and its record |
+| [26-my-courses.md](03-components/server/26-my-courses.md) | my-courses | A student's enrolled courses with lecturer, Course progress and last module |
 
 ### Web app (`web/app/`)
 
