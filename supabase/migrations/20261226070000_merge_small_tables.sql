@@ -21,7 +21,10 @@ revoke all on sequence public.student_changes_id_seq from public, anon, authenti
 grant usage, select on sequence public.student_changes_id_seq to service_role;
 
 -- No change may be recorded in the old tables between the copy and the drop.
-lock table public.student_number_changes, public.campus_changes in access exclusive mode;
+-- LOCK TABLE stands in a DO block: `supabase db push` refuses it on its own.
+do $$ begin
+  lock table public.student_number_changes, public.campus_changes in access exclusive mode;
+end $$;
 
 insert into public.student_changes (student_id, field, old_value, new_value, actor_email, changed_at)
 select student_id, field, old_value, new_value, actor_email, changed_at
@@ -154,7 +157,9 @@ alter table public.courses
   add column interview_question_count integer not null default 5,
   add constraint courses_interview_question_count check (interview_question_count between 3 and 15);
 
-lock table public.interview_settings in access exclusive mode;
+do $$ begin
+  lock table public.interview_settings in access exclusive mode;
+end $$;
 
 update public.courses as course
 set interview_question_count = setting.question_count
