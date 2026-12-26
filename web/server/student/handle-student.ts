@@ -287,7 +287,7 @@ async function changeProfile(request: StudentHandlerRequest, studentId: string, 
     )
   }
   const change: ProfileChange = {}
-  if (hasDepartment) change.department = await lecturerDepartment(request, body.department)
+  if (hasDepartment) change.department = await parseLecturerDepartment(request, body.department)
   if (hasObservation) {
     if (typeof body.editorObservation !== 'boolean') {
       throw new StudentRequestError('Choose whether editor observation is on or off.')
@@ -322,7 +322,7 @@ async function changeProfile(request: StudentHandlerRequest, studentId: string, 
 }
 
 // Only a lecturer has a department, and once chosen it is changed but never cleared.
-async function lecturerDepartment(request: StudentHandlerRequest, value: unknown): Promise<Department> {
+async function parseLecturerDepartment(request: StudentHandlerRequest, value: unknown): Promise<Department> {
   const role = staffRole({ email: await request.staffEmail(), adminEmails: '', lecturerEmails: request.lecturerEmails })
   if (!role.lecturer) throw new StudentRequestError('Only a lecturer can choose a department.')
   if (!isDepartment(value)) throw new StudentRequestError(departmentRule)
