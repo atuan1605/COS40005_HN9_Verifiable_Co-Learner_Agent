@@ -1,18 +1,21 @@
 <script setup lang="ts">
 import type { LecturerCourse } from '#shared/lecturer'
 import { interviewQuestions, interviewStartMinutes } from '#shared/interview'
+import InterviewPicker from '~/components/lecturer/InterviewPicker.vue'
 import { wholeNumberIn, type LecturerInterviews } from '~/lecturer/interviews'
 
-// The course-wide Interview controls above the student list: the minutes an unlock gives, Unlock
-// all interviews and Lock all interviews, and the number of questions. On a phone they fold behind one button. The
+// The Interview controls above the student list: the minutes an unlock gives, unlocking everyone or
+// chosen students, locking everyone, and the number of questions. On a phone they fold behind one button. The
 // question before a lock that would end an Interview is pinned to the screen's foot, so it shows
 // wherever the Lock was pressed.
 const props = defineProps<{
   course: LecturerCourse
   interviews: LecturerInterviews
+  // The server's clock now, for the minutes left to start.
+  now: number
 }>()
-// Shared with the students' own Unlock buttons.
-const minutes = defineModel<number | string>('minutes', { required: true })
+const minutes = ref<number | string>(interviewStartMinutes.default)
+const picking = ref(false)
 
 const view = computed(() => props.interviews.view.value)
 const busy = computed(() => props.interviews.busy.value)
@@ -78,8 +81,9 @@ const filledButton = 'min-h-11 rounded-md bg-accent px-4 text-sm font-medium tex
           Minutes to start the interview
           <input v-model="minutes" type="number" inputmode="numeric" :min="interviewStartMinutes.min" :max="interviewStartMinutes.max" :class="fieldClass">
         </label>
-        <div class="grid grid-cols-2 gap-2">
+        <div class="grid gap-2 sm:grid-cols-3">
           <button type="button" :class="filledButton" :disabled="busy || validMinutes === null" @click="unlockAll">Unlock all interviews</button>
+          <button type="button" :class="plainButton" :aria-expanded="picking" @click="picking = !picking">Unlock individual interviews</button>
           <button type="button" :class="plainButton" :disabled="busy" @click="interviews.lock('all')">Lock all interviews</button>
         </div>
         <form class="flex items-center justify-between gap-2 md:ml-auto" @submit.prevent="saveQuestions">
@@ -105,9 +109,15 @@ const filledButton = 'min-h-11 rounded-md bg-accent px-4 text-sm font-medium tex
       <p v-if="validQuestions === null" role="alert" class="mt-2 text-sm text-rose-700">
         Give {{ interviewQuestions.min }} to {{ interviewQuestions.max }} questions.
       </p>
-      <p class="mt-2 text-xs text-muted" :class="open ? '' : 'max-md:hidden'">
-        Unlock all interviews and Lock all interviews act on every student in the course, not only those the filters show.
-      </p>
+      <InterviewPicker
+        v-if="picking"
+        :class="open ? '' : 'max-md:hidden'"
+        :course="course"
+        :interviews="interviews"
+        :minutes="validMinutes"
+        :now="now"
+        @close="picking = false"
+      />
       <p v-if="changeFailed" role="alert" class="mt-2 text-sm text-rose-700">That did not work. Try again.</p>
     </template>
   </div>

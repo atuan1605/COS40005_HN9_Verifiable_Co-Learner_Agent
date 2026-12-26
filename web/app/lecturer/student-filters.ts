@@ -36,6 +36,13 @@ export function filterStudents(
     && (moduleId === '' || (currentModule(modules, student) ?? noModuleOpen) === moduleId))
 }
 
+// The students whose name, email or Student number contains the text; all of them for no text.
+export function studentsMatching(students: readonly LecturerStudent[], text: string): LecturerStudent[] {
+  const term = text.trim().toLowerCase()
+  return students.filter(student => [student.displayName, student.email, student.studentNumber]
+    .some(value => value.toLowerCase().includes(term)))
+}
+
 export function isFiltering(filters: StudentFilterValues): boolean {
   return Object.values(filters).some(value => value !== '')
 }

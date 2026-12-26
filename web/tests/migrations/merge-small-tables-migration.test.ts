@@ -70,3 +70,23 @@ it('keeps the earlier changes and the question count, and goes on recording them
     await db.close()
   }
 })
+
+// `supabase db push` sends each statement on its own and Postgres then refuses a bare LOCK TABLE
+// (SQLSTATE 25P01). PGlite's `exec` sends the whole file at once, so running it does not show that.
+it('has no LOCK TABLE outside a DO block in any migration', async () => {
+  for (const name of (await readdir(migrations)).filter(name => name.endsWith('.sql'))) {
+    expect(await readFile(new URL(name, migrations), 'utf8'), name).not.toMatch(/^lock table/im)
+  }
+})
+
+it('takes a lock from a DO block sent on its own', async () => {
+  const db = emptyDatabase()
+  try {
+    await db.exec('create table held (id int)')
+    await expect(db.query('lock table held in access exclusive mode')).rejects.toMatchObject({ code: '25P01' })
+    await db.query('do $$ begin lock table held in access exclusive mode; end $$')
+  }
+  finally {
+    await db.close()
+  }
+})

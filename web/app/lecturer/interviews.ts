@@ -18,11 +18,6 @@ export function interviewStateText(student: LecturerInterviewStudent, serverNow:
   return student.finished ? `${text} · ${student.finished} finished` : text
 }
 
-export function interviewAction(student: LecturerInterviewStudent, serverNow: number): 'lock' | 'unlock' {
-  const state = stateAt(student, serverNow)
-  return state === 'unlocked' || state === 'in_progress' ? 'lock' : 'unlock'
-}
-
 // A number field's value when it is a whole number inside the limits, otherwise null.
 export function wholeNumberIn(value: number | string, { min, max }: { min: number, max: number }): number | null {
   const number = value === '' ? Number.NaN : Number(value)

@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import type { LecturerInterviewRequest, LecturerInterviewStudent, LecturerInterviewView } from '../../shared/interview'
 import {
-  createLecturerInterviews, interviewAction, interviewStateText, wholeNumberIn,
+  createLecturerInterviews, interviewStateText, wholeNumberIn,
 } from '../../app/lecturer/interviews'
 
 const now = '2026-12-01T10:00:00.000Z'
@@ -31,18 +31,6 @@ describe('a student\'s Interview state in words', () => {
 
   it('adds how many Interviews have ended', () => {
     expect(interviewStateText(student({ finished: 2 }), at)).toBe('Locked · 2 finished')
-  })
-})
-
-describe('the button beside a student', () => {
-  it('locks an unlocked or running Interview and unlocks the rest', () => {
-    const at = Date.parse(now)
-    const open = student({ state: 'unlocked', startBy: '2026-12-01T10:05:00.000Z' })
-    expect(interviewAction(open, at)).toBe('lock')
-    expect(interviewAction(student({ state: 'in_progress' }), at)).toBe('lock')
-    expect(interviewAction(student(), at)).toBe('unlock')
-    expect(interviewAction(student({ state: 'missed' }), at)).toBe('unlock')
-    expect(interviewAction(open, Date.parse('2026-12-01T10:05:00.000Z'))).toBe('unlock')
   })
 })
 

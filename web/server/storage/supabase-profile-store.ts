@@ -12,7 +12,7 @@ export function createSupabaseProfileStore(options: { url: string, secretKey: st
       .eq('id', studentId)
       .maybeSingle()
     if (result.error) throw new Error(result.error.message)
-    if (!result.data?.student_number) throw new Error('That student has no profile.')
+    if (!result.data) throw new Error('That student has no profile.')
     return {
       displayName: result.data.display_name,
       studentNumber: result.data.student_number,
