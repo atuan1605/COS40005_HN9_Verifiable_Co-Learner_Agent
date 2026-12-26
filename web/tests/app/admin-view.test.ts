@@ -5,7 +5,7 @@ import { averageMasteryText, chainBreakDetail, chainBreakTitle, copyIdLabel, fil
 import { explainChainBreak } from '../../server/storage/decision-log'
 import { shieldBanner } from '../../app/admin/verify-shield'
 import { closeMenuPastPhone, phoneMenuQuery, trappedFocus } from '../../app/admin/menu-focus'
-import { refusedRead } from '../../app/admin/message'
+import { messageFrom, refusedRead } from '../../app/admin/message'
 import { deleteConfirmed } from '../../app/admin/delete-confirm'
 
 // Every administrator page shows times in UTC, whatever the browser's zone.
@@ -259,5 +259,14 @@ describe('confirming a student delete', () => {
     expect(deleteConfirmed('SWB 0042', 'SWB0042')).toBe(false)
     expect(deleteConfirmed('SWB004', 'SWB0042')).toBe(false)
     expect(deleteConfirmed('', 'SWB0042')).toBe(false)
+  })
+})
+
+describe('the message of a refused request', () => {
+  it('prefers what the server wrote over the generic status text', () => {
+    const error = { statusMessage: 'Not Found', data: { statusMessage: 'No student has an account with that email.' } }
+    expect(messageFrom(error, 'Try again.')).toBe('No student has an account with that email.')
+    expect(messageFrom({ statusMessage: 'Not Found', data: { statusMessage: '' } }, 'Try again.')).toBe('Not Found')
+    expect(messageFrom(new Error('offline'), 'Try again.')).toBe('Try again.')
   })
 })

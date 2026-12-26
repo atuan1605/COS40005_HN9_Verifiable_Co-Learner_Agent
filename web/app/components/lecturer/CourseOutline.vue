@@ -20,7 +20,7 @@ const emit = defineEmits<{ choose: [id: string, hasContent: boolean], add: [] }>
       @click="emit('choose', '', false)"
     >
       <UIcon name="i-lucide-settings-2" class="size-4 shrink-0" aria-hidden="true" />
-      Course details
+      Course, syllabus and files
     </button>
     <template v-for="item in items" :key="item.module.id">
       <p v-if="item.heading !== null" class="mt-3 px-3 pb-1 text-xs font-medium tracking-wide text-ink-500 uppercase [overflow-wrap:anywhere]">

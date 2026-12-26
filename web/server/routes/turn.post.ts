@@ -2,7 +2,9 @@ import { waitUntil } from '@vercel/functions'
 import { sessionStudentId } from '../../shared/student-id'
 import { createRequestClient } from '../../shared/supabase-server'
 import { apiRoute, modelSettingsFrom } from '../api-route'
-import { SignInRequiredError } from '../request-error'
+import { defaultCourseId } from '../course'
+import { NotEnrolledError, SignInRequiredError } from '../request-error'
+import { createSupabaseEnrollmentStore } from '../storage/supabase-enrollment-store'
 import { afterResponse } from '../turn/after-response'
 import { createProductionTurn } from '../turn/production-turn'
 import { startTurn } from '../turn/start-turn'
@@ -11,6 +13,7 @@ import { flagOnUnlessOff } from '../turn/turn-environment'
 export default apiRoute(async (event, { config, connection }) => {
   const studentId = await sessionStudentId(event)
   if (!studentId) throw new SignInRequiredError()
+  if (!(await createSupabaseEnrollmentStore(connection).isEnrolled(defaultCourseId, studentId))) throw new NotEnrolledError()
 
   const source = createProductionTurn({
     connection,

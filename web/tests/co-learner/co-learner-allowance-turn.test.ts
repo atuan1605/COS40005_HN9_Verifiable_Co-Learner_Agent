@@ -17,7 +17,7 @@ import { createMemorySubmissionStore } from '../../server/storage/submission-sto
 import { handleTurn, streamTurn, type TurnOptions } from '../support/memory-turn'
 
 const studentId = '6f1b0c1e-1111-4111-8111-111111111111'
-const dailyTurnNotice = `You have used your ${dailyProposingTurnLimit} turns for today. The Teacher will answer again tomorrow.`
+const dailyTurnNotice = `You have used your ${dailyProposingTurnLimit} turns for today. The Teacher agent will answer again tomorrow.`
 const failedTest = { name: 'greeting for An', passed: false, expected: 'Hello, An', actual: 'An' }
 
 function backgroundSubmission(analyse: AnalysisModel) {

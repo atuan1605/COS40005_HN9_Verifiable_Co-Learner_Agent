@@ -12,7 +12,7 @@ const doneCount = computed(() => props.plan.steps.filter(step => step.done).leng
   <details class="rounded-lg border border-default bg-default text-sm shadow-xs">
     <summary class="flex min-h-11 cursor-pointer flex-wrap items-center gap-x-3 rounded-lg p-3 hover:bg-muted">
       <span class="font-medium text-highlighted">{{ plan.day }}</span>
-      <span class="text-muted">{{ plan.source === 'teacher' ? 'Made by the Teacher' : 'Made by the fallback' }}</span>
+      <span class="text-muted">{{ plan.source === 'teacher' ? 'Made by the Teacher agent' : 'Made by the fallback' }}</span>
       <span class="text-muted">{{ doneCount }} of {{ plan.steps.length }} done</span>
       <time :datetime="plan.time" class="ml-auto text-xs text-muted">{{ timeText(plan.time) }}</time>
     </summary>

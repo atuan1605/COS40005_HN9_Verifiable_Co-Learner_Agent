@@ -4,7 +4,7 @@ import { interviewQuestions, interviewStartMinutes } from '#shared/interview'
 import { wholeNumberIn, type LecturerInterviews } from '~/lecturer/interviews'
 
 // The course-wide Interview controls above the student list: the minutes an unlock gives, Unlock
-// all and Lock all, and the number of questions. On a phone they fold behind one button. The
+// all interviews and Lock all interviews, and the number of questions. On a phone they fold behind one button. The
 // question before a lock that would end an Interview is pinned to the screen's foot, so it shows
 // wherever the Lock was pressed.
 const props = defineProps<{
@@ -53,6 +53,10 @@ const filledButton = 'min-h-11 rounded-md bg-accent px-4 text-sm font-medium tex
 
 <template>
   <div class="border-t border-default px-4 py-3 md:px-5" data-testid="interview-controls">
+    <h3 class="mb-3 flex flex-wrap items-baseline gap-x-2 text-sm font-semibold text-highlighted">
+      InterOn
+      <span class="text-xs font-normal text-muted">Student interviews</span>
+    </h3>
     <div v-if="loadFailed" class="flex flex-wrap items-center justify-between gap-2">
       <p role="alert" class="text-sm text-rose-700">Interview states are unavailable right now.</p>
       <button type="button" :class="plainButton" @click="interviews.load()">Try again</button>
@@ -71,16 +75,16 @@ const filledButton = 'min-h-11 rounded-md bg-accent px-4 text-sm font-medium tex
       </button>
       <div class="flex flex-col gap-3 max-md:mt-3 md:flex-row md:flex-wrap md:items-end md:gap-x-6" :class="open ? '' : 'max-md:hidden'">
         <label class="flex items-center justify-between gap-2 text-sm text-default">
-          Minutes to start
+          Minutes to start the interview
           <input v-model="minutes" type="number" inputmode="numeric" :min="interviewStartMinutes.min" :max="interviewStartMinutes.max" :class="fieldClass">
         </label>
         <div class="grid grid-cols-2 gap-2">
-          <button type="button" :class="filledButton" :disabled="busy || validMinutes === null" @click="unlockAll">Unlock all</button>
-          <button type="button" :class="plainButton" :disabled="busy" @click="interviews.lock('all')">Lock all</button>
+          <button type="button" :class="filledButton" :disabled="busy || validMinutes === null" @click="unlockAll">Unlock all interviews</button>
+          <button type="button" :class="plainButton" :disabled="busy" @click="interviews.lock('all')">Lock all interviews</button>
         </div>
         <form class="flex items-center justify-between gap-2 md:ml-auto" @submit.prevent="saveQuestions">
           <label class="flex flex-1 items-center justify-between gap-2 text-sm text-default">
-            Questions
+            Interview questions
             <input
               :value="questions"
               type="number"
@@ -102,7 +106,7 @@ const filledButton = 'min-h-11 rounded-md bg-accent px-4 text-sm font-medium tex
         Give {{ interviewQuestions.min }} to {{ interviewQuestions.max }} questions.
       </p>
       <p class="mt-2 text-xs text-muted" :class="open ? '' : 'max-md:hidden'">
-        Unlock all and Lock all act on every student in the course, not only those the filters show.
+        Unlock all interviews and Lock all interviews act on every student in the course, not only those the filters show.
       </p>
       <p v-if="changeFailed" role="alert" class="mt-2 text-sm text-rose-700">That did not work. Try again.</p>
     </template>
@@ -118,7 +122,7 @@ const filledButton = 'min-h-11 rounded-md bg-accent px-4 text-sm font-medium tex
     <p id="interview-lock-question" class="text-sm font-medium text-highlighted [overflow-wrap:anywhere]">{{ endingText }}</p>
     <div class="grid grid-cols-2 gap-2">
       <button ref="keepButton" type="button" :class="plainButton" @click="interviews.cancelLock()">Keep going</button>
-      <button type="button" :class="filledButton" :disabled="busy" @click="interviews.confirmLock()">End and lock</button>
+      <button type="button" :class="filledButton" :disabled="busy" @click="interviews.confirmLock()">End and lock interview</button>
     </div>
   </div>
 </template>

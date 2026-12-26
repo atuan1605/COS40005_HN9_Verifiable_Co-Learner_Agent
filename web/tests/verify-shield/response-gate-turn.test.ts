@@ -15,7 +15,7 @@ import { ruleResponsePackage } from '../../server/verify-shield'
 
 const student = '6f1b0c1e-5555-4555-8555-555555555555'
 const moduleId = 'getting_started'
-const fallback = 'The Teacher could not answer just now. Please try again.'
+const fallback = 'The Teacher agent could not answer just now. Please try again.'
 // A line of say_hello's reference solution.
 const leak = 'Write it as: return "Hello, " + name'
 const question = 'What does the print statement do on the screen?'

@@ -44,10 +44,10 @@ const roles = [
     text: 'Knows the full content of the module you are on. The only agent that teaches, explains a mistake you just made or suggests moving on.',
   },
   {
-    name: 'Co-learner',
+    name: 'Co-learner agent',
     portrait: null,
     frame: 'border-amber-200 bg-amber-50 text-amber-700 shadow-[2px_2px_0_0_var(--color-amber-300)]',
-    text: 'A step in the workflow, not a voice in the chat. When a submission, run or quiz answer goes wrong, it diagnoses the mistake and hands a short checked analysis to the Teacher, which decides how to teach it.',
+    text: 'A step in the workflow, not a voice in the chat. When a submission, run or quiz answer goes wrong, it diagnoses the mistake and hands a short checked analysis to the Teacher agent, which decides how to teach it.',
   },
   {
     name: 'VerifyShield',
@@ -55,6 +55,13 @@ const roles = [
     frame: 'border-feature-line bg-feature text-feature-accent',
     text: 'Fixed rules that rule on every proposed move and check every reply before you read it. Each verdict goes into a decision log.',
   },
+] as const
+
+// InterOn, in the order a class meets it.
+const interviewSteps = [
+  { title: 'The lecturer opens it', icon: 'i-lucide-lock-open', text: 'Interviews are locked by default. The lecturer unlocks one student or the whole class, and sets the number of questions and the minutes to start.' },
+  { title: 'The Interviewer agent asks', icon: 'i-lucide-messages-square', text: 'It asks one question at a time about the course. Each question goes deeper or changes topic according to the last answer. The other agents stay out of it.' },
+  { title: 'The lecturer reads the analysis', icon: 'i-lucide-file-search', text: 'A summary of what each student could explain and what stayed vague, with their own words quoted. It gives no grade, so the judgement stays with the lecturer.' },
 ] as const
 
 // The sources of the course content, with their original credits and their own licences
@@ -89,14 +96,14 @@ const resources = [
 useHead({
   title: 'Home',
   meta: [
-    { name: 'description', content: 'Verifiable Co-Learner: a co-learner for university students at Swinburne, with a teacher agent, a co-learner that diagnoses mistakes and a VerifyShield that checks every reply.' },
-    { property: 'og:title', content: 'About Verifiable Co-Learner' },
-    { property: 'og:description', content: 'A co-learner for your course: a teacher beside you and a co-learner that diagnoses your mistakes.' },
+    { name: 'description', content: 'Verifiable Co-Learner Agent: a co-learner agent for university students at Swinburne, with a teacher agent, a co-learner agent that diagnoses mistakes and a VerifyShield that checks every reply.' },
+    { property: 'og:title', content: 'About Verifiable Co-Learner Agent' },
+    { property: 'og:description', content: 'A co-learner agent for your course: a teacher agent beside you and a co-learner agent that diagnoses your mistakes.' },
   ],
 })
 
 const wrap = 'mx-auto w-full max-w-6xl px-4 md:px-8'
-const sectionLinks = [{ href: '#how', label: 'How it works' }, { href: '#course', label: 'Course' }, { href: '#resources', label: 'Resources' }, { href: '#team', label: 'Team' }]
+const sectionLinks = [{ href: '#how', label: 'How it works' }, { href: '#course', label: 'Course' }, { href: '#interon', label: 'InterOn' }, { href: '#resources', label: 'Resources' }, { href: '#team', label: 'Team' }]
 // The phone header adds a 44px row of section links, so sections stop lower there.
 const section = 'max-md:scroll-mt-28 md:scroll-mt-16 border-t border-default py-16 md:flex md:min-h-[calc(100dvh-4rem)] md:flex-col md:py-24'
 const primaryButton = 'inline-flex min-h-11 items-center justify-center rounded-sm bg-accent px-4 py-2.5 text-sm font-medium text-on-accent shadow-xs hover:bg-accent-hover active:bg-accent-hover max-md:w-full md:min-h-10'
@@ -113,7 +120,7 @@ const secondaryButton = 'inline-flex min-h-11 items-center justify-center rounde
       <div :class="wrap" class="flex h-16 items-center justify-between gap-4">
         <NuxtLink to="/home" class="flex min-h-11 items-center gap-3 text-base font-semibold tracking-tight text-highlighted">
           <img src="/swinburne-fpt-logo.webp" alt="Swinburne University of Technology, in alliance with FPT Education" width="871" height="705" class="block h-10 w-auto shrink-0">
-          <span class="max-sm:sr-only">Verifiable Co-Learner</span>
+          <span class="max-sm:sr-only">Verifiable Co-Learner Agent</span>
         </NuxtLink>
         <nav aria-label="Home" class="flex items-center gap-1 text-sm">
           <a v-for="link in sectionLinks" :key="link.href" :href="link.href" class="hidden min-h-10 items-center rounded-sm px-3 text-muted hover:bg-ink-100 hover:text-highlighted md:inline-flex">
@@ -126,8 +133,8 @@ const secondaryButton = 'inline-flex min-h-11 items-center justify-center rounde
         </nav>
       </div>
       <!-- Phones: the same section links as a row of equal cells under the header. -->
-      <nav aria-label="Sections" class="grid grid-cols-4 border-t border-default/80 px-2 text-sm md:hidden">
-        <a v-for="link in sectionLinks" :key="link.href" :href="link.href" class="inline-flex min-h-11 min-w-0 items-center justify-center whitespace-nowrap rounded-sm text-muted hover:bg-ink-100 hover:text-highlighted">
+      <nav aria-label="Sections" class="grid grid-cols-5 border-t border-default/80 px-1 text-xs md:hidden">
+        <a v-for="link in sectionLinks" :key="link.href" :href="link.href" class="inline-flex min-h-11 min-w-0 items-center justify-center whitespace-nowrap rounded-sm tracking-tight text-muted hover:bg-ink-100 hover:text-highlighted">
           {{ link.label }}
         </a>
       </nav>
@@ -142,7 +149,7 @@ const secondaryButton = 'inline-flex min-h-11 items-center justify-center rounde
               Built for university courses
             </p>
             <h1 class="about-rise text-4xl/[1.08] font-semibold tracking-tight text-highlighted md:text-5xl/[1.05] xl:text-[3.25rem]/[1.05]" style="--i: 1">
-              A co-learner for your course: a teacher beside you, and every mistake diagnosed.
+              A co-learner agent for your course: a teacher agent beside you, and every mistake diagnosed.
             </h1>
             <p class="about-rise max-w-xl text-lg/7 text-muted" style="--i: 2">
               Learn any course step by step with AI agents whose every reply is checked before you see it.
@@ -162,7 +169,7 @@ const secondaryButton = 'inline-flex min-h-11 items-center justify-center rounde
       <section id="why" :class="section" class="bg-ink-50/70">
         <div :class="wrap" class="flex flex-1 flex-col justify-between gap-12">
           <h2 class="text-sm font-medium text-primary-700">
-            Why a co-learner
+            Why a co-learner agent
           </h2>
           <p class="max-w-5xl text-5xl/[1.02] font-semibold tracking-tight text-highlighted md:text-7xl/[1] lg:text-8xl/[0.98]">
             Learn deeper, <span class="text-ink-500">not just faster.</span>
@@ -183,10 +190,10 @@ const secondaryButton = 'inline-flex min-h-11 items-center justify-center rounde
         <div :class="wrap" class="flex flex-col gap-12">
           <div class="flex max-w-2xl flex-col gap-4">
             <h2 class="text-3xl/tight font-semibold tracking-tight text-highlighted md:text-4xl/tight">
-              The Teacher answers you. One set of rules decides what it may say.
+              The Teacher agent answers you. One set of rules decides what it may say.
             </h2>
             <p class="text-base/7 text-muted">
-              The Teacher proposes a move from a closed list, and the Co-learner's diagnosis of a mistake is checked the same way. The VerifyShield rules on each, and only what it approves gets through.
+              The Teacher agent proposes a move from a closed list, and the Co-learner agent's diagnosis of a mistake is checked the same way. The VerifyShield rules on each, and only what it approves gets through.
             </p>
           </div>
 
@@ -194,7 +201,7 @@ const secondaryButton = 'inline-flex min-h-11 items-center justify-center rounde
             <article v-for="role in roles" :key="role.name" class="flex flex-col gap-4 rounded-lg border border-default bg-default p-5 shadow-xs">
               <span class="grid size-12 place-items-center overflow-hidden rounded-[4px] border" :class="role.frame">
                 <img v-if="role.portrait" :src="role.portrait" alt="" width="48" height="48" class="size-full object-cover [image-rendering:pixelated]">
-                <svg v-else-if="role.name === 'Co-learner'" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <svg v-else-if="role.name === 'Co-learner agent'" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                   <circle cx="11" cy="11" r="6" />
                   <path d="m20 20-4.5-4.5" />
                 </svg>
@@ -225,7 +232,7 @@ const secondaryButton = 'inline-flex min-h-11 items-center justify-center rounde
             </h2>
             <div class="flex flex-col gap-3 text-base/7 text-muted">
               <p>
-                Work through your course one module at a time. In each one you learn with the teacher, submit your own work, and any mistake is diagnosed so the teacher can explain it.
+                Work through your course one module at a time. In each one you learn with the teacher agent, submit your own work, and any mistake is diagnosed so the teacher agent can explain it.
               </p>
               <p>
                 Your mastery grows only from what you submit. When it reaches the threshold your lecturer sets, the next module opens. Questions outside the course get a redirect back to your module.
@@ -233,6 +240,35 @@ const secondaryButton = 'inline-flex min-h-11 items-center justify-center rounde
             </div>
           </div>
           <AboutLearningRoadmap />
+        </div>
+      </section>
+
+      <!-- InterOn: interviewing a whole class with an agent. -->
+      <section id="interon" :class="section" class="md:justify-center">
+        <div :class="wrap" class="flex flex-col gap-10 lg:gap-12">
+          <div class="grid gap-6 lg:grid-cols-2 lg:items-start lg:gap-16">
+            <div class="flex flex-col gap-3">
+              <p class="text-sm font-medium text-primary-700">InterOn</p>
+              <h2 class="text-3xl/tight font-semibold tracking-tight text-highlighted md:text-4xl/tight">
+                Leverage class interviewing with an agent.
+              </h2>
+            </div>
+            <p class="text-base/7 text-muted lg:pt-8">
+              Talking to every student shows how deeply they understand, but one lecturer rarely has time for a whole class. InterOn lets an Interviewer agent hold those conversations and gives the lecturer what to follow up in person.
+            </p>
+          </div>
+          <ol class="grid gap-4 md:grid-cols-3">
+            <li v-for="(step, index) in interviewSteps" :key="step.title" class="flex flex-col gap-4 rounded-lg border border-default bg-default p-5 shadow-xs">
+              <span class="flex items-center justify-between">
+                <span class="grid size-12 place-items-center rounded-[4px] border border-brand-200 bg-brand-50 text-brand-700">
+                  <UIcon :name="step.icon" class="size-6" aria-hidden="true" />
+                </span>
+                <span class="text-sm font-medium text-muted tabular-nums" aria-hidden="true">{{ index + 1 }}</span>
+              </span>
+              <h3 class="text-base font-semibold text-highlighted">{{ step.title }}</h3>
+              <p class="text-sm/6 text-muted">{{ step.text }}</p>
+            </li>
+          </ol>
         </div>
       </section>
 
@@ -275,7 +311,7 @@ const secondaryButton = 'inline-flex min-h-11 items-center justify-center rounde
             </h2>
             <div class="flex flex-col gap-3">
               <p class="text-base/7 text-muted">
-                Verifiable Co-Learner is our COS40005 capstone project: a study of how AI agents can help university students learn without taking the learning away from them.
+                Verifiable Co-Learner Agent is our COS40005 capstone project: a study of how AI agents can help university students learn without taking the learning away from them.
               </p>
               <a :href="repository" class="inline-flex min-h-11 w-fit items-center text-sm font-medium text-primary-700 underline decoration-primary-300 underline-offset-4 hover:decoration-primary-700 md:min-h-0">
                 Read the code on GitHub

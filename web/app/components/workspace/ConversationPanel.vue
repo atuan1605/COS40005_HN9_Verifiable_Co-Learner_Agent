@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { teacherFallback, type ConversationMessage, type ExtraMaterial, type Quote, type ReadingSuggestion, type TurnTrace } from '#shared/turn'
+import { isTeacherFallback, type ConversationMessage, type ExtraMaterial, type Quote, type ReadingSuggestion, type TurnTrace } from '#shared/turn'
 import { bubbleClass, eventClass, metaClass, nameClass, portraitClass, portraitSrc } from '~/workspace/message-style'
 import { dateMessages } from '~/workspace/conversation-dates'
 import { findCommand, findHintChosenBy, isEmptyFind, offersFindHint, splitFind, suggestedFile } from '~/workspace/find'
@@ -144,6 +144,23 @@ function scrollToNewest() {
   element.scrollTop = element.scrollHeight
 }
 
+// Set while the student reads earlier messages, so new text does not pull them down.
+const awayFromNewest = ref(false)
+
+function noteScroll() {
+  const element = scroller.value
+  if (!element || element.clientHeight === 0) return
+  awayFromNewest.value = element.scrollHeight - element.scrollTop - element.clientHeight > 80
+}
+
+function returnToNewest() {
+  const element = scroller.value
+  if (!element) return
+  // A reply still being written would outgrow a smooth scroll's target.
+  const instant = props.sending || window.matchMedia('(prefers-reduced-motion: reduce)').matches
+  element.scrollTo({ top: element.scrollHeight, behavior: instant ? 'instant' : 'smooth' })
+}
+
 const rows = computed(() => {
   // Dated in the browser's time zone. On the server the times are hidden so
   // the first render cannot disagree with the student's clock.
@@ -199,7 +216,7 @@ const rows = computed(() => {
       key: 'streaming-teacher',
       kind: 'bubble',
       author: 'teacher',
-      name: 'Teacher',
+      name: 'Teacher agent',
       role: '',
       text: props.streamingTeacher,
       openInLearn: false,
@@ -215,7 +232,7 @@ const rows = computed(() => {
       key: 'typing-teacher',
       kind: 'typing',
       author: 'teacher',
-      name: 'Teacher',
+      name: 'Teacher agent',
       progress: props.submissionProgress ?? '',
     })
   }
@@ -228,8 +245,10 @@ const unanswered = computed(() => {
   return !props.sending && !props.sendError && !props.notice && last?.author === 'student'
 })
 
-watch(() => [rows.value.length, props.streamingTeacher, props.sending] as const, () => {
-  nextTick(scrollToNewest)
+watch(() => [rows.value.length, props.streamingTeacher, props.sending, props.messages[0]?.id] as const, ([, , sending, first], [, , wasSending, wasFirst]) => {
+  // The student's own message, or another conversation, always opens at the newest.
+  const opensAtNewest = (sending && !wasSending) || first !== wasFirst
+  if (opensAtNewest || !awayFromNewest.value) nextTick(scrollToNewest)
 })
 
 onMounted(() => {
@@ -293,7 +312,7 @@ watch(() => props.sending, (sending) => {
       <div class="flex min-w-0 flex-col gap-0.5">
         <div class="flex items-center gap-2">
           <h2 class="text-sm font-semibold text-ink-900">
-            Teacher Conversation
+            Teacher agent conversation
           </h2>
           <span
             v-if="floating"
@@ -315,188 +334,202 @@ watch(() => props.sending, (sending) => {
       </div>
     </header>
 
-    <div
-      ref="scroller"
-      class="min-h-0 flex-1 overflow-y-auto px-4 py-6"
-    >
-      <p
-        v-if="loading"
-        role="status"
-        class="text-sm text-ink-400"
+    <div class="relative flex min-h-0 flex-1 flex-col">
+      <div
+        ref="scroller"
+        class="min-h-0 flex-1 overflow-y-auto px-4 py-6"
+        @scroll.passive="noteScroll"
       >
-        Loading conversation
-      </p>
-      <p
-        v-else-if="rows.length === 0"
-        class="text-sm text-ink-400"
-      >
-        No messages yet.
-      </p>
-      <ol
-        v-else
-        class="flex flex-col gap-5"
-      >
-        <template
-          v-for="row in rows"
-          :key="row.key"
+        <p
+          v-if="loading"
+          role="status"
+          class="text-sm text-ink-400"
         >
-        <li
-          v-if="row.kind !== 'typing' && row.day"
-          class="flex w-full items-center gap-3"
-          data-day-separator
+          Loading conversation
+        </p>
+        <p
+          v-else-if="rows.length === 0"
+          class="text-sm text-ink-400"
         >
-          <span class="h-px flex-1 bg-ink-200" aria-hidden="true" />
-          <span class="text-xs font-medium text-ink-500">{{ row.day }}</span>
-          <span class="h-px flex-1 bg-ink-200" aria-hidden="true" />
-        </li>
-        <li
-          class="flex w-full"
-          :class="row.kind === 'event' ? 'justify-center' : row.author === 'student' ? 'justify-end' : 'justify-start'"
+          No messages yet.
+        </p>
+        <ol
+          v-else
+          class="flex flex-col gap-5"
         >
-          <p
-            v-if="row.kind === 'bubble' && row.author === 'teacher' && row.text === teacherFallback"
-            class="text-sm text-rose-600"
-            data-teacher-error
+          <template
+            v-for="row in rows"
+            :key="row.key"
           >
-            {{ row.text }}
-          </p>
-          <p
-            v-else-if="row.kind === 'event'"
-            :class="eventClass"
+          <li
+            v-if="row.kind !== 'typing' && row.day"
+            class="flex w-full items-center gap-3"
+            data-day-separator
           >
-            {{ row.name }} · {{ row.text }}<template v-if="row.time">
-              · <time data-message-time>{{ row.time }}</time></template>
-          </p>
-          <div
-            v-else-if="row.kind === 'typing'"
-            class="flex max-w-[96%] items-start gap-2 md:gap-3"
-            role="status"
-            :aria-label="row.progress || `${row.name} is writing`"
+            <span class="h-px flex-1 bg-ink-200" aria-hidden="true" />
+            <span class="text-xs font-medium text-ink-500">{{ row.day }}</span>
+            <span class="h-px flex-1 bg-ink-200" aria-hidden="true" />
+          </li>
+          <li
+            class="flex w-full"
+            :class="row.kind === 'event' ? 'justify-center' : row.author === 'student' ? 'justify-end' : 'justify-start'"
           >
-            <span
-              v-if="!row.progress"
-              class="mt-0.5 size-9 shrink-0 overflow-hidden rounded border md:size-10"
-              :class="portraitClass[row.author]"
-              aria-hidden="true"
+            <p
+              v-if="row.kind === 'bubble' && row.author === 'teacher' && isTeacherFallback(row.text)"
+              class="text-sm text-rose-600"
+              data-teacher-error
             >
-              <img
-                :src="portraitSrc[row.author]"
-                alt=""
-                class="size-full object-cover [image-rendering:pixelated]"
-              >
-            </span>
-            <article
-              class="w-fit max-w-full min-w-0 text-sm/6"
-              :class="bubbleClass[row.author]"
+              {{ row.text }}
+            </p>
+            <p
+              v-else-if="row.kind === 'event'"
+              :class="eventClass"
             >
-              <p class="mb-1 text-xs font-semibold" :class="nameClass[row.author]">
-                {{ row.progress || row.name }}
-              </p>
-              <p class="flex items-center gap-1 py-1" aria-hidden="true">
-                <span class="size-1.5 animate-pulse rounded-full bg-current opacity-70" />
-                <span class="size-1.5 animate-pulse rounded-full bg-current opacity-70 [animation-delay:150ms]" />
-                <span class="size-1.5 animate-pulse rounded-full bg-current opacity-70 [animation-delay:300ms]" />
-              </p>
-            </article>
-          </div>
-          <div
-            v-else
-            class="flex max-w-[96%] items-start gap-2 md:gap-3"
-            :class="row.author === 'student' ? 'flex-row-reverse' : 'flex-row'"
-          >
-            <span
-              class="mt-0.5 size-9 shrink-0 overflow-hidden rounded border md:size-10"
-              :class="portraitClass[row.author]"
-              :data-portrait="row.author"
-              aria-hidden="true"
+              {{ row.name }} · {{ row.text }}<template v-if="row.time">
+                · <time data-message-time>{{ row.time }}</time></template>
+            </p>
+            <div
+              v-else-if="row.kind === 'typing'"
+              class="flex max-w-[96%] items-start gap-2 md:gap-3"
+              role="status"
+              :aria-label="row.progress || `${row.name} is writing`"
             >
-              <img
-                :src="row.author === 'student' && portraitUrl ? portraitUrl : portraitSrc[row.author]"
-                alt=""
-                class="size-full object-cover"
-                :class="row.author === 'student' && portraitUrl ? '' : '[image-rendering:pixelated]'"
+              <span
+                v-if="!row.progress"
+                class="mt-0.5 size-9 shrink-0 overflow-hidden rounded border md:size-10"
+                :class="portraitClass[row.author]"
+                aria-hidden="true"
               >
-            </span>
-            <article
-              class="w-fit max-w-full min-w-0 text-sm/6 break-words"
-              :class="bubbleClass[row.author]"
-              :data-quote-source="row.author === 'student' ? undefined : 'agent'"
+                <img
+                  :src="portraitSrc[row.author]"
+                  alt=""
+                  class="size-full object-cover [image-rendering:pixelated]"
+                >
+              </span>
+              <article
+                class="w-fit max-w-full min-w-0 text-sm/6"
+                :class="bubbleClass[row.author]"
+              >
+                <p class="mb-1 text-xs font-semibold" :class="nameClass[row.author]">
+                  {{ row.progress || row.name }}
+                </p>
+                <p class="flex items-center gap-1 py-1" aria-hidden="true">
+                  <span class="size-1.5 animate-pulse rounded-full bg-current opacity-70" />
+                  <span class="size-1.5 animate-pulse rounded-full bg-current opacity-70 [animation-delay:150ms]" />
+                  <span class="size-1.5 animate-pulse rounded-full bg-current opacity-70 [animation-delay:300ms]" />
+                </p>
+              </article>
+            </div>
+            <div
+              v-else
+              class="flex max-w-[96%] items-start gap-2 md:gap-3"
+              :class="row.author === 'student' ? 'flex-row-reverse' : 'flex-row'"
             >
-              <p class="mb-1 flex items-baseline gap-2 text-xs">
-                <span
-                  class="font-semibold"
-                  :class="nameClass[row.author]"
-                >{{ row.name }}</span>
-                <span
-                  v-if="row.role"
-                  :class="metaClass[row.author]"
-                >{{ row.role }}</span>
-                <time
-                  v-if="row.time"
-                  class="ml-auto pl-2 tabular-nums"
-                  :class="metaClass[row.author]"
-                  data-message-time
-                >{{ row.time }}</time>
-              </p>
-              <blockquote
-                v-if="row.kind === 'bubble' && row.quote"
-                class="mb-2 border-l-2 border-current/30 pl-2 text-xs/5 whitespace-pre-wrap opacity-80"
-              >{{ row.quote.text }}</blockquote>
-              <StudentText
-                v-if="row.author === 'student'"
-                :text="row.text"
-              />
-              <ChatMarkdown
-                v-else
-                :text="row.text"
-                :writing="row.writing"
-              />
-              <button
-                v-if="row.openInLearn"
-                type="button"
-                class="mt-2 text-xs font-medium text-brand-700 underline decoration-brand-300 underline-offset-2 hover:decoration-brand-700"
-                @click="emit('openLearn')"
+              <span
+                class="mt-0.5 size-9 shrink-0 overflow-hidden rounded border md:size-10"
+                :class="portraitClass[row.author]"
+                :data-portrait="row.author"
+                aria-hidden="true"
               >
-                Open in Learn
-              </button>
-              <component
-                :is="suggestedFile(row.readingSuggestion, files ?? []) ? 'button' : 'aside'"
-                v-if="row.kind === 'bubble' && row.readingSuggestion"
-                :type="suggestedFile(row.readingSuggestion, files ?? []) ? 'button' : undefined"
-                class="mt-3 flex w-full min-w-0 flex-col gap-0.5 rounded-md border border-brand-200 bg-brand-50 px-3 py-2 text-left text-xs/5 text-ink-800"
-                :class="suggestedFile(row.readingSuggestion, files ?? []) ? 'min-h-11 cursor-pointer hover:border-brand-500 hover:bg-brand-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-600' : ''"
-                data-reading-suggestion
-                @click="openReading(row.readingSuggestion)"
+                <img
+                  :src="row.author === 'student' && portraitUrl ? portraitUrl : portraitSrc[row.author]"
+                  alt=""
+                  class="size-full object-cover"
+                  :class="row.author === 'student' && portraitUrl ? '' : '[image-rendering:pixelated]'"
+                >
+              </span>
+              <article
+                class="w-fit max-w-full min-w-0 text-sm/6 break-words"
+                :class="bubbleClass[row.author]"
+                :data-quote-source="row.author === 'student' ? undefined : 'agent'"
               >
-                <span class="font-semibold text-brand-700">Suggested reading</span>
-                <span class="font-medium">{{ row.readingSuggestion.documentTitle }}</span>
-                <span class="text-ink-500">
-                  {{ row.readingSuggestion.section }}<template v-if="row.readingSuggestion.page !== null">, page {{ row.readingSuggestion.page }}</template>
-                </span>
-                <span
-                  v-if="suggestedFile(row.readingSuggestion, files ?? [])"
-                  class="font-medium text-brand-700 underline decoration-brand-300 underline-offset-2"
-                >Open the PDF</span>
-              </component>
-            </article>
-          </div>
-        </li>
-        </template>
-      </ol>
-      <p
-        v-if="unanswered"
-        role="alert"
-        class="mt-5 text-sm text-rose-600"
+                <p class="mb-1 flex items-baseline gap-2 text-xs">
+                  <span
+                    class="font-semibold"
+                    :class="nameClass[row.author]"
+                  >{{ row.name }}</span>
+                  <span
+                    v-if="row.role"
+                    :class="metaClass[row.author]"
+                  >{{ row.role }}</span>
+                  <time
+                    v-if="row.time"
+                    class="ml-auto pl-2 tabular-nums"
+                    :class="metaClass[row.author]"
+                    data-message-time
+                  >{{ row.time }}</time>
+                </p>
+                <blockquote
+                  v-if="row.kind === 'bubble' && row.quote"
+                  class="mb-2 border-l-2 border-current/30 pl-2 text-xs/5 whitespace-pre-wrap opacity-80"
+                >{{ row.quote.text }}</blockquote>
+                <StudentText
+                  v-if="row.author === 'student'"
+                  :text="row.text"
+                />
+                <ChatMarkdown
+                  v-else
+                  :text="row.text"
+                  :writing="row.writing"
+                />
+                <button
+                  v-if="row.openInLearn"
+                  type="button"
+                  class="mt-2 text-xs font-medium text-brand-700 underline decoration-brand-300 underline-offset-2 hover:decoration-brand-700"
+                  @click="emit('openLearn')"
+                >
+                  Open in Learn
+                </button>
+                <component
+                  :is="suggestedFile(row.readingSuggestion, files ?? []) ? 'button' : 'aside'"
+                  v-if="row.kind === 'bubble' && row.readingSuggestion"
+                  :type="suggestedFile(row.readingSuggestion, files ?? []) ? 'button' : undefined"
+                  class="mt-3 flex w-full min-w-0 flex-col gap-0.5 rounded-md border border-brand-200 bg-brand-50 px-3 py-2 text-left text-xs/5 text-ink-800"
+                  :class="suggestedFile(row.readingSuggestion, files ?? []) ? 'min-h-11 cursor-pointer hover:border-brand-500 hover:bg-brand-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-600' : ''"
+                  data-reading-suggestion
+                  @click="openReading(row.readingSuggestion)"
+                >
+                  <span class="font-semibold text-brand-700">Suggested reading</span>
+                  <span class="font-medium">{{ row.readingSuggestion.documentTitle }}</span>
+                  <span class="text-ink-500">
+                    {{ row.readingSuggestion.section }}<template v-if="row.readingSuggestion.page !== null">, page {{ row.readingSuggestion.page }}</template>
+                  </span>
+                  <span
+                    v-if="suggestedFile(row.readingSuggestion, files ?? [])"
+                    class="font-medium text-brand-700 underline decoration-brand-300 underline-offset-2"
+                  >Open the PDF</span>
+                </component>
+              </article>
+            </div>
+          </li>
+          </template>
+        </ol>
+        <p
+          v-if="unanswered"
+          role="alert"
+          class="mt-5 text-sm text-rose-600"
+        >
+          The Teacher agent is not responding. Please try again.
+        </p>
+        <p
+          v-if="sendError"
+          role="alert"
+          class="mt-5 text-sm text-rose-600"
+        >
+          {{ sendError }}
+        </p>
+      </div>
+      <button
+        v-if="awayFromNewest"
+        type="button"
+        class="absolute inset-x-0 bottom-3 mx-auto grid size-11 place-items-center rounded-full border border-brand-300 bg-paper text-brand-700 shadow-md hover:border-brand-500 hover:bg-brand-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-600 md:size-10"
+        aria-label="Go to the newest message"
+        title="Go to the newest message"
+        data-return-to-newest
+        @click="returnToNewest"
       >
-        The Teacher is not responding. Please try again.
-      </p>
-      <p
-        v-if="sendError"
-        role="alert"
-        class="mt-5 text-sm text-rose-600"
-      >
-        {{ sendError }}
-      </p>
+        <svg viewBox="0 0 24 24" class="size-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M6 13l6 6 6-6" /></svg>
+      </button>
     </div>
 
     <form
@@ -575,7 +608,7 @@ watch(() => props.sending, (sending) => {
                 name="message"
                 rows="1"
                 :enterkeyhint="enterKeyHint"
-                placeholder="Message the Teacher"
+                placeholder="Message the Teacher agent"
                 autocomplete="off"
                 :disabled="sending || !!paused"
                 :aria-describedby="paused ? 'teacher-paused' : undefined"

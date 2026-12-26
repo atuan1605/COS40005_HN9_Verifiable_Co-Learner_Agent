@@ -67,7 +67,7 @@ describe('the lecturer header below lg', () => {
   it('lets the brand truncate while the Lecturer badge keeps its width', () => {
     // The brand is the header's first paragraph.
     expect(classes(classOf(header, 'p'))).toContain('min-w-0')
-    expect(header).toMatch(/<span\b[^>]*class="[^"]*\btruncate\b[^"]*"[^>]*>\s*Verifiable Co-Learner\s*<\/span>/)
+    expect(header).toMatch(/<span\b[^>]*class="[^"]*\btruncate\b[^"]*"[^>]*>\s*Verifiable Co-Learner Agent\s*<\/span>/)
     expect(header).toMatch(/<span\b[^>]*class="[^"]*\bshrink-0\b[^"]*"[^>]*>\s*Lecturer\s*<\/span>/)
   })
 
@@ -89,6 +89,16 @@ describe('the lecturer header below lg', () => {
     expect(menu).toMatch(/v-for="\(item, index\) in lecturerTabs"/)
     expect(menu).toMatch(/<NuxtLink[^>]*v-if="productOwner"[^>]*to="\/admin"[\s\S]*?Administrator page/)
     expect(menu).toMatch(/@click="signOut"[\s\S]*?Sign out/)
+  })
+
+  it('links to the profile from lg and in the phone menu', () => {
+    const [bar, menu] = header.split('id="lecturer-menu"')
+    expect(bar).toMatch(/<NuxtLink[^>]*to="\/profile"[^>]*aria-label="Profile"/)
+    expect(menu).toMatch(/<NuxtLink[^>]*to="\/profile"[^>]*class="[^"]*min-h-12/)
+  })
+
+  it('opens its tabs on the lecturer page from any page that shows it', () => {
+    expect(header.match(/:to="\{ path: '\/lecturer', query: tabQuery\(item\.key\) \}"/g)).toHaveLength(2)
   })
 
   it('makes the page under the open menu inert', () => {

@@ -353,7 +353,7 @@ function backToRecord() {
 
         <section aria-labelledby="check-ins-heading" class="flex flex-col gap-3" data-testid="review-check-ins">
           <h2 id="check-ins-heading" class="text-base font-semibold text-highlighted">
-            Teacher check-ins
+            Teacher agent check-ins
           </h2>
           <p class="max-w-prose text-sm text-muted">
             Counted from the Activity log when this page opens. A check-in is useful when the student runs, submits or sends a message within ten minutes of a delivered one; it is never stored.
@@ -390,7 +390,7 @@ function backToRecord() {
             Mistake records
           </h2>
           <p class="max-w-prose text-sm text-muted">
-            The Co-learner's checked observations of failed work. They are a model's reading, not a finding, and never change mastery.
+            The Co-learner agent's checked observations of failed work. They are a model's reading, not a finding, and never change mastery.
           </p>
           <p v-if="!data.mistakeRecords.length" class="text-sm text-muted">
             No Mistake records yet.

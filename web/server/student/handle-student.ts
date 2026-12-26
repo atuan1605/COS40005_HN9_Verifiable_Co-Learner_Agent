@@ -285,7 +285,7 @@ async function changeProfile(request: StudentHandlerRequest, studentId: string, 
   }
   if (hasCheckIns) {
     if (typeof body.teacherCheckIns !== 'boolean') {
-      throw new StudentRequestError('Choose whether Teacher check-ins are on or off.')
+      throw new StudentRequestError('Choose whether Teacher agent check-ins are on or off.')
     }
     change.teacherCheckIns = body.teacherCheckIns
   }

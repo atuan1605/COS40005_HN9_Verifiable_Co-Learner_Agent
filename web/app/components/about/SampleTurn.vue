@@ -12,7 +12,7 @@ const sample = [
   },
   {
     author: 'teacher',
-    name: 'Teacher',
+    name: 'Teacher agent',
     text: 'If total = 0 is inside the loop, it starts over on every pass. Try moving it above the loop.',
     portrait: '/portraits/teacher.png',
     bubble: 'rounded-tl-[2px] rounded-tr-2xl rounded-br-2xl rounded-bl-2xl border border-brand-200/80 bg-brand-50 px-[15px] py-[11px] text-brand-950',

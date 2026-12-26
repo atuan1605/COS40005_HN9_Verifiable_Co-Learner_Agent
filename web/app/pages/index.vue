@@ -315,8 +315,8 @@ watch(askButtonEl, (element) => {
 const askBarLift = ref(0)
 const submissionProgress = computed(() => {
   if (submissionStage.value === 'testing') return 'Running tests…'
-  if (submissionStage.value === 'analysing') return 'Co-learner is talking to Teacher…'
-  if (submissionStage.value === 'checking') return 'Teacher is checking…'
+  if (submissionStage.value === 'analysing') return 'Co-learner agent is talking to Teacher agent…'
+  if (submissionStage.value === 'checking') return 'Teacher agent is checking…'
   return ''
 })
 const liveDraft = ref<string | null>(null)
@@ -369,7 +369,7 @@ const phonePanels = computed(() => layout.value === 'mindmap'
     ]
   : [
       { id: 'working' as const, name: 'Working area', short: 'Work' },
-      { id: 'conversation' as const, name: 'Teacher Conversation', short: 'Chat' },
+      { id: 'conversation' as const, name: 'Teacher agent conversation', short: 'Chat' },
     ])
 const phonePanel = ref<(typeof phonePanels.value)[number]['id']>('working')
 
@@ -412,7 +412,7 @@ const phoneTabs = computed<PhoneTab[]>(() => {
   return [
     { key: 'learn', name: 'Learn', short: 'Learn', icon: 'learn', selected: onWork && workingMode.value === 'learn', choose: mode('learn') },
     { key: 'practice', name: 'Practice', short: 'Practice', icon: 'practice', selected: onWork && workingMode.value === 'practice', choose: mode('practice') },
-    { key: 'conversation', name: 'Teacher conversation', short: 'Chat', icon: 'conversation', selected: phonePanel.value === 'conversation', choose: () => choosePanel('conversation') },
+    { key: 'conversation', name: 'Teacher agent conversation', short: 'Chat', icon: 'conversation', selected: phonePanel.value === 'conversation', choose: () => choosePanel('conversation') },
   ]
 })
 
@@ -1020,7 +1020,7 @@ function initialsOf(name: string): string {
     class="phone-safe grid min-h-dvh place-items-center bg-default px-6 text-center"
   >
     <p class="max-w-sm text-sm text-balance">
-      The workspace could not be opened.
+      {{ error?.statusCode === 403 && error.statusMessage ? error.statusMessage : 'The workspace could not be opened.' }}
     </p>
   </main>
   <main
@@ -1232,7 +1232,7 @@ function initialsOf(name: string): string {
           height="705"
           class="block h-8 w-auto shrink-0"
         >
-        Verifiable Co-Learner
+        Verifiable Co-Learner Agent
       </p>
       <nav
         class="flex items-center gap-1 rounded-lg bg-ink-100 p-1"
@@ -1353,7 +1353,7 @@ function initialsOf(name: string): string {
         v-if="replyNoticeRaised"
         class="flex items-center justify-between gap-3 border-b border-brand-200 bg-brand-50 px-4 py-1.5 text-sm text-ink-900"
       >
-        <span>The Teacher replied</span>
+        <span>The Teacher agent replied</span>
         <button
           type="button"
           class="min-h-11 rounded-lg px-3 font-medium text-brand-700 hover:bg-brand-100"
@@ -1633,21 +1633,21 @@ function initialsOf(name: string): string {
     >
       <button
         type="button"
-        aria-label="Ask the Teacher about the selection"
+        aria-label="Ask the Teacher agent about the selection"
         class="flex min-h-12 w-full items-center justify-center rounded-full bg-accent px-4 text-base hover:bg-accent-hover font-medium text-on-accent shadow-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-600"
         @pointerdown.prevent="askQuote"
         @touchstart.prevent
         @mousedown.prevent
         @click="onAskClick"
       >
-        Ask the Teacher
+        Ask the Teacher agent
       </button>
     </div>
     <button
       v-else-if="askButton"
       ref="askButtonEl"
       type="button"
-      aria-label="Ask the Teacher about the selection"
+      aria-label="Ask the Teacher agent about the selection"
       class="fixed z-30 min-h-11 rounded-full bg-accent px-3 text-sm font-medium text-on-accent shadow-md hover:bg-accent-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-600"
       :style="{ left: `${askButtonPosition?.x ?? 0}px`, top: `${askButtonPosition?.y ?? 0}px` }"
       @pointerdown.prevent="askQuote"

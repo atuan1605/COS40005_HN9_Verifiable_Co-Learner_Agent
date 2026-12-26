@@ -54,8 +54,8 @@ const refused = computed(() => refusedRead(error.value))
 
 // One agent at a time; the other keeps its filters while hidden.
 const agentTabs = [
-  { id: 'teacher', label: 'Teacher' },
-  { id: 'co-learner', label: 'Co-learner' },
+  { id: 'teacher', label: 'Teacher agent' },
+  { id: 'co-learner', label: 'Co-learner agent' },
   { id: 'interviewer', label: 'Interviewer' },
 ] as const
 const agentTab = ref<typeof agentTabs[number]['id']>('teacher')
@@ -142,7 +142,7 @@ function msText(ms: number): string {
   >
     <AdminPageTitle
       title="Agents"
-      description="What each agent costs and how often it fails, then the newest 200 runs of the Teacher and Co-learner. No student, prompt or code is shown. Times are UTC."
+      description="What each agent costs and how often it fails, then the newest 200 runs of the Teacher agent and Co-learner agent. No student, prompt or code is shown. Times are UTC."
     />
 
     <AdminTabs
@@ -203,7 +203,7 @@ function msText(ms: number): string {
           v-if="!data.teacherRuns.runs.length"
           class="rounded-xl border border-dashed border-ink-300 px-4 py-12 text-center text-sm text-muted"
         >
-          The Teacher has not run yet.
+          The Teacher agent has not run yet.
         </p>
         <div
           v-else
@@ -279,7 +279,7 @@ function msText(ms: number): string {
             :page-size="teacherPager.pageSize"
             :total="teacherPager.total"
             :page-count="teacherPager.pageCount"
-            label="Teacher runs pages"
+            label="Teacher agent runs pages"
             :noun="['run', 'runs']"
             class="border-b border-default px-4 py-2"
           />
@@ -287,7 +287,7 @@ function msText(ms: number): string {
             v-if="!teacherRuns.length"
             class="px-4 py-12 text-center text-sm text-muted"
           >
-            No Teacher runs match these filters.
+            No Teacher agent runs match these filters.
           </p>
           <div
             v-else
@@ -295,7 +295,7 @@ function msText(ms: number): string {
           >
             <table class="admin-table stack">
               <caption class="sr-only">
-                The newest Teacher runs
+                The newest Teacher agent runs
               </caption>
               <thead>
                 <tr>
@@ -396,7 +396,7 @@ function msText(ms: number): string {
           v-if="!data.coLearnerRuns.runs.length"
           class="rounded-xl border border-dashed border-ink-300 px-4 py-12 text-center text-sm text-muted"
         >
-          The Co-learner has not run yet.
+          The Co-learner agent has not run yet.
         </p>
         <div
           v-else
@@ -470,7 +470,7 @@ function msText(ms: number): string {
             :page-size="coLearnerPager.pageSize"
             :total="coLearnerPager.total"
             :page-count="coLearnerPager.pageCount"
-            label="Co-learner runs pages"
+            label="Co-learner agent runs pages"
             :noun="['run', 'runs']"
             class="border-b border-default px-4 py-2"
           />
@@ -478,7 +478,7 @@ function msText(ms: number): string {
             v-if="!coLearnerRuns.length"
             class="px-4 py-12 text-center text-sm text-muted"
           >
-            No Co-learner runs match these filters.
+            No Co-learner agent runs match these filters.
           </p>
           <div
             v-else
@@ -486,7 +486,7 @@ function msText(ms: number): string {
           >
             <table class="admin-table stack">
               <caption class="sr-only">
-                The newest Co-learner runs
+                The newest Co-learner agent runs
               </caption>
               <thead>
                 <tr>

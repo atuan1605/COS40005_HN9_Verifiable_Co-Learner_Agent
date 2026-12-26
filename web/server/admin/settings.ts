@@ -35,7 +35,7 @@ export async function handleSettings(request: SettingsRequest): Promise<AdminSet
   const { event, enabled } = requestFields(request.body)
   if (event === 'save') await request.store.save(await settingsToStore(modelForm(request.body), request))
   if (event === 'verifyShield') await request.verifyShield.save(switchValue(enabled, 'The VerifyShield switch is missing.'))
-  if (event === 'asyncCoLearner') await request.asyncCoLearner.save(switchValue(enabled, 'The Asynchronous Co-learner switch is missing.'))
+  if (event === 'asyncCoLearner') await request.asyncCoLearner.save(switchValue(enabled, 'The Asynchronous Co-learner agent switch is missing.'))
   return {
     model: await present(request.store, request.env),
     verifyShieldOn: verifyShieldEnabled(request.verifyShieldEnv ?? 'on', await request.verifyShield.read()),
@@ -123,8 +123,8 @@ async function settingsToStore(save: ModelSettingsForm, request: ModelSettingsSo
     const interviewer = resolveModelChoiceOrThrow(next, { ...options, role: 'interviewer' })
     const report = await testConnection(next, options)
     const failed = [
-      ...(!report.reply.ok || !report.toolCall.ok ? ['Teacher'] : []),
-      ...(!report.coLearner?.ok ? ['Co-learner'] : []),
+      ...(!report.reply.ok || !report.toolCall.ok ? ['Teacher agent'] : []),
+      ...(!report.coLearner?.ok ? ['Co-learner agent'] : []),
       ...(!report.interviewer?.ok ? ['Interviewer'] : []),
     ]
     if (failed.length > 0) {

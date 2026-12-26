@@ -23,6 +23,23 @@ export interface LecturerStudent {
   moduleStates: Record<string, ModuleState>
 }
 
+// The student an email belongs to, shown to the lecturer before they add them.
+export interface FoundStudent {
+  displayName: string
+  studentNumber: string
+  campus: Campus | null
+  email: string
+  enrolled: boolean
+}
+
+export type EnrollmentRequest =
+  | { action: 'find' | 'add', courseId: string, email: string }
+  | { action: 'remove', courseId: string, studentNumber: string }
+
+export interface EnrollmentResponse {
+  student: FoundStudent
+}
+
 export interface LecturerCourse {
   id: string
   title: string

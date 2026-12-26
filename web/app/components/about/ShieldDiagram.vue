@@ -2,8 +2,8 @@
 // One turn through the VerifyShield: a student message, the Teacher's move and the Co-learner's analysis,
 // the verdict, and the three ways it can go. Wording follows server/verify-shield/decide.ts.
 const proposals = [
-  { name: 'Teacher', move: 'explain_concept', portrait: '/portraits/teacher.png', frame: 'border-brand-200 bg-brand-50' },
-  { name: 'Co-learner', move: 'analysis', portrait: null, frame: 'border-amber-200 bg-amber-50 text-amber-700' },
+  { name: 'Teacher agent', move: 'explain_concept', portrait: '/portraits/teacher.png', frame: 'border-brand-200 bg-brand-50' },
+  { name: 'Co-learner agent', move: 'analysis', portrait: null, frame: 'border-amber-200 bg-amber-50 text-amber-700' },
 ] as const
 
 const lanes = [
@@ -16,7 +16,7 @@ const lanes = [
 <template>
   <div
     role="img"
-    aria-label="A student message goes to the teacher, and a failed attempt to the co-learner; the move and the analysis pass through the VerifyShield, which allows, downgrades or blocks each one."
+    aria-label="A student message goes to the teacher agent, and a failed attempt to the co-learner agent; the move and the analysis pass through the VerifyShield, which allows, downgrades or blocks each one."
     class="grid gap-3 rounded-xl border border-default bg-ink-50/60 p-4 md:grid-cols-[1fr_auto_1.1fr_auto_1fr_auto_1.6fr] md:items-center md:gap-0 md:p-6"
   >
     <div class="rounded-lg border border-ink-200 bg-paper p-3 text-[13px] leading-5 shadow-xs">

@@ -99,7 +99,7 @@ const rows = computed(() => {
                 <article class="w-fit max-w-full min-w-0 text-sm/6 break-words" :class="bubbleClass[row.author]">
                   <p class="mb-1 flex items-baseline gap-2">
                     <span class="text-xs font-semibold" :class="nameClass[row.author]">
-                      {{ row.author === 'student' ? data.student.displayName : 'Teacher' }}
+                      {{ row.author === 'student' ? data.student.displayName : 'Teacher agent' }}
                     </span>
                     <time v-if="row.sentAt" :datetime="row.sentAt" class="ml-auto pl-2 text-xs tabular-nums" :class="metaClass[row.author]">{{ row.time }}</time>
                   </p>

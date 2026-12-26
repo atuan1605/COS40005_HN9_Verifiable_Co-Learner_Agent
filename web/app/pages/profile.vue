@@ -3,6 +3,9 @@ import ColorModeToggle from '~/components/ColorModeToggle.vue'
 import type { StudentResponse } from '../../server/student'
 import BusySpinner from '~/components/BusySpinner.vue'
 import PageLoading from '~/components/PageLoading.vue'
+import LecturerHeader from '~/components/lecturer/LecturerHeader.vue'
+import { noFilters } from '~/lecturer/student-filters'
+import { staffRole } from '~/staff/landing'
 
 definePageMeta({
   middleware: ['signed-in', 'staff-landing'],
@@ -30,9 +33,18 @@ const navbarPicture = useState<string | null>('student-picture-url', () => null)
 const requestFetch = useRequestFetch()
 const { data: loaded, error: loadError } = useAsyncData(
   'student-profile',
-  () => requestFetch<StudentResponse>('/api/student', { method: 'POST', body: { event: 'open' } }),
+  async () => {
+    const [student, role] = await Promise.all([
+      requestFetch<StudentResponse>('/api/student', { method: 'POST', body: { event: 'open' } }),
+      staffRole(url => requestFetch(url as '/api/staff-role')),
+    ])
+    return { profile: student.profile, lecturer: role.lecturer }
+  },
   { lazy: true },
 )
+// A lecturer's account has the same name and picture, but none of the student's settings.
+const lecturer = computed(() => loaded.value?.lecturer === true)
+const menuOpen = ref(false)
 watch(loaded, (value) => {
   if (!value) return
   profile.value = value.profile
@@ -218,9 +230,14 @@ async function sendPicture(file: File) {
 }
 </script>
 <template>
-  <div class="flex min-h-dvh flex-col bg-muted">
-    <main class="phone-safe mx-auto flex w-full max-w-2xl flex-1 flex-col gap-8 md:px-8 md:py-10">
-      <div class="flex items-center justify-between gap-2">
+  <div class="flex min-h-dvh flex-col bg-muted" :class="lecturer ? 'lecturer-page' : ''">
+    <LecturerHeader v-if="lecturer" :tab="null" :filters="noFilters" @menu="menuOpen = $event" />
+    <main
+      :inert="menuOpen"
+      class="mx-auto flex w-full max-w-2xl flex-1 flex-col gap-8 md:px-8 md:py-10"
+      :class="lecturer ? 'phone-safe-bottom px-4 pt-6' : 'phone-safe'"
+    >
+      <div v-if="!lecturer" class="flex items-center justify-between gap-2">
         <NuxtLink
           to="/"
           class="-ml-2 inline-flex min-h-11 w-fit items-center gap-1 rounded-md px-2 text-sm font-medium text-ink-600 hover:bg-ink-100 hover:text-ink-900 md:min-h-8"
@@ -303,7 +320,7 @@ async function sendPicture(file: File) {
               <h2 class="text-base font-semibold text-ink-900">
                 <label for="profile-display-name">Display name</label>
               </h2>
-              <p class="text-xs leading-4 text-ink-500">Shown in the workspace navbar.</p>
+              <p class="text-xs leading-4 text-ink-500">{{ lecturer ? 'Shown to your students on the Help page.' : 'Shown in the workspace navbar.' }}</p>
             </div>
             <div class="flex min-w-0 flex-col gap-2">
               <div class="flex flex-col gap-2 sm:flex-row">
@@ -331,13 +348,13 @@ async function sendPicture(file: File) {
             </div>
           </form>
 
-          <section aria-labelledby="profile-observation-heading" class="grid gap-4 p-4 md:grid-cols-[12rem_1fr] md:gap-8 md:p-6">
+          <section v-if="!lecturer" aria-labelledby="profile-observation-heading" class="grid gap-4 p-4 md:grid-cols-[12rem_1fr] md:gap-8 md:p-6">
             <div class="flex flex-col gap-1">
               <h2 id="profile-observation-heading" class="text-base font-semibold text-ink-900">
                 Editor observation
               </h2>
               <p class="text-xs leading-4 text-ink-500">
-                Let the Co-learner see your work while you code.
+                Let the Co-learner agent see your work while you code.
               </p>
             </div>
             <div class="flex min-w-0 flex-col gap-2">
@@ -364,19 +381,19 @@ async function sendPicture(file: File) {
                 </span>
               </div>
               <p class="text-xs leading-4 text-ink-500">
-                While this is on, your draft code is sent after a pause in typing and analysed by the Co-learner Agent.
+                While this is on, your draft code is sent after a pause in typing and analysed by the Co-learner agent.
               </p>
               <p v-if="observationError" role="alert" class="text-sm text-rose-700">{{ observationError }}</p>
             </div>
           </section>
 
-          <section aria-labelledby="profile-check-ins-heading" class="grid gap-4 p-4 md:grid-cols-[12rem_1fr] md:gap-8 md:p-6">
+          <section v-if="!lecturer" aria-labelledby="profile-check-ins-heading" class="grid gap-4 p-4 md:grid-cols-[12rem_1fr] md:gap-8 md:p-6">
             <div class="flex flex-col gap-1">
               <h2 id="profile-check-ins-heading" class="text-base font-semibold text-ink-900">
-                Teacher check-ins
+                Teacher agent check-ins
               </h2>
               <p class="text-xs leading-4 text-ink-500">
-                Let the Teacher offer help when you go quiet.
+                Let the Teacher agent offer help when you go quiet.
               </p>
             </div>
             <div class="flex min-w-0 flex-col gap-2">
@@ -387,7 +404,7 @@ async function sendPicture(file: File) {
                   :aria-checked="teacherCheckIns"
                   :aria-busy="checkInsBusy"
                   :disabled="checkInsBusy"
-                  aria-label="Teacher check-ins"
+                  aria-label="Teacher agent check-ins"
                   class="relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-500 disabled:cursor-not-allowed disabled:opacity-60"
                   :class="teacherCheckIns ? 'bg-emerald-600' : 'bg-ink-300'"
                   @click="toggleCheckIns"
@@ -403,7 +420,7 @@ async function sendPicture(file: File) {
                 </span>
               </div>
               <p class="text-xs leading-4 text-ink-500">
-                While this is on, the Teacher may check in once after three quiet minutes in Practice mode.
+                While this is on, the Teacher agent may check in once after three quiet minutes in Practice mode.
               </p>
               <p v-if="checkInsError" role="alert" class="text-sm text-rose-700">{{ checkInsError }}</p>
             </div>
@@ -415,7 +432,7 @@ async function sendPicture(file: File) {
                 Account
               </h2>
               <p class="text-xs leading-4 text-ink-500">
-                Set at sign-up. These can't be changed here.
+                {{ lecturer ? 'Your sign-in address. It can\'t be changed here.' : 'Set at sign-up. These can\'t be changed here.' }}
               </p>
             </div>
             <dl class="flex min-w-0 flex-col gap-4 text-sm">
@@ -423,11 +440,11 @@ async function sendPicture(file: File) {
                 <dt class="text-xs font-medium text-ink-500">Email</dt>
                 <dd class="truncate text-ink-900">{{ profile.email }}</dd>
               </div>
-              <div class="flex flex-col gap-1">
+              <div v-if="!lecturer" class="flex flex-col gap-1">
                 <dt class="text-xs font-medium text-ink-500">Student number</dt>
                 <dd class="font-mono text-ink-900">{{ profile.studentNumber }}</dd>
               </div>
-              <div class="flex flex-col gap-1">
+              <div v-if="!lecturer" class="flex flex-col gap-1">
                 <dt class="text-xs font-medium text-ink-500">Campus</dt>
                 <dd :class="profile.campus ? 'text-ink-900' : 'text-ink-500 italic'" data-profile-campus>{{ profile.campus ?? 'Not chosen yet' }}</dd>
               </div>
@@ -441,7 +458,7 @@ async function sendPicture(file: File) {
               Sign out
             </h2>
             <p class="text-xs leading-4 text-ink-500">
-              End your session on this device. Your progress stays saved.
+              End your session on this device.{{ lecturer ? '' : ' Your progress stays saved.' }}
             </p>
           </div>
           <button

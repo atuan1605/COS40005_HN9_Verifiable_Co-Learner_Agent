@@ -39,7 +39,7 @@ The person who reviews what the VerifyShield decided, switches it on or off, adj
 _Avoid_: product owner, admin, assessor
 
 **Lecturer**:
-The person who owns a course: edits or imports its course spec, sets its mastery threshold, and sees who is enrolled by name, student number and email. May open the records of a student enrolled in a course they own (see **Staff review**), and sees each such student's **Course progress** and per-module **Mastery**, the same stored figure the student sees (ADR 0013). The administrator never sees mastery. Has no say over the VerifyShield or the language model. One person may be both a lecturer and an administrator.
+The person who owns a course: edits or imports its course spec, sets its mastery threshold, sees who is enrolled by name, student number and email, and adds a student by email or removes one. May open the records of a student enrolled in a course they own (see **Staff review**), and sees each such student's **Course progress** and per-module **Mastery**, the same stored figure the student sees (ADR 0013). The administrator never sees mastery. Has no say over the VerifyShield or the language model. One person may be both a lecturer and an administrator.
 _Avoid_: teacher, instructor, admin, product owner
 
 ### Course
@@ -50,7 +50,7 @@ A course may carry a **Course description**: bullet lists of what it teaches, wh
 _Avoid_: subject, class, program
 
 **Enrollment**:
-A student's membership of a course. A student studies only the courses they are enrolled in.
+A student's membership of a course. A student studies only the courses they are enrolled in. A new student is enrolled on sign-up; the owning lecturer can remove them, which keeps their work, and add them back.
 _Avoid_: registration, subscription
 
 **Course spec**:

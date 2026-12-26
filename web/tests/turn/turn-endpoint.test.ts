@@ -658,7 +658,7 @@ describe('turn endpoint', () => {
       },
       {
         author: 'teacher',
-        name: 'Teacher',
+        name: 'Teacher agent',
         role: 'Explanation',
         text: 'The total has to exist before the loop starts.',
         approvedMove: 'explain_concept',
@@ -1069,9 +1069,9 @@ describe('turn endpoint', () => {
       },
       {
         author: 'teacher',
-        name: 'Teacher',
+        name: 'Teacher agent',
         role: '',
-        text: 'The Teacher could not answer just now. Please try again.',
+        text: 'The Teacher agent could not answer just now. Please try again.',
         approvedMove: null,
       },
     ])
@@ -1087,7 +1087,7 @@ describe('turn endpoint', () => {
     expect(rendered.workingArea).toEqual({ ...opened.workingArea, mode: null })
     expect(rendered.conversation.at(-1)).toMatchObject({
       author: 'teacher',
-      text: 'The Teacher could not answer just now. Please try again.',
+      text: 'The Teacher agent could not answer just now. Please try again.',
       approvedMove: null,
     })
     expect(JSON.stringify(rendered)).not.toContain('PARTIAL_SHOULD_NOT_STICK')
@@ -1131,7 +1131,7 @@ describe('turn endpoint', () => {
     }))).toEqual([
       {
         author: 'teacher',
-        name: 'Teacher',
+        name: 'Teacher agent',
         role: 'Explanation',
         text: 'A running total survives every pass of the loop.',
         approvedMove: 'explain_concept',
@@ -1428,7 +1428,7 @@ describe('turn endpoint', () => {
       },
       {
         author: 'teacher',
-        name: 'Teacher',
+        name: 'Teacher agent',
         role: 'Explanation',
         text: 'The total is still created inside the loop.',
         approvedMove: 'explain_concept',
@@ -1545,7 +1545,7 @@ describe('turn endpoint', () => {
 
       expect(state.conversation.find(message => message.text === reply.text)).toMatchObject({
         author: 'teacher',
-        name: 'Teacher',
+        name: 'Teacher agent',
         role: reply.role,
         approvedMove: reply.approvedMove,
       })
@@ -1562,9 +1562,9 @@ describe('turn endpoint', () => {
 
     expect(unanswered.conversation.at(-1)).toMatchObject({
       author: 'teacher',
-      name: 'Teacher',
+      name: 'Teacher agent',
       role: '',
-      text: 'The Teacher could not answer just now. Please try again.',
+      text: 'The Teacher agent could not answer just now. Please try again.',
       approvedMove: null,
     })
 
@@ -1593,7 +1593,7 @@ describe('turn endpoint', () => {
 
     expect(state.conversation.at(-1)).toMatchObject({
       author: 'teacher',
-      name: 'Teacher',
+      name: 'Teacher agent',
       role: 'Mistake',
       approvedMove: 'explain_mistake',
     })
@@ -1636,7 +1636,7 @@ describe('turn endpoint', () => {
     }, store, model)
 
     expect(state.conversation.find(message => message.author === 'teacher')).toMatchObject({
-      name: 'Teacher',
+      name: 'Teacher agent',
       role: 'Not yet',
       text: "That's part of Module 6: Lists and Tuples, which is not available yet. Let's stay with Getting Started with Programming and Python.",
       approvedMove: 'redirect_to_module',

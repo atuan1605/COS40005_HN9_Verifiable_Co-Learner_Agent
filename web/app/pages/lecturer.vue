@@ -182,6 +182,7 @@ const timeZone = useViewerTimeZone()
               :from="from"
               :interviews="interviewsFor"
               :now="now"
+              @enrollment="refresh(); interviews.load()"
             />
           </section>
         </template>

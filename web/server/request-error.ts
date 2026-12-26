@@ -24,6 +24,16 @@ export class SignInRequiredError extends RequestError {
   }
 }
 
+// A student studies only the courses they are enrolled in; their lecturer can take them off one.
+export class NotEnrolledError extends RequestError {
+  readonly statusCode = 403
+
+  constructor() {
+    super('You are not enrolled in this course. Contact your lecturer.')
+    this.name = 'NotEnrolledError'
+  }
+}
+
 // How a route answers an error, or null when it is not the caller's to read. Only a RequestError:
 // a model provider's error has a status code too, and its words must not leave the server.
 export function httpErrorOf(error: unknown): { statusCode: number, statusMessage: string, data?: unknown } | null {

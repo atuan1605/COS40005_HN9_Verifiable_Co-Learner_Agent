@@ -17,7 +17,7 @@ const find = `/find ${question}`
 const answer = 'Print shows a value.'
 const notFound = 'I couldn\'t find anything about that in the Extra Materials.'
 const searchFailed = 'I couldn\'t search the Extra Materials just now. Please try again.'
-const fallback = 'The Teacher could not answer just now. Please try again.'
+const fallback = 'The Teacher agent could not answer just now. Please try again.'
 const url = '/extra-materials/think-python.pdf'
 
 async function corpus(): Promise<PassageSearch> {

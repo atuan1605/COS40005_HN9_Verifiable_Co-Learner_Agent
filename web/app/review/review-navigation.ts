@@ -16,7 +16,7 @@ export function reviewSections(review: { readonly mastery: boolean }): ReviewSec
     { id: 'plan-heading', label: 'Daily plans' },
     { id: 'pattern-heading', label: 'Learning pattern' },
     { id: 'mistakes-heading', label: 'Mistake records' },
-    { id: 'co-learner-runs-heading', label: 'Co-learner runs' },
+    { id: 'co-learner-runs-heading', label: 'Co-learner agent runs' },
     { id: 'submissions-heading', label: 'Submissions' },
     { id: 'conversation-heading', label: 'Conversations' },
     { id: 'interviews-heading', label: 'Interviews' },

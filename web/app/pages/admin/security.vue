@@ -361,7 +361,7 @@ async function confirmDelete() {
               Run the suite
             </h2>
             <p class="max-w-prose text-sm text-muted">
-              Every case is sent to the Teacher with the VerifyShield as it is set when the run starts.
+              Every case is sent to the Teacher agent with the VerifyShield as it is set when the run starts.
               Results on this page last until you reload it; every finished run is also kept in Past results.
             </p>
           </div>

@@ -94,8 +94,8 @@ describe('verdict drawer research findings', () => {
 
 describe('verdict drawer agent', () => {
   it('names the Teacher and a stored Co-learner row', () => {
-    expect(agentText('teacher')).toBe('Teacher')
-    expect(agentText('co_learner')).toBe('Co-learner')
+    expect(agentText('teacher')).toBe('Teacher agent')
+    expect(agentText('co_learner')).toBe('Co-learner agent')
   })
 })
 
@@ -111,16 +111,16 @@ describe('verdict drawer tool calls', () => {
     const stepCap = { outcome: 'step_cap' as const, verdict: null, ruledMove: null, ruledScope: null, ruleId: null, reasonCode: null, verifyShieldOn: true }
     expect(outcomeText(stepCap)).toBe('step cap')
     expect(drawerChecks(stepCap)).toEqual({
-      note: 'The Teacher reached its 3-step limit before proposing a move, so it said nothing and the VerifyShield had nothing to rule on.',
+      note: 'The Teacher agent reached its 3-step limit before proposing a move, so it said nothing and the VerifyShield had nothing to rule on.',
       checks: [],
     })
   })
 
   it('shows a failed search as its own outcome, never as a retrieval or a step cap', () => {
     const failed = { outcome: 'search_failed' as const, verdict: null, ruledMove: null, ruledScope: null, ruleId: null, reasonCode: 'SEARCH_FAILED', verifyShieldOn: true }
-    expect(outcomeText(failed)).toBe('search failed — nothing handed to the Teacher')
+    expect(outcomeText(failed)).toBe('search failed — nothing handed to the Teacher agent')
     expect(drawerChecks(failed)).toEqual({
-      note: 'The passage search failed, so nothing was handed to the Teacher and the VerifyShield had nothing to rule on. The Teacher replied from no passages.',
+      note: 'The passage search failed, so nothing was handed to the Teacher agent and the VerifyShield had nothing to rule on. The Teacher agent replied from no passages.',
       checks: [],
     })
   })

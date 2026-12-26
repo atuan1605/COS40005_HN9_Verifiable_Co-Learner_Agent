@@ -93,7 +93,7 @@ describe('the Staff review section links (list)', () => {
   it('list every section, in page order, with Course progress only when there is mastery', () => {
     expect(reviewSections({ mastery: true }).map(section => section.label)).toEqual([
       'Worth a look', 'Course progress', 'Daily plans', 'Learning pattern', 'Mistake records',
-      'Co-learner runs', 'Submissions', 'Conversations', 'Interviews', 'Latest activity',
+      'Co-learner agent runs', 'Submissions', 'Conversations', 'Interviews', 'Latest activity',
     ])
     expect(reviewSections({ mastery: false }).map(section => section.id)).not.toContain('course-progress-heading')
   })

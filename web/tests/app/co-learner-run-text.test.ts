@@ -5,9 +5,9 @@ describe('a Co-learner run in words for staff', () => {
   it.each([
     { outcome: 'ok' as const, verdict: 'allow' as const, text: 'Checked', failed: false },
     { outcome: 'ok' as const, verdict: 'trim' as const, text: 'Checked, trimmed by the VerifyShield', failed: false },
-    { outcome: 'timeout' as const, verdict: null, text: 'Timed out: the Teacher answered without it', failed: true },
-    { outcome: 'blocked' as const, verdict: 'block' as const, text: 'Blocked by the VerifyShield: the Teacher answered without it', failed: true },
-    { outcome: 'blocked' as const, verdict: null, text: 'Blocked as unusable: the Teacher answered without it', failed: true },
+    { outcome: 'timeout' as const, verdict: null, text: 'Timed out: the Teacher agent answered without it', failed: true },
+    { outcome: 'blocked' as const, verdict: 'block' as const, text: 'Blocked by the VerifyShield: the Teacher agent answered without it', failed: true },
+    { outcome: 'blocked' as const, verdict: null, text: 'Blocked as unusable: the Teacher agent answered without it', failed: true },
   ])('reads $outcome with verdict $verdict as "$text"', ({ outcome, verdict, text, failed }) => {
     expect(runStatusText({ outcome, verdict })).toBe(text)
     expect(runFailed({ outcome, verdict })).toBe(failed)

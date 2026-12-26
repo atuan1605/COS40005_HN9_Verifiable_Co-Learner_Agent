@@ -1,10 +1,11 @@
 export function messageFrom(caught: unknown, fallback: string): string {
   if (typeof caught === 'object' && caught !== null) {
+    // The body first: over HTTP/2 the status line has no text, or only a generic one such as "Not Found".
+    if ('data' in caught && typeof caught.data === 'object' && caught.data !== null && 'statusMessage' in caught.data && typeof caught.data.statusMessage === 'string' && caught.data.statusMessage) {
+      return caught.data.statusMessage
+    }
     if ('statusMessage' in caught && typeof caught.statusMessage === 'string' && caught.statusMessage) {
       return caught.statusMessage
-    }
-    if ('data' in caught && typeof caught.data === 'object' && caught.data !== null && 'statusMessage' in caught.data && typeof caught.data.statusMessage === 'string') {
-      return caught.data.statusMessage
     }
   }
   return fallback

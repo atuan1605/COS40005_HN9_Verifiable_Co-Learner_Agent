@@ -9,6 +9,8 @@ import { shrinkImage } from '../../utils/shrink-image'
 import CoursePreviewPanel from './CoursePreviewPanel.vue'
 import PdfViewer from '../workspace/PdfViewer.vue'
 import CourseOutline from './CourseOutline.vue'
+import SyllabusEditor from './SyllabusEditor.vue'
+import SyllabusPanel from '../workspace/SyllabusPanel.vue'
 import { removeBlock, restoreBlock, useUndoOffer, type RemovedBlock } from '~/lecturer/block-undo'
 import { editorSteps, moveItem, newBlock, newBlocks, panelOutOfView, placeholderImageUrl, renamePart, stepGaps, totalGaps, type EditorStep } from '~/lecturer/course-editor'
 
@@ -23,7 +25,7 @@ type Editable<T> = T extends readonly (infer Item)[]
 // Next walk the steps and then on to the next module, so the whole course can be edited in order.
 // The panel's Edit | Preview switch shows the chosen module as a student meets it instead, built
 // from the draft being edited, so the preview always matches what is on screen, unsaved changes
-// included. The outline chooses the module in both views; on a phone it is a sheet behind a
+// included; from the course details it shows the Syllabus. The outline chooses the module in both views; on a phone it is a sheet behind a
 // Select module button, so the panel sits right under it.
 const props = defineProps<{ courseId: string }>()
 
@@ -74,6 +76,7 @@ async function load(): Promise<boolean> {
     savedSnapshot.value = JSON.stringify(spec.value)
     if (moduleId.value && !spec.value.modules.some(module => module.id === moduleId.value)) moduleId.value = ''
     if (!moduleId.value) moduleId.value = spec.value.modules[0]?.id ?? ''
+    if (!spec.value.extraMaterials?.some(file => file.url === viewing.value)) viewing.value = spec.value.extraMaterials?.[0]?.url ?? ''
     statusChecks = 0
     checkSearch()
     return true
@@ -210,8 +213,6 @@ function scrollToPanel() {
 function openModule(id: string, at: EditorStep = 'details') {
   moduleId.value = id
   step.value = at
-  // The course details have no preview, so opening them goes back to editing.
-  if (!id) view.value = 'edit'
   scrollToPanel()
 }
 
@@ -226,9 +227,7 @@ function addFromOutline() {
   addModule()
 }
 
-// Preview needs a module: from the course details it opens the first one.
 function showView(key: 'edit' | 'preview') {
-  if (key === 'preview' && !selected.value && spec.value?.modules[0]) moduleId.value = spec.value.modules[0].id
   view.value = key
   scrollToPanel()
 }
@@ -238,6 +237,9 @@ const previewModule = computed(() => {
   if (view.value !== 'preview' || !spec.value || !selected.value) return null
   return coursePreview(spec.value as CourseSpec, true).modules[selectedIndex.value] ?? null
 })
+
+// The Syllabus as a student meets it, from the same draft.
+const syllabusModules = computed(() => (spec.value?.modules ?? []).map(({ id, name, part, summary, content }) => ({ id, name, part, summary, available: content !== undefined })))
 
 function openStep(key: EditorStep) {
   step.value = key
@@ -252,7 +254,7 @@ const previous = computed(() => {
   if (at > 0) return { label: steps.value[at - 1]!.label, go: () => openStep(steps.value[at - 1]!.key) }
   const before = spec.value!.modules[selectedIndex.value - 1]
   if (before) return { label: before.name, go: () => openModule(before.id, before.content ? 'hints' : 'details') }
-  return { label: 'Course details', go: () => openModule('') }
+  return { label: 'Course, syllabus and files', go: () => openModule('') }
 })
 const next = computed(() => {
   if (!spec.value) return null
@@ -393,7 +395,7 @@ async function uploadImage(event: Event, block: Extract<MaterialBlock, { type: '
 
 // ---- Extra Materials
 
-// The PDF open in the editor's viewer, or '' for none.
+// The PDF open in the editor's viewer, or '' for none. The first file opens with the course.
 const viewing = ref('')
 
 async function uploadMaterial(event: Event) {
@@ -417,6 +419,7 @@ async function uploadMaterial(event: Event) {
     })
     const { url } = await $fetch<{ url: string }>('/api/lecturer/image', { method: 'POST', body: { courseId: props.courseId, image: { contentType: file.type, base64 } } })
     spec.value.extraMaterials = [...spec.value.extraMaterials ?? [], { title: file.name.replace(/\.pdf$/i, ''), url }]
+    viewing.value = url
     message.value = 'File uploaded. Save the draft, then publish for students to see it.'
   }
   catch (error) {
@@ -507,6 +510,7 @@ const labelClass = 'flex flex-col gap-1.5'
 const labelText = 'text-sm font-medium text-ink-800'
 const helpText = 'text-xs text-muted'
 const iconButton = 'inline-flex size-11 items-center justify-center rounded-md text-ink-500 hover:bg-ink-100 hover:text-highlighted disabled:pointer-events-none disabled:opacity-30 md:size-8'
+const viewButton = 'inline-flex min-h-11 w-20 shrink-0 items-center justify-center gap-1.5 rounded-md border border-default text-sm font-medium text-highlighted hover:bg-ink-50 md:min-h-9'
 const stepperArrow = 'flex w-11 shrink-0 items-center justify-center text-ink-700 transition-colors hover:bg-ink-50 hover:text-highlighted disabled:pointer-events-none disabled:text-ink-300 md:w-9'
 const card = 'flex flex-col gap-4 rounded-xl border border-default bg-default p-4 shadow-xs md:p-5'
 </script>
@@ -575,7 +579,7 @@ const card = 'flex flex-col gap-4 rounded-xl border border-default bg-default p-
           type="button"
           class="flex w-full items-center gap-3 rounded-xl border border-default bg-default p-3 text-left shadow-xs transition-colors hover:border-brand-300 hover:bg-brand-50/50"
           aria-haspopup="dialog"
-          :aria-label="`Select module. Open: ${selected ? `module ${selectedIndex + 1} of ${spec.modules.length}, ${selected.name || 'Untitled module'}` : 'course details'}`"
+          :aria-label="`Select module. Open: ${selected ? `module ${selectedIndex + 1} of ${spec.modules.length}, ${selected.name || 'Untitled module'}` : 'course, syllabus and files'}`"
           @click="outlineOpen = true"
         >
           <span class="flex size-11 shrink-0 flex-col items-center justify-center rounded-lg bg-brand-50 text-brand-800">
@@ -587,7 +591,7 @@ const card = 'flex flex-col gap-4 rounded-xl border border-default bg-default p-
           </span>
           <span class="flex min-w-0 flex-1 flex-col gap-0.5">
             <span class="truncate text-xs font-medium tracking-wide text-ink-500 uppercase">{{ selected ? selected.part : 'Course' }}</span>
-            <span class="line-clamp-2 text-sm/5 font-semibold text-highlighted [overflow-wrap:anywhere]">{{ selected ? selected.name || 'Untitled module' : 'Course details' }}</span>
+            <span class="line-clamp-2 text-sm/5 font-semibold text-highlighted [overflow-wrap:anywhere]">{{ selected ? selected.name || 'Untitled module' : 'Course, syllabus and files' }}</span>
           </span>
           <span class="grid size-8 shrink-0 place-items-center rounded-full border border-default text-ink-500">
             <UIcon name="i-lucide-chevron-down" class="size-4" aria-hidden="true" />
@@ -615,7 +619,6 @@ const card = 'flex flex-col gap-4 rounded-xl border border-default bg-default p-
             class="inline-flex min-h-11 flex-1 items-center justify-center gap-2 rounded-md px-4 text-sm transition-colors md:min-h-8 lg:flex-none"
             :class="view === item.key ? 'bg-brand-50 font-medium text-brand-800' : 'text-ink-700 hover:bg-ink-50'"
             :aria-pressed="view === item.key"
-            :disabled="item.key === 'preview' && !spec.modules.length"
             @click="showView(item.key)"
           >
             <UIcon :name="item.icon" class="size-4" aria-hidden="true" />
@@ -635,11 +638,21 @@ const card = 'flex flex-col gap-4 rounded-xl border border-default bg-default p-
           <CoursePreviewPanel v-if="previewModule" :module="previewModule" />
         </template>
 
+        <!-- Preview: the Syllabus as a student meets it -->
+        <template v-else-if="view === 'preview'">
+          <p class="text-sm text-muted">
+            The Syllabus as a student sees it{{ dirty ? ', with your unsaved changes' : '' }}. Its topics are the names and summaries of your modules.
+          </p>
+          <div class="overflow-hidden rounded-xl border border-default shadow-xs">
+            <SyllabusPanel preview :course="spec.title" :description="spec.description" :modules="syllabusModules" :mastery-threshold="spec.masteryThreshold" />
+          </div>
+        </template>
+
         <!-- Course details -->
         <template v-else-if="!selected">
           <header class="max-lg:sr-only">
             <p class="text-xs font-medium tracking-wide text-ink-500 uppercase">Course</p>
-            <h2 class="text-xl font-semibold tracking-tight text-highlighted">Course details</h2>
+            <h2 class="text-xl font-semibold tracking-tight text-highlighted">Course, syllabus and files</h2>
           </header>
           <div :class="card">
             <label :class="labelClass">
@@ -647,18 +660,20 @@ const card = 'flex flex-col gap-4 rounded-xl border border-default bg-default p-
               <input v-model="spec.title" :class="inputClass">
             </label>
           </div>
+          <SyllabusEditor v-model="spec.description" :class="card" />
           <div :class="card">
             <div>
               <h3 class="text-base font-semibold text-highlighted">Extra Materials</h3>
-              <p :class="helpText">PDFs students read beside the modules, up to 4 MB each. The Teacher can search a file after you publish it.</p>
+              <p :class="helpText">PDFs students read beside the modules, up to 4 MB each. The Teacher agent can search a file after you publish it.</p>
             </div>
             <p v-if="!spec.extraMaterials?.length" class="text-sm text-muted">No files yet.</p>
             <ol v-else class="flex flex-col gap-4">
               <li v-for="(material, index) in spec.extraMaterials" :key="material.url" class="flex min-w-0 flex-col gap-2">
                 <div class="flex min-w-0 items-center gap-2">
                   <input v-model="material.title" :class="inputClass" :aria-label="`File ${index + 1} title`">
-                  <button type="button" :class="iconButton" :aria-label="`View file ${index + 1}`" :aria-expanded="viewing === material.url" @click="viewing = viewing === material.url ? '' : material.url">
+                  <button type="button" :class="viewButton" :aria-label="`${viewing === material.url ? 'Hide' : 'View'} file ${index + 1}`" :aria-expanded="viewing === material.url" @click="viewing = viewing === material.url ? '' : material.url">
                     <UIcon :name="viewing === material.url ? 'i-lucide-eye-off' : 'i-lucide-eye'" class="size-4" aria-hidden="true" />
+                    {{ viewing === material.url ? 'Hide' : 'View' }}
                   </button>
                   <button type="button" :class="iconButton" :aria-label="`Remove file ${index + 1}`" @click="removeExtraMaterial(index)">
                     <UIcon name="i-lucide-trash-2" class="size-4" aria-hidden="true" />
@@ -1005,7 +1020,7 @@ const card = 'flex flex-col gap-4 rounded-xl border border-default bg-default p-
 
           <!-- Hints -->
           <template v-else-if="step === 'hints' && selected.content">
-            <p class="-mt-2 max-w-prose text-sm text-muted">Three hints a stuck student unlocks one at a time, each giving a little more away. The Teacher puts them in its own words; if it cannot, students see yours, so leave out any code from the solutions.</p>
+            <p class="-mt-2 max-w-prose text-sm text-muted">Three hints a stuck student unlocks one at a time, each giving a little more away. The Teacher agent puts them in its own words; if it cannot, students see yours, so leave out any code from the solutions.</p>
             <div :class="card">
               <label v-for="(rung, index) in selected.content.hintLadder" :key="index" :class="labelClass">
                 <span :class="labelText">Hint {{ index + 1 }} <span class="font-normal text-muted">· {{ hintLabels[index] }}</span></span>
