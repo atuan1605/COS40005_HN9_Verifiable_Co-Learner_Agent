@@ -36,7 +36,7 @@ flowchart LR
   pages -->|"drafts/store, workspace/layout,<br/>workspace/phone-panel, sign-in/intro, activity/record,<br/>staff/landing, staff/time-text,<br/>staff/local-time,<br/>review/activity-pages,<br/>lecturer/course-insights,<br/>lecturer/course-overview,<br/>lecturer/student-filters, lecturer/place,<br/>workspace/message-style,<br/>workspace/conversation-dates"| helpers
   pages -->|"studentIdFromAuth,<br/>sessionStudentId"| shared
   pages ==>|"auto-registered"| home
-  pages ==>|"/turn, /api/student, /api/admin/*,<br/>/api/admin/security-suite,<br/>/api/admin/security-run, /api/lecturer"| server
+  pages ==>|"/turn, /api/student, /api/admin/*,<br/>/api/admin/security-*,<br/>/api/admin/sys-eval-*, /api/lecturer"| server
   ws -->|"drafts/store, mindmap/arrangement,<br/>workspace/chat-markdown,<br/>workspace/message-style,<br/>workspace/conversation-dates"| helpers
   ws -->|"videoEmbed"| shared
   ws -->|"python/runner, dynamic<br/>python/browser-runner"| py
@@ -69,8 +69,7 @@ counted with the python runner component in [web-app/05-python-runner.md](05-pyt
 | From | To | What |
 |---|---|---|
 | pages (`index.vue`), ws (7 files, including `MaterialBlocks`), py (`protocol.ts`), helpers (`arrangement.ts`) | shared | `shared/turn.ts` types: `RedrawState`, `RoadmapModule`, `QuizQuestionView`, `MaterialBlock`, `ExerciseCheck`, ... |
-| pages (`admin/security.vue`) | shared | `shared/injection-suite.ts` types: `InjectionSuiteView`, `InjectionCaseEvent`, `InjectionRunEvent`, `InjectionAgent`, `InjectionRunProvider`, `CyberTestRecordListItem`, `CyberTestRecordDetail` |
-| components (`admin/CyberCaseRow.vue`) | shared | `shared/injection-suite.ts` types: `InjectionCaseEvent`, `InjectionAgent` |
+| components (`admin/sys-eval/`) | shared | `shared/sys-eval.ts` (`sysEvalSectionIds` and the set, event and record types) and `shared/injection-suite.ts` (`securitySummary`, `injectionCategoryLabels` and types) |
 | ws (`ChatInline.vue`) | helpers | `InlineNode` from `workspace/chat-markdown.ts` |
 | py (`browser-runner.ts`) | py (`protocol.ts`) | `ToWorker`, `FromWorker` |
 
