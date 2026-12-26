@@ -18,7 +18,7 @@ flowchart LR
   lecturer["<b>lecturer</b>"]:::comp
   review["<b>staff-review</b>"]:::comp
   store["<b>storage</b><br/>InterviewStore"]:::comp
-  db[("<b>Postgres</b><br/>interviews, interview_turns,<br/>interview_locks, interview_settings")]:::db
+  db[("<b>Postgres</b><br/>interviews, interview_turns,<br/>interview_locks, courses")]:::db
 
   routes --> interview
   interview -->|"asks and analyses with"| interviewer

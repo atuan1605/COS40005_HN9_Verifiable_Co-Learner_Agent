@@ -57,7 +57,7 @@ it('keeps campus empty until chosen, records each change and keeps the student f
     expect((await change('owner@example.com', binh, 'Ho Chi Minh City')).rows).toEqual([{ result: 'changed' }])
 
     const recorded = (await db.query<{ old_campus: string | null, changed_at: Date | string | null }>(
-      'select student_id, old_campus, new_campus, actor_email, changed_at from public.campus_changes order by id',
+      `select student_id, old_value as old_campus, new_value as new_campus, actor_email, changed_at from public.student_changes where field = 'campus' order by id`,
     )).rows
     expect(recorded.map(row => ({ ...row, changed_at: row.changed_at !== null }))).toEqual([
       { student_id: an, old_campus: 'Hanoi', new_campus: 'Da Nang', actor_email: 'owner@example.com', changed_at: true },
@@ -71,7 +71,7 @@ it('keeps campus empty until chosen, records each change and keeps the student f
     await expect(db.query("update public.students set campus = 'Can Tho' where id = $1", [an])).rejects.toMatchObject({ code: '42501' })
     await expect(change('owner@example.com', an, 'Can Tho')).rejects.toMatchObject({ code: '42501' })
     await expect(choose(binh, 'Can Tho')).rejects.toMatchObject({ code: '42501' })
-    await expect(db.query('select * from public.campus_changes')).rejects.toMatchObject({ code: '42501' })
+    await expect(db.query('select * from public.student_changes')).rejects.toMatchObject({ code: '42501' })
     await db.exec('reset role; set role service_role')
     expect((await db.query('select campus from public.students where id = $1', [an])).rows)
       .toEqual([{ campus: 'Da Nang' }])

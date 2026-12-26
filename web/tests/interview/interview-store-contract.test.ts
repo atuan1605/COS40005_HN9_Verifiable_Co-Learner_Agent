@@ -219,7 +219,7 @@ describe('the Supabase Interview store, on its SQL', () => {
     await db.exec(`insert into auth.users (id, email) values ('${an}', 'an@example.com'), ('${binh}', 'binh@example.com'); set role service_role`)
   })
   beforeEach(async () => {
-    await db.exec('delete from public.interviews; delete from public.interview_locks; delete from public.interview_settings')
+    await db.exec('delete from public.interviews; delete from public.interview_locks; update public.courses set interview_question_count = 5')
   })
   afterAll(() => db.close())
 
