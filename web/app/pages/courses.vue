@@ -103,7 +103,8 @@ const openLink = 'inline-flex min-h-11 w-full items-center justify-center rounde
             </div>
             <!-- The details and the button sit at the bottom, so cards in a row line up. -->
             <div class="mt-auto flex min-w-0 flex-col gap-3">
-              <div class="flex flex-col gap-1.5">
+              <!-- A course that could not be measured lists no modules, so it has no bar. -->
+              <div v-if="course.progress.total > 0" class="flex flex-col gap-1.5">
                 <div
                   class="h-1.5 overflow-hidden rounded-full bg-ink-200"
                   role="progressbar"
