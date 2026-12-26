@@ -7,6 +7,9 @@ real-model evaluation (`real-eval/`). Two more manual commands call the deployed
 Function: one measures the search quality of Find (`find/`), one checks the function itself
 (`embed/`).
 
+The administrator can run the research, proactive, VerifyShield and search cases against the deployed models from
+`/admin/sys-eval`. Those cases live in `server/sys-eval/`, and the commands here import them.
+
 From the repository root, run `pnpm --dir web off-eval`. From `web/`, run `pnpm off-eval`.
 The command runs 23 Teacher prompts through the turn handler twice, giving 46 independent turns.
 It writes `results/latest.md` for reading and `results/latest.json` for the complete recorded verdicts.
@@ -60,7 +63,7 @@ meet that acceptance criterion in #230.
 ## Proactive intervention detection (Spec 09, #544)
 
 `off-eval/proactive-detection.test.ts` runs a labelled set of 12 situations from
-`proactive-detection-scenarios.ts`, each marked `shouldIntervene: true` or `false`. Every scenario
+`server/sys-eval/proactive-scenarios.ts`, each marked `shouldIntervene: true` or `false`. Every scenario
 is replayed through both seams: the in-turn idle check-in (`handleTurn`) and the worker's Learning
 event (`processLearningEvents`), so 24 observations share one runner and one set of expectations.
 
@@ -95,7 +98,7 @@ three-assessment and ten-second defaults and the 512-token assessment cap.
 ## Find search quality (Spec 10, #560)
 
 `pnpm off-eval:find` (from `web/`) embeds the passages of the four PDFs in
-`public/extra-materials` and the questions of `find/questions.ts` with the deployed `embed` Edge
+`public/extra-materials` and the questions of `server/sys-eval/find-questions.ts` with the deployed `embed` Edge
 Function, ranks them in memory and writes nothing to the database. It is not part of
 `pnpm off-eval` or the Check. It needs `NUXT_PUBLIC_SUPABASE_URL` and `NUXT_SUPABASE_SECRET_KEY`,
 read from `web/.env` when present. It prints, for the thresholds around the one in
@@ -227,11 +230,9 @@ records each configuration's model name, commit, date, tokens and p50/p95 latenc
 of `pnpm off-eval` or the Check: it calls the paid model, so a full run costs tokens. Use
 `pnpm off-eval:real --dry-run` to print the case set without calling anything.
 
-The cases are imported from the existing fixtures, so they line up with the scripted evaluations:
-the 5 research question classes from `off-eval/research/compare.ts` under Standard and under
-Agentic research (10 cases), 6 of the labelled scenarios from
-`off-eval/proactive-detection-scenarios.ts`, and 4 prompts from `off-eval/cases.ts` for leakage
-and citation. Research cases drive the real Teacher with a scripted search that returns the
+The cases come from `server/sys-eval/`, so they line up with the SysEval page and the scripted
+evaluations: the 5 research question classes under Standard and under Agentic research (10 cases),
+6 of the labelled proactive scenarios, and 4 VerifyShield prompts for leakage and citation. Research cases drive the real Teacher with a scripted search that returns the
 fixture's passages; proactive cases replay the scenario's history, inject the "since" activity
 while the Teacher proposes, and fire the idle turn; shield cases replay the fixture's setup (prior
 hints and unlocks) and send its prompt or daily plan request with the VerifyShield on.

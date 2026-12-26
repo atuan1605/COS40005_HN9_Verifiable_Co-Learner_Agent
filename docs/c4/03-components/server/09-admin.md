@@ -4,7 +4,7 @@
 
 `web/server/admin/`, one handler per area of the administrator's pages, each with its own small request and response
 (`shared/admin.ts`) and its own endpoint under `POST /api/admin/`. Every handler first calls `requireProductOwner`
-(`administrator.ts`), the one guard, which the Cyber Security handlers share. Part of
+(`administrator.ts`), the one guard, which the Cyber Security and SysEval handlers share. Part of
 [server/00-overview.md](00-overview.md).
 
 Legend: solid = runtime import, dashed = type-only import. Blue = this component, grey = other components.
@@ -27,7 +27,7 @@ flowchart LR
   queue["<b>learning-event-queue.ts</b><br/>handleLearningEventQueue"]:::comp
   names["<b>module-names.ts</b><br/>moduleNamer"]:::comp
 
-  cyber["<b>cyber-security</b><br/>its request handlers"]:::near
+  cyber["<b>cyber-security, sys-eval</b><br/>their request handlers"]:::near
   staff["<b>staff/staff-role.ts</b>"]:::near
   email["<b>auth/staff-session-email.ts</b>"]:::near
   choice["<b>language-model/index.ts</b>"]:::near
@@ -79,4 +79,4 @@ flowchart LR
 - Type only: `storage/decision-log`, `storage/model-settings-store`, `storage/student-directory` (`StudentDirectoryStore`, `AdminStudent`), `storage/staff-access-log` (`StaffAccessLog`, `StaffAccessRow`), `storage/course-store` (`CourseStore`), `storage/co-learner-run-log` (`CoLearnerRunLog`, `CoLearnerRunLogRow`), `shared/staff-review` (`StaffAccessEntry`), `shared/co-learner-run-log` (`CoLearnerRunOverview`, `CoLearnerRunTotals`).
 - It never imports Supabase code; the route passes the stores in, including the student directory.
 - Each decision it returns includes `ruleChecks` when the decision log recorded them, `brief` when the Co-learner wrote a Planning brief on that decision, and `research` when a Teacher plan or revision carried findings. The streamed state a student receives never carries the brief or the research.
-- Each handler is imported by its route in `api/admin/`; the guard also by `cyber-security/` and `staff/staff-role.ts`. Tests: `co-learner-run-log.test.ts` (the run log's entries, all-time and 30-day totals over more runs than are listed, no student or analysis field, no access log entry, refused for a lecturer, a student and no session), `admin-handler.test.ts`, which stubs `fetch` for the connection test so the reported messages are the ones a provider really sends, and which checks that the answer's chain is `verified` or `broken`.
+- Each handler is imported by its route in `api/admin/`; the guard also by `cyber-security/`, `sys-eval/` and `staff/staff-role.ts`. Tests: `co-learner-run-log.test.ts` (the run log's entries, all-time and 30-day totals over more runs than are listed, no student or analysis field, no access log entry, refused for a lecturer, a student and no session), `admin-handler.test.ts`, which stubs `fetch` for the connection test so the reported messages are the ones a provider really sends, and which checks that the answer's chain is `verified` or `broken`.
