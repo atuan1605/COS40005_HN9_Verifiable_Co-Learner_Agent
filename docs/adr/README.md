@@ -6,7 +6,7 @@ The records are grouped by topic. Each keeps its own number, so "ADR 0008" in co
 - [Co-learner](co-learner.md): 0014, 0017, 0020, 0021, 0022, 0025, 0028
 - [Evidence, mastery and mistakes](learning-record.md): 0002, 0005, 0008, 0012, 0015, 0018, 0019
 - [Course content and staff access](course-and-staff.md): 0004, 0006, 0009, 0013, 0027
-- [Platform, deployment and data](platform.md): 0007, 0010, 0011, 0016, 0026
+- [Platform, deployment and data](platform.md): 0007, 0010, 0011, 0016, 0026, 0029
 
 A new decision takes the next number and goes at the end of the topic file it belongs to, with a row added below. Start a new topic file only when none fits.
 
@@ -40,3 +40,4 @@ A new decision takes the next number and goes at the end of the topic file it be
 | [0026](platform.md#0026-extra-materials-are-searched-in-pgvector-with-gte-small-when-a-student-asks-with-find) | Extra Materials are searched in pgvector with gte-small, when a student asks with /find |
 | [0027](course-and-staff.md#0027-the-interviewer-asks-and-describes-and-never-judges) | The Interviewer asks and describes, and never judges |
 | [0028](co-learner.md#0028-the-teacher-plans-a-day-not-a-module) | The Teacher plans a day, not a module |
+| [0029](platform.md#0029-syseval-judges-a-real-model-by-fixed-rules-and-keeps-its-runs-apart-from-the-cyber-test-records) | SysEval judges a real model by fixed rules and keeps its runs apart from the Cyber test records |

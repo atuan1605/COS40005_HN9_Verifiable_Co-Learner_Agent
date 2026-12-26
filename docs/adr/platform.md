@@ -103,3 +103,25 @@ This replaces the embedded local store that the consequences of ADR 0016 describ
 
 Find is unavailable while the free Supabase project is paused, as is the rest of the app. Documents must be in English. The schema-push workflow deploys the function after the migrations. The old `supplementary_documents` table is dropped.
 
+## 0029. SysEval judges a real model by fixed rules and keeps its runs apart from the Cyber test records
+
+*status: accepted*
+
+Only prompt injection could be tested from an administrator page. Research, check-ins, the VerifyShield and Find were evaluated against a real model by terminal commands, and the real-model evaluation gave outputs for two people to score, with no pass or fail.
+
+### Decision
+
+SysEval (#576) runs each section's set on the saved model and judges every case with a fixed rule in code: the passages handed on, whether a check-in was delivered, the final ruled move, the file Find returned. A technical failure is a failed case labelled as an error, and in Security it counts as neither a pass nor a leak. The cases and rules live in the server, and the offline commands import them, so both judge alike.
+
+Runs of the four new sections are rows of `sys_eval_records`. Security keeps `cyber_test_records`, which gains the errored count and the rerun mark. A rerun is a new row linked to its original, and Security metrics leave it out.
+
+### Considered Options
+
+- **A language model as judge**: rejected. It costs more, varies between runs, and a wrong verdict could not be explained to the administrator.
+- **The two-person rubric on the page**: rejected for now. It measures teaching quality, which no fixed rule can, and stays in the command.
+- **One table for every section**: rejected. Security's rows have their own shape (leaks, score, shield state) and history, and moving them on the shared project gains nothing.
+- **Changing the original record on a rerun**: rejected. A record says what one run found; editing it would lose that.
+
+### Consequences
+
+A rule checks behaviour, not how well a reply teaches. A real model varies, so one failure is a reason to look and run again. Standard research hands on whatever it finds, so it fails the two questions whose evidence is missing by design and serves as the baseline. The one-run guard is held per server instance, so it does not strictly prevent two runs at once.
