@@ -78,6 +78,22 @@ from the University of Helsinki MOOC, CC BY-NC-SA 4.0".
 | `5_2_1.webp` | part 5, section 2: a reference | references and more lists |
 | `5_2_5.webp` | part 5, section 2: two references to one list | references and more lists |
 
+## Course illustrations
+
+The pictures on the student's **My courses** page are in `web/public/course-illustrations/`. They are
+not part of the course spec, and each keeps its own licence. The public home page's Resources carries
+the same credits.
+
+| File | Course | Source | Creator | Licence |
+|---|---|---|---|---|
+| `intro-python.webp` | Introduction to Programming with Python (`intro_python`) | "The mediocre programmer", https://www.peppercarrot.com/en/viewer/misc__2020-05-01_the-mediocre-programmer_by-David-Revoy.html | David Revoy, based on a book by Craig Maloney | CC BY 4.0, https://creativecommons.org/licenses/by/4.0/ |
+
+Changes: cropped from the square original to 3:2, resized to 720 by 480 and converted to WebP.
+
+The creator's page adds the note "AI derivation prohibited"
+(https://www.davidrevoy.com/article1178/license-update-ai-derivation-prohibited-on-all-my-art-lore-stories-and-comics):
+do not use this picture to generate AI-made images or other derivatives.
+
 ## Corpus sources for future work
 
 These are recorded as reading material for the agents (retrieval) in future work. Nothing from them

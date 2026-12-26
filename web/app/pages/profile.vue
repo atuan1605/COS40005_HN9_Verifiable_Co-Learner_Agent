@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import ColorModeToggle from '~/components/ColorModeToggle.vue'
 import type { StudentResponse } from '../../server/student'
+import { departments, type Department } from '#shared/department'
 import BusySpinner from '~/components/BusySpinner.vue'
 import PageLoading from '~/components/PageLoading.vue'
 import LecturerHeader from '~/components/lecturer/LecturerHeader.vue'
@@ -15,12 +16,14 @@ class PictureRejectedError extends Error {}
 
 const profile = ref<StudentResponse['profile'] | null>(null)
 const displayName = ref('')
+// Empty until a department is chosen, which shows the placeholder.
+const department = ref<Department | ''>('')
 const errorMessage = ref('')
 const saved = ref('')
 const busy = ref(false)
 const uploading = ref(false)
 // Which part of the page the last message belongs to, so it shows under it.
-const messageFor = ref<'picture' | 'name'>('name')
+const messageFor = ref<'picture' | 'name' | 'department'>('name')
 const editorObservation = ref(false)
 const observationBusy = ref(false)
 const observationError = ref('')
@@ -49,6 +52,7 @@ watch(loaded, (value) => {
   if (!value) return
   profile.value = value.profile
   displayName.value = value.profile.displayName
+  department.value = value.profile.department ?? ''
   editorObservation.value = value.profile.editorObservation
   teacherCheckIns.value = value.profile.teacherCheckIns
 }, { immediate: true })
@@ -61,9 +65,14 @@ const nameChanged = computed(() => {
   return next.length > 0 && next !== profile.value?.displayName
 })
 
+const departmentChanged = computed(() => department.value !== '' && department.value !== profile.value?.department)
+
 // A new edit makes the last "Saved." stale.
 watch(displayName, () => {
   if (messageFor.value === 'name') saved.value = ''
+})
+watch(department, () => {
+  if (messageFor.value === 'department') saved.value = ''
 })
 
 const endSession = useSignOut()
@@ -79,15 +88,16 @@ async function signOut() {
   }
 }
 
-async function saveName() {
+// The name and the department each have their own Save button, and the message shows under it.
+async function saveProfileField(field: 'name' | 'department', change: { displayName: string } | { department: Department | '' }) {
   busy.value = true
-  messageFor.value = 'name'
+  messageFor.value = field
   errorMessage.value = ''
   saved.value = ''
   try {
     const next = await $fetch<StudentResponse>('/api/student', {
       method: 'POST',
-      body: { event: 'profile_changed', displayName: displayName.value },
+      body: { event: 'profile_changed', ...change },
     })
     profile.value = next.profile
     saved.value = 'Saved.'
@@ -98,6 +108,14 @@ async function saveName() {
   finally {
     busy.value = false
   }
+}
+
+async function saveName() {
+  await saveProfileField('name', { displayName: displayName.value })
+}
+
+async function saveDepartment() {
+  await saveProfileField('department', { department: department.value })
 }
 
 // The switch moves only once the server has saved the new setting.
@@ -337,7 +355,7 @@ async function sendPicture(file: File) {
                   class="inline-flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-md bg-accent px-4 text-sm font-medium text-on-accent shadow-xs hover:bg-accent-hover disabled:cursor-not-allowed disabled:opacity-50 md:min-h-9"
                   :disabled="busy || !nameChanged"
                 >
-                  <BusySpinner v-if="busy && !uploading" />
+                  <BusySpinner v-if="busy && messageFor === 'name'" />
                   Save
                 </button>
               </div>
@@ -345,6 +363,41 @@ async function sendPicture(file: File) {
                 <UIcon name="i-lucide-check" class="size-4" aria-hidden="true" />{{ saved }}
               </p>
               <p v-if="messageFor === 'name' && errorMessage" role="alert" class="text-sm text-rose-700">{{ errorMessage }}</p>
+            </div>
+          </form>
+
+          <form v-if="lecturer" class="grid gap-4 p-4 md:grid-cols-[12rem_1fr] md:gap-8 md:p-6" @submit.prevent="saveDepartment">
+            <div class="flex flex-col gap-1">
+              <h2 class="text-base font-semibold text-ink-900">
+                <label for="profile-department">Department</label>
+              </h2>
+              <p class="text-xs leading-4 text-ink-500">Shown to your students beside your name.</p>
+            </div>
+            <div class="flex min-w-0 flex-col gap-2">
+              <div class="flex flex-col gap-2 sm:flex-row">
+                <select
+                  id="profile-department"
+                  v-model="department"
+                  name="department"
+                  required
+                  class="min-h-11 min-w-0 flex-1 rounded-md border border-ink-300 bg-paper px-3 text-sm text-ink-900 hover:border-ink-400 focus:outline-2 focus:outline-offset-0 focus:outline-brand-500 md:min-h-9"
+                >
+                  <option value="" disabled>Choose a department</option>
+                  <option v-for="name in departments" :key="name" :value="name">{{ name }}</option>
+                </select>
+                <button
+                  type="submit"
+                  class="inline-flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-md bg-accent px-4 text-sm font-medium text-on-accent shadow-xs hover:bg-accent-hover disabled:cursor-not-allowed disabled:opacity-50 md:min-h-9"
+                  :disabled="busy || !departmentChanged"
+                >
+                  <BusySpinner v-if="busy && messageFor === 'department'" />
+                  Save
+                </button>
+              </div>
+              <p v-if="messageFor === 'department' && saved" role="status" class="flex items-center gap-1 text-sm text-emerald-700">
+                <UIcon name="i-lucide-check" class="size-4" aria-hidden="true" />{{ saved }}
+              </p>
+              <p v-if="messageFor === 'department' && errorMessage" role="alert" class="text-sm text-rose-700">{{ errorMessage }}</p>
             </div>
           </form>
 

@@ -1128,6 +1128,14 @@ function initialsOf(name: string): string {
               Interview
             </button>
             <NuxtLink
+              to="/courses"
+              class="flex min-h-12 w-full items-center gap-3 px-4 text-sm text-ink-700 hover:bg-ink-100"
+              @click="menuOpen = false"
+            >
+              <UIcon name="i-lucide-layout-grid" class="size-5 shrink-0 text-ink-500" aria-hidden="true" />
+              My courses
+            </NuxtLink>
+            <NuxtLink
               to="/help"
               class="flex min-h-12 w-full items-center gap-3 px-4 text-sm text-ink-700 hover:bg-ink-100"
               @click="menuOpen = false"
@@ -1254,10 +1262,10 @@ function initialsOf(name: string): string {
           >{{ option.name }}</a>
         </NuxtLink>
       </nav>
-      <div class="flex min-w-0 items-center gap-1 justify-self-end">
+      <div class="flex min-w-0 items-center justify-end gap-1">
         <NuxtLink
           to="/profile"
-          class="flex min-w-0 items-center gap-2 rounded-md py-1 pr-3 pl-1 text-sm font-medium text-ink-700 hover:bg-ink-100 hover:text-ink-900"
+          class="flex min-w-0 items-center gap-2 rounded-md py-1 pr-1 pl-1 text-sm lg:pr-3 font-medium text-ink-700 hover:bg-ink-100 hover:text-ink-900"
         >
           <img
             v-if="portraitUrl"
@@ -1272,10 +1280,18 @@ function initialsOf(name: string): string {
             aria-hidden="true"
             data-navbar-initials
           >{{ initialsOf(workspace.displayName) }}</span>
-          <span class="truncate">{{ workspace.displayName }}</span>
-          <UIcon name="i-lucide-chevron-right" class="size-4 shrink-0 text-ink-400" aria-hidden="true" />
+          <span class="truncate max-lg:sr-only">{{ workspace.displayName }}</span>
+          <UIcon name="i-lucide-chevron-right" class="size-4 shrink-0 text-ink-400 max-lg:hidden" aria-hidden="true" />
         </NuxtLink>
         <ColorModeToggle />
+        <NuxtLink
+          to="/courses"
+          class="inline-flex size-9 shrink-0 items-center justify-center rounded-md text-ink-600 hover:bg-ink-100 hover:text-ink-900"
+          aria-label="My courses"
+          title="My courses"
+        >
+          <UIcon name="i-lucide-layout-grid" class="size-[18px]" aria-hidden="true" />
+        </NuxtLink>
         <NuxtLink
           to="/help"
           class="inline-flex size-9 shrink-0 items-center justify-center rounded-md text-ink-600 hover:bg-ink-100 hover:text-ink-900"

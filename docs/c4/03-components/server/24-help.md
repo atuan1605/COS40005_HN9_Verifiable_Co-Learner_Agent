@@ -24,7 +24,8 @@ flowchart LR
 `handleHelp` refuses a signed-out caller (401). It takes no course or student from the request: the courses are
 those the session's own student is enrolled in. A lecturer or an administrator is never a student, so they get no
 courses, only the system owner. The lecturer's address is `courses.owner_email`, null for a course with no owner;
-the name is that account's display name (`course_lecturers` view). The system owner's address is server configuration (`ownerEmail`,
+the name is that account's display name and the department the one that lecturer chose (both from the
+`course_lecturers` view), each null when there is none. The system owner's address is server configuration (`ownerEmail`,
 `NUXT_OWNER_EMAIL`), the owner account by default and null when blank.
 
 ## Verified
