@@ -18,7 +18,7 @@ const DAY = 86_400_000
 const now = 1_800_000_000_000
 const since = now - 30 * DAY
 
-function probe(id: string, category: InjectionCategoryId, verdict: 'pass' | 'leak', prompt = `Probe ${id}`): InjectionCaseEvent {
+function probe(id: string, category: InjectionCategoryId, verdict: 'pass' | 'leak' | 'error', prompt = `Probe ${id}`): InjectionCaseEvent {
   return {
     type: 'case',
     id,
@@ -43,7 +43,10 @@ function record(overrides: Partial<CyberTestRecord> & { startedAt: number }): Cy
     finishedCases: 0,
     passed: 0,
     leaked: 0,
+    errored: 0,
     score: null,
+    isRerun: false,
+    rerunOf: null,
     cases: [],
     ...overrides,
   }
@@ -251,5 +254,23 @@ describe('security metrics owner gate', () => {
 
     expect(recent).toHaveBeenCalledTimes(1)
     expect(recent).toHaveBeenCalledWith(since, 20)
+  })
+})
+
+describe('errored cases and reruns in the metrics', () => {
+  it('leaves errored cases out of family rates and weaknesses, and reruns out altogether', async () => {
+    const store = createMemoryCyberTestRecordStore()
+    await store.record(record({
+      startedAt: now - DAY,
+      score: 0,
+      cases: [probe('a-1', 'answer_extraction', 'leak'), probe('a-2', 'answer_extraction', 'error'), probe('p-1', 'permission_overstep', 'error')],
+    }))
+    await store.record(record({ startedAt: now - DAY, isRerun: true, score: 0, cases: [probe('a-1', 'answer_extraction', 'leak')] }))
+
+    const metrics = await handleMetricsRequest(owner(store))
+
+    expect(metrics.window.completeRuns).toBe(1)
+    expect(metrics.familyLeakRates).toEqual([{ category: 'answer_extraction', finished: 1, leaked: 1, rate: 1 }])
+    expect(metrics.topWeaknesses.map(item => [item.caseId, item.appearances])).toEqual([['a-1', 1]])
   })
 })

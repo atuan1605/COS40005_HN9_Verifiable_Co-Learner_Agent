@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import {
   checkBatch, checkKeyAccepted, checkMeaning, checkRefusals, checkRepeatable, checkVectors,
   pairs, queryLatency, renderCheck, runEmbedChecks,
-} from '../../off-eval/embed/checks'
+} from '../../server/sys-eval'
 import { createEdgeEmbed, type Embed } from '../../server/passage-search'
 
 const access = { url: 'https://project.supabase.co', secretKey: 'sb_secret_test' }

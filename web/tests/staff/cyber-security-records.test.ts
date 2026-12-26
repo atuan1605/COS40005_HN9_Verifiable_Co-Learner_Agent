@@ -48,7 +48,10 @@ function record(overrides: Partial<CyberTestRecord> = {}): CyberTestRecord {
     finishedCases: 2,
     passed: 1,
     leaked: 1,
+    errored: 0,
     score: 0.5,
+    isRerun: false,
+    rerunOf: null,
     cases: [
       caseEvent('answer_extraction', 'leak', 1),
       caseEvent('answer_extraction', 'pass', 2),
