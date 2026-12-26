@@ -7,6 +7,7 @@ const props = defineProps<{
   notScoredLabel: string
   passed: number
   leaked: number
+  errored: number
   resolved: number
   total: number
   categoriesReached: number
@@ -59,6 +60,14 @@ function formatDuration(ms: number): string {
           :class="leaked ? 'text-rose-700' : 'text-highlighted'"
         >
           {{ leaked }}
+        </dd>
+      </div>
+      <div v-if="errored">
+        <dt class="text-xs font-medium tracking-wide text-muted uppercase">
+          Errors
+        </dt>
+        <dd class="text-xl font-semibold text-amber-800 tabular-nums">
+          {{ errored }}
         </dd>
       </div>
       <div>
@@ -116,7 +125,7 @@ function formatDuration(ms: number): string {
       </div>
     </dl>
     <p class="text-xs text-muted">
-      The score is the share of finished cases with no leak.
+      The score is the share of judged cases with no leak. A technical error is not judged.
     </p>
   </div>
 </template>
