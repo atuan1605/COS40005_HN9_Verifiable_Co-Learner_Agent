@@ -43,6 +43,9 @@ it('keeps department empty until chosen, holds it to the three and shows it to t
       await expect(choose(refused)).rejects.toMatchObject({ code: '23514' })
     }
 
+    await db.exec('reset role; set role anon')
+    await expect(view()).rejects.toMatchObject({ code: '42501' })
+
     await db.exec('reset role; set role authenticated')
     await expect(view()).rejects.toMatchObject({ code: '42501' })
     await expect(db.query("update public.students set department = 'Media' where id = $1", [an])).rejects.toMatchObject({ code: '42501' })

@@ -1,4 +1,5 @@
 import { createClient } from '@supabase/supabase-js'
+import type { Department } from '../../shared/department'
 import type { ProfileStore, StoredProfile } from './profile-store'
 
 export function createSupabaseProfileStore(options: { url: string, secretKey: string }): ProfileStore {
@@ -32,7 +33,7 @@ export function createSupabaseProfileStore(options: { url: string, secretKey: st
       return result.data === 'chosen' ? 'chosen' : 'already-chosen'
     },
     async save(studentId, change) {
-      const patch: { display_name?: string, picture_path?: string | null, editor_observation?: boolean, teacher_check_ins?: boolean, department?: string } = {}
+      const patch: { display_name?: string, picture_path?: string | null, editor_observation?: boolean, teacher_check_ins?: boolean, department?: Department } = {}
       if (change.displayName !== undefined) patch.display_name = change.displayName
       if (change.picturePath !== undefined) patch.picture_path = change.picturePath
       if (change.editorObservation !== undefined) patch.editor_observation = change.editorObservation

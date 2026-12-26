@@ -19,7 +19,7 @@ flowchart LR
   course["<b>course</b><br/>defaultCourseId, canonicalModuleId"]:::near
   studentModel["<b>student-model</b><br/>moduleStandings, needsEvidence"]:::near
   shared["<b>shared</b><br/>courseProgress"]:::near
-  store["<b>storage</b><br/>course contacts, course,<br/>resume point, mastery,<br/>unlocks, evidence"]:::near
+  store["<b>storage</b><br/>course contacts, course,<br/>resume point, messages,<br/>mastery, unlocks, evidence"]:::near
 
   route -->|"handleMyCourses"| myCourses
   myCourses -->|"staffRole"| staff
@@ -35,7 +35,10 @@ administrator is never a student, so their list is empty. The lecturer's email a
 
 Each card's **Course progress** comes from `moduleStandings` and `courseProgress`, as on the lecturer's page:
 recorded and legacy unlocks count, and incomplete stored mastery is rebuilt from evidence. The last module is that
-of the course's Resume point, null when there is none or the course no longer lists it. `canOpen` is true only for
+of the course's Resume point, null when there is none, the course no longer lists it or the student has not started.
+Opening the workspace alone stores the first module's first exercise as the Resume point, so at that point a student
+has started only if the course's evidence has a row for them or that module's conversation holds a message they
+wrote; any other Resume point means started. Messages are read only then, and evidence at most once. `canOpen` is true only for
 `defaultCourseId`, the one course the workspace serves. Another course whose records or spec cannot be read keeps
 its card, with `0/0` progress and no last module; a failure reading the served course fails the request.
 

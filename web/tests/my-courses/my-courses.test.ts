@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { courseProgress } from '../../shared/course-progress'
 import { defaultCourseId, pythonCourse, type Course } from '../../server/course'
 import { handleMyCourses } from '../../server/my-courses/handle-my-courses'
@@ -7,6 +7,7 @@ import { createMemoryConversationStore } from '../../server/storage/conversation
 import { createMemoryCourseContactStore } from '../../server/storage/course-contact-store'
 import { createMemoryCourseStore, type CourseStore } from '../../server/storage/course-store'
 import { createMemoryEvidenceStore, createMemoryMasteryStore, createMemoryUnlockStore } from '../../server/student-model'
+import { createFakeAgents } from '../support/fake-agents'
 import { handleTurn } from '../support/memory-turn'
 
 const an = 'an'
@@ -70,6 +71,16 @@ describe('My courses', () => {
     { id: defaultCourseId, title: 'Python', ownerEmail: null, studentIds: [an] },
     { id: 'unpublished', title: 'Unpublished', ownerEmail: null, studentIds: [an] },
   ])
+
+  it('names a lecturer who has chosen no department', async () => {
+    const named = createMemoryCourseContactStore([
+      { id: defaultCourseId, title: 'Python', ownerEmail: 'python.lecturer@example.com', ownerName: 'Dr. Anthony', studentIds: [an] },
+    ])
+
+    const [card] = (await read({ contacts: named })).courses
+
+    expect(card).toMatchObject({ lecturerName: 'Dr. Anthony', lecturerDepartment: null })
+  })
 
   it('keeps a course it cannot open, or even read, without failing the list', async () => {
     const answer = await read({ contacts: twice })
@@ -151,6 +162,73 @@ describe('My courses', () => {
     await records(defaultCourseId).conversations.saveResumePoint(an, { moduleId, exerciseId: 'say_hello' })
 
     expect((await read({ records })).courses[0]!.lastModule).toEqual(lastModule)
+  })
+
+  const opening = { id: 'getting_started', name: pythonCourse.modules[0]!.name }
+
+  // The real turn, on the same records the course list reads.
+  function studies(records: ReturnType<typeof studentRecords>, body: unknown, agents?: ReturnType<typeof createFakeAgents>) {
+    const { conversations, mastery, unlocks, evidence } = records(defaultCourseId)
+    return handleTurn({ sessionStudentId: an, body }, conversations, agents, { mastery, unlocks, evidence })
+  }
+
+  it('has a student who only opened the workspace still not started', async () => {
+    const records = studentRecords()
+    const agents = createFakeAgents({ proposal: { type: 'explain_concept', scope: 'getting_started' }, text: 'Welcome to Python.' })
+    await studies(records, { event: 'open' }, agents)
+    const { conversations } = records(defaultCourseId)
+    expect((await conversations.messages(an, 'getting_started')).map(message => message.author)).toEqual(['teacher'])
+    expect(await conversations.resumePoint(an)).toEqual({ moduleId: 'getting_started', exerciseId: 'say_hello' })
+
+    expect((await read({ records })).courses[0]!.lastModule).toBeNull()
+  })
+
+  it('has a student who sent a message started', async () => {
+    const records = studentRecords()
+    await studies(records, { event: 'open' })
+    const agents = createFakeAgents({ proposal: { type: 'explain_concept', scope: 'getting_started' }, text: 'A program is a list of steps.' })
+    await studies(records, { event: 'message', text: 'What is a program?' }, agents)
+
+    expect((await read({ records })).courses[0]!.lastModule).toEqual(opening)
+  })
+
+  it.each(['submission', 'quiz answer'])('has a student with only a %s started, reading the evidence once', async (kind) => {
+    const records = studentRecords()
+    await studies(records, { event: 'open' })
+    const own = records(defaultCourseId)
+    const answers = kind === 'quiz answer'
+      ? [{ kind: 'quiz_answer' as const, time: '2026-01-01T00:00:00Z', moduleId: 'getting_started', questionId: 'q1', correct: false }]
+      : []
+    const evidence = createMemoryEvidenceStore(async () => answers)
+    if (kind === 'submission') {
+      await evidence.append({ studentId: an, moduleId: 'getting_started', exerciseId: 'say_hello', testsPassed: 0, testsTotal: 3 })
+    }
+    const forStudent = vi.fn(evidence.forStudent)
+    own.evidence = { ...evidence, forStudent }
+
+    expect((await read({ records })).courses[0]!.lastModule).toEqual(opening)
+    expect(forStudent).toHaveBeenCalledTimes(1)
+  })
+
+  it('reads the evidence once when both the progress and the start need it', async () => {
+    const records = await passedFirstModule()
+    const own = records(defaultCourseId)
+    await own.conversations.saveResumePoint(an, { moduleId: 'getting_started', exerciseId: 'say_hello' })
+    const forStudent = vi.fn(own.evidence.forStudent)
+    own.evidence = { ...own.evidence, forStudent }
+
+    expect((await read({ records })).courses[0]!.lastModule).toEqual(opening)
+    expect(forStudent).toHaveBeenCalledTimes(1)
+  })
+
+  it('has a student on the first module\'s second exercise started, without reading their messages', async () => {
+    const records = studentRecords()
+    const { conversations } = records(defaultCourseId)
+    await conversations.saveResumePoint(an, { moduleId: 'getting_started', exerciseId: 'join_words' })
+    const messages = vi.spyOn(conversations, 'messages')
+
+    expect((await read({ records })).courses[0]!.lastModule).toEqual(opening)
+    expect(messages).not.toHaveBeenCalled()
   })
 
   it('reads each course from its own records', async () => {

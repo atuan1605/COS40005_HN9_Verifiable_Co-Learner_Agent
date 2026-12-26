@@ -88,15 +88,16 @@ async function signOut() {
   }
 }
 
-async function saveName() {
+// The name and the department each have their own Save button, and the message shows under it.
+async function saveProfileField(field: 'name' | 'department', change: { displayName: string } | { department: Department | '' }) {
   busy.value = true
-  messageFor.value = 'name'
+  messageFor.value = field
   errorMessage.value = ''
   saved.value = ''
   try {
     const next = await $fetch<StudentResponse>('/api/student', {
       method: 'POST',
-      body: { event: 'profile_changed', displayName: displayName.value },
+      body: { event: 'profile_changed', ...change },
     })
     profile.value = next.profile
     saved.value = 'Saved.'
@@ -109,25 +110,12 @@ async function saveName() {
   }
 }
 
+async function saveName() {
+  await saveProfileField('name', { displayName: displayName.value })
+}
+
 async function saveDepartment() {
-  busy.value = true
-  messageFor.value = 'department'
-  errorMessage.value = ''
-  saved.value = ''
-  try {
-    const next = await $fetch<StudentResponse>('/api/student', {
-      method: 'POST',
-      body: { event: 'profile_changed', department: department.value },
-    })
-    profile.value = next.profile
-    saved.value = 'Saved.'
-  }
-  catch (error) {
-    errorMessage.value = messageOf(error)
-  }
-  finally {
-    busy.value = false
-  }
+  await saveProfileField('department', { department: department.value })
 }
 
 // The switch moves only once the server has saved the new setting.

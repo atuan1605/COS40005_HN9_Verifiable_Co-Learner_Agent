@@ -1,17 +1,12 @@
 import type { CourseProgress } from './course-progress'
-import type { Department } from './department'
+import type { CourseContact } from './help'
 
 // One enrolled course on the student's My courses page.
-export interface MyCourse {
-  courseId: string
-  title: string
-  // Null when the course's lecturer has no account.
-  lecturerName: string | null
-  // Null when the lecturer has not chosen one.
-  lecturerDepartment: Department | null
+export interface MyCourse extends Pick<CourseContact, 'courseId' | 'title' | 'lecturerName' | 'lecturerDepartment'> {
   // The same figure the student's roadmap shows.
   progress: CourseProgress
-  // The module the student was last on; null when they have not started.
+  // The module the student was last on; null when they have not started. Opening the workspace is
+  // not starting: on the first exercise of the first module they also need evidence or a message.
   lastModule: { id: string, name: string } | null
   // The workspace serves one fixed course, so any other enrolled course cannot be opened yet.
   canOpen: boolean

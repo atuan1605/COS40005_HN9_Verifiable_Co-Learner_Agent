@@ -10,7 +10,7 @@ import { moduleStandings, needsEvidence, type EvidenceStore, type MasteryStore, 
 
 // The stores of one course's student records. Only their reads are named: this page writes nothing.
 export interface CourseRecords {
-  conversations: Pick<ConversationStore, 'resumePoint'>
+  conversations: Pick<ConversationStore, 'resumePoint' | 'messages'>
   mastery: Pick<MasteryStore, 'forStudent'>
   unlocks: Pick<UnlockStore, 'forStudent'>
   evidence: Pick<EvidenceStore, 'forStudent'>
@@ -45,7 +45,7 @@ export async function handleMyCourses(request: {
 }
 
 // Course progress from the roadmap's own module states, as the lecturer's page reads them
-// (handleLecturer), and the module of the stored resume point.
+// (handleLecturer), and the module of the stored resume point once the student has started.
 async function courseStanding(
   courses: CourseStore,
   records: CourseRecords,
@@ -58,11 +58,18 @@ async function courseStanding(
     records.unlocks.forStudent(studentId),
     records.conversations.resumePoint(studentId),
   ])
-  const evidence = needsEvidence(course, stored) ? await records.evidence.forStudent(studentId) : []
+  const needed = needsEvidence(course, stored)
+  const evidence = needed ? await records.evidence.forStudent(studentId) : []
   const last = point && course.modules.find(module => module.id === canonicalModuleId(point.moduleId))
+  // Opening the workspace stores the course's first module and exercise as the resume point, so
+  // there only what the student did shows that they have started.
+  const first = course.modules[0]
+  const started = !(last && last.id === first?.id && point?.exerciseId === first.exerciseIds[0])
+    || (needed ? evidence : await records.evidence.forStudent(studentId)).length > 0
+    || (await records.conversations.messages(studentId, last.id)).some(message => message.author === 'student')
   return {
     progress: courseProgress(moduleStandings(course, { stored, evidence, recordedUnlocks })),
-    lastModule: last ? { id: last.id, name: last.name } : null,
+    lastModule: last && started ? { id: last.id, name: last.name } : null,
   }
 }
 

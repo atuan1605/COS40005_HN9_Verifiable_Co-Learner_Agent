@@ -59,8 +59,8 @@ flowchart LR
 | File | Responsibility |
 |---|---|
 | `campus.ts` | The four campuses, the `Campus` type and `isCampus`. |
-| `department.ts` | The three departments, the `Department` type and `isDepartment`. Used by the profile page, `server/student/`, the profile and course contact stores and `help.ts`. |
-| `my-courses.ts` | `MyCourse` and `MyCoursesResponse`, the answer of `GET /api/my-courses`. Type only; used by `server/my-courses/` and the My courses page. |
+| `department.ts` | The three departments, the `Department` type and `isDepartment`. Used by the profile page, `server/student/`, the profile and course contact stores, `help.ts` and, through `CourseContact`, `shared/my-courses.ts`. |
+| `my-courses.ts` | `MyCourse` and `MyCoursesResponse`, the answer of `GET /api/my-courses`. Type only; `MyCourse` picks its course and lecturer fields from `help.ts`'s `CourseContact`; used by `server/my-courses/` and the My courses page. |
 | `sign-up-email.ts` | The email format check `isSignUpEmail` and its message, used by the sign-up page and by the sign-in code handler. |
 | `student-id.ts` | `studentIdFromAuth(client)` reads the signed-in user's id from the session claims (`getClaims`). `sessionStudentId(event)` and `sessionEmail(event)` do the same on the server from request cookies and return `null` when Supabase is not configured. Staff routes do not use `sessionEmail`; they read the confirmed email from the user record with the secret key. |
 | `supabase-server.ts` | `createRequestClient(event, url, publishableKey)`: a Supabase server client that reads cookies from the request and writes refreshed ones to the response. |

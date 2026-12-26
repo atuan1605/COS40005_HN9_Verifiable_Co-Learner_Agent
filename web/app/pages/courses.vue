@@ -45,7 +45,7 @@ const openLink = 'inline-flex min-h-11 w-full items-center justify-center rounde
         <h1 class="text-2xl font-semibold tracking-tight text-ink-900">
           My courses
         </h1>
-        <p class="text-sm text-ink-500">
+        <p class="text-sm text-ink-600">
           The courses you are enrolled in, and where you are in each.
         </p>
       </header>
@@ -73,10 +73,10 @@ const openLink = 'inline-flex min-h-11 w-full items-center justify-center rounde
         </NuxtLink>
       </div>
       <!-- Columns of one comfortable width, centred: one on a phone, up to three beside each
-           other, and four cards as two rows of two. -->
+           other (narrower below xl, so three fit at 1024px), and four cards as two rows of two. -->
       <ul
         v-else
-        class="page-enter mx-auto grid w-full grid-cols-[repeat(auto-fit,minmax(min(100%,18rem),20rem))] justify-center gap-6"
+        class="page-enter mx-auto grid w-full grid-cols-[repeat(auto-fit,minmax(min(100%,18rem),18rem))] justify-center gap-6 xl:grid-cols-[repeat(auto-fit,minmax(min(100%,18rem),20rem))]"
         :class="data.courses.length === 4 ? 'max-w-[41.5rem]' : ''"
       >
         <li
@@ -126,7 +126,7 @@ const openLink = 'inline-flex min-h-11 w-full items-center justify-center rounde
               <NuxtLink v-if="course.canOpen" to="/" :class="openLink">
                 {{ course.lastModule ? 'Continue' : 'Start' }}<span class="sr-only">&nbsp;{{ course.title }}</span>
               </NuxtLink>
-              <p v-else class="flex min-h-11 items-center justify-center rounded-md border border-ink-200 bg-ink-50 px-4 text-sm text-ink-500 md:min-h-9">
+              <p v-else class="flex min-h-11 items-center justify-center rounded-md border border-ink-200 bg-ink-50 px-4 text-sm text-ink-600 md:min-h-9">
                 Not available yet
               </p>
             </div>

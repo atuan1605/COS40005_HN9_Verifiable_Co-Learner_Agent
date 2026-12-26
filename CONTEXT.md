@@ -322,7 +322,7 @@ What a student gets back on signing in again: the module and exercise they were 
 _Avoid_: progress, session, save state
 
 **My courses**:
-The student's page listing the courses they are enrolled in, one illustrated card each: the lecturer and their **Department**, **Course progress**, the module last worked on, and a button back to the **Resume point**, or to the first module for a student who has not started. A course the workspace cannot open yet has no button. Signing in does not lead here. Lecturers and administrators have no such page.
+The student's page listing the courses they are enrolled in, one illustrated card each: the lecturer and their **Department**, **Course progress**, the module last worked on, and a button back to the **Resume point**, or to the first module for a student who has not started (opening the workspace alone is not starting). A course the workspace cannot open yet has no button. Signing in does not lead here. Lecturers and administrators have no such page.
 _Avoid_: dashboard, course catalogue, home page
 
 **Progress**:
