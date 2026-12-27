@@ -71,6 +71,7 @@ const published = shallowRef<CourseSpec | null>(null)
 const marks = computed(() => spec.value && published.value ? changeMarks(spec.value as CourseSpec, published.value) : { course: null, modules: {} })
 
 const assistant = useAssistantPanel()
+const dock = useAssistantDock()
 const issues = useCourseIssues(
   () => spec.value as unknown as CheckedCourse | null,
   async () => (await import('~/python/browser-runner')).createPythonRunner(),
@@ -176,7 +177,9 @@ async function passesChecks(): Promise<boolean> {
   }
   const verdict = publishVerdict(report)
   if (!verdict.allowed) {
-    assistant.showIssues()
+    assistant.tab.value = 'issues'
+    dock.collapsed.value = false
+    assistant.sheetOpen.value = true
     errorMessage.value = `Not published: fix what is listed under Issues first (${report.issues.length}).`
     return false
   }
@@ -663,13 +666,14 @@ const card = 'flex flex-col gap-4 rounded-xl border border-default bg-default p-
           <UIcon name="i-lucide-send" class="size-4" aria-hidden="true" />
           Publish
         </button>
-        <!-- Icon only on a phone, so Save draft and Publish keep their room. -->
+        <!-- Opens the sheet; from xl the Assistant is docked on the right instead. Icon only on a
+             phone, so Save draft and Publish keep their room. -->
         <button
           type="button"
-          class="inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center gap-2 rounded-md border border-default px-3 text-sm font-medium md:min-h-9"
-          :class="assistant.open.value ? 'bg-brand-50 text-brand-800' : 'bg-default text-highlighted hover:bg-ink-50'"
-          :aria-expanded="assistant.open.value"
-          @click="assistant.toggle"
+          class="inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center gap-2 rounded-md border border-default bg-default px-3 text-sm font-medium text-highlighted hover:bg-ink-50 md:min-h-9 xl:hidden"
+          aria-haspopup="dialog"
+          :aria-expanded="assistant.sheetOpen.value"
+          @click="assistant.sheetOpen.value = true"
         >
           <UIcon name="i-lucide-sparkles" class="size-4" aria-hidden="true" />
           <span class="max-sm:sr-only">Assistant</span>
@@ -692,10 +696,7 @@ const card = 'flex flex-col gap-4 rounded-xl border border-default bg-default p-
       {{ errorMessage }}
     </p>
 
-    <div
-      class="grid grid-cols-[minmax(0,1fr)] items-start gap-6 lg:grid-cols-[18rem_minmax(0,1fr)]"
-      :class="assistant.open.value ? 'xl:grid-cols-[18rem_minmax(0,1fr)_22rem]' : ''"
-    >
+    <div class="grid grid-cols-[minmax(0,1fr)] items-start gap-6 lg:grid-cols-[18rem_minmax(0,1fr)]">
       <!-- On a phone the outline is a sheet behind the module picker, so the panel isn't pushed
            below a screen of module names: pick a module (or scroll to Add module), and the sheet
            closes on the editor and preview. From lg it sits beside the panel. -->
@@ -737,7 +738,7 @@ const card = 'flex flex-col gap-4 rounded-xl border border-default bg-default p-
         <CourseOutline :items="outline" :course-change="marks.course" :module-id="moduleId" :details-open="!selected" @choose="chooseFromOutline" @add="addFromOutline" />
       </nav>
 
-      <div ref="panelTop" class="course-editor-panel flex min-w-0 flex-col gap-6">
+      <div ref="panelTop" class="course-editor-panel @container flex min-w-0 flex-col gap-6">
         <!-- The switch sits on the panel it changes; on a phone it spans the width under the picker. -->
         <div class="-mt-3 flex rounded-lg border border-default bg-default p-1 shadow-xs lg:mt-0 lg:inline-flex lg:self-start" role="group" aria-label="Editor view">
           <button
@@ -883,14 +884,14 @@ const card = 'flex flex-col gap-4 rounded-xl border border-default bg-default p-
               <li v-for="item in steps" :key="item.key" class="min-w-0">
                 <button
                   type="button"
-                  class="flex min-h-14 w-full flex-col items-center justify-center gap-1 rounded-lg px-1 text-xs whitespace-nowrap sm:min-h-11 sm:flex-row sm:gap-2 sm:px-3 sm:text-sm md:min-h-10"
+                  class="flex min-h-14 w-full flex-col items-center justify-center gap-1 rounded-lg px-1 text-xs whitespace-nowrap @xl:min-h-11 @xl:flex-row @xl:gap-2 @xl:px-3 @xl:text-sm md:@xl:min-h-10"
                   :class="step === item.key ? 'bg-brand-50 font-medium text-brand-800' : 'text-ink-700 hover:bg-ink-50'"
                   :aria-current="step === item.key ? 'step' : undefined"
                   @click="openStep(item.key)"
                 >
                   <!-- The step's icon; a grey dot on it while the step has empty fields. -->
                   <span class="relative shrink-0">
-                    <UIcon :name="item.icon" class="size-5 sm:size-4" :class="step === item.key ? 'text-brand-700' : 'text-ink-500'" aria-hidden="true" />
+                    <UIcon :name="item.icon" class="size-5 @xl:size-4" :class="step === item.key ? 'text-brand-700' : 'text-ink-500'" aria-hidden="true" />
                     <span v-if="gaps?.[item.key]" class="absolute -top-0.5 -right-1 size-2 rounded-full bg-ink-500 ring-2 ring-paper" aria-hidden="true" />
                   </span>
                   {{ item.label }}
@@ -1119,7 +1120,7 @@ const card = 'flex flex-col gap-4 rounded-xl border border-default bg-default p-
                 <span :class="labelText">Statement</span>
                 <textarea v-model="exercise.statement" rows="4" :class="areaClass" />
               </label>
-              <div class="grid gap-4 xl:grid-cols-2">
+              <div class="grid gap-4 @2xl:grid-cols-2">
                 <label :class="labelClass">
                   <span :class="labelText">Starter code</span>
                   <textarea v-model="exercise.starterCode" rows="6" :class="codeClass" spellcheck="false" />
@@ -1183,7 +1184,7 @@ const card = 'flex flex-col gap-4 rounded-xl border border-default bg-default p-
         </div>
       </div>
 
-      <AssistantPanel v-if="assistant.open.value" v-model:open="assistant.open.value" v-model:tab="assistant.tab.value">
+      <AssistantPanel v-model:sheet-open="assistant.sheetOpen.value" v-model:tab="assistant.tab.value" :issue-count="issues.issues.value.length">
         <template #chat>
           <CourseChat :chat="chat" :modules="spec.modules" :open-name="selected ? selected.name : null" @again="askAgain" />
         </template>
