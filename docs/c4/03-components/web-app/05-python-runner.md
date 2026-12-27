@@ -18,6 +18,7 @@ flowchart LR
   linkStyle default stroke:#8b949e,stroke-width:1.5px
 
   panel["<b>PracticePanel.vue</b>"]:::near
+  editor["<b>CourseEditor.vue</b> and<br/>lecturer/course-checks.ts"]:::near
   turnTypes["<b>shared/turn.ts</b>"]:::near
   cdn["<b>jsDelivr CDN</b>"]:::ext
   pkg["<b>pyodide</b> package"]:::ext
@@ -36,6 +37,8 @@ flowchart LR
 
   panel -->|"RunStopped; dynamic import of<br/>browser-runner"| runner
   panel -->|"createPythonRunner"| browserRunner
+  editor -->|"runTests, stop, RunStopped"| runner
+  editor -->|"dynamic import:<br/>createPythonRunner"| browserRunner
   browserRunner -->|"createPythonRunner(spawn)"| runner
   runner -->|"isRunResult, isTestReport"| protocol
   browserRunner ==>|"new Worker"| browserWorker
@@ -71,11 +74,12 @@ Note: the two "PracticePanel" arrows are the same file importing two different f
 
 - As drawn. `runner.ts` imports `protocol.ts` at runtime; `browser-runner.ts` and `node-runner.ts` import `runner.ts` at runtime and `protocol.ts` as a type.
 - Packages: `pyodide` (both workers), `node:worker_threads` and `node:url` (`node-runner.ts`).
-- Importers: `PracticePanel.vue` (`runner`, `browser-runner`); `web/tests/sandbox/python-runner.test.ts` (`node-runner`, `runner`, `course`).
+- Importers: `PracticePanel.vue` (`runner`, `browser-runner`); `lecturer/course-checks.ts` (`runner`) and `CourseEditor.vue` (`browser-runner`, dynamically) for the Course editor's fixed checks; `web/tests/app/course-checks-bundled.test.ts` (`node-runner`); `web/tests/sandbox/python-runner.test.ts` (`node-runner`, `runner`, `course`).
 - `server/python/*` is not imported by any server code. Only the test uses it, so the product runs student code in the browser only.
 
 ## Notes
 
+- The Course editor's fixed checks (Spec 15) run each reference solution and starter code here, one at a time. The runner has no time limit of its own: the checker calls `stop()` ten seconds after `started`. Their result is not Evidence.
 - Run stays in the browser. Submit still runs the tests here so the panel can show them at once, and the server runs them again in the sandbox. The evidence ledger records only the sandbox report (ADR 0010).
 - An import outside `math`, `random`, `string`, `itertools`, `collections`, `datetime`, `re`, `statistics` and `functools` is refused, on Run and on the browser check, with a message that names the library. The list lives in `approved-libraries.mjs`.
 - `python-runner.test.ts` runs exercise reference solutions through the Node worker, which makes it a way to check that the course exercises pass their own tests. That is my reading of the test file's imports (`course`), not something I ran.
