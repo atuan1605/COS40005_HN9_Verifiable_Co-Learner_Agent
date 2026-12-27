@@ -1,3 +1,4 @@
+import type { ModuleItem } from '#shared/assistant'
 import type { MaterialBlock } from '#shared/turn'
 
 // The pure parts of the Course editor: its steps, moving items, renaming a part, and counting the
@@ -67,38 +68,67 @@ const blank = (value: string | undefined) => !value || value.trim() === ''
 // An empty field, or one still holding the new block's starter text.
 const unwritten = (value: string | undefined, starter: string) => blank(value) || value === starter
 
-function blockGaps(block: MaterialBlock): number {
+// The fields of a block that are still to write, named as the lecturer sees them.
+function blockFields(block: MaterialBlock): string[] {
+  const named = (fields: [string, boolean][]) => fields.filter(([, empty]) => empty).map(([name]) => name)
   switch (block.type) {
-    case 'text': return Number(unwritten(block.markdown, newBlocks.text.markdown))
-    case 'code': return Number(unwritten(block.code, newBlocks.code.code))
-    case 'image': return Number(unwritten(block.url, newBlocks.image.url)) + Number(unwritten(block.alt, newBlocks.image.alt))
-    case 'video': return Number(unwritten(block.url, newBlocks.video.url)) + Number(unwritten(block.title, newBlocks.video.title))
+    case 'text': return named([['text', unwritten(block.markdown, newBlocks.text.markdown)]])
+    case 'code': return named([['code', unwritten(block.code, newBlocks.code.code)]])
+    case 'image': return named([['image address', unwritten(block.url, newBlocks.image.url)], ['description', unwritten(block.alt, newBlocks.image.alt)]])
+    // The starter address is a real video the course uses, so only an untouched block counts it.
+    case 'video': return named([
+      ['video address', blank(block.url) || (block.url === newBlocks.video.url && block.title === newBlocks.video.title)],
+      ['title', unwritten(block.title, newBlocks.video.title)],
+    ])
   }
+}
+
+// One item of a module that leaves fields empty, in the order the steps show them. `at` is the
+// item's position in its own list.
+export interface EmptyItem {
+  step: EditorStep
+  at: number
+  fields: string[]
+}
+
+export function emptyItems(module: EditableModule, parts: readonly string[]): EmptyItem[] {
+  const items: EmptyItem[] = []
+  const add = (step: EditorStep, at: number, fields: string[]) => {
+    if (fields.length) items.push({ step, at, fields })
+  }
+  const missing = (fields: [string, string | undefined][]) => fields.filter(([, value]) => blank(value)).map(([name]) => name)
+  add('details', 0, [...missing([['name', module.name], ['summary', module.summary]]), ...(parts.includes(module.part) ? [] : ['part'])])
+  const content = module.content
+  if (!content) return items
+  if (!content.materials.length) add('materials', 0, ['materials'])
+  content.materials.forEach((block, at) => add('materials', at, blockFields(block)))
+  content.quiz.forEach((question, at) => add('quiz', at, missing([
+    ['question', question.prompt],
+    ...question.choices.map((choice, index): [string, string] => [`choice ${'ABCD'[index]}`, choice]),
+    ['explanation', question.explanation],
+  ])))
+  content.exercises.forEach((exercise, at) => add('exercises', at, missing([
+    ['title', exercise.title], ['statement', exercise.statement], ['reference solution', exercise.referenceSolution],
+  ])))
+  content.hintLadder.forEach((hint, at) => add('hints', at, missing([['text', hint]])))
+  return items
 }
 
 // How many fields each step of a module leaves empty. A module with no study content has only
 // its details.
 export function stepGaps(module: EditableModule, parts: readonly string[]): Record<EditorStep, number> {
-  const content = module.content
-  return {
-    details: Number(blank(module.name)) + Number(blank(module.summary)) + Number(!parts.includes(module.part)),
-    materials: content
-      ? (content.materials.length ? content.materials.reduce((sum, block) => sum + blockGaps(block), 0) : 1)
-      : 0,
-    quiz: content
-      ? content.quiz.reduce((sum, question) => sum + Number(blank(question.prompt)) + Number(blank(question.explanation))
-        + question.choices.filter(blank).length, 0)
-      : 0,
-    exercises: content
-      ? content.exercises.reduce((sum, exercise) => sum + Number(blank(exercise.title)) + Number(blank(exercise.statement))
-        + Number(blank(exercise.referenceSolution)), 0)
-      : 0,
-    hints: content ? content.hintLadder.filter(blank).length : 0,
-  }
+  const gaps: Record<EditorStep, number> = { details: 0, materials: 0, quiz: 0, exercises: 0, hints: 0 }
+  for (const item of emptyItems(module, parts)) gaps[item.step] += item.fields.length
+  return gaps
 }
 
 export function totalGaps(module: EditableModule, parts: readonly string[]): number {
   return Object.values(stepGaps(module, parts)).reduce((sum, count) => sum + count, 0)
+}
+
+// The step that shows an item of a module.
+export function stepOfItem(kind: ModuleItem['kind']): EditorStep {
+  return ({ details: 'details', block: 'materials', question: 'quiz', exercise: 'exercises', hint: 'hints' } as const)[kind]
 }
 
 // The room the edit panel's heading needs to be read, below its top edge.

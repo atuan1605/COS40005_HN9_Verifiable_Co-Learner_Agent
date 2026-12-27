@@ -1,9 +1,14 @@
 <script setup lang="ts">
 // The Course editor's outline: course details, then every module in course order under its part,
 // then Add module. Choosing one emits its id ('' for the course details); the editor decides what
-// opens. It sits beside the panel on a wide screen and inside the phone's module picker.
+// opens. It sits beside the panel on a wide screen and inside the phone's module picker. A row
+// carries its Change marks, and its name the colour of the strongest.
+import { nameClass, type ChangeMark } from '~/lecturer/change-marks'
+import ChangeMarks from './ChangeMarks.vue'
+
 defineProps<{
-  items: readonly { module: { id: string, name: string, content?: unknown }, number: number, heading: string | null, gaps: number, orphan: boolean }[]
+  items: readonly { module: { id: string, name: string, content?: unknown }, number: number, heading: string | null, gaps: number, orphan: boolean, change: ChangeMark | null, issue: boolean }[]
+  courseChange: ChangeMark | null
   moduleId: string
   detailsOpen: boolean
 }>()
@@ -20,7 +25,8 @@ const emit = defineEmits<{ choose: [id: string, hasContent: boolean], add: [] }>
       @click="emit('choose', '', false)"
     >
       <UIcon name="i-lucide-settings-2" class="size-4 shrink-0" aria-hidden="true" />
-      Course, syllabus and files
+      <span class="min-w-0 flex-1" :class="nameClass(courseChange, false)">Course, syllabus and files</span>
+      <ChangeMarks :change="courseChange" />
     </button>
     <template v-for="item in items" :key="item.module.id">
       <p v-if="item.heading !== null" class="mt-3 px-3 pb-1 text-xs font-medium tracking-wide text-ink-500 uppercase [overflow-wrap:anywhere]">
@@ -34,13 +40,14 @@ const emit = defineEmits<{ choose: [id: string, hasContent: boolean], add: [] }>
         @click="emit('choose', item.module.id, Boolean(item.module.content))"
       >
         <span class="w-5 shrink-0 text-right text-xs tabular-nums text-ink-500">{{ item.number }}</span>
-        <span class="min-w-0 flex-1 truncate">{{ item.module.name || 'Untitled module' }}</span>
+        <span class="min-w-0 flex-1 truncate" :class="nameClass(item.change, item.issue)">{{ item.module.name || 'Untitled module' }}</span>
         <span v-if="!item.module.content" class="shrink-0 text-xs text-ink-500">No content</span>
         <span
           v-else-if="item.gaps"
-          class="shrink-0 rounded-full bg-amber-100 px-1.5 text-xs font-medium tabular-nums text-amber-900"
+          class="shrink-0 rounded-full bg-ink-100 px-1.5 text-xs font-medium tabular-nums text-ink-700"
           :aria-label="`${item.gaps} empty ${item.gaps === 1 ? 'field' : 'fields'}`"
         >{{ item.gaps }}</span>
+        <ChangeMarks :change="item.change" :issue="item.issue" />
       </button>
     </template>
     <button type="button" class="mt-2 flex min-h-11 items-center gap-2 rounded-md px-3 text-sm font-medium text-brand-700 hover:bg-brand-50 md:min-h-9" @click="emit('add')">
