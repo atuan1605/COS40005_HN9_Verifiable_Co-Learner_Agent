@@ -5,7 +5,7 @@ The records are grouped by topic. Each keeps its own number, so "ADR 0008" in co
 - [Teacher and VerifyShield](teacher-and-verify-shield.md): 0001, 0003, 0023, 0024
 - [Co-learner](co-learner.md): 0014, 0017, 0020, 0021, 0022, 0025, 0028
 - [Evidence, mastery and mistakes](learning-record.md): 0002, 0005, 0008, 0012, 0015, 0018, 0019
-- [Course content and staff access](course-and-staff.md): 0004, 0006, 0009, 0013, 0027
+- [Course content and staff access](course-and-staff.md): 0004, 0006, 0009, 0013, 0027, 0030
 - [Platform, deployment and data](platform.md): 0007, 0010, 0011, 0016, 0026, 0029
 
 A new decision takes the next number and goes at the end of the topic file it belongs to, with a row added below. Start a new topic file only when none fits.
@@ -41,3 +41,4 @@ A new decision takes the next number and goes at the end of the topic file it be
 | [0027](course-and-staff.md#0027-the-interviewer-asks-and-describes-and-never-judges) | The Interviewer asks and describes, and never judges |
 | [0028](co-learner.md#0028-the-teacher-plans-a-day-not-a-module) | The Teacher plans a day, not a module |
 | [0029](platform.md#0029-syseval-judges-a-real-model-by-fixed-rules-and-keeps-its-runs-apart-from-the-cyber-test-records) | SysEval judges a real model by fixed rules and keeps its runs apart from the Cyber test records |
+| [0030](course-and-staff.md#0030-the-assistant-proposes-to-the-lecturer-and-only-fixed-checks-can-stop-a-publish) | The Assistant proposes to the lecturer, and only fixed checks can stop a publish |
