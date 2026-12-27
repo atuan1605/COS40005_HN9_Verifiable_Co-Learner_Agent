@@ -17,7 +17,7 @@ import ChangeMarks from './ChangeMarks.vue'
 import CourseIssuesList from './CourseIssuesList.vue'
 import type { AssistantReply, AssistantScan, VerifiedIssue } from '#shared/assistant'
 import { useAssistantPanel } from '~/lecturer/assistant-panel'
-import { changeMarks, nameClass, rowMarks } from '~/lecturer/change-marks'
+import { changeMarks, nameClass, rowMarks, same } from '~/lecturer/change-marks'
 import { publishVerdict } from '~/lecturer/course-checks'
 import { useCourseChat } from '~/lecturer/course-chat'
 import { useCourseIssues, type CheckedCourse, type ShownSuggestion } from '~/lecturer/course-issues'
@@ -114,7 +114,9 @@ async function load(): Promise<boolean> {
     const draft = await $fetch<CourseSpec | null>(`/api/lecturer/spec?courseId=${props.courseId}&draft=1`, { responseType: 'json' })
     hasDraft.value = draft !== null
     published.value = await $fetch<CourseSpec>(`/api/lecturer/spec?courseId=${props.courseId}`, { responseType: 'json' })
-    spec.value = structuredClone(draft ?? published.value) as Editable<CourseSpec>
+    // A publish reads back what is on screen: keeping it keeps the blocks that suggestions follow.
+    const loaded = draft ?? published.value
+    if (!spec.value || !same(spec.value, loaded)) spec.value = structuredClone(loaded) as Editable<CourseSpec>
     savedSnapshot.value = JSON.stringify(spec.value)
     if (moduleId.value && !spec.value.modules.some(module => module.id === moduleId.value)) moduleId.value = ''
     if (!moduleId.value) moduleId.value = spec.value.modules[0]?.id ?? ''

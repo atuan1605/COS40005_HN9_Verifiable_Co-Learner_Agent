@@ -38,7 +38,7 @@ function leave() {
       <template #issues><slot name="issues" :leave="leave" /></template>
     </AssistantTabs>
   </aside>
-  <USlideover v-else v-model:open="open" title="Assistant" description="Ask about the course, and check it for issues." :ui="{ content: 'w-full max-w-md', body: 'p-3 sm:p-3', close: 'size-11 justify-center md:size-8' }">
+  <USlideover v-else v-model:open="open" title="Assistant" description="Ask about the course, and check it for issues." :ui="{ content: 'w-full max-w-md', wrapper: 'pe-10', body: 'p-3 sm:p-3', close: 'size-11 justify-center md:size-8' }">
     <template #body>
       <AssistantTabs v-model:tab="tab">
         <template #chat><slot name="chat" :leave="leave" /></template>

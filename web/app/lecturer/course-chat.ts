@@ -37,6 +37,17 @@ export type ChatEntry =
   // `question` is what was asked, to ask again.
   | { role: 'assistant', text: string, question: string, moduleId: string, cards: ChatCard[], leftOut: number }
 
+// What the Assistant is reminded it said. Its Suggested edits go with the words, so "make it
+// shorter" means something before an edit is applied.
+function remembered(entry: ChatEntry): string {
+  if (entry.role === 'lecturer' || !entry.cards.length) return entry.text
+  const edits = entry.cards.map(({ edit, applied, dismissed }) => {
+    const { before: _, ...proposed } = edit as SuggestedEdit & { before?: unknown }
+    return `${applied ? 'applied' : dismissed ? 'dismissed' : 'not applied'}: ${JSON.stringify(proposed)}`
+  })
+  return `${entry.text}\n\n[Edits proposed with this answer]\n${edits.join('\n')}`
+}
+
 export type CardState = EditState | 'applied' | 'done' | 'dismissed'
 
 export interface CourseChatOptions {
@@ -76,7 +87,7 @@ export function useCourseChat(options: CourseChatOptions) {
     const open = moduleOf(options.openId())
     const module = open ? JSON.parse(JSON.stringify(open)) as AssistantModule : null
     const readDraft = draft
-    const history = entries.value.map((entry): AssistantMessage => ({ role: entry.role, text: entry.text }))
+    const history = entries.value.map((entry): AssistantMessage => ({ role: entry.role, text: remembered(entry) }))
     const messages = [...history, { role: 'lecturer' as const, text: question }]
       .slice(-assistantMessagesSent)
       .map(message => ({ ...message, text: message.text.slice(0, assistantMessageLimit) }))

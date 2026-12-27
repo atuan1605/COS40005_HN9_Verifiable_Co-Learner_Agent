@@ -92,6 +92,16 @@ describe('course chat', () => {
     expect(chat.failure.value).toBeNull()
   })
 
+  it('reminds the Assistant of the edits it proposed, and whether they were applied', async () => {
+    const { ask, sent, chat, cards } = editor()
+    await ask('Improve it', [summary('Old', 'New')])
+    await ask('Shorter')
+    expect(sent.at(-1)!.messages[1]!.text).toContain('not applied: {"action":"replace","kind":"details","after":{"name":"one","summary":"New"')
+    chat.apply(cards()[0]!)
+    await ask('Thanks')
+    expect(sent.at(-1)!.messages[1]!.text).toContain('\napplied: ')
+  })
+
   it('sends only the newest messages, none over the limit, ending with the lecturer\'s', async () => {
     const { ask, sent } = editor()
     for (let turn = 0; turn < 8; turn++) await ask(`Question ${turn} ${'x'.repeat(assistantMessageLimit)}`)

@@ -15,6 +15,7 @@ export const chatInstructions = [
   'Answer the lecturer\'s last message briefly, in plain English, in `answer`.',
   taughtRule,
   'When the lecturer wants the open module changed, propose at most three changes in `edits`, one item each; otherwise leave `edits` empty. If more is needed, do part of it and say so. With no open module, propose none.',
+  'In the conversation, the edits you proposed with an earlier answer are listed after it. That list is a reminder: put new changes only in `edits`, never in `answer`.',
   'An edit is one of these objects. `after` is the whole new item.',
   '{"action":"replace","kind":"details","after":{"name","summary","keywords"}}',
   '{"action":"replace","kind":"block","index","after":{"type":"text","markdown"} or {"type":"code","code"}}, keeping the block\'s type',
