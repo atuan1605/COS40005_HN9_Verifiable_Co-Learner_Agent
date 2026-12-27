@@ -31,6 +31,7 @@ const courses = computed(() => data.value?.courses ?? [])
 const moduleIds = computed(() => courses.value.flatMap(course => course.modules.map(module => module.id)))
 const urlPlace = computed(() => readLecturerPlace(route.query, moduleIds.value))
 const pane = computed(() => urlPlace.value.tab)
+const { room: dockRoom } = useAssistantDock()
 // The Course editor loads a course of its own; the other tabs read the response.
 const readsCourses = computed(() => pane.value !== 'editor')
 // Declared after `pane`: the server resolves the title while setup runs.
@@ -145,6 +146,8 @@ const timeZone = useViewerTimeZone()
   <div class="lecturer-page flex min-h-dvh flex-col bg-muted">
     <LecturerHeader :tab="pane" :filters="filters" @menu="menuOpen = $event" />
 
+    <!-- On the Course editor the Assistant is docked down the right edge; this leaves it room. -->
+    <div class="flex min-w-0 flex-1 flex-col" :class="pane === 'editor' ? 'xl:pr-(--assistant-dock-width)' : ''" :style="{ '--assistant-dock-width': dockRoom }">
     <main :inert="menuOpen" class="phone-safe-bottom mx-auto flex w-full max-w-[90rem] flex-1 flex-col gap-6 p-4 md:p-8">
       <h1 class="sr-only">{{ paneLabel }}</h1>
 
@@ -257,5 +260,6 @@ const timeZone = useViewerTimeZone()
         </template>
       </template>
     </main>
+    </div>
   </div>
 </template>

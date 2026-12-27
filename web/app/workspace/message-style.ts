@@ -1,5 +1,6 @@
-// How a message looks, by author: shared by the student's conversation panel and the
-// staff conversation page, so staff read a conversation as the student saw it.
+// How a message looks, by author: shared by the student's conversation panel, the staff
+// conversation page, so staff read a conversation as the student saw it, and the lecturer's
+// chat with the Assistant agent, whose lecturer takes the student's side.
 
 export const bubbleClass = {
   student: 'rounded-2xl rounded-tr-sm bg-self px-4 py-3 text-on-self',
@@ -9,6 +10,8 @@ export const bubbleClass = {
 export const portraitSrc = {
   student: '/portraits/student.png',
   teacher: '/portraits/teacher.png',
+  // The lecturer's Assistant agent, in the Course editor.
+  assistant: '/portraits/assistant.png',
 } as const
 
 export const portraitClass = {
