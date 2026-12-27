@@ -21,6 +21,7 @@ export interface ModelSettingsForm {
   teacherModelName?: string
   coLearnerModelName?: string
   interviewerModelName?: string
+  assistantModelName?: string
 }
 
 export type AdminSettingsRequest =
@@ -154,6 +155,15 @@ export interface AdminAgentRuns {
   coLearnerRuns: CoLearnerRunOverview
   // The Interviewer keeps no run rows: only its totals.
   interviewer: { totals: { allTime: InterviewUsageTotals, lastThirtyDays: InterviewUsageTotals } }
+  // The Assistant keeps counts per day. Null when they could not be read.
+  assistant: { totals: { allTime: AssistantUsageTotals, lastThirtyDays: AssistantUsageTotals } } | null
+}
+
+export interface AssistantUsageTotals {
+  calls: number
+  failures: number
+  inputTokens: number
+  outputTokens: number
 }
 
 export interface InterviewUsageTotals {

@@ -23,11 +23,16 @@ const analysisProbe = z.object({ status: z.literal('ok') })
 const probePrompt = 'This is a connection check, not a lesson.'
 
 // Probe plain replies and proposals for the Teacher. Separate mode adds a
-// structured-output check for the Co-learner and one for the Interviewer.
+// structured-output check for the Co-learner, one for the Interviewer and, when it has a model
+// of its own, one for the Assistant.
 export async function testConnection(settings: ModelSettings, options?: { production?: boolean }): Promise<ConnectionReport> {
   const choice = realChoice(settings, options)
   const coLearner = settings.mode === 'perAgent' ? realChoice(settings, { ...options, role: 'coLearner' }) : null
   const interviewer = settings.mode === 'perAgent' ? realChoice(settings, { ...options, role: 'interviewer' }) : null
+  // With no name of its own the Assistant runs on the Teacher's, which is already checked.
+  const assistant = settings.mode === 'perAgent' && settings.assistantModelName?.trim()
+    ? realChoice(settings, { ...options, role: 'assistant' })
+    : null
   const model = createRealLanguageModel({ apiKey: choice.apiKey, baseUrl: choice.baseUrl, model: choice.model })
 
   const report: ConnectionReport = {
@@ -49,10 +54,11 @@ export async function testConnection(settings: ModelSettings, options?: { produc
   }
   if (coLearner) report.coLearner = await structuredCheck(coLearner)
   if (interviewer) report.interviewer = await structuredCheck(interviewer)
+  if (assistant) report.assistant = await structuredCheck(assistant)
   return report
 }
 
-// The bounded structured call the Co-learner and the Interviewer make.
+// The bounded structured call the Co-learner, the Interviewer and the Assistant make.
 function structuredCheck(choice: ModelChoice): Promise<ConnectionCheck> {
   const model = createRealLanguageModel(choice)
   return check(async () => {

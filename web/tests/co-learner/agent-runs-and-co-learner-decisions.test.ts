@@ -11,6 +11,7 @@ import { createMemoryDailyPlanStore } from '../../server/storage/daily-plan-stor
 import type { MistakeAnalysisRun } from '../../server/storage/mistake-analysis-store'
 import { createMemoryCourseStore } from '../../server/storage/course-store'
 import { createMemoryInterviewUsageLog } from '../../server/storage/interview-usage-log'
+import { createMemoryAssistantUsageLog } from '../../server/storage/assistant-usage-log'
 import { createMemorySubmissionStore } from '../../server/storage/submission-store'
 import { createMemoryTeacherRunLog } from '../../server/storage/teacher-run-log'
 import { streamTurn } from '../support/memory-turn'
@@ -201,7 +202,7 @@ describe('the administrator\'s Agents page', () => {
     }])
     const response = await handleAgentRuns({
       email: 'owner@example.com', adminEmails: 'owner@example.com',
-      teacherRuns, coLearnerRuns, courses: createMemoryCourseStore(), interviews: createMemoryInterviewUsageLog(),
+      teacherRuns, coLearnerRuns, courses: createMemoryCourseStore(), interviews: createMemoryInterviewUsageLog(), assistantUsage: createMemoryAssistantUsageLog(),
       now: () => new Date('2026-12-02T00:00:00Z'),
     })
 
