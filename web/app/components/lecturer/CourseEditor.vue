@@ -12,15 +12,17 @@ import CourseOutline from './CourseOutline.vue'
 import SyllabusEditor from './SyllabusEditor.vue'
 import SyllabusPanel from '../workspace/SyllabusPanel.vue'
 import AssistantPanel from './AssistantPanel.vue'
+import CourseChat from './CourseChat.vue'
 import ChangeMarks from './ChangeMarks.vue'
 import CourseIssuesList from './CourseIssuesList.vue'
-import type { VerifiedIssue } from '#shared/assistant'
+import type { AssistantReply, AssistantScan, VerifiedIssue } from '#shared/assistant'
 import { useAssistantPanel } from '~/lecturer/assistant-panel'
 import { changeMarks, nameClass, rowMarks } from '~/lecturer/change-marks'
 import { publishVerdict } from '~/lecturer/course-checks'
-import { useCourseIssues, type CheckedCourse } from '~/lecturer/course-issues'
+import { useCourseChat } from '~/lecturer/course-chat'
+import { useCourseIssues, type CheckedCourse, type ShownSuggestion } from '~/lecturer/course-issues'
 import { removeBlock, restoreBlock, useUndoOffer, type RemovedBlock } from '~/lecturer/block-undo'
-import { editorSteps, moveItem, newBlock, newBlocks, panelOutOfView, placeholderImageUrl, renamePart, stepGaps, stepOfItem, totalGaps, type EditorStep } from '~/lecturer/course-editor'
+import { editorSteps, itemLabel, moveItem, newBlock, newBlocks, panelOutOfView, placeholderImageUrl, renamePart, stepGaps, stepOfItem, totalGaps, type EditorStep } from '~/lecturer/course-editor'
 
 type Editable<T> = T extends readonly (infer Item)[]
   ? Editable<Item>[]
@@ -72,7 +74,17 @@ const assistant = useAssistantPanel()
 const issues = useCourseIssues(
   () => spec.value as unknown as CheckedCourse | null,
   async () => (await import('~/python/browser-runner')).createPythonRunner(),
+  ({ outline, module }, signal) => $fetch<AssistantScan>('/api/lecturer/assistant', { method: 'POST', body: { action: 'scan', courseId: props.courseId, outline, module }, signal }),
 )
+// Held here, not in the panel, which is gone while closed.
+const chat = useCourseChat({
+  courseId: props.courseId,
+  modules: () => (spec.value as unknown as CheckedCourse | null)?.modules ?? [],
+  openId: () => moduleId.value,
+  send: (request, signal) => $fetch<AssistantReply>('/api/lecturer/assistant', { method: 'POST', body: request, signal }),
+  checkSolution: issues.checkSolution,
+})
+const suggestedModules = computed(() => new Set(issues.suggestions.value.map(suggestion => suggestion.moduleId)))
 const issueModules = computed(() => new Set(issues.issues.value.map(issue => issue.moduleId)))
 
 // The outline in course order, with a part heading wherever the part changes.
@@ -84,11 +96,13 @@ const outline = computed(() => (spec.value?.modules ?? []).map((module, index, m
   orphan: !spec.value!.parts.includes(module.part),
   change: marks.value.modules[module.id] ?? null,
   issue: issueModules.value.has(module.id),
+  suggestion: suggestedModules.value.has(module.id),
 })))
 // The open module's marks, or the course details', for the phone's module picker.
 const openMarks = computed(() => ({
   change: selected.value ? marks.value.modules[selected.value.id] ?? null : marks.value.course,
   issue: selected.value ? issueModules.value.has(selected.value.id) : false,
+  suggestion: selected.value ? suggestedModules.value.has(selected.value.id) : false,
 }))
 const modulesInPart = (part: string) => spec.value?.modules.filter(module => module.part === part).length ?? 0
 
@@ -100,8 +114,6 @@ async function load(): Promise<boolean> {
     const draft = await $fetch<CourseSpec | null>(`/api/lecturer/spec?courseId=${props.courseId}&draft=1`, { responseType: 'json' })
     hasDraft.value = draft !== null
     published.value = await $fetch<CourseSpec>(`/api/lecturer/spec?courseId=${props.courseId}`, { responseType: 'json' })
-    // Issues belong to the draft they were found in.
-    issues.reset()
     spec.value = structuredClone(draft ?? published.value) as Editable<CourseSpec>
     savedSnapshot.value = JSON.stringify(spec.value)
     if (moduleId.value && !spec.value.modules.some(module => module.id === moduleId.value)) moduleId.value = ''
@@ -138,6 +150,7 @@ async function save(event: 'save' | 'publish' | 'discard') {
     // The message states what the server did; a failed reload adds its own error beside it.
     message.value = event === 'publish' ? 'Published. Students now see this version.' : event === 'discard' ? 'Draft discarded.' : 'Draft saved.'
     if (event !== 'save') await load()
+    if (event === 'discard') replacedDraft()
   }
   catch (error) {
     errorMessage.value = messageFrom(error, 'The draft could not be saved.')
@@ -149,7 +162,8 @@ async function save(event: 'save' | 'publish' | 'discard') {
 
 const checkingToPublish = ref(false)
 
-// Runs the fixed checks over the whole draft, scanned or not, then asks to publish.
+// Runs the fixed checks over the whole draft, scanned or not, then asks to publish. No model is
+// asked.
 async function passesChecks(): Promise<boolean> {
   const checked = current.value
   checkingToPublish.value = true
@@ -173,12 +187,40 @@ async function passesChecks(): Promise<boolean> {
 
 function scan(whole: boolean) {
   const ids = whole ? spec.value!.modules.map(module => module.id) : [moduleId.value]
-  issues.scan(ids).catch(() => { errorMessage.value = 'The course could not be checked.' })
+  issues.scan(ids, { suggest: true }).catch(() => { errorMessage.value = 'The course could not be checked.' })
 }
 
-function openIssue(issue: VerifiedIssue) {
+function openIssue(issue: VerifiedIssue | ShownSuggestion) {
   view.value = 'edit'
   openModule(issue.moduleId, stepOfItem(issue.item.kind))
+}
+
+// Sends the question in the chat, or leaves it in the box while another is being answered.
+function ask(question: string) {
+  assistant.tab.value = 'chat'
+  if (chat.asking.value === null) chat.send(question)
+  else chat.input.value ||= question
+}
+
+function suggestFix(issue: VerifiedIssue | ShownSuggestion) {
+  openIssue(issue)
+  const item = 'rule' in issue ? '' : `${itemLabel(spec.value!.modules.find(module => module.id === issue.moduleId)!, issue.item)}: `
+  ask(`Suggest a fix for this. ${item}${issue.text}`)
+}
+
+function askAgain(id: string, question: string) {
+  const module = spec.value?.modules.find(candidate => candidate.id === id)
+  if (id && !module) return
+  openModule(id, step.value)
+  if (!module?.content) step.value = 'details'
+  ask(question)
+}
+
+// Discarding or importing replaces the draft: its issues go, and the chat's edits no longer
+// apply. Publishing keeps what was on screen, and so keeps both.
+function replacedDraft() {
+  issues.reset()
+  chat.newDraft()
 }
 
 const importInput = useTemplateRef<HTMLInputElement>('importInput')
@@ -196,6 +238,7 @@ async function importFile(event: Event) {
     await $fetch('/api/lecturer/spec', { method: 'POST', body: await file.text() })
     message.value = 'Imported into the draft.'
     await load()
+    replacedDraft()
   }
   catch (error) {
     errorMessage.value = messageFrom(error, 'That file is not a course spec.')
@@ -661,7 +704,7 @@ const card = 'flex flex-col gap-4 rounded-xl border border-default bg-default p-
           type="button"
           class="flex w-full items-center gap-3 rounded-xl border border-default bg-default p-3 text-left shadow-xs transition-colors hover:border-brand-300 hover:bg-brand-50/50"
           aria-haspopup="dialog"
-          :aria-label="`Select module. Open: ${selected ? `module ${selectedIndex + 1} of ${spec.modules.length}, ${selected.name || 'Untitled module'}` : 'course, syllabus and files'}${rowMarks(openMarks.change, openMarks.issue).map(mark => `. ${mark.label}`).join('')}`"
+          :aria-label="`Select module. Open: ${selected ? `module ${selectedIndex + 1} of ${spec.modules.length}, ${selected.name || 'Untitled module'}` : 'course, syllabus and files'}${rowMarks(openMarks.change, openMarks.issue).map(mark => `. ${mark.label}`).join('')}${openMarks.suggestion && !openMarks.issue ? '. Has suggestions' : ''}`"
           @click="outlineOpen = true"
         >
           <span class="flex size-11 shrink-0 flex-col items-center justify-center rounded-lg bg-brand-50 text-brand-800">
@@ -675,7 +718,7 @@ const card = 'flex flex-col gap-4 rounded-xl border border-default bg-default p-
             <span class="truncate text-xs font-medium tracking-wide text-ink-500 uppercase">{{ selected ? selected.part : 'Course' }}</span>
             <span class="line-clamp-2 text-sm/5 font-semibold [overflow-wrap:anywhere]" :class="nameClass(openMarks.change, openMarks.issue) || 'text-highlighted'">{{ selected ? selected.name || 'Untitled module' : 'Course, syllabus and files' }}</span>
           </span>
-          <ChangeMarks :change="openMarks.change" :issue="openMarks.issue" />
+          <ChangeMarks :change="openMarks.change" :issue="openMarks.issue" :suggestion="openMarks.suggestion" />
           <span class="grid size-8 shrink-0 place-items-center rounded-full border border-default text-ink-500">
             <UIcon name="i-lucide-chevron-down" class="size-4" aria-hidden="true" />
           </span>
@@ -1139,10 +1182,16 @@ const card = 'flex flex-col gap-4 rounded-xl border border-default bg-default p-
       </div>
 
       <AssistantPanel v-if="assistant.open.value" v-model:open="assistant.open.value" v-model:tab="assistant.tab.value">
+        <template #chat>
+          <CourseChat :chat="chat" :modules="spec.modules" :open-name="selected ? selected.name : null" @again="askAgain" />
+        </template>
         <template #issues="{ leave }">
           <CourseIssuesList
             :modules="spec.modules"
             :issues="issues.issues.value"
+            :suggestions="issues.suggestions.value"
+            :missing="issues.missing.value"
+            :missing-reason="messageFrom(issues.missingReason.value, '')"
             :progress="issues.progress.value"
             :unchecked="issues.unchecked.value"
             :has-checked="issues.hasChecked.value"
@@ -1151,6 +1200,8 @@ const card = 'flex flex-col gap-4 rounded-xl border border-default bg-default p-
             @scan="scan"
             @cancel="issues.cancel"
             @choose="(issue) => { leave(); openIssue(issue) }"
+            @fix="suggestFix"
+            @dismiss="issues.dismiss"
           />
         </template>
       </AssistantPanel>

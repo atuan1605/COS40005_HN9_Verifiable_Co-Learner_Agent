@@ -7,7 +7,7 @@ import { nameClass, type ChangeMark } from '~/lecturer/change-marks'
 import ChangeMarks from './ChangeMarks.vue'
 
 defineProps<{
-  items: readonly { module: { id: string, name: string, content?: unknown }, number: number, heading: string | null, gaps: number, orphan: boolean, change: ChangeMark | null, issue: boolean }[]
+  items: readonly { module: { id: string, name: string, content?: unknown }, number: number, heading: string | null, gaps: number, orphan: boolean, change: ChangeMark | null, issue: boolean, suggestion: boolean }[]
   courseChange: ChangeMark | null
   moduleId: string
   detailsOpen: boolean
@@ -47,7 +47,7 @@ const emit = defineEmits<{ choose: [id: string, hasContent: boolean], add: [] }>
           class="shrink-0 rounded-full bg-ink-100 px-1.5 text-xs font-medium tabular-nums text-ink-700"
           :aria-label="`${item.gaps} empty ${item.gaps === 1 ? 'field' : 'fields'}`"
         >{{ item.gaps }}</span>
-        <ChangeMarks :change="item.change" :issue="item.issue" />
+        <ChangeMarks :change="item.change" :issue="item.issue" :suggestion="item.suggestion" />
       </button>
     </template>
     <button type="button" class="mt-2 flex min-h-11 items-center gap-2 rounded-md px-3 text-sm font-medium text-brand-700 hover:bg-brand-50 md:min-h-9" @click="emit('add')">

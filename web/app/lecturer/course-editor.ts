@@ -131,6 +131,17 @@ export function stepOfItem(kind: ModuleItem['kind']): EditorStep {
   return ({ details: 'details', block: 'materials', question: 'quiz', exercise: 'exercises', hint: 'hints' } as const)[kind]
 }
 
+// An item of a module as the lecturer knows it.
+export function itemLabel(module: { content?: { exercises: readonly { id: string }[], quiz: readonly { id: string }[] } }, item: ModuleItem): string {
+  switch (item.kind) {
+    case 'details': return 'Details'
+    case 'block': return `Block ${item.index + 1}`
+    case 'hint': return `Hint ${item.index + 1}`
+    case 'question': return `Question ${(module.content?.quiz.findIndex(question => question.id === item.id) ?? -1) + 1}`
+    case 'exercise': return `Exercise ${(module.content?.exercises.findIndex(exercise => exercise.id === item.id) ?? -1) + 1}`
+  }
+}
+
 // The room the edit panel's heading needs to be read, below its top edge.
 const headingRoom = 64
 
