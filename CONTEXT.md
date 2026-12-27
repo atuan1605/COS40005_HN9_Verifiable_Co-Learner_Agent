@@ -1,6 +1,6 @@
 # Verifiable Co-Learner Agent
 
-A web-based co-learner for first-year students learning Python. Two agents work together: the Teacher guides the student, and the Co-learner diagnoses their mistakes for the Teacher. A third, the Interviewer, works apart from them and only when the lecturer allows it. A deterministic VerifyShield rules on the Teacher's proposed moves and checks the Co-learner's analysis and the Interviewer's questions before any of them is used.
+A web-based co-learner for first-year students learning Python. Two agents work together: the Teacher guides the student, and the Co-learner diagnoses their mistakes for the Teacher. A third, the Interviewer, works apart from them and only when the lecturer allows it. A fourth, the Assistant, helps the lecturer write the course and never meets a student. A deterministic VerifyShield rules on the Teacher's proposed moves and checks the Co-learner's analysis and the Interviewer's questions before any of them is used.
 
 ## Language
 
@@ -28,7 +28,7 @@ _Avoid_: student id, user id
 
 **Teacher agent**:
 The agent that speaks to the student and owns teaching, course-material research, explanations, hints, reading suggestions and the choice of each **Daily plan**. It uses current-turn evidence and the Co-learner's Learning context to guide the student through unlocked modules (ADR 0020).
-_Avoid_: tutor, assistant, bot, instructor
+_Avoid_: tutor, assistant (that is the lecturer's **Assistant agent**), bot, instructor
 
 **Co-learner agent**:
 The student-intelligence side that prepares the Learning context and Planning brief, analyses the student's work and reads mastery for the Teacher (ADR 0020). Its Mistake analysis passes VerifyShield before reaching the Teacher or storage. It analyses the student's work under its own daily allowance, even on a turn where the Teacher does not reply.
@@ -37,6 +37,10 @@ _Avoid_: diagnostic step, deskmate, classmate
 **Interviewer agent**:
 The agent that asks the questions of an **Interview** and afterwards writes its **Interview analysis**. It reads the course and the student's submissions, never their mastery or Mistake records. It never teaches, hints or says whether an answer is right, and neither the Teacher nor the Co-learner reads anything it produces (ADR 0027).
 _Avoid_: examiner, assessor, marker
+
+**Assistant agent**:
+The agent that helps a lecturer write their course in the Course editor: it answers questions about the **Course draft**, proposes **Suggested edits** and looks for **Course issues**. It talks only to the lecturer who owns the course and reads only the draft, never a student's records. It never saves or publishes, and no other agent reads anything it produces.
+_Avoid_: co-author, editor agent, course agent
 
 **Administrator**:
 The person who reviews what the VerifyShield decided, switches it on or off, adjusts its teaching rules, and chooses the language model. Also sees every student by name, student number and email, and is the only person who can change a student number or a student's campus, or delete one student and every record of theirs (including the staff access entries about them). No one can edit a single row of a ledger. May open any student's records for review (see **Staff review**) and reads the **Staff access log**, which only an administrator can read; their own openings are not recorded in it. Never sees a student's mastery. Does not manage courses: that is the lecturer.
@@ -68,6 +72,18 @@ _Avoid_: supplementary document, attachments, downloads
 **Course draft**:
 A lecturer's unpublished changes to a course spec, made in the editor or loaded from an imported or exported file. Students never see a draft; publishing it replaces the course spec as one change in the course history.
 _Avoid_: unsaved spec, working copy
+
+**Suggested edit**:
+A change to the content of one existing module that the Assistant agent proposes, shown as before and after. Nothing changes until the lecturer applies it, and applying it changes only the draft on screen, as if they had typed it. It never adds, removes or reorders modules or parts, and never touches the mastery threshold, images, videos or Extra Materials.
+_Avoid_: patch, fix, auto-edit
+
+**Course issue**:
+Something in a Course draft that may need the lecturer's attention. It is either verified, found by a fixed check such as a reference solution that fails its own Test, or a suggestion, the Assistant agent's opinion, which may be wrong. A course with a verified issue cannot be published; a suggestion never stops publishing, and the lecturer may dismiss it.
+_Avoid_: error, bug, mistake
+
+**Change mark**:
+The letter beside a module in the Course editor's outline: **A** for a module the published course does not have, **M** for one whose draft differs from the published course, and **E** for one with a verified **Course issue**. A module may show E beside A or M. A suggestion shows a dot, never E.
+_Avoid_: status, flag, badge
 
 **Course preview**:
 The lecturer's view of a course draft as a student would see it, with exercises they can run and submit and the teacher-only content shown and marked. No agents take part and nothing is recorded.

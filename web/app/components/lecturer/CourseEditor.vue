@@ -11,8 +11,18 @@ import PdfViewer from '../workspace/PdfViewer.vue'
 import CourseOutline from './CourseOutline.vue'
 import SyllabusEditor from './SyllabusEditor.vue'
 import SyllabusPanel from '../workspace/SyllabusPanel.vue'
+import AssistantPanel from './AssistantPanel.vue'
+import CourseChat from './CourseChat.vue'
+import ChangeMarks from './ChangeMarks.vue'
+import CourseIssuesList from './CourseIssuesList.vue'
+import type { AssistantReply, AssistantScan, VerifiedIssue } from '#shared/assistant'
+import { useAssistantPanel } from '~/lecturer/assistant-panel'
+import { changeMarks, nameClass, rowMarks, same } from '~/lecturer/change-marks'
+import { publishVerdict } from '~/lecturer/course-checks'
+import { useCourseChat } from '~/lecturer/course-chat'
+import { useCourseIssues, type CheckedCourse, type ShownSuggestion } from '~/lecturer/course-issues'
 import { removeBlock, restoreBlock, useUndoOffer, type RemovedBlock } from '~/lecturer/block-undo'
-import { editorSteps, moveItem, newBlock, newBlocks, panelOutOfView, placeholderImageUrl, renamePart, stepGaps, totalGaps, type EditorStep } from '~/lecturer/course-editor'
+import { editorSteps, itemLabel, moveItem, newBlock, newBlocks, panelOutOfView, placeholderImageUrl, renamePart, stepGaps, stepOfItem, totalGaps, type EditorStep } from '~/lecturer/course-editor'
 
 type Editable<T> = T extends readonly (infer Item)[]
   ? Editable<Item>[]
@@ -27,6 +37,8 @@ type Editable<T> = T extends readonly (infer Item)[]
 // from the draft being edited, so the preview always matches what is on screen, unsaved changes
 // included; from the course details it shows the Syllabus. The outline chooses the module in both views; on a phone it is a sheet behind a
 // Select module button, so the panel sits right under it.
+// Change marks compare the draft with the published course, and the Assistant panel holds the
+// Course issues; Publish runs the fixed checks first and stops on any (ADR 0030).
 const props = defineProps<{ courseId: string }>()
 
 const spec = ref<Editable<CourseSpec> | null>(null)
@@ -54,6 +66,27 @@ const selected = computed(() => spec.value?.modules[selectedIndex.value] ?? null
 const steps = computed(() => selected.value?.content ? editorSteps : editorSteps.slice(0, 1))
 const gaps = computed(() => selected.value && spec.value ? stepGaps(selected.value, spec.value.parts) : null)
 
+// The published course, to mark how the draft differs from it.
+const published = shallowRef<CourseSpec | null>(null)
+const marks = computed(() => spec.value && published.value ? changeMarks(spec.value as CourseSpec, published.value) : { course: null, modules: {} })
+
+const assistant = useAssistantPanel()
+const issues = useCourseIssues(
+  () => spec.value as unknown as CheckedCourse | null,
+  async () => (await import('~/python/browser-runner')).createPythonRunner(),
+  ({ outline, module }, signal) => $fetch<AssistantScan>('/api/lecturer/assistant', { method: 'POST', body: { action: 'scan', courseId: props.courseId, outline, module }, signal }),
+)
+// Held here, not in the panel, which is gone while closed.
+const chat = useCourseChat({
+  courseId: props.courseId,
+  modules: () => (spec.value as unknown as CheckedCourse | null)?.modules ?? [],
+  openId: () => moduleId.value,
+  send: (request, signal) => $fetch<AssistantReply>('/api/lecturer/assistant', { method: 'POST', body: request, signal }),
+  checkSolution: issues.checkSolution,
+})
+const suggestedModules = computed(() => new Set(issues.suggestions.value.map(suggestion => suggestion.moduleId)))
+const issueModules = computed(() => new Set(issues.issues.value.map(issue => issue.moduleId)))
+
 // The outline in course order, with a part heading wherever the part changes.
 const outline = computed(() => (spec.value?.modules ?? []).map((module, index, modules) => ({
   module,
@@ -61,7 +94,16 @@ const outline = computed(() => (spec.value?.modules ?? []).map((module, index, m
   heading: index === 0 || modules[index - 1]!.part !== module.part ? module.part : null,
   gaps: totalGaps(module, spec.value!.parts),
   orphan: !spec.value!.parts.includes(module.part),
+  change: marks.value.modules[module.id] ?? null,
+  issue: issueModules.value.has(module.id),
+  suggestion: suggestedModules.value.has(module.id),
 })))
+// The open module's marks, or the course details', for the phone's module picker.
+const openMarks = computed(() => ({
+  change: selected.value ? marks.value.modules[selected.value.id] ?? null : marks.value.course,
+  issue: selected.value ? issueModules.value.has(selected.value.id) : false,
+  suggestion: selected.value ? suggestedModules.value.has(selected.value.id) : false,
+}))
 const modulesInPart = (part: string) => spec.value?.modules.filter(module => module.part === part).length ?? 0
 
 onMounted(load)
@@ -71,8 +113,10 @@ async function load(): Promise<boolean> {
   try {
     const draft = await $fetch<CourseSpec | null>(`/api/lecturer/spec?courseId=${props.courseId}&draft=1`, { responseType: 'json' })
     hasDraft.value = draft !== null
-    const published = draft ?? await $fetch<CourseSpec>(`/api/lecturer/spec?courseId=${props.courseId}`, { responseType: 'json' })
-    spec.value = structuredClone(published) as Editable<CourseSpec>
+    published.value = await $fetch<CourseSpec>(`/api/lecturer/spec?courseId=${props.courseId}`, { responseType: 'json' })
+    // A publish reads back what is on screen: keeping it keeps the blocks that suggestions follow.
+    const loaded = draft ?? published.value
+    if (!spec.value || !same(spec.value, loaded)) spec.value = structuredClone(loaded) as Editable<CourseSpec>
     savedSnapshot.value = JSON.stringify(spec.value)
     if (moduleId.value && !spec.value.modules.some(module => module.id === moduleId.value)) moduleId.value = ''
     if (!moduleId.value) moduleId.value = spec.value.modules[0]?.id ?? ''
@@ -89,12 +133,12 @@ async function load(): Promise<boolean> {
 
 async function save(event: 'save' | 'publish' | 'discard') {
   if (!spec.value || busy.value) return
-  if (event === 'publish' && !confirm('Publish this course? Students see the new version straight away.')) return
   if (event === 'discard' && !confirm('Discard the draft? Every unpublished edit is lost and the editor goes back to the published course.')) return
   busy.value = true
   errorMessage.value = ''
   message.value = ''
   try {
+    if (event === 'publish' && !await passesChecks()) return
     // Publishing sends what is on screen: save it first, so unsaved edits are never lost.
     if (event !== 'discard') {
       const sent = JSON.stringify(spec.value)
@@ -108,6 +152,7 @@ async function save(event: 'save' | 'publish' | 'discard') {
     // The message states what the server did; a failed reload adds its own error beside it.
     message.value = event === 'publish' ? 'Published. Students now see this version.' : event === 'discard' ? 'Draft discarded.' : 'Draft saved.'
     if (event !== 'save') await load()
+    if (event === 'discard') replacedDraft()
   }
   catch (error) {
     errorMessage.value = messageFrom(error, 'The draft could not be saved.')
@@ -115,6 +160,69 @@ async function save(event: 'save' | 'publish' | 'discard') {
   finally {
     busy.value = false
   }
+}
+
+const checkingToPublish = ref(false)
+
+// Runs the fixed checks over the whole draft, scanned or not, then asks to publish. No model is
+// asked.
+async function passesChecks(): Promise<boolean> {
+  const checked = current.value
+  checkingToPublish.value = true
+  const report = await issues.scan(spec.value!.modules.map(module => module.id)).finally(() => { checkingToPublish.value = false })
+  if (!report) {
+    message.value = 'Not published: the check was cancelled.'
+    return false
+  }
+  const verdict = publishVerdict(report)
+  if (!verdict.allowed) {
+    assistant.showIssues()
+    errorMessage.value = `Not published: fix what is listed under Issues first (${report.issues.length}).`
+    return false
+  }
+  if (current.value !== checked) {
+    errorMessage.value = 'The course changed while it was being checked. Press Publish again.'
+    return false
+  }
+  return confirm(`${verdict.warning ? `${verdict.warning} ` : ''}Publish this course? Students see the new version straight away.`)
+}
+
+function scan(whole: boolean) {
+  const ids = whole ? spec.value!.modules.map(module => module.id) : [moduleId.value]
+  issues.scan(ids, { suggest: true }).catch(() => { errorMessage.value = 'The course could not be checked.' })
+}
+
+function openIssue(issue: VerifiedIssue | ShownSuggestion) {
+  view.value = 'edit'
+  openModule(issue.moduleId, stepOfItem(issue.item.kind))
+}
+
+// Sends the question in the chat, or leaves it in the box while another is being answered.
+function ask(question: string) {
+  assistant.tab.value = 'chat'
+  if (chat.asking.value === null) chat.send(question)
+  else chat.input.value ||= question
+}
+
+function suggestFix(issue: VerifiedIssue | ShownSuggestion) {
+  openIssue(issue)
+  const item = 'rule' in issue ? '' : `${itemLabel(spec.value!.modules.find(module => module.id === issue.moduleId)!, issue.item)}: `
+  ask(`Suggest a fix for this. ${item}${issue.text}`)
+}
+
+function askAgain(id: string, question: string) {
+  const module = spec.value?.modules.find(candidate => candidate.id === id)
+  if (id && !module) return
+  openModule(id, step.value)
+  if (!module?.content) step.value = 'details'
+  ask(question)
+}
+
+// Discarding or importing replaces the draft: its issues go, and the chat's edits no longer
+// apply. Publishing keeps what was on screen, and so keeps both.
+function replacedDraft() {
+  issues.reset()
+  chat.newDraft()
 }
 
 const importInput = useTemplateRef<HTMLInputElement>('importInput')
@@ -132,6 +240,7 @@ async function importFile(event: Event) {
     await $fetch('/api/lecturer/spec', { method: 'POST', body: await file.text() })
     message.value = 'Imported into the draft.'
     await load()
+    replacedDraft()
   }
   catch (error) {
     errorMessage.value = messageFrom(error, 'That file is not a course spec.')
@@ -537,7 +646,7 @@ const card = 'flex flex-col gap-4 rounded-xl border border-default bg-default p-
         <input ref="importInput" type="file" accept="application/json,.json" class="sr-only" tabindex="-1" aria-hidden="true" @change="importFile">
         <button
           type="button"
-          class="inline-flex min-h-11 flex-1 items-center justify-center gap-2 rounded-md border border-default bg-default px-3 text-sm font-medium text-highlighted hover:bg-ink-50 disabled:pointer-events-none disabled:border-ink-200 disabled:bg-transparent disabled:text-ink-400 md:min-h-9 md:flex-none"
+          class="inline-flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-md border border-default bg-default px-2 text-sm font-medium whitespace-nowrap text-highlighted sm:gap-2 sm:px-3 hover:bg-ink-50 disabled:pointer-events-none disabled:border-ink-200 disabled:bg-transparent disabled:text-ink-400 md:min-h-9 md:flex-none"
           :disabled="busy || !dirty"
           title="Save draft (Ctrl+S)"
           @click="save('save')"
@@ -547,12 +656,23 @@ const card = 'flex flex-col gap-4 rounded-xl border border-default bg-default p-
         </button>
         <button
           type="button"
-          class="inline-flex min-h-11 flex-1 items-center justify-center gap-2 rounded-md bg-accent px-4 text-sm font-medium text-on-accent shadow-xs hover:bg-accent-hover disabled:pointer-events-none disabled:bg-ink-200 disabled:text-ink-500 disabled:shadow-none md:min-h-9 md:flex-none"
+          class="inline-flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-md bg-accent px-2 text-sm font-medium whitespace-nowrap text-on-accent sm:gap-2 sm:px-4 shadow-xs hover:bg-accent-hover disabled:pointer-events-none disabled:bg-ink-200 disabled:text-ink-500 disabled:shadow-none md:min-h-9 md:flex-none"
           :disabled="busy || (!dirty && !hasDraft)"
           @click="save('publish')"
         >
           <UIcon name="i-lucide-send" class="size-4" aria-hidden="true" />
           Publish
+        </button>
+        <!-- Icon only on a phone, so Save draft and Publish keep their room. -->
+        <button
+          type="button"
+          class="inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center gap-2 rounded-md border border-default px-3 text-sm font-medium md:min-h-9"
+          :class="assistant.open.value ? 'bg-brand-50 text-brand-800' : 'bg-default text-highlighted hover:bg-ink-50'"
+          :aria-expanded="assistant.open.value"
+          @click="assistant.toggle"
+        >
+          <UIcon name="i-lucide-sparkles" class="size-4" aria-hidden="true" />
+          <span class="max-sm:sr-only">Assistant</span>
         </button>
         <UDropdownMenu :items="moreActions" :content="{ align: 'end' }">
           <button type="button" :class="iconButton" class="shrink-0 border border-default bg-default" aria-label="More course actions" :disabled="busy">
@@ -562,13 +682,20 @@ const card = 'flex flex-col gap-4 rounded-xl border border-default bg-default p-
       </div>
     </div>
 
+    <div v-if="checkingToPublish" class="-mt-2 flex items-center justify-between gap-3">
+      <p role="status" class="min-w-0 text-sm text-muted">Checking the course before publishing… {{ issues.progress.value?.done ?? 0 }} of {{ spec.modules.length }} modules done</p>
+      <button type="button" class="inline-flex min-h-11 shrink-0 items-center rounded-md border border-default bg-default px-3 text-sm font-medium text-highlighted hover:bg-ink-50 md:min-h-9" @click="issues.cancel">Cancel</button>
+    </div>
     <p v-if="message" role="status" class="-mt-2 text-sm text-emerald-800">{{ message }}</p>
     <p v-if="errorMessage" role="alert" class="-mt-2 flex items-start gap-2 rounded-md border border-rose-200 bg-rose-50 px-3 py-2 text-sm text-rose-800">
       <UIcon name="i-lucide-circle-alert" class="mt-0.5 size-4 shrink-0" aria-hidden="true" />
       {{ errorMessage }}
     </p>
 
-    <div class="grid grid-cols-[minmax(0,1fr)] items-start gap-6 lg:grid-cols-[18rem_minmax(0,1fr)]">
+    <div
+      class="grid grid-cols-[minmax(0,1fr)] items-start gap-6 lg:grid-cols-[18rem_minmax(0,1fr)]"
+      :class="assistant.open.value ? 'xl:grid-cols-[18rem_minmax(0,1fr)_22rem]' : ''"
+    >
       <!-- On a phone the outline is a sheet behind the module picker, so the panel isn't pushed
            below a screen of module names: pick a module (or scroll to Add module), and the sheet
            closes on the editor and preview. From lg it sits beside the panel. -->
@@ -579,7 +706,7 @@ const card = 'flex flex-col gap-4 rounded-xl border border-default bg-default p-
           type="button"
           class="flex w-full items-center gap-3 rounded-xl border border-default bg-default p-3 text-left shadow-xs transition-colors hover:border-brand-300 hover:bg-brand-50/50"
           aria-haspopup="dialog"
-          :aria-label="`Select module. Open: ${selected ? `module ${selectedIndex + 1} of ${spec.modules.length}, ${selected.name || 'Untitled module'}` : 'course, syllabus and files'}`"
+          :aria-label="`Select module. Open: ${selected ? `module ${selectedIndex + 1} of ${spec.modules.length}, ${selected.name || 'Untitled module'}` : 'course, syllabus and files'}${rowMarks(openMarks.change, openMarks.issue).map(mark => `. ${mark.label}`).join('')}${openMarks.suggestion && !openMarks.issue ? '. Has suggestions' : ''}`"
           @click="outlineOpen = true"
         >
           <span class="flex size-11 shrink-0 flex-col items-center justify-center rounded-lg bg-brand-50 text-brand-800">
@@ -591,8 +718,9 @@ const card = 'flex flex-col gap-4 rounded-xl border border-default bg-default p-
           </span>
           <span class="flex min-w-0 flex-1 flex-col gap-0.5">
             <span class="truncate text-xs font-medium tracking-wide text-ink-500 uppercase">{{ selected ? selected.part : 'Course' }}</span>
-            <span class="line-clamp-2 text-sm/5 font-semibold text-highlighted [overflow-wrap:anywhere]">{{ selected ? selected.name || 'Untitled module' : 'Course, syllabus and files' }}</span>
+            <span class="line-clamp-2 text-sm/5 font-semibold [overflow-wrap:anywhere]" :class="nameClass(openMarks.change, openMarks.issue) || 'text-highlighted'">{{ selected ? selected.name || 'Untitled module' : 'Course, syllabus and files' }}</span>
           </span>
+          <ChangeMarks :change="openMarks.change" :issue="openMarks.issue" :suggestion="openMarks.suggestion" />
           <span class="grid size-8 shrink-0 place-items-center rounded-full border border-default text-ink-500">
             <UIcon name="i-lucide-chevron-down" class="size-4" aria-hidden="true" />
           </span>
@@ -600,13 +728,13 @@ const card = 'flex flex-col gap-4 rounded-xl border border-default bg-default p-
         <UDrawer v-model:open="outlineOpen" title="Course outline" description="Choose a module to edit or preview, or add one at the end." :ui="{ body: 'p-2' }">
           <template #body>
             <nav aria-label="Course outline">
-              <CourseOutline :items="outline" :module-id="moduleId" :details-open="!selected" @choose="chooseFromOutline" @add="addFromOutline" />
+              <CourseOutline :items="outline" :course-change="marks.course" :module-id="moduleId" :details-open="!selected" @choose="chooseFromOutline" @add="addFromOutline" />
             </nav>
           </template>
         </UDrawer>
       </div>
       <nav class="hidden rounded-xl border border-default bg-default p-2 shadow-xs lg:sticky lg:top-[calc(var(--pinned-header-height)+var(--save-bar-height)+1.25rem)] lg:block lg:max-h-[calc(100dvh-10rem)] lg:overflow-y-auto" aria-label="Course outline">
-        <CourseOutline :items="outline" :module-id="moduleId" :details-open="!selected" @choose="chooseFromOutline" @add="addFromOutline" />
+        <CourseOutline :items="outline" :course-change="marks.course" :module-id="moduleId" :details-open="!selected" @choose="chooseFromOutline" @add="addFromOutline" />
       </nav>
 
       <div ref="panelTop" class="course-editor-panel flex min-w-0 flex-col gap-6">
@@ -760,10 +888,10 @@ const card = 'flex flex-col gap-4 rounded-xl border border-default bg-default p-
                   :aria-current="step === item.key ? 'step' : undefined"
                   @click="openStep(item.key)"
                 >
-                  <!-- The step's icon; an amber dot on it while the step has empty fields. -->
+                  <!-- The step's icon; a grey dot on it while the step has empty fields. -->
                   <span class="relative shrink-0">
                     <UIcon :name="item.icon" class="size-5 sm:size-4" :class="step === item.key ? 'text-brand-700' : 'text-ink-500'" aria-hidden="true" />
-                    <span v-if="gaps?.[item.key]" class="absolute -top-0.5 -right-1 size-2 rounded-full bg-amber-500 ring-2 ring-paper" aria-hidden="true" />
+                    <span v-if="gaps?.[item.key]" class="absolute -top-0.5 -right-1 size-2 rounded-full bg-ink-500 ring-2 ring-paper" aria-hidden="true" />
                   </span>
                   {{ item.label }}
                   <span v-if="gaps?.[item.key]" class="sr-only">, {{ gaps[item.key] }} empty</span>
@@ -1054,6 +1182,31 @@ const card = 'flex flex-col gap-4 rounded-xl border border-default bg-default p-
           <p v-else class="text-sm text-muted">End of the course. Save, then publish when you are ready.</p>
         </div>
       </div>
+
+      <AssistantPanel v-if="assistant.open.value" v-model:open="assistant.open.value" v-model:tab="assistant.tab.value">
+        <template #chat>
+          <CourseChat :chat="chat" :modules="spec.modules" :open-name="selected ? selected.name : null" @again="askAgain" />
+        </template>
+        <template #issues="{ leave }">
+          <CourseIssuesList
+            :modules="spec.modules"
+            :issues="issues.issues.value"
+            :suggestions="issues.suggestions.value"
+            :missing="issues.missing.value"
+            :missing-reason="messageFrom(issues.missingReason.value, '')"
+            :progress="issues.progress.value"
+            :unchecked="issues.unchecked.value"
+            :has-checked="issues.hasChecked.value"
+            :module-open="Boolean(selected)"
+            :busy="busy"
+            @scan="scan"
+            @cancel="issues.cancel"
+            @choose="(issue) => { leave(); openIssue(issue) }"
+            @fix="suggestFix"
+            @dismiss="issues.dismiss"
+          />
+        </template>
+      </AssistantPanel>
     </div>
   </section>
 </template>

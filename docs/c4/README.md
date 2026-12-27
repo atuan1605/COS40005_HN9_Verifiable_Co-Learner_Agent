@@ -48,6 +48,7 @@ Components are ordered the way a request travels through them (server) or the wa
 | [24-help.md](03-components/server/24-help.md) | help | Whom a signed-in person may contact: their lecturers and the system owner |
 | [25-sys-eval.md](03-components/server/25-sys-eval.md) | sys-eval | The administrator's evaluations: case sets, fixed pass rules, the streamed run and its record |
 | [26-my-courses.md](03-components/server/26-my-courses.md) | my-courses | A student's enrolled courses with lecturer, Course progress and last module |
+| [27-assistant.md](03-components/server/27-assistant.md) | assistant | The agent that helps a lecturer write the course: answers, Suggested edits and suggestions |
 
 ### Web app (`web/app/`)
 

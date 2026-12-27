@@ -1,6 +1,7 @@
 import { readFile, readdir } from 'node:fs/promises'
 import { describe, expect, it } from 'vitest'
 import { handleAgentRuns } from '../../server/admin/agent-runs'
+import { createMemoryAssistantUsageLog } from '../../server/storage/assistant-usage-log'
 import { createMemoryCoLearnerRunLog } from '../../server/storage/co-learner-run-log'
 import { createMemoryCourseStore } from '../../server/storage/course-store'
 import { createInterviewUsageLogOnRpc, createMemoryInterviewUsageLog } from '../../server/storage/interview-usage-log'
@@ -21,6 +22,7 @@ describe('the Interviewer\'s cost on the Agents page', () => {
         { startedAt: '2026-12-25T00:00:00.000Z', inputTokens: 100, outputTokens: 10 },
         { startedAt: '2026-10-01T00:00:00.000Z', inputTokens: 200, outputTokens: 20 },
       ]),
+      assistantUsage: createMemoryAssistantUsageLog(),
       courses: createMemoryCourseStore(),
       now,
     })

@@ -57,6 +57,7 @@ const agentTabs = [
   { id: 'teacher', label: 'Teacher agent' },
   { id: 'co-learner', label: 'Co-learner agent' },
   { id: 'interviewer', label: 'Interviewer' },
+  { id: 'assistant', label: 'Assistant agent' },
 ] as const
 const agentTab = ref<typeof agentTabs[number]['id']>('teacher')
 
@@ -92,6 +93,7 @@ const agents = computed(() => {
   const teacher = data.value.teacherRuns.totals
   const coLearner = data.value.coLearnerRuns.totals
   const interviewer = data.value.interviewer.totals
+  const assistant = data.value.assistant?.totals
   return [
     {
       id: 'teacher' as const,
@@ -120,6 +122,17 @@ const agents = computed(() => {
         { label: 'Interviews', value: interviewer.lastThirtyDays.interviews.toLocaleString('en'), allTime: interviewer.allTime.interviews.toLocaleString('en') },
         tokenTile(interviewer.lastThirtyDays, interviewer.allTime),
       ] satisfies Tile[],
+    },
+    {
+      id: 'assistant' as const,
+      note: assistant ? 'One call per chat message and per module scanned.' : 'These counts could not be read.',
+      tiles: assistant
+        ? [
+            { label: 'Calls', value: assistant.lastThirtyDays.calls.toLocaleString('en'), allTime: assistant.allTime.calls.toLocaleString('en') },
+            { ...countTile('Failed', assistant.lastThirtyDays.failures, assistant.lastThirtyDays.calls, assistant.allTime.failures), rate: `${rateText(assistant.lastThirtyDays.failures, assistant.lastThirtyDays.calls)} of calls` },
+            tokenTile(assistant.lastThirtyDays, assistant.allTime),
+          ] satisfies Tile[]
+        : [],
     },
   ]
 })

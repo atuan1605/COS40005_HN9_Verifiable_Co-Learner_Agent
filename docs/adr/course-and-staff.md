@@ -95,3 +95,34 @@ A lecturer cannot tell from passed exercises how deeply a student understands th
 ### Consequences
 
 The system has a third agent, with its own model name in the administrator's settings and its own cost. Students' interview answers and submitted code go to the language model provider, so the recording notice named the Interviewer. That general notice was removed from Home, the profile and the campus step in December 2026; the Interview's own start notice stays. An Interview shows how a student answered in one sitting; it does not prove that they answered alone.
+
+## 0030. The Assistant proposes to the lecturer, and only fixed checks can stop a publish
+
+*status: accepted*
+
+Lecturers write and correct a whole course alone in the Course editor. Nothing told them when a quiz key was wrong or a hint gave the solution away, and a course could be published with an exercise whose own reference solution failed its tests. The Assistant agent gives them a chat beside the editor that answers questions about the draft, proposes changes and scans for Course issues.
+
+### Decision
+
+- The Assistant is an agent of its own, not a mode of the Teacher. The Teacher keeps solutions from a student; the Assistant must discuss them with the lecturer.
+- It reads the Course draft on screen and nothing about any student.
+- It proposes Suggested edits, one item each. The lecturer applies each one, which changes only the draft on screen. It never saves or publishes.
+- Its output does not pass the VerifyShield and is not in the Decision log. The VerifyShield protects students, and here the reader is the lecturer, who approves every change. Fixed checks still refuse a proposal that breaks the course spec's shape, changes an id or touches something it may not edit.
+- A Course issue is verified, found by a fixed check, or a suggestion, the model's opinion. Only a verified issue marks a module E and stops publishing. A language model never blocks a lecturer.
+- Publishing runs the fixed checks over the whole draft first, whether or not the lecturer scanned, so skipping the scan does not get round the rule.
+- An empty field is a verified issue, because students would see the gap. A module listed without content is not. Code that runs past ten seconds counts as failed. When Python itself cannot start, the lecturer may still publish, after being told that the exercises could not be checked: only a known fault blocks.
+- The fixed checks run Python in the lecturer's browser, not in the sandbox. Their result is not Evidence, and scans must not compete with students' submissions for the sandbox.
+- The chat and the issues are not stored. What is worth keeping is already in the draft.
+
+### Considered Options
+
+- **Let the Assistant edit the draft directly**: rejected. A wrong change to a quiz key is easy to miss, and students are marked by it.
+- **Let suggestions block publishing too**: rejected. A model's false alarm would lock a lecturer out of their own course.
+- **Warn about verified issues but still publish**: rejected. A student cannot pass an exercise whose reference solution fails.
+- **Rule the Assistant with the VerifyShield**: rejected, as above.
+
+### Consequences
+
+The system has a fourth agent, with its own model name in the administrator's settings, and its cost on the Agents page. A lecturer has no daily limit, unlike a student, so that page is where unusual use would show. It is the first agent whose words reach a person without a VerifyShield ruling, which holds only while that person is the course's lecturer.
+
+The publishing rule is enforced in the Course editor, not on the server, because that is where the checks run. It catches a lecturer's mistakes; it is not a security boundary. ADR 0006's gap stays open: publishing still does not protect modules students have worked on.

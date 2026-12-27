@@ -81,6 +81,7 @@ function modelForm(body: unknown): ModelSettingsForm {
     teacherModelName: optionalText(fields, 'teacherModelName'),
     coLearnerModelName: optionalText(fields, 'coLearnerModelName'),
     interviewerModelName: optionalText(fields, 'interviewerModelName'),
+    assistantModelName: optionalText(fields, 'assistantModelName'),
   }
 }
 
@@ -109,6 +110,7 @@ async function settingsFromForm(form: ModelSettingsForm, request: ModelSettingsS
       teacherModelName: form.teacherModelName ?? current.teacherModelName,
       coLearnerModelName: form.coLearnerModelName ?? current.coLearnerModelName,
       interviewerModelName: form.interviewerModelName ?? current.interviewerModelName,
+      assistantModelName: form.assistantModelName ?? current.assistantModelName,
     } : {}),
   }
 }
@@ -126,6 +128,7 @@ async function settingsToStore(save: ModelSettingsForm, request: ModelSettingsSo
       ...(!report.reply.ok || !report.toolCall.ok ? ['Teacher agent'] : []),
       ...(!report.coLearner?.ok ? ['Co-learner agent'] : []),
       ...(!report.interviewer?.ok ? ['Interviewer'] : []),
+      ...(report.assistant && !report.assistant.ok ? ['Assistant agent'] : []),
     ]
     if (failed.length > 0) {
       throw new ModelSettingsError(`Connection check failed for ${failed.join(' and ')}. Test the connection for details.`)
@@ -134,6 +137,8 @@ async function settingsToStore(save: ModelSettingsForm, request: ModelSettingsSo
       provider: 'real', apiKey: choice.apiKey, baseUrl: choice.baseUrl, modelName: next.modelName.trim() || choice.model,
       mode: 'perAgent', teacherModelName: choice.model, coLearnerModelName: coLearner.model,
       interviewerModelName: interviewer.model,
+      // Kept blank when blank, so it goes on following the Teacher's.
+      assistantModelName: next.assistantModelName?.trim() ?? '',
     }
   }
 
@@ -177,6 +182,7 @@ async function present(store: ModelSettingsStore, env: ModelSettings): Promise<M
         coLearnerModelName: settings.coLearnerModelName?.trim() ?? '',
         // The name the Interviewer runs on, which is the Teacher's when it has none of its own.
         interviewerModelName: settings.interviewerModelName?.trim() || settings.teacherModelName?.trim() || '',
+        assistantModelName: settings.assistantModelName?.trim() ?? '',
       }
     : { ...view, mode: 'shared' }
 }
