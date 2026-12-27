@@ -853,6 +853,28 @@ describe('admin connection test', () => {
     expect(view.model).toMatchObject({ interviewerModelName: 'teacher-test-model' })
   })
 
+  it('leaves the Assistant on the Teacher\'s model while blank, and checks a model of its own before saving it', async () => {
+    const store = createMemoryModelSettingsStore()
+    const separate = {
+      ...form, event: 'save', mode: 'perAgent', teacherModelName: 'teacher-test-model',
+      coLearnerModelName: 'co-learner-test-model', assistantModelName: '',
+    }
+    const ready = ['Ready.', { toolCall: '{"proposal":"checked"}' }, '{"status":"ok"}', '{"status":"ok"}'] as const
+    scriptedConnection([...ready])
+    const blank = await settings({ store, production: true, body: separate })
+    expect(blank.model).toMatchObject({ assistantModelName: '' })
+
+    const named = { ...separate, assistantModelName: 'assistant-test-model' }
+    scriptedConnection([...ready, Response.json({ error: { message: 'Unknown model' } }, { status: 400 })])
+    await expect(settings({ store, production: true, body: named }))
+      .rejects.toMatchObject({ statusCode: 400, message: expect.stringContaining('Assistant') })
+
+    const provider = scriptedConnection([...ready, '{"status":"ok"}'])
+    const saved = await settings({ store, production: true, body: named })
+    expect(provider.models.at(-1)).toBe('assistant-test-model')
+    expect(saved.model).toMatchObject({ assistantModelName: 'assistant-test-model' })
+  })
+
   it.each(['shared', 'perAgent'] as const)('uses the saved %s model names for each role in a turn', async (mode) => {
     const store = createMemoryModelSettingsStore()
     const provider = scriptedConnection(['Ready.', { toolCall: '{"proposal":"checked"}' }, '{"status":"ok"}', '{"status":"ok"}'])

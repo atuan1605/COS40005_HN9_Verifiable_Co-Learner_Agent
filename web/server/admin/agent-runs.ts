@@ -1,4 +1,5 @@
 import type { AdminAgentRuns } from '../../shared/admin'
+import type { AssistantUsageLog } from '../storage/assistant-usage-log'
 import type { CoLearnerRunLog } from '../storage/co-learner-run-log'
 import type { CourseStore } from '../storage/course-store'
 import type { InterviewUsageLog } from '../storage/interview-usage-log'
@@ -13,6 +14,7 @@ export interface AgentRunsRequest extends AdministratorCaller {
   teacherRuns: TeacherRunLog
   coLearnerRuns: CoLearnerRunLog
   interviews: InterviewUsageLog
+  assistantUsage: AssistantUsageLog
   courses: CourseStore
   // Set by tests; the last 30 days end here.
   now?: () => Date
@@ -22,13 +24,27 @@ export interface AgentRunsRequest extends AdministratorCaller {
 export async function handleAgentRuns(request: AgentRunsRequest): Promise<AdminAgentRuns> {
   requireProductOwner(request)
   const now = request.now?.() ?? new Date()
-  const [teacherRuns, coLearnerRuns, allTime, lastThirtyDays] = await Promise.all([
+  const monthAgo = new Date(now.getTime() - thirtyDaysMs).toISOString()
+  const [teacherRuns, coLearnerRuns, allTime, lastThirtyDays, assistant] = await Promise.all([
     runOverview(request.teacherRuns, request.courses, now),
     runOverview(request.coLearnerRuns, request.courses, now),
     request.interviews.totals(null),
-    request.interviews.totals(new Date(now.getTime() - thirtyDaysMs).toISOString()),
+    request.interviews.totals(monthAgo),
+    assistantTotals(request.assistantUsage, monthAgo),
   ])
-  return { teacherRuns, coLearnerRuns, interviewer: { totals: { allTime, lastThirtyDays } } }
+  return { teacherRuns, coLearnerRuns, interviewer: { totals: { allTime, lastThirtyDays } }, assistant }
+}
+
+// The rest of the page still shows when these cannot be read, as before their migration runs.
+async function assistantTotals(usage: AssistantUsageLog, monthAgo: string): Promise<AdminAgentRuns['assistant']> {
+  try {
+    const [allTime, lastThirtyDays] = await Promise.all([usage.totals(null), usage.totals(monthAgo)])
+    return { totals: { allTime, lastThirtyDays } }
+  }
+  catch (error) {
+    console.error('Could not read the Assistant\'s usage:', error instanceof Error ? error.message : error)
+    return null
+  }
 }
 
 // An agent's newest runs, each with its module's name, and the totals over every run and over the
