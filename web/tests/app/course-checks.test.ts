@@ -67,7 +67,7 @@ describe('fixed checks', () => {
   })
 
   it('do not count the time Python takes to start', async () => {
-    const report = check(module(), fakePython({ startAfterMs: 60_000 }))
+    const report = check(module(), fakePython({ startAfterMs: 50_000 }))
     await vi.runAllTimersAsync()
     expect((await report).issues).toEqual([])
   })
@@ -78,6 +78,21 @@ describe('fixed checks', () => {
     const report = await check(broken, fakePython({ boots: false }))
     expect(report.unchecked).toBe(true)
     expect(report.issues.map(issue => issue.rule)).toEqual(['empty_field'])
+  })
+
+  it('give Python sixty seconds to start, then leave the exercises unchecked', async () => {
+    const python = fakePython({ startAfterMs: 1_000_000 })
+    const report = check(module(), python)
+    await vi.advanceTimersByTimeAsync(60_000)
+    await expect(report).resolves.toEqual({ issues: [], unchecked: true })
+  })
+
+  it('name a module with no materials as such', async () => {
+    const empty = module()
+    empty.content!.materials = []
+    const report = check(empty)
+    await vi.runAllTimersAsync()
+    expect((await report).issues.map(issue => issue.text)).toEqual(['Materials: still to write: materials.'])
   })
 
   it('run one exercise at a time, and stop when cancelled', async () => {

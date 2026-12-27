@@ -15,13 +15,18 @@ export interface CheckReport {
   unchecked: boolean
 }
 
+// How long Python gets to start, so a stalled download does not hang a check.
+export const startLimitMs = 60_000
+
 // How one run of an exercise's three tests went.
-type Outcome = 'passed' | 'failed' | 'timed_out' | 'unchecked'
+export type Outcome = 'passed' | 'failed' | 'timed_out' | 'unchecked'
 
 export interface CheckOptions {
   signal?: AbortSignal
   // Run again even what was run before, as Publish and Scan do.
   fresh?: boolean
+  // Python already failed to start: leave the exercises unchecked without waiting again.
+  noPython?: boolean
 }
 
 function itemOf(module: AssistantModule, empty: EmptyItem): ModuleItem {
@@ -57,11 +62,14 @@ export function createCourseChecker(createRunner: () => PythonRunner | Promise<P
     let timer: ReturnType<typeof setTimeout> | undefined
     try {
       const run = python.runTests(code, tests)
-      try {
-        await run.started
-      }
-      catch {
-        if (signal?.aborted) throw new RunStopped()
+      const starting = new Promise<false>((resolve) => {
+        timer = setTimeout(resolve, startLimitMs, false)
+      })
+      const hasStarted = await Promise.race([starting, run.started.then(() => true, () => false)])
+      clearTimeout(timer)
+      if (signal?.aborted) throw new RunStopped()
+      if (!hasStarted) {
+        python.stop()
         return 'unchecked'
       }
       // The ten seconds begin once Python has started on the code.
@@ -103,9 +111,11 @@ export function createCourseChecker(createRunner: () => PythonRunner | Promise<P
     const add = (item: ModuleItem, rule: VerifiedIssue['rule'], text: string) => issues.push({ moduleId: module.id, item, rule, text })
 
     for (const empty of emptyItems(module, parts)) {
-      const name = empty.step === 'details' || (empty.step === 'materials' && !module.content!.materials.length)
+      const name = empty.step === 'details'
         ? itemNames.details
-        : `${itemNames[empty.step]} ${empty.at + 1}`
+        : empty.step === 'materials' && !module.content!.materials.length
+          ? 'Materials'
+          : `${itemNames[empty.step]} ${empty.at + 1}`
       add(itemOf(module, empty), 'empty_field', `${name}: still to write: ${empty.fields.join(', ')}.`)
     }
 
@@ -117,6 +127,10 @@ export function createCourseChecker(createRunner: () => PythonRunner | Promise<P
     for (const [index, exercise] of (module.content?.exercises ?? []).entries()) {
       const item: ModuleItem = { kind: 'exercise', id: exercise.id }
       const name = exercise.title.trim() ? `Exercise ${index + 1} (${exercise.title})` : `Exercise ${index + 1}`
+      if (options.noPython) {
+        unchecked = true
+        break
+      }
       // A missing solution is already an empty field.
       if (exercise.referenceSolution.trim()) {
         const solution = await run(exercise.referenceSolution, exercise.tests, options)
@@ -138,8 +152,15 @@ export function createCourseChecker(createRunner: () => PythonRunner | Promise<P
     return { issues, unchecked }
   }
 
+  // Whether an exercise's reference solution passes its tests, as a Suggested edit shows before
+  // it is applied.
+  function checkSolution(exercise: Pick<AssistantExercise, 'referenceSolution' | 'tests'>): Promise<Outcome> {
+    return exercise.referenceSolution.trim() ? run(exercise.referenceSolution, exercise.tests, {}) : Promise.resolve('failed')
+  }
+
   return {
     checkModule,
+    checkSolution,
     stop() {
       runner?.stop()
     },

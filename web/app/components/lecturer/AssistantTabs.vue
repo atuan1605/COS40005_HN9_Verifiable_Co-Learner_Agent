@@ -1,10 +1,9 @@
 <script setup lang="ts">
-// What the Assistant panel holds, in either frame: the Chat and Issues tabs. Without a `chat`
-// slot the Chat tab says so.
+// What the Assistant panel holds, in either frame: the Chat and Issues tabs.
 import type { AssistantTab } from '~/lecturer/assistant-panel'
 
 const tab = defineModel<AssistantTab>('tab', { required: true })
-defineSlots<{ chat?: () => unknown, issues: () => unknown }>()
+defineSlots<{ chat: () => unknown, issues: () => unknown }>()
 
 const tabs = [
   { key: 'chat', label: 'Chat', icon: 'i-lucide-message-square' },
@@ -29,8 +28,6 @@ const tabs = [
       </button>
     </div>
     <slot v-if="tab === 'issues'" name="issues" />
-    <slot v-else name="chat">
-      <p class="text-sm text-muted">Chat is not available yet. Scanning for issues is under Issues.</p>
-    </slot>
+    <slot v-else name="chat" />
   </div>
 </template>

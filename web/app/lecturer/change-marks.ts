@@ -13,7 +13,7 @@ export interface ChangeMarks {
 }
 
 // Equal in what they hold, whatever order the keys were written in; a key set to undefined is absent.
-function same(one: unknown, other: unknown): boolean {
+export function same(one: unknown, other: unknown): boolean {
   if (one === other) return true
   if (typeof one !== 'object' || typeof other !== 'object' || one === null || other === null) return false
   const left = one as Record<string, unknown>

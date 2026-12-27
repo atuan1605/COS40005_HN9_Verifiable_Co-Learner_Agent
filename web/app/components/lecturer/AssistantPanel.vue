@@ -7,8 +7,8 @@ import AssistantTabs from './AssistantTabs.vue'
 
 const open = defineModel<boolean>('open', { required: true })
 const tab = defineModel<AssistantTab>('tab', { required: true })
-const slots = defineSlots<{
-  chat?: (props: { leave: () => void }) => unknown
+defineSlots<{
+  chat: (props: { leave: () => void }) => unknown
   issues: (props: { leave: () => void }) => unknown
 }>()
 
@@ -34,14 +34,14 @@ function leave() {
       </button>
     </div>
     <AssistantTabs v-model:tab="tab">
-      <template v-if="slots.chat" #chat><slot name="chat" :leave="leave" /></template>
+      <template #chat><slot name="chat" :leave="leave" /></template>
       <template #issues><slot name="issues" :leave="leave" /></template>
     </AssistantTabs>
   </aside>
-  <USlideover v-else v-model:open="open" title="Assistant" description="Check the course for issues." :ui="{ content: 'w-full max-w-md', body: 'p-3 sm:p-3', close: 'size-11 justify-center md:size-8' }">
+  <USlideover v-else v-model:open="open" title="Assistant" description="Ask about the course, and check it for issues." :ui="{ content: 'w-full max-w-md', body: 'p-3 sm:p-3', close: 'size-11 justify-center md:size-8' }">
     <template #body>
       <AssistantTabs v-model:tab="tab">
-        <template v-if="slots.chat" #chat><slot name="chat" :leave="leave" /></template>
+        <template #chat><slot name="chat" :leave="leave" /></template>
         <template #issues><slot name="issues" :leave="leave" /></template>
       </AssistantTabs>
     </template>

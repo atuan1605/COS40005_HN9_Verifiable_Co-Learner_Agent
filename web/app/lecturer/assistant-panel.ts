@@ -10,7 +10,7 @@ export const assistantColumnQuery = '(min-width: 80rem)'
 
 export function useAssistantPanel() {
   const open = ref(false)
-  const tab = ref<AssistantTab>('issues')
+  const tab = ref<AssistantTab>('chat')
 
   function toggle() {
     open.value = !open.value

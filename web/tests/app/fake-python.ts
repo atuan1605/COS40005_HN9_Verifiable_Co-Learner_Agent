@@ -7,6 +7,7 @@ export function fakePython(options: { boots?: boolean, startAfterMs?: number } =
   const runs: string[] = []
   let busy = false
   let fail: ((error: unknown) => void) | null = null
+  let failStart: ((error: unknown) => void) | null = null
   const runner: PythonRunner = {
     run() {
       throw new Error('The fixed checks only run tests.')
@@ -17,6 +18,7 @@ export function fakePython(options: { boots?: boolean, startAfterMs?: number } =
       runs.push(code)
       const started = new Promise<void>((resolve, reject) => {
         if (options.boots === false) return reject(new Error('Python failed to start.'))
+        failStart = reject
         setTimeout(resolve, options.startAfterMs ?? 0)
       })
       const result = started.then(() => new Promise<{ results: { name: string, passed: boolean, expected: string, actual: string }[] }>((resolve, reject) => {
@@ -32,6 +34,8 @@ export function fakePython(options: { boots?: boolean, startAfterMs?: number } =
       busy = false
       fail?.(new RunStopped())
       fail = null
+      failStart?.(new RunStopped())
+      failStart = null
     },
   }
   return { runner, runs }
