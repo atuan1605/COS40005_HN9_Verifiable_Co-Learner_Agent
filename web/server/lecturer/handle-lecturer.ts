@@ -28,7 +28,7 @@ export function isLecturer(email: string, lecturerEmails: string): boolean {
   return lecturerEmails.split(',').some(allowed => allowed.trim().toLowerCase() === wanted)
 }
 
-function requireLecturer(request: LecturerIdentity): string {
+export function requireLecturer(request: LecturerIdentity): string {
   const email = request.email?.trim().toLowerCase()
   if (!email) {
     throw new LecturerError(401, 'Sign in required')

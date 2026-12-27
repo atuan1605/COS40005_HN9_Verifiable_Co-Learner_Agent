@@ -10,7 +10,7 @@ const exerciseCheck = z.strictObject({
   expected: z.string(),
   feedback: z.string().trim().min(1).optional(),
 })
-const exercise = z.strictObject({
+export const exerciseSchema = z.strictObject({
   id: z.string().min(1),
   title: z.string(),
   statement: z.string(),
@@ -18,7 +18,7 @@ const exercise = z.strictObject({
   tests: z.tuple([exerciseCheck, exerciseCheck, exerciseCheck]),
   referenceSolution: z.string(),
 })
-const quizQuestion = z.strictObject({
+export const quizQuestionSchema = z.strictObject({
   id: z.string().min(1),
   prompt: z.string(),
   choices: z.tuple([z.string(), z.string(), z.string(), z.string()]),
@@ -26,16 +26,16 @@ const quizQuestion = z.strictObject({
   explanation: z.string(),
   choiceFeedback: z.partialRecord(z.enum(['0', '1', '2', '3']), z.string().trim().min(1)).optional(),
 })
-const materialBlock = z.discriminatedUnion('type', [
+export const materialBlockSchema = z.discriminatedUnion('type', [
   z.strictObject({ type: z.literal('text'), markdown: z.string().min(1) }),
   z.strictObject({ type: z.literal('code'), code: z.string().min(1) }),
   z.strictObject({ type: z.literal('image'), url: z.string().min(1), alt: z.string().min(1) }),
   z.strictObject({ type: z.literal('video'), url: z.string().min(1), title: z.string().min(1) }),
 ])
 const moduleContent = z.strictObject({
-  materials: z.array(materialBlock).min(1),
-  quiz: z.tuple([quizQuestion, quizQuestion, quizQuestion]),
-  exercises: z.tuple([exercise, exercise, exercise], exercise),
+  materials: z.array(materialBlockSchema).min(1),
+  quiz: z.tuple([quizQuestionSchema, quizQuestionSchema, quizQuestionSchema]),
+  exercises: z.tuple([exerciseSchema, exerciseSchema, exerciseSchema], exerciseSchema),
   hintLadder: z.tuple([z.string(), z.string(), z.string()]),
 })
 const courseSpec = z.strictObject({

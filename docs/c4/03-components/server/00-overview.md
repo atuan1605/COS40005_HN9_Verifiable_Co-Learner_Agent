@@ -46,6 +46,7 @@ flowchart LR
     passage["<b>passage-search</b><br/>Indexes the Extra Materials<br/>and searches their passages"]:::comp
     interview["<b>interview</b><br/>InterOn: locks, log,<br/>analysis claims"]:::comp
     interviewer["<b>interviewer</b><br/>Asks the questions,<br/>writes the analysis"]:::comp
+    assistant["<b>assistant</b><br/>Helps the lecturer<br/>write the course"]:::comp
     help["<b>help</b><br/>Contacts"]:::comp
     myCourses["<b>my-courses</b><br/>A student's enrolled courses"]:::comp
     shared["<b>shared</b><br/>Session helpers, types"]:::comp
@@ -89,6 +90,11 @@ flowchart LR
   interview -->|"reviewAccess"| staffReview
   interviewer -->|"checkInterviewQuestion,<br/>checkInterviewAnalysis"| shield
   interviewer -->|"createRealLanguageModel,<br/>resolveModelChoice"| lm
+  routes -->|"POST /api/lecturer/assistant ·<br/>handleAssistant"| lecturer
+  routes -->|"createConfiguredAssistant"| assistant
+  lecturer -->|"parseAssistantRequest"| assistant
+  assistant -->|"spec schemas"| course
+  assistant -->|"createRealLanguageModel,<br/>resolveModelChoice"| lm
   routes -->|"handleStudent"| student
   routes -->|"GET /api/help · handleHelp"| help
   help -.->|"CourseContactStore"| storage
@@ -176,6 +182,7 @@ flowchart LR
 | passage-search | `web/server/passage-search/` | [server/20-passage-search.md](20-passage-search.md) |
 | interview | `web/server/interview/` | [server/22-interview.md](22-interview.md) |
 | interviewer | `web/server/interviewer/` | [server/23-interviewer.md](23-interviewer.md) |
+| assistant | `web/server/assistant/` | [server/27-assistant.md](27-assistant.md) |
 | help | `web/server/help/` | [server/24-help.md](24-help.md) |
 | my-courses | `web/server/my-courses/` | [server/26-my-courses.md](26-my-courses.md) |
 | shared | `web/shared/` | [shared.md](../shared.md) |

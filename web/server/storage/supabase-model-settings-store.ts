@@ -34,11 +34,12 @@ export function createSupabaseModelSettingsStore(options: {
           coLearnerModelName: result.data.co_learner_model_name,
           // Null on settings saved before there was an Interviewer.
           ...(result.data.interviewer_model_name ? { interviewerModelName: result.data.interviewer_model_name } : {}),
+          ...(result.data.assistant_model_name ? { assistantModelName: result.data.assistant_model_name } : {}),
         } : {}),
       }
     },
     async save(settings: ModelSettings) {
-      const result = await supabase.from('model_settings').upsert({
+      const row = {
         id: 1,
         provider: settings.provider,
         api_key: settings.apiKey,
@@ -48,7 +49,13 @@ export function createSupabaseModelSettingsStore(options: {
         teacher_model_name: settings.mode === 'perAgent' ? settings.teacherModelName : null,
         co_learner_model_name: settings.mode === 'perAgent' ? settings.coLearnerModelName : null,
         interviewer_model_name: settings.mode === 'perAgent' ? settings.interviewerModelName?.trim() || null : null,
-      }, { onConflict: 'id' })
+      }
+      const assistantName = settings.mode === 'perAgent' ? settings.assistantModelName?.trim() || null : null
+      const write = (values: Record<string, unknown>) => supabase.from('model_settings').upsert(values, { onConflict: 'id' })
+      let result = await write({ ...row, assistant_model_name: assistantName })
+      // The code may be deployed shortly before the migration adds the column. A blank name
+      // loses nothing by being left out; a name of the Assistant's own cannot be saved yet.
+      if (result.error?.code === 'PGRST204' && assistantName === null) result = await write(row)
       if (result.error) throw new Error(result.error.message)
     },
   }

@@ -23,6 +23,7 @@ const mode = ref<ModelMode>('shared')
 const teacherModelName = ref('')
 const coLearnerModelName = ref('')
 const interviewerModelName = ref('')
+const assistantModelName = ref('')
 const saving = ref(false)
 const saveError = ref('')
 const savedNotice = ref('')
@@ -47,6 +48,7 @@ watch(data, (payload) => {
   teacherModelName.value = payload.model.teacherModelName ?? payload.model.modelName
   coLearnerModelName.value = payload.model.coLearnerModelName ?? payload.model.modelName
   interviewerModelName.value = payload.model.interviewerModelName ?? payload.model.modelName
+  assistantModelName.value = payload.model.assistantModelName ?? ''
 }, { immediate: true })
 
 const refused = computed(() => refusedRead(error.value))
@@ -65,6 +67,7 @@ const modelFields = computed<ModelSettingsForm>(() => ({
     teacherModelName: teacherModelName.value,
     coLearnerModelName: coLearnerModelName.value,
     interviewerModelName: interviewerModelName.value,
+    assistantModelName: assistantModelName.value,
   } : {}),
 }))
 
@@ -321,6 +324,22 @@ function checkText(label: string, check: ConnectionCheck): string {
                 :ui="{ base: inputClass }"
               />
             </label>
+            <label :class="labelClass">
+              <span>Assistant agent model name</span>
+              <UInput
+                v-model="assistantModelName"
+                name="assistantModelName"
+                placeholder="Same as the Teacher agent"
+                autocomplete="off"
+                autocapitalize="none"
+                autocorrect="off"
+                spellcheck="false"
+                color="neutral"
+                fixed
+                class="w-full"
+                :ui="{ base: inputClass }"
+              />
+            </label>
           </div>
         </div>
 
@@ -374,6 +393,12 @@ function checkText(label: string, check: ConnectionCheck): string {
               :class="report.interviewer.ok ? 'text-emerald-700' : 'text-rose-700'"
             >
               {{ checkText('Interviewer structured response', report.interviewer) }}
+            </li>
+            <li
+              v-if="report.assistant"
+              :class="report.assistant.ok ? 'text-emerald-700' : 'text-rose-700'"
+            >
+              {{ checkText('Assistant agent structured response', report.assistant) }}
             </li>
           </ul>
         </div>
